@@ -21,10 +21,9 @@ const pgError = (code: string, message: string) => {
 // The real PgAdapter query runner and error handler; only the database connection is stubbed.
 const runQuery = async (error: DatabaseError) => {
 	const conn = { query: vi.fn().mockRejectedValue(error) };
-	const pg = ADAPTERS.pg as unknown as { connect: (db: string, work: unknown) => unknown };
-	vi.spyOn(pg, "connect").mockImplementation((_db, work) =>
-		(work as (c: typeof conn) => unknown)(conn),
-	);
+	Object.assign(ADAPTERS.pg, {
+		connect: <T>(_db: string, work: (connection: typeof conn) => T) => work(conn),
+	});
 
 	const app = createServer().app;
 	app.get("/api/pg/run", () =>
