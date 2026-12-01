@@ -517,8 +517,34 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected async runStatement(conn: DuckDBConnection, sql: string): Promise<StatementResult> {
+		try {
+			return await this.runOneStatement(conn, sql);
+		} catch (e) {
+			if (!(e instanceof Error) || this.classifyDriverError(e)) throw e;
+
+			// A mistake in the user's SQL: its syntax, or a table or column that does not exist.
+			if (/^(Failed to extract statements: )?(Parser|Catalog|Binder) Error/.test(e.message))
+				throw new HTTPException(400, { message: e.message, cause: e });
+
+			throw e;
+		}
+	}
+
+	private async runOneStatement(
+		conn: DuckDBConnection,
+		sql: string,
+	): Promise<StatementResult> {
 		const { ResultReturnType, StatementType } = loadedDriver("duckdb");
-		const statements = await conn.extractStatements(sql);
+
+		const statements = await conn.extractStatements(sql).catch((e: unknown) => {
+			// The driver throws this when the query holds no statement, such as a lone comment.
+			if (e instanceof Error && e.message === "Error in native callback")
+				throw new HTTPException(400, {
+					message: "The query has no statement to run.",
+					cause: e,
+				});
+			throw e;
+		});
 
 		if (statements.count !== 1) {
 			throw new HTTPException(400, { message: ONE_STATEMENT_MESSAGE });
