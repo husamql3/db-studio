@@ -5,3 +5,5 @@ export { useExportFile } from "./hooks/use-export-file";
 export { useRenameTable } from "./hooks/use-rename-table";
 
 export { TableScreen } from "./screens/table-screen";
+
+export { TablesHomeScreen } from "./screens/tables-home-screen";
