@@ -50,7 +50,7 @@ describe("TableJsonCell", () => {
 	it("does not mark the cell dirty when saving an untouched value", () => {
 		renderJsonCell();
 
-		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 
 		expect(getUpdate()).toBeNull();
 	});
@@ -61,7 +61,7 @@ describe("TableJsonCell", () => {
 		fireEvent.change(await screen.findByLabelText("json editor"), {
 			target: { value: '{"status": 404}' },
 		});
-		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 
 		expect(getUpdate()?.newValue).toEqual({ status: 404 });
 	});
@@ -73,7 +73,7 @@ describe("TableJsonCell", () => {
 			target: { value: "{oops" },
 		});
 
-		const saveButton = screen.getByRole("button", { name: /save changes/i });
+		const saveButton = screen.getByRole("button", { name: /apply/i });
 		expect(saveButton).toBeDisabled();
 		expect(screen.getByText(/JSON/i)).toBeInTheDocument();
 
@@ -86,7 +86,7 @@ describe("TableJsonCell", () => {
 
 		expect(await screen.findByLabelText("json editor")).toHaveValue('"not json"');
 
-		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 		expect(getUpdate()).toBeNull();
 	});
 });

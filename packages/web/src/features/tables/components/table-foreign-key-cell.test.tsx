@@ -58,11 +58,11 @@ describe("TableForeignKeyCell", () => {
 		expect(getUpdate()).toBeNull();
 	});
 
-	it("stages the typed value when Save is clicked", async () => {
+	it("stages the typed value when Apply is clicked", async () => {
 		renderForeignKeyCell();
 
 		await userEvent.type(await screen.findByRole("textbox"), "9");
-		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		await userEvent.click(screen.getByRole("button", { name: /apply/i }));
 
 		expect(getUpdate()?.newValue).toBe("79");
 	});
