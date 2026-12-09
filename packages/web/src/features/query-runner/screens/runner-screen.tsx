@@ -1,6 +1,6 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
 import { useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useIsKeyValue } from "@/hooks/use-is-key-value";
@@ -12,6 +12,7 @@ import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
 import { PLACEHOLDER_QUERIES } from "../placeholders";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
+import { type RunnerRequest, useRunnerRequestStore } from "../stores/runner-request.store";
 
 const CodeEditor = lazy(() =>
 	import("../components/code-editor").then((module) => ({
@@ -27,11 +28,12 @@ type QueryResult = {
 export const RunnerScreen = ({
 	queryId,
 	initialQuery,
-	minimalToolbar = false,
+	embedded = false,
 }: {
 	queryId?: string;
 	initialQuery?: string;
-	minimalToolbar?: boolean;
+	/** Shown inside another screen (routines): a minimal toolbar, and no queries from the assistant. */
+	embedded?: boolean;
 }) => {
 	const navigate = useNavigate();
 	const editorRef = useRef<CodeEditorHandle>(null);
@@ -47,6 +49,14 @@ export const RunnerScreen = ({
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
 	const isKeyValue = useIsKeyValue();
+	const runnerRequest = useRunnerRequestStore((state) => state.request);
+
+	// Tagged with the query it was sent to, so opening another saved query shows that one again.
+	const [inserted, setInserted] = useState<(RunnerRequest & { queryId?: string }) | null>(
+		null,
+	);
+
+	const insertedQuery = inserted?.queryId === queryId ? inserted : null;
 	const { tables } = useTablesWithColumns({ enabled: editorLanguage === "pgsql" });
 	// The bare `/runner` scratchpad survives leaving the runner; saved and handed-in queries do not.
 	const isScratchpad = !queryId && !initialQuery;
@@ -55,13 +65,15 @@ export const RunnerScreen = ({
 	const [restoredDraft] = useState(() => useRunnerDraftStore.getState().draft);
 
 	const getInitialQuery = useCallback(() => {
+		if (insertedQuery) return insertedQuery.query;
+
 		if (initialQuery) return initialQuery;
 		const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
 
 		if (!query) return (isScratchpad && restoredDraft) || placeholder;
 
 		return query?.query ?? placeholder;
-	}, [query, editorLanguage, initialQuery, isScratchpad, restoredDraft]);
+	}, [query, editorLanguage, initialQuery, insertedQuery, isScratchpad, restoredDraft]);
 
 	const handleQueryChange = useCallback(
 		(text: string) => {
@@ -101,6 +113,14 @@ export const RunnerScreen = ({
 		[isKeyValue, executeQuery, queryId],
 	);
 
+	useEffect(() => {
+		if (embedded || !runnerRequest) return;
+		useRunnerRequestStore.setState({ request: null });
+		setInserted({ ...runnerRequest, queryId });
+
+		if (runnerRequest.run) handleExecuteQuery(runnerRequest.query);
+	}, [embedded, runnerRequest, queryId, handleExecuteQuery]);
+
 	const handleFavorite = useCallback(() => {
 		if (!queryId) return;
 		toggleFavorite(queryId);
@@ -139,11 +159,13 @@ export const RunnerScreen = ({
 				hasUnsavedChanges={hasUnsavedChanges}
 				queryResult={queryResult?.data ?? null}
 				currentQuery={currentQuery}
-				minimal={minimalToolbar}
+				minimal={embedded}
 			/>
 
 			<Suspense fallback={<div className="flex-1 bg-background size-full" />}>
 				<CodeEditor
+					// A new key reloads the editor even when the same query is sent twice.
+					key={insertedQuery?.id}
 					initialQuery={getInitialQuery()}
 					queryId={queryId}
 					savedQuery={query?.query ?? ""}
