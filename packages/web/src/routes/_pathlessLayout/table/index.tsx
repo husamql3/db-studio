@@ -1,11 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { TablesHomeScreen } from "@/features/tables";
 
 export const Route = createFileRoute("/_pathlessLayout/table/")({
-	component: RouteComponent,
+	component: TablesHomeScreen,
 });
-
-function RouteComponent() {
-	return (
-		<div className="flex-1 flex items-center justify-center">Select a table to view data</div>
-	);
-}
