@@ -44,8 +44,28 @@ const queued = <T>(run: () => Promise<T>): Promise<T> => {
 	return result;
 };
 
-const message = (error: unknown) =>
-	sanitizeErrorMessage(error instanceof Error ? error.message : String(error));
+/**
+ * What went wrong, never blank: Node's `AggregateError` for `localhost` (one refusal per
+ * address) has an empty message, and `fetch failed` keeps its reason in `cause`.
+ */
+const reason = (error: unknown): string => {
+	if (!(error instanceof Error)) return String(error);
+
+	if (error instanceof AggregateError) {
+		const inner = error.errors.map(reason).find(Boolean);
+
+		if (inner) return inner;
+	}
+
+	if ((!error.message || error.message === "fetch failed") && error.cause !== undefined) {
+		return reason(error.cause) || error.message || error.name;
+	}
+
+	return error.message || error.name;
+};
+
+/** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
+export const connectFailureMessage = (error: unknown) => sanitizeErrorMessage(reason(error));
 
 /** Already open: a second client on the same DuckDB file would fail to lock it. */
 const reuseOpen = (url: string, readOnly: boolean) =>
@@ -60,7 +80,7 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 	} catch (error) {
 		await candidate.connector.close().catch(() => {});
 		throw new HTTPException(400, {
-			message: `Could not connect: ${message(error)}`,
+			message: `Could not connect: ${connectFailureMessage(error)}`,
 			cause: error,
 		});
 	}
@@ -93,7 +113,7 @@ export const connect = (
 		try {
 			candidate = createConnection(url, readOnly);
 		} catch (error) {
-			throw new HTTPException(400, { message: message(error), cause: error });
+			throw new HTTPException(400, { message: connectFailureMessage(error), cause: error });
 		}
 
 		const { file, inMemory } = candidate.parsed;
