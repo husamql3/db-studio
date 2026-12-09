@@ -24,6 +24,7 @@ export const ConnectUrlForm = () => {
 	const engine = dbTypeFromProtocol(
 		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
 	);
+
 	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
 
 	return (
