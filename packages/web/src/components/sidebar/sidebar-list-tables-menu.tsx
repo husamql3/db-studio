@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useSchemaEditStore } from "@/features/schema";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useDeleteTable, useExportFile, useRenameTable } from "@/features/tables";
@@ -61,6 +62,7 @@ export const SidebarListTablesMenu = ({
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { setEditingTable } = useSchemaEditStore();
 	const engine = useDatabaseEngine();
+	const readOnlyReason = useIsReadOnlyConnection() ? READ_ONLY_REASON : undefined;
 	const [newTableName, setNewTableName] = useState(tableName);
 	const [relatedRecords, setRelatedRecords] = useState<RelatedRecord[]>([]);
 
@@ -180,12 +182,18 @@ export const SidebarListTablesMenu = ({
 							</DropdownMenuItem>
 						)}
 						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={() => handleRenameDialogChange(true)}>
+						<DropdownMenuItem
+							onClick={() => handleRenameDialogChange(true)}
+							disabled={Boolean(readOnlyReason)}
+							title={readOnlyReason}
+						>
 							<Type className="size-4" />
 							Rename table
 						</DropdownMenuItem>
 						{engine?.schemaMutation !== false && (
 							<DropdownMenuItem
+								disabled={Boolean(readOnlyReason)}
+								title={readOnlyReason}
 								onClick={() => {
 									setEditingTable({ tableName, schemaName });
 									openOverlay("schema.edit-table");
@@ -225,6 +233,8 @@ export const SidebarListTablesMenu = ({
 						<DropdownMenuItem
 							variant="destructive"
 							onClick={() => openOverlay(deleteOverlayId)}
+							disabled={Boolean(readOnlyReason)}
+							title={readOnlyReason}
 						>
 							<Trash2 className="size-4" />
 							Delete table

@@ -2,6 +2,7 @@ import type {
 	BaseResponse,
 	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
+	ConnectUrlSchemaType,
 	UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { rootApi } from "./client";
@@ -9,8 +10,8 @@ import { rootApi } from "./client";
 export const getConnections = () =>
 	rootApi.get<BaseResponse<ConnectionsStateSchemaType>>("/connections");
 
-export const connectUrl = (url: string) =>
-	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections", { url });
+export const connectUrl = (data: ConnectUrlSchemaType) =>
+	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections", data);
 
 export const connectSavedConnection = (id: string) =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>(

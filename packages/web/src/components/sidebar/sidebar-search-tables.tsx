@@ -5,6 +5,7 @@ import { Plus, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -18,6 +19,7 @@ export const SidebarSearchTables = () => {
 
 	const { openOverlay } = useOverlayStore();
 	const engine = useDatabaseEngine();
+	const readOnly = useIsReadOnlyConnection();
 
 	// todo: fix this shit
 	useHotkeys(
@@ -55,6 +57,8 @@ export const SidebarSearchTables = () => {
 						className="shrink-0 rounded-sm"
 						onClick={() => openOverlay("table-builder.create-table")}
 						aria-label="Add table"
+						disabled={readOnly}
+						title={readOnly ? READ_ONLY_REASON : undefined}
 					>
 						<Plus className="size-4" />
 					</Button>

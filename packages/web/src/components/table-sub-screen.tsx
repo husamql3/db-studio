@@ -25,7 +25,7 @@ export const TableSubScreen = ({
 	refetch: () => void;
 	isRefetching: boolean;
 	/** The toolbar's primary button, omitted when the screen offers none. */
-	action?: { label: string; onClick: () => void };
+	action?: { label: string; onClick: () => void; disabledReason?: string };
 	children: ReactNode;
 }) => {
 	const schemaName = useTableSchemaName();
@@ -86,6 +86,8 @@ export const TableSubScreen = ({
 						variant="default"
 						className="border-l border-r-0 border-border"
 						onClick={action.onClick}
+						disabled={Boolean(action.disabledReason)}
+						title={action.disabledReason}
 					>
 						<Plus />
 						{action.label}
