@@ -20,6 +20,7 @@ export const clickhouseFilters: FilterDialect = {
 	quote: quoteClickhouseIdentifier,
 	likeOperand: (column) => `toString(${column})`,
 	ilike: "keyword",
+	likeEscape: "backslash",
 };
 
 export const clickhousePlaceholder = (position: number) => `{p${position - 1}:String}`;

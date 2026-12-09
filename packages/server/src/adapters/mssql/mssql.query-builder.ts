@@ -11,7 +11,11 @@ import type { InlineConstraints } from "@/adapters/sql.adapter.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
 
-export const mssqlFilters: FilterDialect = { quote: quoteMssqlIdent, ilike: "like" };
+export const mssqlFilters: FilterDialect = {
+	quote: quoteMssqlIdent,
+	ilike: "like",
+	likeEscape: "brackets",
+};
 
 /** `mssql` binds each value by name: `@p0`, `@p1`, … */
 export const mssqlPlaceholder = (position: number) => `@p${position - 1}`;
