@@ -35,7 +35,7 @@ export const ConnectScreen = () => {
 						<div className="space-y-1">
 							<h1 className="text-sm font-semibold">Connect a database</h1>
 							<p className="text-xs text-muted-foreground">
-								Paste a connection URL, or pick one you used before.
+								Paste a connection URL, fill in its fields, or pick one you used before.
 							</p>
 						</div>
 						<ConnectUrlForm />
