@@ -1,8 +1,10 @@
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import {
 	DATABASE_ENGINES,
 	type DatabaseTypeSchema,
 	dbTypeFromProtocol,
+	pastedConnectionUrl,
 	type ProtocolTraits,
 } from "@db-studio/shared/types";
 
@@ -70,6 +72,8 @@ export const parseConnectionUrl = (url: string): ConnectionUrl => {
 	}
 
 	if ("file" in traits) {
+		if (!rest) throw new Error("The connection URL names no database file");
+
 		return {
 			dbType,
 			scheme,
@@ -116,14 +120,19 @@ export const parseConnectionUrl = (url: string): ConnectionUrl => {
 /** The engine a URL's scheme names, without validating the rest. */
 export const urlDbType = (url: string) => protocolOf(url).dbType;
 
-/** Trims the URL and makes a relative SQLite or DuckDB path absolute against `cwd`. */
+/**
+ * The URL a pasted value names (see `pastedConnectionUrl`), with a SQLite or DuckDB path made
+ * absolute: `~/` against the home directory, a relative one against `cwd`.
+ */
 export const normalizeConnectionUrl = (url: string, cwd = process.cwd()): string => {
-	const trimmed = url.trim();
-	const { typed, rest, traits } = protocolOf(trimmed);
+	const pasted = pastedConnectionUrl(url);
+	const { typed, rest, traits } = protocolOf(pasted);
 
-	if (!traits || !("file" in traits) || rest === ":memory:" || rest.startsWith("/")) {
-		return trimmed;
+	if (!traits || !("file" in traits) || !rest || rest === ":memory:" || rest.startsWith("/")) {
+		return pasted;
 	}
 
-	return `${typed}://${resolve(cwd, rest)}`;
+	const home = rest.startsWith("~/");
+
+	return `${typed}://${resolve(home ? homedir() : cwd, home ? rest.slice(2) : rest)}`;
 };

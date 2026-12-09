@@ -14,7 +14,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { askAssistant } from "@/features/ai-assistant";
+import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { RUNNER_STATE_KEYS } from "../constants";
 
 export const RunnerHeader = ({
@@ -73,11 +73,7 @@ export const RunnerHeader = ({
 								variant="ghost"
 								className="border-l-0 border-r border-border"
 								aria-label="Generate a query with AI"
-								onClick={() =>
-									askAssistant(
-										"Generate a query for this database. Ask me for the goal if it is unclear.",
-									)
-								}
+								onClick={draftQueryWithAssistant}
 							>
 								<Sparkles />
 							</Button>

@@ -6,17 +6,16 @@ import type { ComponentProps } from "react";
 type SuggestionsProps = ComponentProps<typeof ScrollArea>;
 
 export const Suggestions = ({ className, children, ...props }: SuggestionsProps) => (
+	// The scrollbar stays visible so chips past the edge are discoverable, not silently clipped.
 	<ScrollArea
-		className="w-full overflow-x-auto whitespace-nowrap"
+		type="always"
+		className="w-full min-w-0 whitespace-nowrap"
 		{...props}
 	>
-		<div className={cn("flex w-max flex-nowrap items-center gap-2", className)}>
+		<div className={cn("flex w-max flex-nowrap items-center gap-2 pb-3", className)}>
 			{children}
 		</div>
-		<ScrollBar
-			className="hidden"
-			orientation="horizontal"
-		/>
+		<ScrollBar orientation="horizontal" />
 	</ScrollArea>
 );
 

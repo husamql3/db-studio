@@ -1,4 +1,3 @@
-import { CHAT_SUGGESTIONS } from "@db-studio/shared/constants";
 import { Button } from "@db-studio/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
@@ -6,11 +5,14 @@ import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { aiByok, HOSTED_AI_PROVIDER, useAiSettingsStore } from "@/features/settings";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useTablesList } from "@/hooks/use-tables-list";
 import { chatUrl, requestHeaders } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useAiQuota } from "../hooks/use-ai-quota";
 import { useAssistantRequestStore } from "../stores/assistant-request.store";
+import { starterSuggestions } from "../utils/starter-suggestions";
 import { Conversation, ConversationContent, ConversationScrollButton } from "./conversation";
 import { LoadingText } from "./loading-text";
 import {
@@ -47,7 +49,19 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 	const [text, setText] = useState("");
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const { openOverlay } = useOverlayStore();
-	const { pendingPrompt, consumePrompt } = useAssistantRequestStore();
+
+	const { pendingPrompt, consumePrompt, draftingQuery, stopDraftingQuery } =
+		useAssistantRequestStore();
+
+	const textareaRef = useRef<HTMLTextAreaElement>(null);
+	const dataModel = useDatabaseEngine()?.dataModel ?? "relational";
+	const { tablesList = [] } = useTablesList();
+
+	const suggestions = starterSuggestions(
+		dataModel,
+		tablesList.map((table) => table.tableName),
+	);
+
 	const { includeSchemaInAiContext, model } = useAiSettingsStore();
 	const { provider, isByokReady, usesHostedQuota, refetchRateLimit, canSend } = useAiQuota();
 
@@ -74,6 +88,10 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 	}, [canSend, consumePrompt, isByokReady, isLoading, pendingPrompt, sendMessage]);
 
 	useEffect(() => {
+		if (draftingQuery) textareaRef.current?.focus();
+	}, [draftingQuery]);
+
+	useEffect(() => {
 		onControllerReady({
 			clear: () => {
 				clear();
@@ -88,12 +106,14 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 		if (!message || isLoading) return;
 
 		setErrorMessage(null);
+		stopDraftingQuery();
 		sendMessage(message);
 		setText("");
 	};
 
 	const handleSuggestionClick = (suggestion: string) => {
 		setErrorMessage(null);
+		stopDraftingQuery();
 		sendMessage(suggestion);
 		setText("");
 	};
@@ -197,7 +217,7 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 				)}
 				{messages.length === 0 && canSend && (
 					<Suggestions className="px-4">
-						{CHAT_SUGGESTIONS.map((suggestion) => (
+						{suggestions.map((suggestion) => (
 							<Suggestion
 								key={suggestion}
 								onClick={() => handleSuggestionClick(suggestion)}
@@ -214,9 +234,14 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 					<PromptInput onSubmit={handleSubmit}>
 						<PromptInputBody>
 							<PromptInputTextarea
+								ref={textareaRef}
 								onChange={(event) => setText(event.target.value)}
 								value={text}
-								placeholder="Type a message..."
+								placeholder={
+									draftingQuery
+										? "Describe the query you need: what to find, filter, or change..."
+										: "Type a message..."
+								}
 							/>
 						</PromptInputBody>
 
@@ -240,6 +265,7 @@ export const ChatSidebar = () => {
 	const { selectedDatabase } = useDatabaseStore();
 	const { includeSchemaInAiContext, provider, model } = useAiSettingsStore();
 	const { rateLimit, hasPersonalKey } = useAiQuota();
+	const { stopDraftingQuery } = useAssistantRequestStore();
 
 	const [controller, setController] = useState<ChatController | null>(null);
 	const controllerSetterRef = useRef((next: ChatController) => setController(next));
@@ -283,6 +309,7 @@ export const ChatSidebar = () => {
 			onOpenChange={(open) => {
 				if (!open) {
 					closeOverlay("chat.assistant");
+					stopDraftingQuery();
 				}
 			}}
 		>

@@ -95,7 +95,7 @@ export const SidebarListTables = () => {
 					</ul>
 				) : searchTerm ? (
 					<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
-						No tables found matching
+						No tables match “{searchTerm}”
 					</div>
 				) : (
 					<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">

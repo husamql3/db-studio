@@ -1,4 +1,8 @@
-import { DATABASE_ENGINES, dbTypeFromProtocol } from "@db-studio/shared/types";
+import {
+	DATABASE_ENGINES,
+	dbTypeFromProtocol,
+	pastedConnectionUrl,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
@@ -19,7 +23,10 @@ export const ConnectUrlForm = () => {
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
-	const engine = dbTypeFromProtocol(url.trim().split("://")[0]?.toLowerCase() ?? "");
+
+	const engine = dbTypeFromProtocol(
+		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
+	);
 
 	return (
 		<div className="space-y-2">

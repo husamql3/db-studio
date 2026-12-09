@@ -9,6 +9,7 @@ import { formatLastUsed } from "../utils/format-last-used";
 import { ConnectionActionsMenu } from "./connection-actions-menu";
 import { ConnectionColorDot } from "./connection-color-dot";
 import { ConnectionRenameInput } from "./connection-rename-input";
+import { TrySampleDatabaseButton } from "./try-sample-database-button";
 
 const GRID = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_6.5rem_4.5rem_1.75rem] gap-3";
 
@@ -96,9 +97,13 @@ export const SavedConnectionsTable = () => {
 
 	if (connections.length === 0) {
 		return (
-			<p className="rounded-sm border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-				Connections you open are saved here.
-			</p>
+			<div className="flex flex-col items-center gap-3 rounded-sm border border-dashed px-3 py-6 text-xs text-muted-foreground">
+				<p>Connections you open are saved here.</p>
+				<div className="flex items-center gap-2">
+					<span>No database handy?</span>
+					<TrySampleDatabaseButton variant="outline" />
+				</div>
+			</div>
 		);
 	}
 

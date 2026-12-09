@@ -35,7 +35,7 @@ import {
 	Table2,
 	Upload,
 } from "lucide-react";
-import { askAssistant } from "@/features/ai-assistant";
+import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
@@ -319,13 +319,7 @@ export function CommandPalette() {
 								</div>
 							</CommandItem>
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										askAssistant(
-											"Generate a query for this database. Ask me for the goal if it is unclear.",
-										),
-									)
-								}
+								onSelect={() => handleAction(draftQueryWithAssistant)}
 								keywords={["ai", "generate", "sql", "query", "write"]}
 							>
 								<Sparkles className="mr-2 size-4" />
