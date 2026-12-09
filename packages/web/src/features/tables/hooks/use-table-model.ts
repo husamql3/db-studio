@@ -30,7 +30,7 @@ export const useTableModel = ({
 }) => {
 	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
 	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const { canMutateRows, rowMutationReason } = useRowMutation();
+	const { canMutateRows, rowMutationReason } = useRowMutation(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
 	const editScope = useEditScope(tableName, tableCols);
 

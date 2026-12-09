@@ -94,19 +94,24 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 /**
  * Test `rawUrl`, open it and save it; resolves to its connection id. With `requireExistingFile`,
  * a SQLite or DuckDB path that does not exist is refused instead of created: a typo in the
- * browser should not leave an empty database file behind. `name` names it when it is first saved.
+ * browser should not leave an empty database file behind. With `readOnly`, it opens read-only
+ * (400 for an engine that cannot) and is saved read-only. `name` names it when it is first saved.
  */
 export const connect = (
 	rawUrl: string,
-	{ requireExistingFile = false, name }: { requireExistingFile?: boolean; name?: string } = {},
+	{
+		requireExistingFile = false,
+		readOnly: requestedReadOnly = false,
+		name,
+	}: { requireExistingFile?: boolean; readOnly?: boolean; name?: string } = {},
 ): Promise<string> => {
 	const url = normalizeConnectionUrl(rawUrl);
 
 	return queued(async () => {
 		// A pasted URL of a read-only saved connection opens read-only too.
-		const readOnly = (await listSavedConnections()).some(
-			(c) => c.readOnly && sameConnection(c.url, url),
-		);
+		const readOnly =
+			requestedReadOnly ||
+			(await listSavedConnections()).some((c) => c.readOnly && sameConnection(c.url, url));
 
 		let candidate: OpenConnection;
 
@@ -125,7 +130,7 @@ export const connect = (
 		}
 
 		const id = reuseOpen(url, readOnly) ?? (await open(candidate));
-		await recordConnection(url, name).catch((error) => {
+		await recordConnection(url, { readOnly, name }).catch((error) => {
 			// The connection works; only remembering it failed.
 			writeOperationalLog("warn", "connection_save_failed", errorFields(error));
 		});
@@ -178,6 +183,7 @@ export const getConnectionsState = async (
 			id: saved.find((c) => sameConnection(c.url, open.url))?.id ?? null,
 			dbType: open.dbType,
 			connectionId,
+			readOnly: open.readOnly,
 		},
 	};
 };

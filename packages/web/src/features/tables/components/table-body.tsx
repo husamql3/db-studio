@@ -41,7 +41,6 @@ export const TableBody = ({
 
 	return (
 		<TableRowMenu
-			table={table}
 			tableName={tableName}
 			row={menuRowIndex === undefined ? undefined : rows[menuRowIndex]?.original}
 			onOpenChange={(open) => {

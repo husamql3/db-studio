@@ -7,6 +7,7 @@ import { Link as LinkIcon } from "lucide-react";
 import { useMemo } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
+import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
@@ -28,6 +29,7 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 
 	const { openOverlay } = useOverlayStore();
 	const canMutateSchema = useDatabaseEngine()?.schemaMutation !== false;
+	const readOnly = useIsReadOnlyConnection();
 
 	const columns = useMemo<ColumnDef<ColumnInfoSchemaType>[]>(
 		() => [
@@ -180,7 +182,11 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 			isRefetching={isRefetchingTableCols}
 			action={
 				canMutateSchema
-					? { label: "Add Column", onClick: () => openOverlay("schema.add-column") }
+					? {
+							label: "Add Column",
+							onClick: () => openOverlay("schema.add-column"),
+							disabledReason: readOnly ? READ_ONLY_REASON : undefined,
+						}
 					: undefined
 			}
 		>
