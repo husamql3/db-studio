@@ -303,3 +303,15 @@ export const DATABASE_ENGINES = {
 /** Maps a URL scheme without the trailing colon (e.g. `"postgresql"`) to its db type. */
 export const dbTypeFromProtocol = (protocol: string): DatabaseTypeSchema | undefined =>
 	DATABASE_TYPES.find((type) => Object.hasOwn(DATABASE_ENGINES[type].protocols, protocol));
+
+/**
+ * A connection URL as pasted from a `.env` file or a Prisma schema: without its `export NAME=`
+ * prefix and matching outer quotes, and with Prisma's SQLite `file:` URL (`file:./dev.db`,
+ * `file:/abs.db`, `file:///abs.db`) as `sqlite://`.
+ */
+export const pastedConnectionUrl = (text: string): string => {
+	const value = text.trim().replace(/^(?:export\s+)?[a-z_][a-z0-9_]*\s*=\s*/i, "");
+	const url = (value.match(/^(["'])(.*)\1$/s)?.[2] ?? value).trim();
+
+	return /^file:/i.test(url) ? `sqlite://${url.slice(5).replace(/^\/\/(?=\/)/, "")}` : url;
+};

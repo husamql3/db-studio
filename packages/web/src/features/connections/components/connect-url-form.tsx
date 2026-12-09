@@ -1,4 +1,8 @@
-import { DATABASE_ENGINES, dbTypeFromProtocol } from "@db-studio/shared/types";
+import {
+	DATABASE_ENGINES,
+	dbTypeFromProtocol,
+	pastedConnectionUrl,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
@@ -11,7 +15,10 @@ import { useConnect } from "../hooks/use-connections";
 export const ConnectUrlForm = () => {
 	const [url, setUrl] = useState("");
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
-	const engine = dbTypeFromProtocol(url.trim().split("://")[0]?.toLowerCase() ?? "");
+
+	const engine = dbTypeFromProtocol(
+		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
+	);
 
 	return (
 		<form
