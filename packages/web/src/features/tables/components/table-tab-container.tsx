@@ -8,6 +8,7 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { useEditScope } from "../hooks/use-edit-scope";
 import { useGridPage } from "../hooks/use-grid-page";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
@@ -33,6 +34,8 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 		tableName,
 		schemaName,
 	});
+
+	const editScope = useEditScope(tableName, tableCols);
 
 	const tableDataRows = useMemo<TableRecord[]>(() => tableData?.data || [], [tableData?.data]);
 
@@ -131,7 +134,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 				tableName={tableName}
 				rows={visibleRows}
 			/>
-			<UnsavedRowGuardDialog />
+			<UnsavedRowGuardDialog scopeId={editScope.id} />
 		</>
 	);
 };

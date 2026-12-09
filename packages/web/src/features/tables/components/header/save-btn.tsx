@@ -1,6 +1,9 @@
 import { Button } from "@db-studio/ui/button";
+import { Kbd } from "@db-studio/ui/kbd";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
+import { isMac } from "@/lib/platform";
 import { useUpdateCell } from "../../hooks/use-update-cell";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 
@@ -32,6 +35,18 @@ export const SaveBtn = ({
 
 	const updateCount = getUpdateCount(editScope.id);
 
+	// Cmd/Ctrl+S saves the staged edits instead of opening the browser's Save Page dialog.
+	useHotkeys(
+		"mod+s",
+		() => void handleSave(),
+		{
+			enabled: updateCount > 0 && !isUpdatingCell && !disabledReason,
+			preventDefault: true,
+			enableOnFormTags: true,
+		},
+		[handleSave],
+	);
+
 	if (updateCount === 0) {
 		return null;
 	}
@@ -48,11 +63,12 @@ export const SaveBtn = ({
 			title={disabledReason}
 		>
 			Save Changes
-			{updateCount > 0 && (
-				<span className="ml-1.5 px-1.5 text-[10px] bg-white/20 border border-white/20 rounded">
-					{updateCount}
-				</span>
-			)}
+			<span className="ml-1.5 px-1.5 text-[10px] bg-white/20 border border-white/20 rounded">
+				{updateCount}
+			</span>
+			<Kbd className="ml-1.5 border-white/20 bg-white/10 text-white/80">
+				{isMac ? "⌘S" : "Ctrl+S"}
+			</Kbd>
 		</Button>
 	);
 };

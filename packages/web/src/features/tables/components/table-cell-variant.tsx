@@ -32,6 +32,7 @@ import {
 } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
+import { isMac } from "@/lib/platform";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { hasTimeOfDay, parseDateValue, toDateValue } from "@/utils/date-values";
 import { formatCellValue } from "@/utils/format-cell-value";
@@ -359,7 +360,7 @@ export const TableTextCell = memo(
 						onClick={() => onSave()}
 					>
 						<Kbd className="h-4 min-w-4">↵</Kbd>
-						Save
+						Apply
 					</Button>
 				</div>
 			</CellPopover>
@@ -958,8 +959,8 @@ export const TableJsonCell = memo(
 						onClick={onSave}
 						className="rounded-none justify-start text-xs py-4 px-2"
 					>
-						<Kbd className="text-xs font-normal">⌘↵</Kbd>
-						<span className="ml-1 text-xs">Save Changes</span>
+						<Kbd className="text-xs font-normal">{isMac ? "⌘↵" : "Ctrl↵"}</Kbd>
+						<span className="ml-1 text-xs">Apply</span>
 					</Button>
 
 					<Button
