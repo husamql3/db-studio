@@ -41,6 +41,7 @@ export const RunnerScreen = ({
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [currentQuery, setCurrentQuery] = useState<string>("");
 	const [lastExecutedQuery, setLastExecutedQuery] = useState("");
+	const [isResultsOpen, setIsResultsOpen] = useState(false);
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
 	const isKeyValue = useIsKeyValue();
@@ -73,6 +74,7 @@ export const RunnerScreen = ({
 			}
 
 			setLastExecutedQuery(query);
+			setIsResultsOpen(true);
 
 			executeQuery(
 				{ query },
@@ -106,7 +108,7 @@ export const RunnerScreen = ({
 	}, [currentQuery, queryId, updateQuery, addQuery, navigate]);
 
 	return (
-		<div className="flex-1 relative w-full flex flex-col">
+		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				isExecutingQuery={isExecutingQuery}
 				handleButtonClick={() => handleExecuteQuery(currentQuery)}
@@ -135,12 +137,13 @@ export const RunnerScreen = ({
 				/>
 			</Suspense>
 
-			{lastExecutedQuery && (
+			{isResultsOpen && (
 				<QueryResultContainer
 					results={queryResult?.data ?? null}
 					isLoading={isExecutingQuery}
 					error={executeQueryError}
 					lastExecutedQuery={lastExecutedQuery}
+					onClose={() => setIsResultsOpen(false)}
 				/>
 			)}
 		</div>

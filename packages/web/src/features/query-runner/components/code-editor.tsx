@@ -299,8 +299,8 @@ export const CodeEditor = ({
 			roundedSelection: true,
 			scrollBeyondLastLine: true,
 			scrollbar: {
-				horizontal: "hidden",
-				vertical: "hidden",
+				horizontal: "auto",
+				vertical: "auto",
 				useShadows: false,
 				verticalHasArrows: false,
 				horizontalHasArrows: false,
@@ -372,7 +372,7 @@ export const CodeEditor = ({
 	return (
 		<div
 			ref={monacoEl}
-			className="flex-1 min-h-0 overflow-y-scroll"
+			className="flex-1 min-h-0"
 		/>
 	);
 };
