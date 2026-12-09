@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-    paths: &p
+    paths:
       - "Dockerfile"
       - ".dockerignore"
       - "docker-compose.yml"
@@ -26,14 +26,10 @@ on:
       - "!**/*.test.*"
       - "!packages/server/tests/**"
       - "!packages/server/e2e/**"
-  pull_request:
-    branches:
-      - main
-    paths: *p
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
