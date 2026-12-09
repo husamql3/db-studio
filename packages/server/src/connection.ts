@@ -74,11 +74,11 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 /**
  * Test `rawUrl`, open it and save it; resolves to its connection id. With `requireExistingFile`,
  * a SQLite or DuckDB path that does not exist is refused instead of created: a typo in the
- * browser should not leave an empty database file behind.
+ * browser should not leave an empty database file behind. `name` names it when it is first saved.
  */
 export const connect = (
 	rawUrl: string,
-	{ requireExistingFile = false }: { requireExistingFile?: boolean } = {},
+	{ requireExistingFile = false, name }: { requireExistingFile?: boolean; name?: string } = {},
 ): Promise<string> => {
 	const url = normalizeConnectionUrl(rawUrl);
 
@@ -105,7 +105,7 @@ export const connect = (
 		}
 
 		const id = reuseOpen(url, readOnly) ?? (await open(candidate));
-		await recordConnection(url).catch((error) => {
+		await recordConnection(url, name).catch((error) => {
 			// The connection works; only remembering it failed.
 			writeOperationalLog("warn", "connection_save_failed", errorFields(error));
 		});

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { ConnectUrlForm } from "../components/connect-url-form";
 import { SavedConnectionsTable } from "../components/saved-connections-table";
+import { TrySampleDatabaseButton } from "../components/try-sample-database-button";
 import { useConnections } from "../hooks/use-connections";
 
 /** The first page without a connection, and where every connection is managed. */
@@ -32,11 +33,15 @@ export const ConnectScreen = () => {
 			<main className="flex-1 overflow-auto">
 				<div className="mx-auto w-full max-w-3xl space-y-8 px-6 pb-16 pt-[10vh]">
 					<div className="space-y-3">
-						<div className="space-y-1">
-							<h1 className="text-sm font-semibold">Connect a database</h1>
-							<p className="text-xs text-muted-foreground">
-								Paste a connection URL, or pick one you used before.
-							</p>
+						<div className="flex items-end justify-between gap-3">
+							<div className="space-y-1">
+								<h1 className="text-sm font-semibold">Connect a database</h1>
+								<p className="text-xs text-muted-foreground">
+									Paste a connection URL, or pick one you used before.
+								</p>
+							</div>
+							{/* With no saved connections, the empty list offers it instead. */}
+							{connections.length > 0 && <TrySampleDatabaseButton variant="ghost" />}
 						</div>
 						<ConnectUrlForm />
 					</div>
