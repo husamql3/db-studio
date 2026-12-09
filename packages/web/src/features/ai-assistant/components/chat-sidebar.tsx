@@ -1,8 +1,9 @@
 import { CHAT_SUGGESTIONS } from "@db-studio/shared/constants";
 import { Button } from "@db-studio/ui/button";
+import { SheetClose } from "@db-studio/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { aiByok, HOSTED_AI_PROVIDER, useAiSettingsStore } from "@/features/settings";
@@ -274,9 +275,25 @@ export const ChatSidebar = () => {
 							New Chat
 						</Button>
 					)}
+
+					<SheetClose asChild>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-lg"
+							aria-label="Close AI Assistant"
+						>
+							<X />
+						</Button>
+					</SheetClose>
 				</div>
 			}
+			// The X sits in the header row, beside New Chat, instead of overlapping it.
 			closeButton={false}
+			// Non-modal, so the runner stays usable beside the chat: working there must not close it.
+			modal={false}
+			onFocusOutside={(event) => event.preventDefault()}
+			onPointerDownOutside={(event) => event.preventDefault()}
 			open={isOverlayOpen("chat.assistant")}
 			size="max-w-2xl!"
 			contentClassName="p-0 flex flex-col h-[calc(100vh-4rem)] flex-1"
