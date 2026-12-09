@@ -13,6 +13,7 @@ import { useGridPage } from "../hooks/use-grid-page";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
 import { TableDocumentView } from "./table-document-view";
 import { TableEmptyState } from "./table-empty-state";
@@ -30,7 +31,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 	const { tableData, pageKey, isLoadingTableData, errorTableData, refetchTableData } =
 		useTableData(useGridPage(tableName, schemaName));
 
-	const { tableCols, isLoadingTableCols, errorTableCols } = useTableCols({
+	const { tableCols, isLoadingTableCols, errorTableCols, refetchTableCols } = useTableCols({
 		tableName,
 		schemaName,
 	});
@@ -83,32 +84,36 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 		isEditingCell,
 	});
 
-	if (isLoadingTableData || isLoadingTableCols) {
-		return <TableLoadingState />;
-	}
+	const isLoading = isLoadingTableData || isLoadingTableCols;
 
 	const hasInitialLoadError =
 		(!tableData && !!errorTableData) || (!tableCols && !!errorTableCols);
 
-	if (hasInitialLoadError) {
+	// The toolbar stays mounted while a page loads, fails or comes back empty, so filters can
+	// still be changed or cleared. Remounting it on an error would add observers to the failed
+	// query, and React Query retries a failed query when an observer mounts.
+	if (isLoading || hasInitialLoadError || !tableData?.data.length) {
 		return (
-			<TableErrorState
-				tableName={tableName}
-				errorTableData={errorTableData}
-				errorTableCols={errorTableCols}
-			/>
-		);
-	}
-
-	const hasNoData = !tableData?.data || tableData.data.length === 0;
-
-	if (hasNoData) {
-		return (
-			<TableEmptyState
-				tableName={tableName}
-				selectedRows={selectedRows}
-				setRowSelection={setRowSelection}
-			/>
+			<div className="size-full flex flex-col">
+				<TableHeader
+					selectedRows={selectedRows}
+					setRowSelection={setRowSelection}
+					tableName={tableName}
+				/>
+				{isLoading && <TableLoadingState />}
+				{!isLoading && hasInitialLoadError && (
+					<TableErrorState
+						tableName={tableName}
+						errorTableData={errorTableData}
+						errorTableCols={errorTableCols}
+						onRetry={() => {
+							void refetchTableData();
+							void refetchTableCols();
+						}}
+					/>
+				)}
+				{!isLoading && !hasInitialLoadError && <TableEmptyState tableName={tableName} />}
+			</div>
 		);
 	}
 
