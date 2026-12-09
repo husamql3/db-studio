@@ -78,7 +78,12 @@ export const main = async () => {
 			connectionSpinner.stop(`Connected to ${label}`);
 		} catch (error) {
 			connectionSpinner.stop(`Could not connect to ${label}`);
-			throw error;
+
+			// --database-url is an explicit request, so it fails. A stale URL left in .env or the
+			// shell should not keep the server from opening on the Connect page instead.
+			if (databaseUrl) throw error;
+			const message = error instanceof Error ? error.message : String(error);
+			log.warn(`${sanitizeErrorMessage(message)}\nChoose or fix a connection in the browser.`);
 		}
 	} else {
 		log.info(`No ${VAR_NAME} found. Choose a database in the browser.`);
