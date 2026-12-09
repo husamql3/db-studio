@@ -7,6 +7,7 @@ import {
 	MONACO_LIGHT_THEME,
 	registerMonacoThemes,
 } from "@/lib/monaco-theme";
+import type { SchemaGraphTable } from "@/shared/api";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import {
 	BUILTIN_FUNCTIONS,
@@ -17,6 +18,7 @@ import {
 	OPERATORS,
 	SUGGESTIONS,
 } from "../runner-editor";
+import { schemaCompletions } from "../schema-completions";
 
 export type CodeEditorHandle = { format: () => void };
 
@@ -26,6 +28,8 @@ interface CodeEditorProps {
 	queryId?: string;
 	savedQuery: string;
 	language: "pgsql" | "json" | "plaintext";
+	/** Tables and columns the SQL completion suggests; read at suggestion time. */
+	schemaTables?: SchemaGraphTable[];
 	onQueryChange: (query: string) => void;
 	onUnsavedChanges: (hasChanges: boolean) => void;
 	onExecuteQuery: (query: string) => void;
@@ -43,6 +47,7 @@ export const CodeEditor = ({
 	queryId,
 	savedQuery,
 	language,
+	schemaTables,
 	onQueryChange,
 	onUnsavedChanges,
 	onExecuteQuery,
@@ -72,8 +77,12 @@ export const CodeEditor = ({
 		onSaveQuery,
 	});
 
+	// Same for the schema: tables loading or changing must not recreate the editor.
+	const schemaTablesRef = useRef(schemaTables);
+
 	useEffect(() => {
 		callbacksRef.current = { onQueryChange, onUnsavedChanges, onExecuteQuery, onSaveQuery };
+		schemaTablesRef.current = schemaTables;
 	});
 
 	useEffect(() => {
@@ -213,6 +222,7 @@ export const CodeEditor = ({
 
 			languageDisposables.push(
 				monaco.languages.registerCompletionItemProvider("pgsql", {
+					triggerCharacters: ["."],
 					provideCompletionItems: (model, position) => {
 						const word = model.getWordUntilPosition(position);
 
@@ -223,7 +233,27 @@ export const CodeEditor = ({
 							endColumn: word.endColumn,
 						};
 
+						const schema = schemaCompletions(
+							schemaTablesRef.current ?? [],
+							model.getValueInRange({ ...range, startColumn: 1 }),
+						);
+
+						const schemaSuggestions = schema.items.map((item) => ({
+							label: { label: item.label, description: item.detail },
+							kind:
+								item.kind === "table"
+									? monaco.languages.CompletionItemKind.Class
+									: monaco.languages.CompletionItemKind.Field,
+							insertText: item.label,
+							// Ahead of keywords that match as well.
+							sortText: `${item.kind === "table" ? 0 : 1}${item.label}`,
+							range,
+						}));
+
+						if (schema.afterDot) return { suggestions: schemaSuggestions };
+
 						const suggestions = [
+							...schemaSuggestions,
 							...SUGGESTIONS.map((kw) => ({
 								label: kw,
 								kind: monaco.languages.CompletionItemKind.Keyword,
