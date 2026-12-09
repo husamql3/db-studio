@@ -13,6 +13,9 @@ export const getConnections = () =>
 export const connectUrl = (data: ConnectUrlSchemaType) =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections", data);
 
+export const connectSampleDatabase = () =>
+	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections/sample");
+
 export const connectSavedConnection = (id: string) =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>(
 		`/connections/${encodeURIComponent(id)}/connect`,

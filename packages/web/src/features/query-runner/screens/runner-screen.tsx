@@ -4,12 +4,14 @@ import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useIsKeyValue } from "@/hooks/use-is-key-value";
+import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { useQueriesStore } from "@/stores/queries.store";
 import type { CodeEditorHandle } from "../components/code-editor";
 import { QueryResultContainer } from "../components/query-result-container";
 import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
 import { PLACEHOLDER_QUERIES } from "../placeholders";
+import { useRunnerDraftStore } from "../stores/runner-draft.store";
 
 const CodeEditor = lazy(() =>
 	import("../components/code-editor").then((module) => ({
@@ -41,18 +43,34 @@ export const RunnerScreen = ({
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [currentQuery, setCurrentQuery] = useState<string>("");
 	const [lastExecutedQuery, setLastExecutedQuery] = useState("");
+	const [isResultsOpen, setIsResultsOpen] = useState(false);
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
 	const isKeyValue = useIsKeyValue();
+	const { tables } = useTablesWithColumns({ enabled: editorLanguage === "pgsql" });
+	// The bare `/runner` scratchpad survives leaving the runner; saved and handed-in queries do not.
+	const isScratchpad = !queryId && !initialQuery;
+	const { setDraft } = useRunnerDraftStore();
+	// Read once: the editor is recreated whenever its initial query changes.
+	const [restoredDraft] = useState(() => useRunnerDraftStore.getState().draft);
 
 	const getInitialQuery = useCallback(() => {
 		if (initialQuery) return initialQuery;
 		const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
 
-		if (!query) return placeholder;
+		if (!query) return (isScratchpad && restoredDraft) || placeholder;
 
 		return query?.query ?? placeholder;
-	}, [query, editorLanguage, initialQuery]);
+	}, [query, editorLanguage, initialQuery, isScratchpad, restoredDraft]);
+
+	const handleQueryChange = useCallback(
+		(text: string) => {
+			setCurrentQuery(text);
+
+			if (isScratchpad) setDraft(text);
+		},
+		[isScratchpad, setDraft],
+	);
 
 	const handleExecuteQuery = useCallback(
 		(query: string) => {
@@ -73,6 +91,7 @@ export const RunnerScreen = ({
 			}
 
 			setLastExecutedQuery(query);
+			setIsResultsOpen(true);
 
 			executeQuery(
 				{ query },
@@ -93,6 +112,8 @@ export const RunnerScreen = ({
 
 		if (!queryId) {
 			const newQueryId = addQuery(currentQuery);
+
+			if (isScratchpad) setDraft(null);
 			navigate({
 				to: "/runner/$queryId",
 				params: { queryId: newQueryId },
@@ -103,10 +124,10 @@ export const RunnerScreen = ({
 
 		setHasUnsavedChanges(false);
 		toast.success("Query saved");
-	}, [currentQuery, queryId, updateQuery, addQuery, navigate]);
+	}, [currentQuery, queryId, updateQuery, addQuery, navigate, isScratchpad, setDraft]);
 
 	return (
-		<div className="flex-1 relative w-full flex flex-col">
+		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				isExecutingQuery={isExecutingQuery}
 				handleButtonClick={() => handleExecuteQuery(currentQuery)}
@@ -127,7 +148,8 @@ export const RunnerScreen = ({
 					queryId={queryId}
 					savedQuery={query?.query ?? ""}
 					language={editorLanguage}
-					onQueryChange={setCurrentQuery}
+					schemaTables={tables}
+					onQueryChange={handleQueryChange}
 					onUnsavedChanges={setHasUnsavedChanges}
 					ref={editorRef}
 					onExecuteQuery={handleExecuteQuery}
@@ -135,12 +157,13 @@ export const RunnerScreen = ({
 				/>
 			</Suspense>
 
-			{lastExecutedQuery && (
+			{isResultsOpen && (
 				<QueryResultContainer
 					results={queryResult?.data ?? null}
 					isLoading={isExecutingQuery}
 					error={executeQueryError}
 					lastExecutedQuery={lastExecutedQuery}
+					onClose={() => setIsResultsOpen(false)}
 				/>
 			)}
 		</div>

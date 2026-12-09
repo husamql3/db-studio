@@ -199,7 +199,8 @@ try {
 	// A relative path connects, from the server's working directory.
 	await urlField.fill("sqlite://./shop.sqlite");
 	await urlField.press("Enter");
-	await page.waitForURL(`${BASE}/`);
+	// Connecting opens the first table.
+	await page.waitForURL((url) => url.pathname === "/table/customers");
 	await page.getByRole("link", { name: "customers" }).waitFor();
 	await shot(page, "3-connected");
 

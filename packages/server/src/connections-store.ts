@@ -32,7 +32,9 @@ const fileSchema = z.object({
 	connections: z.array(savedConnectionSchema),
 });
 
-const configDir = () => process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
+export const configDir = () =>
+	process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
+
 const connectionsFile = () => join(configDir(), "connections.json");
 
 const SECRET = "••••";
@@ -134,9 +136,13 @@ export const findSavedConnection = async (id: string): Promise<SavedConnection> 
 
 /**
  * Saves a connection that just succeeded, or refreshes the entry it matches. A connection opened
- * read-only is saved read-only; an entry already read-only stays so.
+ * read-only is saved read-only; an entry already read-only stays so. `name` names a new entry
+ * only, so a rename survives the next open.
  */
-export const recordConnection = (url: string, readOnly = false): Promise<SavedConnection> =>
+export const recordConnection = (
+	url: string,
+	{ readOnly = false, name }: { readOnly?: boolean; name?: string } = {},
+): Promise<SavedConnection> =>
 	mutate((connections) => {
 		const existing = connections.find((c) => sameConnection(c.url, url));
 
@@ -144,7 +150,7 @@ export const recordConnection = (url: string, readOnly = false): Promise<SavedCo
 			? { ...existing, url, readOnly: existing.readOnly || readOnly, lastUsedAt: Date.now() }
 			: {
 					id: randomUUID(),
-					name: defaultConnectionName(url),
+					name: name ?? defaultConnectionName(url),
 					url,
 					color: null,
 					readOnly,

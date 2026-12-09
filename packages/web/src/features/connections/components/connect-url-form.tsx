@@ -1,4 +1,8 @@
-import { DATABASE_ENGINES, dbTypeFromProtocol } from "@db-studio/shared/types";
+import {
+	DATABASE_ENGINES,
+	dbTypeFromProtocol,
+	pastedConnectionUrl,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
 import { Input } from "@db-studio/ui/input";
@@ -16,7 +20,10 @@ export const ConnectUrlForm = () => {
 	const [url, setUrl] = useState("");
 	const [readOnly, setReadOnly] = useState(false);
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
-	const engine = dbTypeFromProtocol(url.trim().split("://")[0]?.toLowerCase() ?? "");
+
+	const engine = dbTypeFromProtocol(
+		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
+	);
 	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
 
 	return (

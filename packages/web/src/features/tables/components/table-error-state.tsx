@@ -1,14 +1,19 @@
+import { Button } from "@db-studio/ui/button";
 import type { ApiError } from "@/shared/api";
+import { useTableFilters } from "../hooks/use-grid-page";
 
 export const TableErrorState = ({
 	tableName,
 	errorTableData,
 	errorTableCols,
+	onRetry,
 }: {
 	tableName: string;
 	errorTableData: Error | null;
 	errorTableCols: Error | null;
+	onRetry: () => void;
 }) => {
+	const { filters, applyFilters } = useTableFilters();
 	const error = errorTableData || errorTableCols;
 	const errorMessage = error?.message || "";
 
@@ -35,10 +40,26 @@ export const TableErrorState = ({
 	}
 
 	return (
-		<div className="size-full flex flex-col items-center justify-center">
-			<div className="flex-1 flex flex-col items-center justify-center gap-2">
-				<div className="text-sm font-medium">{errorTitle}</div>
-				<div className="text-sm text-muted-foreground">{errorDescription}</div>
+		<div className="flex-1 flex flex-col items-center justify-center gap-2">
+			<div className="text-sm font-medium">{errorTitle}</div>
+			<div className="text-sm text-muted-foreground">{errorDescription}</div>
+			<div className="flex gap-2 pt-2">
+				{filters.length > 0 && (
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => applyFilters([])}
+					>
+						Clear filters
+					</Button>
+				)}
+				<Button
+					type="button"
+					variant="outline"
+					onClick={onRetry}
+				>
+					Retry
+				</Button>
 			</div>
 		</div>
 	);
