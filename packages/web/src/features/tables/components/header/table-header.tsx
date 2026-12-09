@@ -1,7 +1,9 @@
 import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
+import { Lock } from "lucide-react";
 import { FilterPopup } from "@/components/filter-popup";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTableFilters } from "../../hooks/use-grid-page";
 import { useRowMutation } from "../../hooks/use-row-mutation";
@@ -25,8 +27,9 @@ export const TableHeader = ({
 }) => {
 	const engine = useDatabaseEngine();
 	const canLiveMode = engine?.liveMode ?? false;
-	const { rowMutationReason } = useRowMutation();
 	const schemaName = useTableSchemaName();
+	const { tableCols } = useTableCols({ tableName, schemaName });
+	const { rowMutationReason } = useRowMutation(tableCols);
 
 	const { filters, applyFilters } = useTableFilters();
 
@@ -59,6 +62,12 @@ export const TableHeader = ({
 					disabledReason={rowMutationReason}
 				/>
 			</div>
+			{rowMutationReason && (
+				<p className="flex shrink-0 items-center gap-1.5 px-3 text-xs text-muted-foreground">
+					<Lock className="size-3" />
+					{rowMutationReason}
+				</p>
+			)}
 		</header>
 	);
 };

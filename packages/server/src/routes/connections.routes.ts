@@ -11,7 +11,10 @@ export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 	.post(
 		"/",
 		async ({ body }) => {
-			const id = await connect(body.url, { requireExistingFile: true });
+			const id = await connect(body.url, {
+				requireExistingFile: true,
+				readOnly: body.readOnly,
+			});
 
 			return { data: await getConnectionsState(id) };
 		},

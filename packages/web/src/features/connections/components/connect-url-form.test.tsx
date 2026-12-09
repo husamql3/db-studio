@@ -42,7 +42,10 @@ describe("ConnectUrlForm", () => {
 			"  mysql://root@localhost/app {Enter}",
 		);
 
-		expect(connectUrl).toHaveBeenCalledWith("mysql://root@localhost/app");
+		expect(connectUrl).toHaveBeenCalledWith({
+			url: "mysql://root@localhost/app",
+			readOnly: false,
+		});
 	});
 
 	it("fills the URL with an engine's template", async () => {
@@ -66,9 +69,22 @@ describe("ConnectUrlForm", () => {
 		await user.click(screen.getByRole("switch"));
 		await user.click(screen.getByRole("button", { name: "Connect" }));
 
-		expect(connectUrl).toHaveBeenCalledWith(
-			"postgres://app:p%40ss%231@db.example.com/shop?sslmode=require",
-		);
+		expect(connectUrl).toHaveBeenCalledWith({
+			url: "postgres://app:p%40ss%231@db.example.com/shop?sslmode=require",
+			readOnly: false,
+		});
+	});
+
+	it("opens a fields connection read-only when Read-only is checked", async () => {
+		const user = renderForm();
+
+		await user.click(screen.getByRole("radio", { name: "Fields" }));
+		await user.type(screen.getByLabelText("Host"), "db.example.com");
+		await user.type(screen.getByLabelText("Database"), "shop");
+		await user.click(screen.getByRole("checkbox", { name: "Read-only" }));
+		await user.click(screen.getByRole("button", { name: "Connect" }));
+
+		expect(connectUrl).toHaveBeenCalledWith(expect.objectContaining({ readOnly: true }));
 	});
 
 	it("masks the password until shown", async () => {
@@ -103,6 +119,9 @@ describe("ConnectUrlForm", () => {
 		await user.type(screen.getByLabelText("File path"), "/data/My Shop.db");
 		await user.click(screen.getByRole("button", { name: "Connect" }));
 
-		expect(connectUrl).toHaveBeenCalledWith("sqlite:///data/My Shop.db");
+		expect(connectUrl).toHaveBeenCalledWith({
+			url: "sqlite:///data/My Shop.db",
+			readOnly: false,
+		});
 	});
 });

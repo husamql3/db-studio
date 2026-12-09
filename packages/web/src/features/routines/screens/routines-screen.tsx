@@ -117,7 +117,7 @@ export const RoutinesScreen = () => {
 					definition ??
 					`-- The database does not expose the source of ${routine.routineName}.\n-- Call it here.\n`
 				}
-				minimalToolbar
+				embedded
 			/>
 		</div>
 	);

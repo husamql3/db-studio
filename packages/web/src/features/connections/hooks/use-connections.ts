@@ -1,6 +1,7 @@
 import type {
 	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
+	ConnectUrlSchemaType,
 } from "@db-studio/shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -53,6 +54,11 @@ export const useConnections = () => {
 	};
 };
 
+export const READ_ONLY_REASON = "This connection is read-only";
+
+/** Whether this tab's connection is a read-only session, so the app offers no writes. */
+export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?? false;
+
 /**
  * Drops everything cached for the previous database, including unsaved edits and open sheets, and
  * starts over at `/`. Query tabs stay.
@@ -78,8 +84,8 @@ export const useConnect = () => {
 	const resetTo = useResetToConnection();
 	const { active } = useConnections();
 
-	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, string>({
-		mutationFn: async (url) => (await connectUrl(url)).data.data,
+	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
+		mutationFn: async (data) => (await connectUrl(data)).data.data,
 		onSuccess: resetTo,
 	});
 
@@ -98,8 +104,8 @@ export const useConnect = () => {
 	});
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
-	const connectPastedUrl = (url: string) =>
-		toast.promise(urlMutation.mutateAsync(url), {
+	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
+		toast.promise(urlMutation.mutateAsync(data), {
 			loading: "Connecting…",
 			success: "Connected",
 			error: (error: ApiError) =>

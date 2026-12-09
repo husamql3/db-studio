@@ -135,21 +135,25 @@ export const findSavedConnection = async (id: string): Promise<SavedConnection> 
 };
 
 /**
- * Saves a connection that just succeeded, or refreshes the entry it matches. `name` names a new
- * entry only, so a rename survives the next open.
+ * Saves a connection that just succeeded, or refreshes the entry it matches. A connection opened
+ * read-only is saved read-only; an entry already read-only stays so. `name` names a new entry
+ * only, so a rename survives the next open.
  */
-export const recordConnection = (url: string, name?: string): Promise<SavedConnection> =>
+export const recordConnection = (
+	url: string,
+	{ readOnly = false, name }: { readOnly?: boolean; name?: string } = {},
+): Promise<SavedConnection> =>
 	mutate((connections) => {
 		const existing = connections.find((c) => sameConnection(c.url, url));
 
 		const saved: SavedConnection = existing
-			? { ...existing, url, lastUsedAt: Date.now() }
+			? { ...existing, url, readOnly: existing.readOnly || readOnly, lastUsedAt: Date.now() }
 			: {
 					id: randomUUID(),
 					name: name ?? defaultConnectionName(url),
 					url,
 					color: null,
-					readOnly: false,
+					readOnly,
 					lastUsedAt: Date.now(),
 				};
 

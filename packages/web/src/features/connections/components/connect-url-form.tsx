@@ -4,6 +4,7 @@ import {
 	pastedConnectionUrl,
 } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
+import { Checkbox } from "@db-studio/ui/checkbox";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { Spinner } from "@db-studio/ui/spinner";
@@ -16,17 +17,32 @@ import { ConnectFieldsForm } from "./connect-fields-form";
 
 /**
  * Paste a URL and press Enter, or switch to Fields to fill in host, credentials or a file. Either
- * way the URL is tested first; a failure shows under the form.
+ * way the URL is tested first; a failure shows under the form. Read-only opens it in a session
+ * that refuses writes, for engines that have one.
  */
 export const ConnectUrlForm = () => {
 	const [mode, setMode] = useState<"url" | "fields">("url");
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
+	const [readOnly, setReadOnly] = useState(false);
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
 
 	const engine = dbTypeFromProtocol(
 		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
 	);
+
+	// Only the URL mode knows its engine before submit; the fields form picks its own.
+	const noReadOnly = mode === "url" && engine && !DATABASE_ENGINES[engine].readOnly;
+
+	const connect = (target: string) => {
+		const targetEngine = dbTypeFromProtocol(
+			pastedConnectionUrl(target).split("://")[0]?.toLowerCase() ?? "",
+		);
+
+		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
+
+		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
+	};
 
 	return (
 		<div className="space-y-2">
@@ -51,7 +67,7 @@ export const ConnectUrlForm = () => {
 					onSubmit={(e) => {
 						e.preventDefault();
 
-						if (url.trim()) connectUrl(url.trim());
+						if (url.trim()) connect(url.trim());
 					}}
 				>
 					<div className="flex h-8">
@@ -104,19 +120,40 @@ export const ConnectUrlForm = () => {
 
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
-					onConnect={connectUrl}
+					onConnect={connect}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
 				/>
 			</div>
 
-			<p
-				id="connect-url-hint"
-				role={urlError ? "alert" : undefined}
-				className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
-			>
-				{urlError ?? "The connection is tested first. Nothing changes if it fails."}
-			</p>
+			<div className="flex items-start justify-between gap-4">
+				<p
+					id="connect-url-hint"
+					role={urlError ? "alert" : undefined}
+					className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
+				>
+					{urlError ?? "The connection is tested first. Nothing changes if it fails."}
+				</p>
+				<label
+					className={cn(
+						"flex shrink-0 items-center gap-1.5 text-xs",
+						noReadOnly ? "text-muted-foreground" : "cursor-pointer",
+					)}
+					title={
+						noReadOnly
+							? `${DATABASE_ENGINES[engine].label} connections cannot be opened read-only`
+							: "Open in a session that refuses writes"
+					}
+				>
+					<Checkbox
+						checked={readOnly && !noReadOnly}
+						onCheckedChange={(checked) => setReadOnly(checked === true)}
+						disabled={Boolean(noReadOnly)}
+					/>
+					Read-only
+					{noReadOnly && <span>(not supported)</span>}
+				</label>
+			</div>
 
 			{mode === "url" && (
 				<div className="flex flex-wrap items-center gap-1 pt-1">

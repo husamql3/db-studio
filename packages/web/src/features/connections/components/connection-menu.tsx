@@ -38,7 +38,7 @@ export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) =
 				>
 					<ConnectionColorDot color={current?.color ?? null} />
 					<span className="truncate text-xs font-medium">{name}</span>
-					{current?.readOnly && (
+					{active?.readOnly && (
 						<Lock
 							aria-label="Read-only"
 							className="size-3 shrink-0 text-muted-foreground"

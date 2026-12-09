@@ -4,10 +4,10 @@ import {
 	ContextMenuItem,
 	ContextMenuTrigger,
 } from "@db-studio/ui/context-menu";
-import type { Table } from "@tanstack/react-table";
 import { Braces, CopyPlus, FileCode } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
+import { useIsReadOnlyConnection } from "@/features/connections";
 import { openAddRecord } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
@@ -24,13 +24,11 @@ const copy = (text: string, success: string) =>
 
 /** Right-click actions for the row under the pointer; `row` is undefined until one is chosen. */
 export const TableRowMenu = ({
-	table,
 	tableName,
 	row,
 	onOpenChange,
 	children,
 }: {
-	table: Table<TableRecord>;
 	tableName: string;
 	row: TableRecord | undefined;
 	onOpenChange: (open: boolean) => void;
@@ -39,6 +37,7 @@ export const TableRowMenu = ({
 	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const dialect = useDatabaseEngine()?.sqlInsert;
+	const readOnly = useIsReadOnlyConnection();
 
 	return (
 		<ContextMenu onOpenChange={onOpenChange}>
@@ -65,7 +64,7 @@ export const TableRowMenu = ({
 						</ContextMenuItem>
 					) : null}
 					<ContextMenuItem
-						disabled={!table.options.meta?.canMutateRows || !tableCols}
+						disabled={readOnly || !tableCols}
 						onClick={() => {
 							if (!tableCols) return;
 							openAddRecord(toDuplicateValues(row, tableCols));

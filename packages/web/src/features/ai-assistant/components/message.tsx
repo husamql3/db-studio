@@ -2,6 +2,7 @@ import { cn } from "@db-studio/ui/utils";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
 import { createContext, memo, use, useEffect, useState } from "react";
 import { Streamdown } from "streamdown";
+import { queryCodeRenderers } from "./query-code-block";
 
 type MessageRole = "system" | "user" | "assistant" | "data";
 
@@ -27,7 +28,8 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
 		className={cn(
 			"is-user:dark flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm",
 			"group-[.is-user]:ml-auto group-[.is-user]:rounded-lg group-[.is-user]:bg-secondary group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:text-foreground",
-			"group-[.is-assistant]:text-foreground",
+			// Full width, so a code block's actions never cover its language label.
+			"group-[.is-assistant]:w-full group-[.is-assistant]:text-foreground",
 			className,
 		)}
 		{...props}
@@ -133,10 +135,14 @@ export const MessageBranchContent = ({ children, ...props }: MessageBranchConten
 
 type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
+// Query code blocks get Copy, Open in Runner and Run actions.
+const plugins = { renderers: queryCodeRenderers };
+
 export const MessageResponse = memo(
 	({ className, ...props }: MessageResponseProps) => (
 		<Streamdown
 			className={cn("size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", className)}
+			plugins={plugins}
 			{...props}
 		/>
 	),
