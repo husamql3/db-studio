@@ -29,7 +29,7 @@ No installation required:
 npx db-studio
 ```
 
-db-studio searches the current directory, then its parents, for a `.env` file with `DATABASE_URL`, then the environment. Without one, open the printed address and paste a connection URL on the Connect page.
+db-studio searches the current directory, then its parents, for a `.env` or `.env.local` file with `DATABASE_URL` (`.env.local` wins when both exist), then the environment. Without one, paste a connection URL on the Connect page. In a terminal, db-studio opens your browser once it starts; pass `--no-open` to skip that.
 
 Every connection that opens is saved to `~/.dbstudio/connections.json`, readable only by your user, so you can switch between them from the sidebar. The server listens on `127.0.0.1` only; set `HOST` to serve it on your network.
 
@@ -47,12 +47,12 @@ Every connection that opens is saved to `~/.dbstudio/connections.json`, readable
 
 | Flag                   | Description                                    | Example                                                  |
 |------------------------|------------------------------------------------|----------------------------------------------------------|
-| `-e, --env <path>`         | Use a specific `.env` file                     | `npx db-studio --env .env.local`                         |
+| `-e, --env <path>`         | Use only this env file                     | `npx db-studio --env .env.staging`                         |
 | `-n, --var-name <name>`    | Read a different environment variable          | `npx db-studio --var-name MY_DB_URL`                     |
 | `-p, --port <number>`      | Change the server port (default: 3333)         | `npx db-studio --port 4000`                              |
 | `-d, --database-url <url>` | Pass the connection string directly            | `npx db-studio -d "postgresql://localhost/mydb"` |
-| `--open`               | Open db-studio in your browser once it starts  | `npx db-studio --open`                                   |
-| `--no-open`            | Do not open the browser (the default)          | `npx db-studio --no-open`                                |
+| `--open`               | Open the browser even when output is piped  | `npx db-studio --open`                                   |
+| `--no-open`            | Do not open the browser          | `npx db-studio --no-open`                                |
 | `-s, --status`             | Check the connection only, without the UI      | `npx db-studio --status`                                 |
 | `-v, --version`            | Show the installed version                     | `npx db-studio --version`                                |
 | `-h, --help`               | Show all options                               | `npx db-studio --help`                                   |

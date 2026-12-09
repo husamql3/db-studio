@@ -33,7 +33,7 @@ export const startServer = async (
 	const dev = !app.isPackaged;
 
 	// Dev: cwd must be packages/server, where development mode looks for ../web/dist.
-	// Packaged: resources/server, so loadEnv() finds no project .env walking up from the cwd.
+	// Packaged: resources/server, so loadEnv() finds no project .env or .env.local walking up from the cwd.
 	const serverDir = dev
 		? path.resolve(__dirname, "../../server")
 		: path.join(process.resourcesPath, "server");
