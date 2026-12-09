@@ -3,6 +3,7 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { app } from "electron";
 import type { Logger } from "./log";
+import { serverEnv } from "./server-env";
 
 const READY_TIMEOUT_MS = 20_000;
 const READY_POLL_MS = 250;
@@ -48,16 +49,7 @@ export const startServer = async (
 		cwd: serverDir,
 		stdio: ["ignore", "pipe", "pipe"],
 		windowsHide: true,
-		env: {
-			...process.env,
-			ELECTRON_RUN_AS_NODE: "1",
-			NODE_ENV: dev ? "development" : "production",
-			HOST: "127.0.0.1",
-			PORT: String(port),
-			// The log file wants plain text; picocolors (the CLI's colors) lets NO_COLOR win over
-			// an inherited FORCE_COLOR.
-			NO_COLOR: "1",
-		},
+		env: serverEnv(process.env, { port, dev }),
 	});
 
 	// Registered at spawn so a quit during startup cannot orphan the child.

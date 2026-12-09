@@ -1,52 +1,118 @@
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@db-studio/ui/tooltip";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RunnerHeader } from "@/features/query-runner/components/runner-header";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { useAssistantRequestStore } from "../stores/assistant-request.store";
 import { ChatSidebar } from "./chat-sidebar";
 
-vi.mock("../hooks/use-ai-quota", () => ({
-	useAiQuota: () => ({ rateLimit: undefined, hasPersonalKey: false }),
+const sendMessage = vi.fn();
+
+// Stable like the real hook's result: the sidebar re-registers its controller when these change.
+const chat = { messages: [], sendMessage, isLoading: false, clear: vi.fn(), stop: vi.fn() };
+
+vi.mock("@tanstack/ai-react", () => ({
+	fetchServerSentEvents: vi.fn(),
+	useChat: () => chat,
 }));
 
-const isOpen = () => useOverlayStore.getState().isOverlayOpen("chat.assistant");
+vi.mock("../hooks/use-ai-quota", () => ({
+	useAiQuota: () => ({
+		provider: "hosted",
+		isByokReady: true,
+		hasPersonalKey: false,
+		usesHostedQuota: true,
+		rateLimit: { limit: 3, used: 0, remaining: 3 },
+		refetchRateLimit: vi.fn(),
+		canSend: true,
+	}),
+}));
 
-describe("ChatSidebar", () => {
-	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: null });
-		useOverlayStore.setState({ openOverlays: ["chat.assistant"] });
+vi.mock("@/hooks/use-tables-list", () => ({
+	useTablesList: () => ({
+		tablesList: [
+			{ tableName: "satellites", rowCount: 2 },
+			{ tableName: "telemetry_readings", rowCount: 2 },
+		],
+	}),
+}));
+
+const Wrapper = ({ children }: { children: ReactNode }) => (
+	<NuqsTestingAdapter>
+		<TooltipProvider>{children}</TooltipProvider>
+	</NuqsTestingAdapter>
+);
+
+const renderRunnerWithAssistant = (currentQuery = "") =>
+	render(
+		<>
+			<RunnerHeader
+				isExecutingQuery={false}
+				handleButtonClick={vi.fn()}
+				handleFormatQuery={vi.fn()}
+				handleSaveQuery={vi.fn()}
+				handleFavorite={vi.fn()}
+				isFavorite={false}
+				queryId=""
+				hasUnsavedChanges={false}
+				queryResult={null}
+				currentQuery={currentQuery}
+			/>
+			<ChatSidebar />
+		</>,
+		{ wrapper: Wrapper },
+	);
+
+beforeEach(() => {
+	useDatabaseStore.setState({ selectedDatabase: "main", dbType: "sqlite" });
+});
+
+afterEach(() => {
+	sendMessage.mockReset();
+	useOverlayStore.setState(useOverlayStore.getInitialState(), true);
+	useAssistantRequestStore.setState(useAssistantRequestStore.getInitialState(), true);
+});
+
+describe("Generate with AI", () => {
+	it("opens the assistant with its input focused and sends nothing", async () => {
+		renderRunnerWithAssistant();
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Generate a query with AI" }));
+		});
+
+		const input = await screen.findByPlaceholderText(/Describe the query you need/);
+		expect(input).toHaveFocus();
+		expect(sendMessage).not.toHaveBeenCalled();
 	});
 
-	it("keeps the page behind it usable, and stays open while it is used", async () => {
-		const onEdit = vi.fn();
-		const user = userEvent.setup();
-		render(
-			<>
-				<button
-					type="button"
-					onClick={onEdit}
-				>
-					Editor
-				</button>
-				<ChatSidebar />
-			</>,
+	it("still sends Optimize with AI right away, since it carries the query", async () => {
+		renderRunnerWithAssistant("SELECT * FROM satellites");
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Optimize the query with AI" }));
+		});
+
+		expect(sendMessage).toHaveBeenCalledWith(
+			expect.stringContaining("SELECT * FROM satellites"),
 		);
-		expect(await screen.findByRole("dialog", { name: /AI Assistant/ })).toBeInTheDocument();
-
-		// A modal sheet sets pointer-events: none on the page, which userEvent refuses to click.
-		await user.click(screen.getByRole("button", { name: "Editor" }));
-
-		expect(onEdit).toHaveBeenCalledOnce();
-		expect(isOpen()).toBe(true);
-		expect(screen.getByRole("dialog", { name: /AI Assistant/ })).toBeInTheDocument();
 	});
+});
 
-	it("closes from its X button", async () => {
-		const user = userEvent.setup();
-		render(<ChatSidebar />);
+describe("starter suggestions", () => {
+	it("offers prompts about the connected database's own tables", async () => {
+		renderRunnerWithAssistant();
 
-		await user.click(await screen.findByRole("button", { name: "Close AI Assistant" }));
+		await act(async () => {
+			useOverlayStore.getState().openOverlay("chat.assistant");
+		});
 
-		expect(isOpen()).toBe(false);
+		expect(
+			await screen.findByRole("button", { name: "Show the latest 10 rows from satellites" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /users|orders/ })).not.toBeInTheDocument();
 	});
 });

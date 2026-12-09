@@ -1,67 +1,99 @@
-import { act, render, screen } from "@testing-library/react";
+import { TooltipProvider } from "@db-studio/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDatabaseStore } from "@/stores/database.store";
-import { sendToRunner, useRunnerRequestStore } from "../stores/runner-request.store";
+import { resetConnectionState } from "@/stores/connection-reset";
+import { useQueriesStore } from "@/stores/queries.store";
+import { PLACEHOLDER_QUERIES } from "../placeholders";
 import { RunnerScreen } from "./runner-screen";
 
-const executeQuery = vi.hoisted(() => vi.fn());
+/*
+ * Failure modes:
+ * - Leaving `/runner` (to look at a table) unmounts the screen and the unsaved scratchpad comes
+ *   back as the placeholder.
+ * - Typing in a saved query, or in a query handed in through `?cmd=`, overwrites the scratchpad.
+ * - Switching to another connection brings the old connection's scratchpad back.
+ */
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-
-vi.mock("../hooks/use-execute-query", () => ({
-	useExecuteQuery: () => ({ executeQuery, isExecutingQuery: false, executeQueryError: null }),
-}));
-
-// Monaco cannot run in happy-dom; the editor's content is what it was created with.
+// Monaco does not run in happy-dom; a textarea stands in with the same props contract.
 vi.mock("../components/code-editor", () => ({
-	CodeEditor: ({ initialQuery }: { initialQuery: string }) => (
-		<output aria-label="Query editor">{initialQuery}</output>
+	CodeEditor: ({
+		initialQuery,
+		onQueryChange,
+	}: {
+		initialQuery: string;
+		onQueryChange: (query: string) => void;
+	}) => (
+		<textarea
+			aria-label="SQL"
+			defaultValue={initialQuery}
+			onChange={(event) => onQueryChange(event.target.value)}
+		/>
 	),
 }));
 
-vi.mock("../components/runner-header", () => ({ RunnerHeader: () => null }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 
-vi.mock("../components/query-result-container", () => ({ QueryResultContainer: () => null }));
+const renderRunner = (props: Parameters<typeof RunnerScreen>[0] = {}) =>
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<NuqsTestingAdapter>
+				<TooltipProvider>
+					<RunnerScreen {...props} />
+				</TooltipProvider>
+			</NuqsTestingAdapter>
+		</QueryClientProvider>,
+	);
 
-describe("RunnerScreen with queries sent from the assistant", () => {
+const editor = () => screen.findByLabelText<HTMLTextAreaElement>("SQL");
+
+const typeSql = async (text: string) =>
+	fireEvent.change(await editor(), { target: { value: text } });
+
+describe("RunnerScreen scratchpad", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		useDatabaseStore.setState({ dbType: "pg", selectedDatabase: "shop" });
-		useRunnerRequestStore.setState({ request: null });
+		resetConnectionState();
+		sessionStorage.clear();
 	});
 
-	it("loads and runs a query sent before the runner opened", async () => {
-		sendToRunner("SELECT 1;", { run: true });
-		render(<RunnerScreen />);
+	it("restores unsaved SQL after the screen unmounts and mounts again", async () => {
+		const { unmount } = renderRunner();
+		await typeSql("SELECT email FROM customers");
+		unmount();
 
-		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 1;");
-		expect(executeQuery).toHaveBeenCalledWith({ query: "SELECT 1;" }, expect.anything());
-		expect(useRunnerRequestStore.getState().request).toBeNull();
+		renderRunner();
+
+		expect((await editor()).value).toBe("SELECT email FROM customers");
 	});
 
-	it("inserts a query into the open runner without running it", async () => {
-		render(<RunnerScreen initialQuery="SELECT 'old';" />);
-		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 'old';");
+	it("keeps the scratchpad when a saved or handed-in query is edited", async () => {
+		const first = renderRunner();
+		await typeSql("SELECT 1");
+		first.unmount();
 
-		act(() => sendToRunner("SELECT 2;"));
+		const queryId = useQueriesStore.getState().addQuery("SELECT * FROM orders");
+		const saved = renderRunner({ queryId });
+		await typeSql("SELECT * FROM orders WHERE total_cents > 0");
+		saved.unmount();
 
-		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 2;");
-		expect(executeQuery).not.toHaveBeenCalled();
+		const handedIn = renderRunner({ initialQuery: "SELECT 2" });
+		await typeSql("SELECT 3");
+		handedIn.unmount();
+
+		renderRunner();
+
+		expect((await editor()).value).toBe("SELECT 1");
 	});
 
-	it("leaves the query for the runner page when embedded in another screen", async () => {
-		sendToRunner("SELECT 3;", { run: true });
-		render(
-			<RunnerScreen
-				initialQuery="-- routine source"
-				embedded
-			/>,
-		);
+	it("starts from the placeholder after switching connection", async () => {
+		const { unmount } = renderRunner();
+		await typeSql("SELECT email FROM customers");
+		unmount();
 
-		expect(await screen.findByLabelText("Query editor")).toHaveTextContent(
-			"-- routine source",
-		);
-		expect(executeQuery).not.toHaveBeenCalled();
-		expect(useRunnerRequestStore.getState().request).toMatchObject({ query: "SELECT 3;" });
+		resetConnectionState();
+		renderRunner();
+
+		expect((await editor()).value).toBe(PLACEHOLDER_QUERIES.pgsql);
 	});
 });

@@ -122,7 +122,7 @@ export const TableView = ({ results }: { results: ExecuteQueryResult | null }) =
 
 			{rows.length === 0 && (
 				<div className="flex items-center justify-center h-24 text-muted-foreground">
-					No results.
+					0 rows returned
 				</div>
 			)}
 		</div>

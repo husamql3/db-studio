@@ -7,6 +7,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
+	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
 	getConnectionId,
@@ -91,6 +92,11 @@ export const useConnect = () => {
 		onSuccess: resetTo,
 	});
 
+	const sampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await connectSampleDatabase()).data.data,
+		onSuccess: resetTo,
+	});
+
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
 	const connectPastedUrl = (url: string) =>
 		toast.promise(urlMutation.mutateAsync(url), {
@@ -113,6 +119,14 @@ export const useConnect = () => {
 					: apiErrorMessage(error, "Failed to connect"),
 		});
 
+	/** The bundled SQLite shop, seeded on first use, so there is something to explore. */
+	const connectSample = () =>
+		toast.promise(sampleMutation.mutateAsync(), {
+			loading: "Opening the sample database…",
+			success: "Connected to the sample database",
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to open the sample database"),
+		});
+
 	return {
 		connectUrl: connectPastedUrl,
 		isConnectingUrl: urlMutation.isPending,
@@ -121,6 +135,8 @@ export const useConnect = () => {
 			: null,
 		clearUrlError: urlMutation.reset,
 		connectSaved,
+		connectSample,
+		isConnectingSample: sampleMutation.isPending,
 	};
 };
 
