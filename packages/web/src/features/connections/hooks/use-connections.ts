@@ -13,6 +13,7 @@ import {
 	connectUrl,
 	getConnectionId,
 	getConnections,
+	resetSampleDatabase,
 	setConnectionId,
 	type ApiError,
 	apiErrorMessage,
@@ -59,6 +60,13 @@ export const READ_ONLY_REASON = "This connection is read-only";
 /** Whether this tab's connection is a read-only session, so the app offers no writes. */
 export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?? false;
 
+/** Whether this tab has the bundled sample database open, under whatever name the user gave it. */
+export const useIsSampleConnection = () => {
+	const { connections, active } = useConnections();
+
+	return connections.some((c) => c.isSample && c.id === active?.id);
+};
+
 /**
  * Drops everything cached for the previous database, including unsaved edits and open sheets, and
  * starts over at `/`. Query tabs stay.
@@ -103,6 +111,11 @@ export const useConnect = () => {
 		onSuccess: resetTo,
 	});
 
+	const resetSampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await resetSampleDatabase()).data.data,
+		onSuccess: resetTo,
+	});
+
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
 	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
 		toast.promise(urlMutation.mutateAsync(data), {
@@ -133,6 +146,15 @@ export const useConnect = () => {
 			error: (error: ApiError) => apiErrorMessage(error, "Failed to open the sample database"),
 		});
 
+	/** Seeds the sample again over the user's edits and opens it. */
+	const resetSample = () =>
+		toast.promise(resetSampleMutation.mutateAsync(), {
+			loading: "Resetting the sample database…",
+			success: "Sample database reset",
+			error: (error: ApiError) =>
+				apiErrorMessage(error, "Failed to reset the sample database"),
+		});
+
 	return {
 		connectUrl: connectPastedUrl,
 		isConnectingUrl: urlMutation.isPending,
@@ -143,6 +165,8 @@ export const useConnect = () => {
 		connectSaved,
 		connectSample,
 		isConnectingSample: sampleMutation.isPending,
+		resetSample,
+		isResettingSample: resetSampleMutation.isPending,
 	};
 };
 

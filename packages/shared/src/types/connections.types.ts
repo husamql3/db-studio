@@ -27,6 +27,8 @@ export const connectionSummarySchema = z.object({
 	dbType: databaseTypeSchema,
 	/** The URL with its password and auth token replaced by `••••`. */
 	maskedUrl: z.string(),
+	/** The bundled sample database, which the app can reset to its seeded rows. */
+	isSample: z.boolean(),
 });
 
 export type ConnectionSummarySchemaType = z.infer<typeof connectionSummarySchema>;
