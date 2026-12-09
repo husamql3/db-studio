@@ -25,7 +25,7 @@ Both `postgresql://` and `postgres://` work. You can switch between databases on
 npx db-studio --database-url "mysql://user:password@localhost:3306/mydb"
 ```
 
-You can switch between databases on the same server.
+You can switch between databases on the same server. For TLS (PlanetScale, Aiven, RDS with `require_secure_transport=ON`), add `?sslmode=require` to encrypt, or `?sslmode=verify-full` (also `?ssl=true`) to verify the server's certificate as well.
 
 ## MariaDB
 
@@ -49,7 +49,7 @@ Connects through the PostgreSQL support. Database size is not shown, because Coc
 npx db-studio --database-url "tidb://root@localhost:4000/test"
 ```
 
-Connects through the MySQL support, so everything MySQL supports works.
+Connects through the MySQL support, so everything MySQL supports works. TiDB Cloud hosts (`*.tidbcloud.com`) connect over verified TLS without any parameter.
 
 ## SQL Server
 
@@ -57,7 +57,7 @@ Connects through the MySQL support, so everything MySQL supports works.
 npx db-studio --database-url "mssql://sa:password@localhost:1433/mydb"
 ```
 
-Both `mssql://` and `sqlserver://` work. Only tables in the `dbo` schema are listed.
+Both `mssql://` and `sqlserver://` work. Only tables in the `dbo` schema are listed. For Azure SQL, add `?encrypt=true`; the certificate is then verified unless you also add `trustServerCertificate=true`.
 
 ## MongoDB
 

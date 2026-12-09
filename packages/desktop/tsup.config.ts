@@ -4,7 +4,7 @@ import { defineConfig } from "tsup";
 // therefore ships no node_modules of its own, which sidesteps Bun's isolated linker layout.
 // The server child gets its own staged production install (see scripts/stage-server.mjs).
 export default defineConfig({
-	entry: { main: "src/main.ts" },
+	entry: { main: "src/main.ts", preload: "src/preload.ts" },
 	format: ["cjs"],
 	outDir: "dist-electron",
 	outExtension: () => ({ js: ".cjs" }),

@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog } from "electron";
+import { handleFileDialog } from "./file-dialog";
 import { createLogger } from "./log";
 import { startServer } from "./server";
 import { setupAutoUpdater } from "./updater";
@@ -40,6 +41,7 @@ if (!app.requestSingleInstanceLock()) {
 				fail([`The server stopped unexpectedly (code ${code}).`, ...server.output].join("\n")),
 			);
 			url = server.url;
+			handleFileDialog(url);
 			openWindow();
 		} catch (error) {
 			fail(error instanceof Error ? error.message : String(error));

@@ -5,6 +5,26 @@ import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
 import { openOnce } from "./open-once.js";
 
+/** `true`/`false` (also `yes`/`no`, `1`/`0`) for `name`, matched case-insensitively. */
+const flag = (params: URLSearchParams, name: string) => {
+	const entry = [...params].find(([key]) => key.toLowerCase() === name.toLowerCase());
+
+	return entry && ["true", "yes", "1"].includes(entry[1].toLowerCase());
+};
+
+/**
+ * `?encrypt=true` (Azure SQL) encrypts and then verifies the certificate unless
+ * `trustServerCertificate=true`; without it, the connection stays unencrypted as before.
+ */
+const mssqlTls = ({ params }: ConnectionUrl) => {
+	const encrypt = flag(params, "encrypt") ?? false;
+
+	return {
+		encrypt,
+		trustServerCertificate: flag(params, "trustServerCertificate") ?? !encrypt,
+	};
+};
+
 export const mssqlConnector = (url: ConnectionUrl) => {
 	const pools = openOnce(async (database: string): Promise<ConnectionPool> => {
 		const mssql = await loadDriver("mssql");
@@ -16,8 +36,7 @@ export const mssqlConnector = (url: ConnectionUrl) => {
 			password: url.password,
 			database: database || url.database || undefined,
 			options: {
-				encrypt: false, // Use true for Azure
-				trustServerCertificate: true,
+				...mssqlTls(url),
 				enableArithAbort: true,
 				connectTimeout: CONNECT_TIMEOUT_MS,
 			},

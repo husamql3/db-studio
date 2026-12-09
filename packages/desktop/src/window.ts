@@ -1,3 +1,4 @@
+import path from "node:path";
 import { app, BrowserWindow, shell } from "electron";
 
 export const createWindow = (url: string): BrowserWindow => {
@@ -15,7 +16,12 @@ export const createWindow = (url: string): BrowserWindow => {
 		minHeight: 600,
 		show: false,
 		backgroundColor: "#09090b",
-		webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+		webPreferences: {
+			contextIsolation: true,
+			sandbox: true,
+			nodeIntegration: false,
+			preload: path.join(__dirname, "preload.cjs"),
+		},
 	});
 
 	window.once("ready-to-show", () => window.show());
