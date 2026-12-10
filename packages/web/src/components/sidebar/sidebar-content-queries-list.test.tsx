@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SchemaGraphTable } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import { useQueriesStore } from "@/stores/queries.store";
 import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
 
 /*
@@ -14,6 +15,8 @@ import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
  * - Expanding one table shows another table's columns, or every table's.
  * - Clicking a column copies something other than its bare name (a `table.column` path, the type).
  * - Key-value engines, which have no tables or columns, get a Tables view.
+ * - With no saved queries, the runner opens on two empty lists and hides the tables.
+ * - With saved queries, the runner opens on the tables and hides them.
  */
 
 // The saved-queries list needs the router; its own content is not under test here.
@@ -48,6 +51,7 @@ const writeText = vi.fn(() => Promise.resolve());
 describe("SidebarContentQueriesList", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "sqlite" });
+		useQueriesStore.setState({ queries: [], folders: [] });
 		writeText.mockClear();
 		Object.defineProperty(navigator, "clipboard", {
 			configurable: true,
@@ -55,7 +59,22 @@ describe("SidebarContentQueriesList", () => {
 		});
 	});
 
+	it("opens on the tables while nothing is saved, and on the saved queries after", () => {
+		const empty = renderSidebar();
+		expect(screen.getByRole("radio", { name: "Tables" })).toBeChecked();
+		expect(screen.getByRole("button", { name: "customers" })).toBeInTheDocument();
+		expect(screen.queryByText("Saved queries")).not.toBeInTheDocument();
+		empty.unmount();
+
+		useQueriesStore.getState().addQuery("SELECT 1");
+		renderSidebar();
+
+		expect(screen.getByRole("radio", { name: "Queries" })).toBeChecked();
+		expect(screen.getByText("Saved queries")).toBeInTheDocument();
+	});
+
 	it("switches to the tables, expands one, and copies a column name", async () => {
+		useQueriesStore.getState().addQuery("SELECT 1");
 		renderSidebar();
 		expect(screen.getByText("Saved queries")).toBeInTheDocument();
 

@@ -8,11 +8,18 @@ import { RunnerScreen } from "./runner-screen";
 
 const executeQuery = vi.hoisted(() => vi.fn());
 
-// The runner loads schema tables for autocomplete through React Query.
+// The runner loads the tables (autocomplete, starter query) through React Query.
 const render = (ui: ReactElement) =>
 	rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+
+// No server here: the tables the runner asks for never arrive.
+vi.mock("@/shared/api", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/shared/api")>()),
+	getTables: () => new Promise(() => {}),
+	getSchemaGraph: () => new Promise(() => {}),
+}));
 
 vi.mock("../hooks/use-execute-query", () => ({
 	useExecuteQuery: () => ({ executeQuery, isExecutingQuery: false, executeQueryError: null }),
