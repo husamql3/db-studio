@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -31,6 +32,8 @@ vi.mock("@tanstack/react-router", () => ({
 		</>
 	),
 	useLocation: () => ({ pathname: "/table/contributions" }),
+	useNavigate: () => () => {},
+	Link: () => null,
 }));
 
 vi.mock("@/components/components/nav-rail", () => ({ NavRail: () => null }));
@@ -74,7 +77,14 @@ Object.defineProperty(window, "matchMedia", {
 const Layout = Route.options.component as () => ReactNode;
 
 const renderLayout = () => {
-	render(<Layout />);
+	// The layout's sample-database guide reads the connection state; with no server, it stays empty.
+	const queryClient = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+
+	render(
+		<QueryClientProvider client={queryClient}>
+			<Layout />
+		</QueryClientProvider>,
+	);
 
 	return {
 		// SAFETY: the outlet renders inside the layout's content <div>.
