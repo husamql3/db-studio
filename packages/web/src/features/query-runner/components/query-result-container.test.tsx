@@ -1,7 +1,7 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryResultContainer } from "./query-result-container";
 
 /*
@@ -12,6 +12,10 @@ import { QueryResultContainer } from "./query-result-container";
  * - A read that ran and matched nothing still asks the user to run the query.
  * - A Redis command error, which arrives with status 200 in `results.error`, is not shown as
  *   an error.
+ * - Export CSV downloads something other than the rows on screen, in another column order, or
+ *   under a name without the .csv extension.
+ * - Copy JSON copies a single line, the columns, or nothing at all.
+ * - Export and copy are offered for a result with no rows.
  */
 
 const result = (overrides: Partial<ExecuteQueryResult>): ExecuteQueryResult => ({
@@ -73,5 +77,61 @@ describe("QueryResultContainer", () => {
 
 		expect(screen.getByText(`Error: ${message}`)).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Suggest fix" })).toBeInTheDocument();
+	});
+});
+
+describe("QueryResultContainer export", () => {
+	const rows = [
+		{ id: 1, name: "Amara, Okafor" },
+		{ id: 2, name: null },
+	];
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it("downloads the rows as query-results.csv", async () => {
+		let blob: Blob | undefined;
+		let downloadName: string | undefined;
+		vi.spyOn(URL, "createObjectURL").mockImplementation((object) => {
+			if (object instanceof Blob) blob = object;
+
+			return "blob:results";
+		});
+		vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+			this: HTMLAnchorElement,
+		) {
+			downloadName = this.download;
+		});
+
+		renderResults(result({ columns: ["name", "id"], rows, rowCount: 2 }));
+		fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+		expect(downloadName).toBe("query-results.csv");
+		expect(blob?.type).toContain("text/csv");
+		expect(await blob?.text()).toBe('name,id\r\n"Amara, Okafor",1\r\n,2');
+	});
+
+	it("copies the rows as indented JSON", async () => {
+		const writeText = vi.fn(() => Promise.resolve());
+		Object.defineProperty(navigator, "clipboard", {
+			configurable: true,
+			value: { writeText },
+		});
+
+		renderResults(result({ columns: ["id", "name"], rows, rowCount: 2 }));
+		fireEvent.click(screen.getByRole("button", { name: "Copy JSON" }));
+
+		await waitFor(() =>
+			expect(writeText).toHaveBeenCalledWith(
+				'[\n  {\n    "id": 1,\n    "name": "Amara, Okafor"\n  },\n  {\n    "id": 2,\n    "name": null\n  }\n]',
+			),
+		);
+	});
+
+	it("offers no export for a result without rows", () => {
+		renderResults(result({ columns: ["id"], message: "OK" }));
+
+		expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Copy JSON" })).not.toBeInTheDocument();
 	});
 });

@@ -11,6 +11,7 @@ import { QueryResultContainer } from "../components/query-result-container";
 import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
 import { PLACEHOLDER_QUERIES } from "../placeholders";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
 import { type RunnerRequest, useRunnerRequestStore } from "../stores/runner-request.store";
 
@@ -61,6 +62,7 @@ export const RunnerScreen = ({
 	// The bare `/runner` scratchpad survives leaving the runner; saved and handed-in queries do not.
 	const isScratchpad = !queryId && !initialQuery;
 	const { setDraft } = useRunnerDraftStore();
+	const { recordExecution } = useQueryHistoryStore();
 	// Read once: the editor is recreated whenever its initial query changes.
 	const [restoredDraft] = useState(() => useRunnerDraftStore.getState().draft);
 
@@ -107,10 +109,21 @@ export const RunnerScreen = ({
 
 			executeQuery(
 				{ query },
-				{ onSuccess: (data) => setQueryResult({ data, queryId: queryId ?? "" }) },
+				{
+					onSuccess: (data) => {
+						setQueryResult({ data, queryId: queryId ?? "" });
+						recordExecution({
+							query,
+							durationMs: data.duration,
+							rowCount: data.rowCount,
+							error: data.error,
+						});
+					},
+					onError: (error) => recordExecution({ query, error: error.message }),
+				},
 			);
 		},
-		[isKeyValue, executeQuery, queryId],
+		[isKeyValue, executeQuery, queryId, recordExecution],
 	);
 
 	useEffect(() => {

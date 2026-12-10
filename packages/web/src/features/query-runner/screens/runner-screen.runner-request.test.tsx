@@ -3,6 +3,7 @@ import { act, render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { sendToRunner, useRunnerRequestStore } from "../stores/runner-request.store";
 import { RunnerScreen } from "./runner-screen";
 
@@ -23,6 +24,11 @@ vi.mock("../components/code-editor", () => ({
 	CodeEditor: ({ initialQuery }: { initialQuery: string }) => (
 		<output aria-label="Query editor">{initialQuery}</output>
 	),
+}));
+
+// Schema autocomplete would request the tables from a server that is not running.
+vi.mock("@/hooks/use-tables-with-columns", () => ({
+	useTablesWithColumns: () => ({ tables: undefined }),
 }));
 
 vi.mock("../components/runner-header", () => ({ RunnerHeader: () => null }));
@@ -69,5 +75,69 @@ describe("RunnerScreen with queries sent from the assistant", () => {
 		);
 		expect(executeQuery).not.toHaveBeenCalled();
 		expect(useRunnerRequestStore.getState().request).toMatchObject({ query: "SELECT 3;" });
+	});
+});
+
+/*
+ * Failure modes:
+ * - A query that fails never reaches the history, so the user cannot get it back to fix it.
+ * - A Redis error, which arrives with status 200 in `error`, is recorded as a success.
+ * - The history records the row count or duration of another run.
+ */
+describe("RunnerScreen execution history", () => {
+	beforeEach(() => {
+		executeQuery.mockReset();
+		useDatabaseStore.setState({ dbType: "pg", selectedDatabase: "shop" });
+		useRunnerRequestStore.setState({ request: null });
+		useQueryHistoryStore.setState({ entries: [] });
+	});
+
+	const runThroughRunner = async (query: string) => {
+		sendToRunner(query, { run: true });
+		render(<RunnerScreen />);
+		await screen.findByLabelText("Query editor");
+	};
+
+	it("records a successful run with its row count and duration", async () => {
+		executeQuery.mockImplementation((_variables, { onSuccess }) =>
+			onSuccess({ columns: ["id"], rows: [{ id: 1 }, { id: 2 }], rowCount: 2, duration: 4.5 }),
+		);
+
+		await runThroughRunner("SELECT id FROM customers;");
+
+		expect(useQueryHistoryStore.getState().entries).toMatchObject([
+			{ query: "SELECT id FROM customers;", rowCount: 2, durationMs: 4.5, error: undefined },
+		]);
+	});
+
+	it("records a failed run with its error", async () => {
+		executeQuery.mockImplementation((_variables, { onError }) =>
+			onError(new Error('relation "missing" does not exist')),
+		);
+
+		await runThroughRunner("SELECT * FROM missing;");
+
+		expect(useQueryHistoryStore.getState().entries).toMatchObject([
+			{ query: "SELECT * FROM missing;", error: 'relation "missing" does not exist' },
+		]);
+	});
+
+	it("records a Redis error reply as an error", async () => {
+		executeQuery.mockImplementation((_variables, { onSuccess }) =>
+			onSuccess({
+				columns: ["error"],
+				rows: [{ error: "ERR unknown command 'NOPE'" }],
+				rowCount: 1,
+				duration: 1,
+				error: "ERR unknown command 'NOPE'",
+			}),
+		);
+
+		await runThroughRunner("NOPE");
+
+		expect(useQueryHistoryStore.getState().entries[0]).toMatchObject({
+			query: "NOPE",
+			error: "ERR unknown command 'NOPE'",
+		});
 	});
 });
