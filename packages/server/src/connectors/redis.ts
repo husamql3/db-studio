@@ -5,33 +5,44 @@ import { writeOperationalLog } from "@/operational-log.js";
 import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
 import { openOnce } from "./open-once.js";
 
-export const UNSUPPORTED_SERVER_MODE =
-	"Redis cluster and Sentinel modes are not supported. Use a standalone redis:// connection.";
+/** A server db-studio cannot browse. */
+export class UnsupportedRedisServer extends Error {
+	override name = "UnsupportedRedisServer";
+}
 
-/** The `field:value` lines of an INFO reply; section headers and blank lines are skipped. */
-export const parseInfo = (info: string) => {
-	const fields: Partial<Record<string, string>> = {};
+/** The `key:value` lines of an INFO reply, each with the `# Section` it is under. */
+export const infoEntries = (info: string) => {
+	const entries: Array<{ section: string; key: string; value: string }> = [];
+	let section = "";
 
 	for (const line of info.split(/\r?\n/)) {
 		const idx = line.indexOf(":");
 
-		if (line.startsWith("#") || idx < 0) continue;
-		fields[line.slice(0, idx)] = line.slice(idx + 1);
+		if (line.startsWith("#")) section = line.slice(1).trim();
+		else if (idx >= 0)
+			entries.push({ section, key: line.slice(0, idx), value: line.slice(idx + 1) });
 	}
 
-	return fields;
+	return entries;
 };
+
+/** The fields of an INFO reply by name. */
+export const parseInfo = (info: string): Partial<Record<string, string>> =>
+	Object.fromEntries(infoEntries(info).map(({ key, value }) => [key, value]));
 
 /** Refuses a server db-studio cannot browse: cluster or Sentinel mode, or Redis before 6.2. */
 const assertSupportedServer = async (client: Redis) => {
 	const { redis_mode: mode, redis_version: version } = parseInfo(await client.info("server"));
 
-	if (mode === "cluster" || mode === "sentinel") throw new Error(UNSUPPORTED_SERVER_MODE);
+	if (mode === "cluster" || mode === "sentinel")
+		throw new UnsupportedRedisServer(
+			"Redis cluster and Sentinel modes are not supported. Use a standalone redis:// connection.",
+		);
 
 	const [major = 0, minor = 0] = version?.split(".").map(Number) ?? [];
 
 	if (major < 6 || (major === 6 && minor < 2)) {
-		throw new Error(
+		throw new UnsupportedRedisServer(
 			`Redis 6.2 or newer is required. Connected server reports ${version ?? "an unknown version"}.`,
 		);
 	}

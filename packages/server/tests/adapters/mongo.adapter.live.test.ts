@@ -1,6 +1,6 @@
 /**
- * Field changes of the MongoDB adapter against a real server: what each one leaves in the
- * collection's `$jsonSchema` validator.
+ * The MongoDB adapter against a real server: what field changes leave in the collection's
+ * `$jsonSchema` validator, and what the grid, export, bulk insert and runner read and write.
  *
  * Failure modes it covers:
  * - the edit-column form sends back the type label `getTableColumns` gave a field (`numeric`,
@@ -16,13 +16,30 @@
  *   server refuses;
  * - a BSON wrapper (ObjectId, Decimal128) or a field first sampled as null is labeled `text`, so
  *   saving the edit-column form unchanged makes the validator demand a string and refuse the
- *   field's own values.
+ *   field's own values;
+ * - a BSON wrapper shows as junk in the grid, or a new field's default is written in another
+ *   type than the field's;
+ * - a grid `_id` naming an ObjectId is stored as a string, or a filter value misses the same
+ *   value held as text or as a number or ObjectId;
+ * - paging ignores the requested order or skips and repeats documents on ties, or a large
+ *   collection's count is not flagged as an estimate;
+ * - a bulk insert with one refused record answers for all, export stops at 10,000 documents
+ *   or answers a missing collection, or a runner payload of the wrong shape reaches the driver.
  *
  * It uses a scratch database of the MongoDB at MONGO_TEST_URL (default mongodb://127.0.0.1:27017,
  * the `bun run init-db:mongo` container) and drops it after each test. When no MongoDB answers
  * there, the suite is skipped.
  */
-import { type CollectionInfo, Decimal128, MongoClient, ObjectId } from "mongodb";
+import {
+	Binary,
+	Code,
+	type CollectionInfo,
+	Decimal128,
+	Long,
+	MongoClient,
+	ObjectId,
+	Timestamp,
+} from "mongodb";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MongoAdapter } from "@/adapters/mongo/mongo.adapter.js";
 import {
@@ -54,7 +71,7 @@ const collectionOptions = async () => {
 	};
 };
 
-describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB", () => {
+describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 	const adapter = new MongoAdapter();
 
 	beforeAll(() => {
@@ -299,6 +316,209 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		await expect(
 			adapter.deleteColumn({ db: DB, tableName: "missing", columnName: "age" }),
 		).rejects.toMatchObject({ status: 404 });
+	});
+
+	it("shows BSON wrapper values as their text in the grid", async () => {
+		await raw
+			.db(DB)
+			.collection("values")
+			.insertOne({
+				_id: 1 as never,
+				price: Decimal128.fromString("9.99"),
+				pattern: /ab+c/i,
+				blob: new Binary(Buffer.from("hi")),
+				stamp: new Timestamp({ t: 1700000000, i: 1 }),
+				big: Long.fromString("9007199254740993"),
+				code: new Code("x => x"),
+			});
+
+		const { data } = await adapter.getTableData({ db: DB, tableName: "values", limit: 50 });
+
+		expect(data).toEqual([
+			{
+				_id: 1,
+				price: "9.99",
+				pattern: "/ab+c/i",
+				blob: "aGk=",
+				stamp: "Timestamp({ t: 1700000000, i: 1 })",
+				big: "9007199254740993",
+				code: "x => x",
+			},
+		]);
+	});
+
+	it("stores a grid _id that names an ObjectId as that ObjectId, so the row stays editable", async () => {
+		const id = new ObjectId();
+
+		await adapter.addRecord({
+			db: DB,
+			params: { tableName: "things", data: { _id: id.toHexString(), name: "a" } },
+		});
+
+		expect(await raw.db(DB).collection("things").findOne({ _id: id })).toMatchObject({
+			name: "a",
+		});
+		await expect(
+			adapter.deleteRecords({
+				db: DB,
+				tableName: "things",
+				primaryKeys: [{ columnName: "_id", value: id.toHexString() }],
+			}),
+		).resolves.toMatchObject({ deletedCount: 1 });
+	});
+
+	it("matches a filter value as text and as each value it reads as", async () => {
+		const id = new ObjectId();
+
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany([
+				{ _id: 1 as never, code: "123", ref: id.toHexString() },
+				{ _id: 2 as never, code: 123, ref: id },
+				{ _id: 3 as never, code: "abc", ref: null },
+			]);
+
+		const matching = async (columnName: string, value: string) =>
+			(
+				await adapter.getTableData({
+					db: DB,
+					tableName: "things",
+					limit: 50,
+					filters: [{ columnName, operator: "=", value }],
+				})
+			).data.map((row) => row._id);
+
+		expect(await matching("code", "123")).toEqual([1, 2]);
+		expect(await matching("ref", id.toHexString())).toEqual([1, 2]);
+	});
+
+	it("writes a new field's default in the field's own type", async () => {
+		const add = (columnName: string, columnType: string, defaultValue: string) =>
+			adapter.addColumn({
+				db: DB,
+				tableName: COLLECTION,
+				columnName,
+				columnType,
+				defaultValue,
+				isPrimaryKey: false,
+				isNullable: true,
+				isUnique: false,
+				isIdentity: false,
+				isArray: false,
+			});
+
+		await add("code", "string", "123");
+		await add("score", "int", "7");
+		await expect(add("level", "int", "high")).rejects.toMatchObject({ status: 400 });
+
+		expect(
+			await raw
+				.db(DB)
+				.collection(COLLECTION)
+				.findOne({}, { projection: { _id: 0, code: 1, score: 1, level: 1 } }),
+		).toEqual({ code: "123", score: 7 });
+	});
+
+	it("orders pages by _id in the requested order when nothing is sorted", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany([1, 2, 3, 4, 5].map((n) => ({ _id: n as never })));
+
+		const { data } = await adapter.getTableData({
+			db: DB,
+			tableName: "things",
+			limit: 2,
+			order: "desc",
+		});
+
+		expect(data.map((row) => row._id)).toEqual([5, 4]);
+	});
+
+	it("pages a sort with ties showing every document exactly once", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 45 }, (_, n) => ({ _id: n as never, group: n % 2 })));
+
+		const seen: unknown[] = [];
+		let cursor: string | undefined;
+
+		do {
+			const { data, meta } = await adapter.getTableData({
+				db: DB,
+				tableName: "things",
+				limit: 10,
+				cursor,
+				sort: [{ columnName: "group", direction: "asc" }],
+			});
+
+			seen.push(...data.map((row) => row._id));
+			cursor = meta.nextCursor ?? undefined;
+		} while (cursor);
+
+		expect(seen).toHaveLength(45);
+		expect(new Set(seen).size).toBe(45);
+	});
+
+	it("reports the estimate as the count of a collection past the exact-count limit", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 50_000 }, (_, n) => ({ n })));
+
+		const tables = await adapter.getTablesList(DB);
+		const { meta } = await adapter.getTableData({ db: DB, tableName: "things", limit: 1 });
+
+		expect(tables.find((table) => table.tableName === "things")).toMatchObject({
+			rowCount: 50_000,
+			rowCountEstimated: true,
+		});
+		expect(meta).toMatchObject({ total: 50_000, totalEstimated: true });
+		expect(tables.find((table) => table.tableName === COLLECTION)).not.toHaveProperty(
+			"rowCountEstimated",
+		);
+	});
+
+	it("reports which records of a bulk insert were refused and keeps the rest", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertOne({ _id: 2 as never });
+
+		const result = await adapter.bulkInsertRecords({
+			db: DB,
+			tableName: "things",
+			records: [{ _id: 1 }, { _id: 2 }, { _id: 3 }],
+		});
+
+		expect(result).toMatchObject({ success: false, successCount: 2, failureCount: 1 });
+		expect(result.errors?.map((error) => error.recordIndex)).toEqual([1]);
+		expect(await raw.db(DB).collection("things").countDocuments()).toBe(3);
+	});
+
+	it("exports every document of a collection, and 404 for a missing one", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 10_001 }, (_, n) => ({ n })));
+
+		const { rows } = await adapter.exportTableData({ db: DB, tableName: "things" });
+
+		expect(rows).toHaveLength(10_001);
+		await expect(
+			adapter.exportTableData({ db: DB, tableName: "missing" }),
+		).rejects.toMatchObject({ status: 404 });
+	});
+
+	it("answers 400 for a runner payload of the wrong shape", async () => {
+		await expect(
+			adapter.executeQuery({
+				db: DB,
+				query: JSON.stringify({ collection: COLLECTION, operation: "find", limit: "ten" }),
+			}),
+		).rejects.toMatchObject({ status: 400 });
 	});
 
 	it("creates a collection whose fields are all nullable", async () => {

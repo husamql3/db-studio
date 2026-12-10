@@ -10,10 +10,8 @@ import type {
 	CreateTableSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DataTypes,
 	DeleteColumnParamsSchemaType,
 	DeleteRecordParams,
-	DeleteRecordResult,
 	DeleteTableParams,
 	DeleteTableResult,
 	DropIndexParamsSchemaType,
@@ -24,68 +22,57 @@ import type {
 	ServerLogEntrySchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
-	StandardizedDataType,
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 	UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { CollectionInfo, Db, IndexDescriptionInfo } from "mongodb";
+import type { Collection, CollectionInfo, Db, Document, IndexDescriptionInfo } from "mongodb";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
-	BaseAdapter,
+	EXACT_COUNT_LIMIT,
 	type DriverErrorClass,
 } from "@/adapters/base.adapter.js";
+import { bulkInsertOutcome } from "@/adapters/bulk-insert.js";
+import { ForeignKeyFreeAdapter } from "@/adapters/foreign-key-free.adapter.js";
 import { visibleMongoDatabases } from "@/adapters/mongo/mongo-database-visibility.js";
 import { logDetail, logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
+import { offsetOf, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
 import type { ServerAddress } from "@/connection-url.js";
+import { loadedDriver } from "@/drivers.js";
+import { formatFileSize } from "@/file-size.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import {
-	buildMatchStage,
-	buildSortStage,
-	decodeMongoCursor,
-	encodeMongoCursor,
-} from "./mongo.pipeline-builder.js";
-import { coerceObjectId } from "./object-id.js";
-
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- walks arbitrary BSON documents; anything it does not convert passes through
-const normalizeValue = (value: unknown): unknown => {
-	if (value instanceof Date) return value.toISOString();
-
-	if (typeof value === "bigint") return value.toString();
-
-	if (value && typeof value === "object") {
-		if (
-			"_bsontype" in value &&
-			value._bsontype === "ObjectId" &&
-			"toHexString" in value &&
-			typeof value.toHexString === "function"
-		) {
-			return value.toHexString();
-		}
-
-		if (Array.isArray(value)) return value.map((item) => normalizeValue(item));
-
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, normalizeValue(v)]),
-		);
-	}
-
-	return value;
-};
-
-const normalizeDoc = (doc: unknown): Record<string, unknown> =>
-	normalizeValue(doc) as Record<string, unknown>;
+	type BsonTypeName,
+	bsonTypeOf,
+	columnOf,
+	fieldDefault,
+	toBsonType,
+	toCell,
+	toRow,
+} from "./mongo.bson.js";
+import { buildMatchStage } from "./mongo.pipeline-builder.js";
+import { runQuery } from "./mongo.runner.js";
+import { withObjectIds } from "./object-id.js";
 
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
-const toInsertDoc = (record: Record<string, unknown>): Record<string, unknown> => {
-	const doc = normalizeDoc(record);
+const toInsertDoc = ({ _id, ...fields }: Record<string, unknown>): Record<string, unknown> =>
+	_id === "" || _id === null || _id === undefined ? fields : withObjectIds({ _id, ...fields });
 
-	if (doc._id === "" || doc._id === null) delete doc._id;
+/**
+ * The documents `filter` matches. Counting reads every one, so an unfiltered collection whose
+ * estimate is EXACT_COUNT_LIMIT or more reports that estimate.
+ */
+const countOf = async (collection: Collection, filter: Document) => {
+	if (Object.keys(filter).length === 0) {
+		const estimate = await collection.estimatedDocumentCount();
 
-	return doc;
+		if (estimate >= EXACT_COUNT_LIMIT) return { count: estimate, estimated: true };
+	}
+
+	return { count: await collection.countDocuments(filter), estimated: false };
 };
 
 const INDEX_DEFINITION_OPTIONS = [
@@ -116,7 +103,7 @@ const toIndexInfo = (index: IndexDescriptionInfo): IndexInfoSchemaType => {
 		const value = index[option];
 
 		if (value !== undefined && value !== null && value !== false)
-			options[option] = normalizeValue(value);
+			options[option] = toCell(value);
 	}
 
 	const isPlain = keyValues.every((value) => value === 1) && Object.keys(options).length === 0;
@@ -145,188 +132,6 @@ const INDEX_CONFLICT_CODES = new Set([85, 86]);
 
 /** A duplicate key (11000), also on a unique index build, or a document the validator refuses (121). */
 const CONFLICT_CODES = new Set<unknown>([11000, 121]);
-
-const formatBytes = (bytes: number): string => {
-	if (!Number.isFinite(bytes)) return "n/a";
-	const units = ["B", "KB", "MB", "GB", "TB"];
-	let v = bytes;
-	let i = 0;
-
-	while (v >= 1024 && i < units.length - 1) {
-		v /= 1024;
-		i++;
-	}
-
-	return `${v.toFixed(1)} ${units[i]}`;
-};
-
-const MONGO_BSON_TYPES = new Set([
-	"double",
-	"string",
-	"object",
-	"array",
-	"binData",
-	"undefined",
-	"objectId",
-	"bool",
-	"date",
-	"null",
-	"regex",
-	"dbPointer",
-	"javascript",
-	"symbol",
-	"javascriptWithScope",
-	"int",
-	"timestamp",
-	"long",
-	"decimal",
-	"minKey",
-	"maxKey",
-	// $jsonSchema's alias for int, long, double and decimal.
-	"number",
-]);
-
-/**
- * The cell type and type label `getTableColumns` gives a field of each BSON type a sampled value
- * can have. A type with no closer label is labeled with its BSON type, which `toBsonType` takes
- * back, so saving an edit form unchanged keeps the field's type.
- */
-const BSON_COLUMN_TYPES = {
-	string: { dataType: "text", label: "text" },
-	int: { dataType: "number", label: "numeric" },
-	long: { dataType: "number", label: "numeric" },
-	double: { dataType: "number", label: "numeric" },
-	decimal: { dataType: "text", label: "decimal" },
-	object: { dataType: "json", label: "json" },
-	array: { dataType: "array", label: "array" },
-	// A BSON Date is a UTC instant, labeled like PostgreSQL's timestamptz.
-	date: { dataType: "date", label: "timestamptz" },
-	bool: { dataType: "boolean", label: "boolean" },
-	objectId: { dataType: "text", label: "objectId" },
-	binData: { dataType: "text", label: "binData" },
-	timestamp: { dataType: "text", label: "timestamp" },
-	regex: { dataType: "text", label: "regex" },
-	javascript: { dataType: "text", label: "javascript" },
-	symbol: { dataType: "text", label: "symbol" },
-	minKey: { dataType: "text", label: "minKey" },
-	maxKey: { dataType: "text", label: "maxKey" },
-} as const satisfies Record<string, { dataType: DataTypes; label: StandardizedDataType }>;
-
-type SampledBsonType = keyof typeof BSON_COLUMN_TYPES | "null";
-
-/** The BSON type each label stands for; "numeric" is $jsonSchema's "number", any number type. */
-const LABEL_BSON_TYPES = new Map<string, string>(
-	Object.entries(BSON_COLUMN_TYPES).map(([bsonType, { label }]) => [
-		label,
-		label === "numeric" ? "number" : bsonType,
-	]),
-);
-
-/** The BSON type a column type names, as a BSON type or a `getTableColumns` label; 400 otherwise. */
-const toBsonType = (columnType: string, columnName: string): string => {
-	const bsonType = LABEL_BSON_TYPES.get(columnType) ?? columnType;
-
-	if (!MONGO_BSON_TYPES.has(bsonType)) {
-		throw new HTTPException(400, {
-			message: `Unsupported MongoDB BSON type "${columnType}" for field "${columnName}"`,
-		});
-	}
-
-	return bsonType;
-};
-
-/** The BSON type of each `_bsontype` the driver's wrapper classes carry. */
-const WRAPPER_BSON_TYPES = new Map<string, SampledBsonType>([
-	["ObjectId", "objectId"],
-	["Decimal128", "decimal"],
-	["Binary", "binData"],
-	["Timestamp", "timestamp"],
-	["BSONRegExp", "regex"],
-	["Code", "javascript"],
-	["BSONSymbol", "symbol"],
-	["MinKey", "minKey"],
-	["MaxKey", "maxKey"],
-	["Long", "long"],
-	["Int32", "int"],
-	["Double", "double"],
-]);
-
-const inferBsonType = (value: unknown): SampledBsonType => {
-	if (value === null || value === undefined) return "null";
-
-	if (value instanceof Date) return "date";
-
-	if (value instanceof RegExp) return "regex";
-
-	if (typeof value === "boolean") return "bool";
-
-	if (typeof value === "number") return Number.isInteger(value) ? "int" : "double";
-
-	if (typeof value === "bigint") return "long";
-
-	if (Array.isArray(value)) return "array";
-
-	if (typeof value === "object") {
-		const bson = (value as { _bsontype?: string })._bsontype;
-
-		// A DBRef is a document holding $ref and $id.
-		return WRAPPER_BSON_TYPES.get(bson ?? "") ?? "object";
-	}
-
-	return "string";
-};
-
-type FieldDefault =
-	| string
-	| number
-	| boolean
-	| Date
-	| null
-	| FieldDefault[]
-	| { [key: string]: FieldDefault };
-
-const resolveFieldDefault = (
-	defaultValue: string | null | undefined,
-	columnType: string,
-): FieldDefault => {
-	if (defaultValue !== undefined && defaultValue !== null && defaultValue.trim() !== "") {
-		try {
-			return JSON.parse(defaultValue);
-		} catch {
-			return defaultValue;
-		}
-	}
-
-	switch (columnType) {
-		case "string":
-			return "";
-		case "number":
-		case "int":
-		case "long":
-		case "double":
-		case "decimal":
-			return 0;
-		case "bool":
-			return false;
-		case "array":
-			return [];
-		case "object":
-			return {};
-		case "date":
-			return new Date();
-		default:
-			return null;
-	}
-};
-
-/** The collection's `listCollections` entry; 404 when there is none. */
-const assertCollection = async (mongoDb: Db, name: string) => {
-	const [info] = await mongoDb.listCollections<CollectionInfo>({ name }).toArray();
-
-	if (!info) throw new HTTPException(404, { message: `Collection "${name}" does not exist` });
-
-	return info;
-};
 
 interface CollectionValidator {
 	options?: {
@@ -394,12 +199,12 @@ const editFieldValidator = async (
 const sampleFields = async (mongoDb: Db, tableName: string) => {
 	const docs = await mongoDb.collection(tableName).find({}).limit(200).toArray();
 
-	const fields = new Map<string, { bsonTypes: Set<SampledBsonType>; present: number }>();
+	const fields = new Map<string, { bsonTypes: Set<BsonTypeName>; present: number }>();
 
 	for (const doc of docs) {
 		for (const [key, value] of Object.entries(doc)) {
 			const field = fields.get(key) ?? { bsonTypes: new Set(), present: 0 };
-			field.bsonTypes.add(inferBsonType(value));
+			field.bsonTypes.add(bsonTypeOf(value));
 			field.present += 1;
 			fields.set(key, field);
 		}
@@ -413,60 +218,6 @@ const sampleFields = async (mongoDb: Db, tableName: string) => {
 			isNullable: bsonTypes.has("null") || present < docs.length,
 		})),
 	};
-};
-
-const normalizeIdFilter = (filter: Record<string, unknown>): Record<string, unknown> => {
-	if (filter._id && typeof filter._id === "string") {
-		return { ...filter, _id: coerceObjectId(filter._id) };
-	}
-
-	if (filter._id && typeof filter._id === "object") {
-		const obj = filter._id as Record<string, unknown>;
-
-		if (Array.isArray(obj.$in)) {
-			return {
-				...filter,
-				_id: {
-					...obj,
-					$in: obj.$in.map((v) => coerceObjectId(v)),
-				},
-			};
-		}
-
-		if (Array.isArray(obj.$nin)) {
-			return {
-				...filter,
-				_id: {
-					...obj,
-					$nin: obj.$nin.map((v) => coerceObjectId(v)),
-				},
-			};
-		}
-	}
-
-	return filter;
-};
-
-type MongoQueryPayload = {
-	collection: string;
-	operation:
-		| "find"
-		| "aggregate"
-		| "insertOne"
-		| "insertMany"
-		| "updateOne"
-		| "updateMany"
-		| "deleteOne"
-		| "deleteMany"
-		| "count";
-	filter?: Record<string, unknown>;
-	pipeline?: Record<string, unknown>[];
-	document?: Record<string, unknown> | Record<string, unknown>[];
-	update?: Record<string, unknown>;
-	options?: Record<string, unknown>;
-	sort?: Record<string, 1 | -1>;
-	limit?: number;
-	skip?: number;
 };
 
 const MONGO_UNAUTHORIZED = 13;
@@ -532,7 +283,28 @@ const toServerLogEntry = ({
 	};
 };
 
-export class MongoAdapter extends BaseAdapter {
+export class MongoAdapter extends ForeignKeyFreeAdapter {
+	/** The collection's `listCollections` entry; 404 when there is none. */
+	private async collectionInfo(mongoDb: Db, name: string) {
+		const [info] = await mongoDb.listCollections<CollectionInfo>({ name }).toArray();
+
+		if (!info) throw this.tableMissing(name);
+
+		return info;
+	}
+
+	/** 409 when a collection named `name` exists. */
+	private async assertNoCollection(mongoDb: Db, name: string) {
+		if (await mongoDb.listCollections({ name }, { nameOnly: true }).hasNext())
+			throw this.tableExists(name);
+	}
+
+	/** 409 when some document of `tableName` holds `field`. */
+	private async assertNoField(mongoDb: Db, tableName: string, field: string) {
+		if (await mongoDb.collection(tableName).findOne({ [field]: { $exists: true } }))
+			throw this.columnExists(tableName, field);
+	}
+
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
 		if (
 			UNREACHABLE_ERRORS.has(e.name) ||
@@ -547,38 +319,39 @@ export class MongoAdapter extends BaseAdapter {
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, db, cursor, limit, direction = "asc", sort = [], filters } = params;
+		const {
+			tableName,
+			db,
+			cursor,
+			limit = 50,
+			order = "asc",
+			sort = [],
+			filters = [],
+		} = params;
 
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-		const filterObj = buildMatchStage(filters ?? []);
-		const sortObj = buildSortStage(sort);
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
+		const match = buildMatchStage(filters);
+		const offset = offsetOf(cursor);
 
-		const safeLimit = limit && limit > 0 ? limit : 50;
-		const decodedOffset = decodeMongoCursor(cursor);
-		const offset = Number.isFinite(decodedOffset) && decodedOffset >= 0 ? decodedOffset : 0;
-		// A cursor is the offset of a page boundary: `asc` reads the page starting there,
-		// `desc` the page ending just before it.
-		const skip = direction === "desc" ? Math.max(offset - safeLimit, 0) : offset;
+		const ordered = orderTerms(sort, order, ["_id"]).map(
+			({ column, direction }): [string, 1 | -1] => [column, direction === "desc" ? -1 : 1],
+		);
 
-		const [total, rows] = await Promise.all([
-			collection.countDocuments(filterObj),
-			collection.find(filterObj).sort(sortObj).skip(skip).limit(safeLimit).toArray(),
+		const [{ count, estimated }, fetched] = await Promise.all([
+			countOf(collection, match),
+			collection
+				.find(match)
+				.sort(ordered)
+				.skip(offset)
+				.limit(limit + 1)
+				.toArray(),
 		]);
 
-		const normalizedRows = rows.map((row) => normalizeDoc(row));
-		const nextOffset = skip + safeLimit;
+		const { rows, ...page } = offsetPage(fetched, offset, limit);
 
 		return {
-			data: normalizedRows,
-			meta: {
-				limit: safeLimit,
-				total,
-				hasNextPage: nextOffset < total,
-				hasPreviousPage: skip > 0,
-				nextCursor: nextOffset < total ? encodeMongoCursor(nextOffset) : null,
-				prevCursor: skip > 0 ? encodeMongoCursor(skip) : null,
-			},
+			data: rows.map(toRow),
+			meta: { limit, total: count, ...(estimated && { totalEstimated: true }), ...page },
 		};
 	}
 
@@ -590,11 +363,11 @@ export class MongoAdapter extends BaseAdapter {
 		db: DatabaseSchemaType["db"];
 	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-		const rows = await collection.find({}).limit(10000).toArray();
+		await this.collectionInfo(mongoDb, tableName);
+		const rows = await mongoDb.collection(tableName).find({}).toArray();
 		// Nested documents stay nested: the JSON export needs the real structure,
 		// and `getExportFile` flattens them for the CSV/XLSX sheet writer.
-		const normalized = rows.map((row) => normalizeDoc(row));
+		const normalized = rows.map(toRow);
 		const cols = Array.from(new Set(normalized.flatMap((row) => Object.keys(row))));
 
 		return { cols, rows: normalized };
@@ -604,15 +377,10 @@ export class MongoAdapter extends BaseAdapter {
 		const client = await connector("mongodb").client();
 		const admin = client.db().admin();
 		const result = await admin.listDatabases();
-		const databases = result.databases ?? [];
 
-		if (!databases[0]) {
-			throw new HTTPException(500, { message: "No databases returned from MongoDB" });
-		}
-
-		return visibleMongoDatabases(databases, connector("mongodb").dbName).map((db) => ({
+		return visibleMongoDatabases(result.databases, connector("mongodb").dbName).map((db) => ({
 			name: db.name,
-			size: formatBytes(db.sizeOnDisk ?? 0),
+			size: formatFileSize(db.sizeOnDisk ?? 0),
 			owner: "n/a",
 			encoding: "n/a",
 		}));
@@ -636,6 +404,9 @@ export class MongoAdapter extends BaseAdapter {
 		try {
 			serverStatus = await admin.serverStatus();
 		} catch (error) {
+			// serverStatus needs the clusterMonitor role; the rest answers without it.
+			if (!(error instanceof Error && "code" in error && error.code === MONGO_UNAUTHORIZED))
+				throw error;
 			writeOperationalLog("warn", "db_server_status_failed", errorFields(error));
 		}
 
@@ -660,8 +431,12 @@ export class MongoAdapter extends BaseAdapter {
 			// MongoDB reserves `system.*` for internal collections. A database with a view
 			// holds `system.views`, which no role may count, so listing it failed every request.
 			if (col.name.startsWith("system.")) continue;
-			const rowCount = await mongoDb.collection(col.name).estimatedDocumentCount();
-			results.push({ tableName: col.name, rowCount });
+			const { count, estimated } = await countOf(mongoDb.collection(col.name), {});
+			results.push({
+				tableName: col.name,
+				rowCount: count,
+				...(estimated && { rowCountEstimated: true }),
+			});
 		}
 
 		return results;
@@ -677,13 +452,7 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, fields, foreignKeys } = tableData;
 		assertForeignKeys("mongodb", foreignKeys);
 		const mongoDb = await connector("mongodb").db(db);
-		const collections = await mongoDb.listCollections({ name: tableName }).toArray();
-
-		if (collections.length > 0) {
-			throw new HTTPException(409, {
-				message: `Collection "${tableName}" already exists`,
-			});
-		}
+		await this.assertNoCollection(mongoDb, tableName);
 
 		if (fields.length === 0) {
 			await mongoDb.createCollection(tableName);
@@ -739,14 +508,8 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, newTableName, db } = params;
 		this.assertDifferentTableName(tableName, newTableName);
 		const mongoDb = await connector("mongodb").db(db);
-		await assertCollection(mongoDb, tableName);
-		const target = await mongoDb.listCollections({ name: newTableName }).toArray();
-
-		if (target.length > 0) {
-			throw new HTTPException(409, {
-				message: `Collection "${newTableName}" already exists`,
-			});
-		}
+		await this.collectionInfo(mongoDb, tableName);
+		await this.assertNoCollection(mongoDb, newTableName);
 
 		await mongoDb.collection(tableName).rename(newTableName);
 	}
@@ -759,7 +522,7 @@ export class MongoAdapter extends BaseAdapter {
 		db: DatabaseSchemaType["db"];
 	}): Promise<string> {
 		const mongoDb = await connector("mongodb").db(db);
-		await assertCollection(mongoDb, tableName);
+		await this.collectionInfo(mongoDb, tableName);
 		const { sampled, fields } = await sampleFields(mongoDb, tableName);
 		const totalDocs = await mongoDb.collection(tableName).estimatedDocumentCount();
 
@@ -803,9 +566,7 @@ export class MongoAdapter extends BaseAdapter {
 			fields.push({ name: "_id", bsonTypes: new Set(), isNullable: false });
 
 		return fields.map(({ name: columnName, bsonTypes, isNullable }) => {
-			// A field reports the type of its first non-null sampled value; one only seen null is text.
-			const bsonType = [...bsonTypes].find((type) => type !== "null") ?? "string";
-			const { dataType, label } = BSON_COLUMN_TYPES[bsonType];
+			const { dataType, label } = columnOf(bsonTypes);
 
 			return {
 				columnName,
@@ -826,22 +587,12 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, columnName, defaultValue, isNullable, db } = params;
 		const bsonType = toBsonType(params.columnType, columnName);
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
+		await this.assertNoField(mongoDb, tableName, columnName);
 
-		const conflict = await mongoDb
-			.collection(tableName)
-			.findOne({ [columnName]: { $exists: true } });
-
-		if (conflict) {
-			throw new HTTPException(409, {
-				message: `Field "${columnName}" already exists in collection "${tableName}"`,
-			});
-		}
-
-		const resolvedDefault = resolveFieldDefault(defaultValue, bsonType);
 		await mongoDb
 			.collection(tableName)
-			.updateMany({}, { $set: { [columnName]: resolvedDefault } });
+			.updateMany({}, { $set: { [columnName]: fieldDefault(bsonType, defaultValue) } });
 
 		await editFieldValidator(mongoDb, tableName, info, columnName, {
 			name: columnName,
@@ -855,7 +606,7 @@ export class MongoAdapter extends BaseAdapter {
 		db,
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 		// A field the validator requires cannot be unset while it does.
 		await editFieldValidator(mongoDb, tableName, info, columnName);
 		await mongoDb.collection(tableName).updateMany({}, { $unset: { [columnName]: "" } });
@@ -864,7 +615,7 @@ export class MongoAdapter extends BaseAdapter {
 	override async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 
 		if (columnName === "_id") {
 			throw new HTTPException(400, { message: 'Cannot alter the "_id" field' });
@@ -879,31 +630,15 @@ export class MongoAdapter extends BaseAdapter {
 	override async renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, newColumnName, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 
 		if (columnName === "_id") {
 			throw new HTTPException(400, { message: 'Cannot rename the "_id" field' });
 		}
 
-		const sample = await mongoDb
-			.collection(tableName)
-			.findOne({ [columnName]: { $exists: true } });
-
-		if (!sample) {
-			throw new HTTPException(404, {
-				message: `Field "${columnName}" does not exist in collection "${tableName}"`,
-			});
-		}
-
-		const conflict = await mongoDb
-			.collection(tableName)
-			.findOne({ [newColumnName]: { $exists: true } });
-
-		if (conflict) {
-			throw new HTTPException(409, {
-				message: `Field "${newColumnName}" already exists in collection "${tableName}"`,
-			});
-		}
+		if (!(await mongoDb.collection(tableName).findOne({ [columnName]: { $exists: true } })))
+			throw this.columnMissing(tableName, columnName);
+		await this.assertNoField(mongoDb, tableName, newColumnName);
 
 		await editFieldValidator(mongoDb, tableName, info, columnName, { name: newColumnName });
 		await mongoDb
@@ -954,7 +689,7 @@ export class MongoAdapter extends BaseAdapter {
 	}
 
 	private async listIndexes(mongoDb: Db, tableName: string): Promise<IndexInfoSchemaType[]> {
-		await assertCollection(mongoDb, tableName);
+		await this.collectionInfo(mongoDb, tableName);
 
 		const indexes = (await mongoDb.collection(tableName).listIndexes().toArray()).map(
 			toIndexInfo,
@@ -1091,11 +826,9 @@ export class MongoAdapter extends BaseAdapter {
 
 			for (const update of rowUpdates) updateSet[update.columnName] = update.value;
 
-			const filter: Record<string, unknown> = {};
-			keyColumns.forEach((column, i) => {
-				const value = keyValues[i];
-				filter[column] = column === "_id" ? coerceObjectId(value) : value;
-			});
+			const filter = withObjectIds(
+				Object.fromEntries(keyColumns.map((column, i) => [column, keyValues[i]])),
+			);
 
 			const result = await collection.updateOne(filter, { $set: updateSet });
 
@@ -1111,49 +844,43 @@ export class MongoAdapter extends BaseAdapter {
 		return { updatedCount: totalUpdated };
 	}
 
-	override async deleteRecords(params: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const { tableName, primaryKeys, db } = params;
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
+	protected override async deleteRows({
+		tableName,
+		primaryKeys,
+		db,
+	}: DeleteRecordParams): Promise<number> {
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
 		const pkColumn = primaryKeys[0]?.columnName ?? "_id";
 
-		const pkValues = primaryKeys.map((pk) =>
-			pkColumn === "_id" ? coerceObjectId(pk.value) : pk.value,
+		const { deletedCount } = await collection.deleteMany(
+			withObjectIds({ [pkColumn]: { $in: primaryKeys.map((pk) => pk.value) } }),
 		);
 
-		const result = await collection.deleteMany({ [pkColumn]: { $in: pkValues } });
-
-		return {
-			deletedCount: result.deletedCount,
-			fkViolation: false,
-			relatedRecords: [],
-		};
+		return deletedCount;
 	}
 
-	override async forceDeleteRecords(
-		params: DeleteRecordParams,
-	): Promise<{ deletedCount: number }> {
-		const result = await this.deleteRecords(params);
+	override async bulkInsertRecords({
+		tableName,
+		records,
+		db,
+	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
 
-		return { deletedCount: result.deletedCount };
-	}
+		try {
+			await collection.insertMany(records.map(toInsertDoc), { ordered: false });
 
-	override async bulkInsertRecords(
-		params: BulkInsertRecordsParams,
-	): Promise<BulkInsertResult> {
-		const { tableName, records, db } = params;
+			return bulkInsertOutcome(records.length, []);
+		} catch (e) {
+			if (!(e instanceof loadedDriver("mongodb").MongoBulkWriteError)) throw e;
 
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-
-		const result = await collection.insertMany(records.map(toInsertDoc), { ordered: false });
-
-		return {
-			success: true,
-			message: `Successfully inserted ${result.insertedCount} record${result.insertedCount !== 1 ? "s" : ""}`,
-			successCount: result.insertedCount,
-			failureCount: records.length - result.insertedCount,
-		};
+			return bulkInsertOutcome(
+				records.length,
+				[e.writeErrors].flat().map(({ index, errmsg }) => ({
+					recordIndex: index,
+					error: errmsg ?? "Refused by MongoDB",
+				})),
+			);
+		}
 	}
 
 	override async executeQuery({
@@ -1163,139 +890,6 @@ export class MongoAdapter extends BaseAdapter {
 		query: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ExecuteQueryResult> {
-		if (!query.trim()) {
-			throw new HTTPException(400, { message: "Query is required" });
-		}
-
-		let payload: MongoQueryPayload;
-
-		try {
-			payload = JSON.parse(query) as MongoQueryPayload;
-		} catch {
-			throw new HTTPException(400, { message: "Mongo query must be valid JSON" });
-		}
-
-		if (!payload.collection || !payload.operation) {
-			throw new HTTPException(400, {
-				message: "Mongo query must include collection and operation",
-			});
-		}
-
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(payload.collection);
-
-		const startTime = performance.now();
-		let rows: Record<string, unknown>[] = [];
-		let rowCount = 0;
-		let message: string | undefined;
-
-		switch (payload.operation) {
-			case "find": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-				const cursor = collection.find(filter, payload.options ?? {});
-				cursor.sort(payload.sort ?? buildSortStage([]));
-
-				if (payload.skip) cursor.skip(payload.skip);
-
-				if (payload.limit) cursor.limit(payload.limit);
-				rows = await cursor.toArray();
-				rowCount = rows.length;
-				break;
-			}
-
-			case "aggregate": {
-				rows = await collection
-					.aggregate(payload.pipeline ?? [], payload.options ?? {})
-					.toArray();
-				rowCount = rows.length;
-				break;
-			}
-
-			case "insertOne": {
-				const doc = payload.document as Record<string, unknown> | undefined;
-
-				if (!doc) throw new HTTPException(400, { message: "document is required" });
-				const result = await collection.insertOne(doc);
-				rowCount = result.insertedId ? 1 : 0;
-				message = "OK";
-				break;
-			}
-
-			case "insertMany": {
-				const docs = payload.document as Record<string, unknown>[] | undefined;
-
-				if (!Array.isArray(docs))
-					throw new HTTPException(400, { message: "document array is required" });
-				const result = await collection.insertMany(docs);
-				rowCount = result.insertedCount;
-				message = "OK";
-				break;
-			}
-
-			case "updateOne": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-
-				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
-
-				const result = await collection.updateOne(
-					filter,
-					payload.update,
-					payload.options ?? {},
-				);
-
-				rowCount = result.matchedCount;
-				message = `OK (${result.modifiedCount} modified)`;
-				break;
-			}
-
-			case "updateMany": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-
-				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
-
-				const result = await collection.updateMany(
-					filter,
-					payload.update,
-					payload.options ?? {},
-				);
-
-				rowCount = result.matchedCount;
-				message = `OK (${result.modifiedCount} modified)`;
-				break;
-			}
-
-			case "deleteOne": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-				const result = await collection.deleteOne(filter, payload.options ?? {});
-				rowCount = result.deletedCount;
-				message = "OK";
-				break;
-			}
-
-			case "deleteMany": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-				const result = await collection.deleteMany(filter, payload.options ?? {});
-				rowCount = result.deletedCount;
-				message = "OK";
-				break;
-			}
-
-			case "count": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
-				rowCount = await collection.countDocuments(filter);
-				rows = [{ count: rowCount }];
-				message = "OK";
-				break;
-			}
-
-			default:
-				throw new HTTPException(400, { message: "Unsupported Mongo operation" });
-		}
-
-		const duration = performance.now() - startTime;
-		const normalizedRows = rows.map((row) => normalizeDoc(row));
-		const columns = normalizedRows[0] ? Object.keys(normalizedRows[0]) : [];
-
-		return { columns, rows: normalizedRows, rowCount, duration, message };
+		return await runQuery(db, query);
 	}
 }

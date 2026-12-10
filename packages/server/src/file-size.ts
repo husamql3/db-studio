@@ -1,11 +1,18 @@
 import { statSync } from "node:fs";
 
+const UNITS = ["KB", "MB", "GB", "TB"];
+
 export const formatFileSize = (bytes: number): string => {
 	if (bytes < 1024) return `${bytes} B`;
+	let size = bytes / 1024;
+	let unit = 0;
 
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	while (size >= 1024 && unit < UNITS.length - 1) {
+		size /= 1024;
+		unit++;
+	}
 
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	return `${size.toFixed(1)} ${UNITS[unit]}`;
 };
 
 /** The size of a database file; an empty path is an in-memory database. */

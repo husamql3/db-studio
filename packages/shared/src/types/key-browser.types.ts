@@ -1,14 +1,12 @@
 import { z } from "zod";
 
-export const redisKeyTypeSchema = z.enum([
-	"string",
-	"hash",
-	"list",
-	"set",
-	"zset",
-	"stream",
-	"unknown",
-]);
+/** The Redis types db-studio reads and writes. */
+export const REDIS_KEY_TYPES = ["string", "hash", "list", "set", "zset", "stream"] as const;
+
+export type RedisKeyType = (typeof REDIS_KEY_TYPES)[number];
+
+/** A key's type as the key browser reports it: "unknown" is a type db-studio cannot read, such as a module's. */
+export const redisKeyTypeSchema = z.enum([...REDIS_KEY_TYPES, "unknown"]);
 
 export type RedisKeyTypeSchemaType = z.infer<typeof redisKeyTypeSchema>;
 
@@ -25,17 +23,40 @@ export const encodedRedisValueSchema = z.object({
 
 export type EncodedRedisValueSchemaType = z.infer<typeof encodedRedisValueSchema>;
 
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** The `utf8` of Redis bytes: their text when they are valid UTF-8, a leading BOM kept. */
+export const redisBytesText = (bytes: Uint8Array): string | undefined => {
+	try {
+		return utf8.decode(bytes);
+	} catch {
+		return undefined;
+	}
+};
+
+/** A key's URL segment: its base64url, or "-" for the empty key, which Redis allows. */
+export const redisKeyParam = (base64: string): string => base64 || "-";
+
+/** The base64url of the key a URL segment names. */
+export const redisKeyFromParam = (param: string): string => (param === "-" ? "" : param);
+
+/** A page cursor the server issued; clients pass it back unchanged. */
+const keyCursorSchema = z
+	.string()
+	.max(2048)
+	.regex(/^[A-Za-z0-9_-]+$/);
+
+/** The most bytes one `/keys/:key/raw` request reads. */
+export const KEY_RAW_CHUNK_BYTES = 1024 * 1024;
+
 export const keyScanQuerySchema = z.object({
 	db: z.string(),
-	cursor: z
-		.string()
-		.max(2048)
-		.regex(/^[A-Za-z0-9_-]+$/)
-		.optional(),
+	cursor: keyCursorSchema.optional(),
 	limit: z.coerce.number().int().min(1).max(200).default(50),
 	search: z.string().max(512).optional(),
+	/** Takes `search` as a Redis glob instead of a substring. */
 	exactPattern: z.stringbool().default(false),
-	type: redisKeyTypeSchema.exclude(["unknown"]).optional(),
+	type: z.enum(REDIS_KEY_TYPES).optional(),
 });
 
 export type KeyScanQuerySchemaType = z.infer<typeof keyScanQuerySchema>;
@@ -57,24 +78,23 @@ export type KeyScanResultSchemaType = z.infer<typeof keyScanResultSchema>;
 
 export const keyDetailsQuerySchema = z.object({
 	db: z.string(),
-	cursor: z
-		.string()
-		.max(2048)
-		.regex(/^[A-Za-z0-9_-]+$/)
-		.optional(),
+	cursor: keyCursorSchema.optional(),
 	limit: z.coerce.number().int().min(1).max(500).default(100),
+	/** A string's whole value, up to 8 MiB, instead of its first 256 KiB. */
 	full: z.stringbool().default(false),
+	/** A stream's order: oldest entries first, or newest first. */
 	direction: z.enum(["forward", "backward"]).default("forward"),
 });
 
 export type KeyDetailsQuerySchemaType = z.infer<typeof keyDetailsQuerySchema>;
 
+/** A key in the URL, as `redisKeyParam` writes it. */
 export const keyParamSchema = z.object({
 	key: z
 		.string()
 		.min(1)
 		.max(16 * 1024)
-		.regex(/^[A-Za-z0-9_-]+$/), // "-" is the URL sentinel for Redis' valid empty binary key.
+		.regex(/^[A-Za-z0-9_-]+$/),
 });
 
 const redisStringValueSchema = z.object({
@@ -147,12 +167,7 @@ export type KeyDetailsResultSchemaType = z.infer<typeof keyDetailsResultSchema>;
 export const keyRawQuerySchema = z.object({
 	db: z.string(),
 	offset: z.coerce.number().int().nonnegative().default(0),
-	limit: z.coerce
-		.number()
-		.int()
-		.min(1)
-		.max(1024 * 1024)
-		.default(1024 * 1024),
+	limit: z.coerce.number().int().min(1).max(KEY_RAW_CHUNK_BYTES).default(KEY_RAW_CHUNK_BYTES),
 	expectedRevision: z.string().optional(),
 });
 
@@ -202,19 +217,24 @@ const createStreamValueSchema = z.object({
 		.min(1),
 });
 
-export const createKeySchema = z.object({
-	key: encodedRedisValueSchema,
-	type: redisKeyTypeSchema.exclude(["unknown"]),
-	value: z.discriminatedUnion("kind", [
-		createStringValueSchema,
-		createHashValueSchema,
-		createListValueSchema,
-		createSetValueSchema,
-		createSortedSetValueSchema,
-		createStreamValueSchema,
-	]),
-	ttlMs: z.number().int().positive().nullable().default(null),
-});
+export const createKeySchema = z
+	.object({
+		key: encodedRedisValueSchema,
+		type: z.enum(REDIS_KEY_TYPES),
+		value: z.discriminatedUnion("kind", [
+			createStringValueSchema,
+			createHashValueSchema,
+			createListValueSchema,
+			createSetValueSchema,
+			createSortedSetValueSchema,
+			createStreamValueSchema,
+		]),
+		ttlMs: z.number().int().positive().nullable().default(null),
+	})
+	.refine((key) => key.type === key.value.kind, {
+		message: "The initial value does not match the selected Redis key type.",
+		path: ["value", "kind"],
+	});
 
 export type CreateKeySchemaType = z.infer<typeof createKeySchema>;
 
