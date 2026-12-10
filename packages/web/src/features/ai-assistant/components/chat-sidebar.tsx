@@ -64,7 +64,16 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 	);
 
 	const { includeSchemaInAiContext, model } = useAiSettingsStore();
-	const { provider, isByokReady, usesHostedQuota, refetchRateLimit, canSend } = useAiQuota();
+
+	const {
+		provider,
+		isByokReady,
+		usesHostedQuota,
+		quotaUnavailable,
+		quotaExhausted,
+		refetchRateLimit,
+		canSend,
+	} = useAiQuota();
 
 	const { messages, sendMessage, isLoading, clear, stop } = useChat({
 		connection: fetchServerSentEvents(chatUrl(), () => ({ headers: requestHeaders() })),
@@ -198,7 +207,25 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 						{errorMessage}
 					</div>
 				)}
-				{!canSend && (
+				{!canSend && quotaUnavailable && (
+					<div className="mx-4 rounded-lg border p-3 text-sm">
+						<p className="text-muted-foreground">
+							AI service is currently unreachable. Check your internet connection or proxy
+							settings.
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="mt-2"
+							onClick={() => void refetchRateLimit()}
+						>
+							Retry
+						</Button>
+					</div>
+				)}
+				{/* Not while the hosted quota is loading or unknown: only a quota the proxy reported. */}
+				{!canSend && (provider !== HOSTED_AI_PROVIDER || quotaExhausted) && (
 					<div className="mx-4 rounded-lg border p-3 text-sm">
 						<p className="text-muted-foreground">
 							{provider === HOSTED_AI_PROVIDER
@@ -265,7 +292,7 @@ export const ChatSidebar = () => {
 	const { isOverlayOpen, closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
 	const { includeSchemaInAiContext, provider, model } = useAiSettingsStore();
-	const { rateLimit, hasPersonalKey } = useAiQuota();
+	const { rateLimit, hasPersonalKey, quotaUnavailable } = useAiQuota();
 	const { stopDraftingQuery } = useAssistantRequestStore();
 
 	const [controller, setController] = useState<ChatController | null>(null);
@@ -276,7 +303,7 @@ export const ChatSidebar = () => {
 			title="AI Assistant"
 			cta={
 				<div className="flex items-center gap-2">
-					{rateLimit && !hasPersonalKey && (
+					{rateLimit && !hasPersonalKey && !quotaUnavailable && (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span className="text-xs px-2 py-1 cursor-default text-muted-foreground">

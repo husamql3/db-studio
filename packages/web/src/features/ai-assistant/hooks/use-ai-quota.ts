@@ -31,6 +31,10 @@ export const useAiQuota = () => {
 	});
 
 	const remaining = rateLimit?.remaining ?? 0;
+	// The proxy could not be reached, so the quota is unknown, not used up.
+	const quotaUnavailable = usesHostedQuota && (!!errorRateLimit || !!rateLimit?.unavailable);
+	// Only a quota the proxy reported, never one still loading or unknown.
+	const quotaExhausted = usesHostedQuota && !quotaUnavailable && rateLimit?.remaining === 0;
 
 	return {
 		provider,
@@ -40,7 +44,8 @@ export const useAiQuota = () => {
 		rateLimit,
 		remaining,
 		isLoadingRateLimit,
-		errorRateLimit,
+		quotaUnavailable,
+		quotaExhausted,
 		refetchRateLimit,
 		canSend: hasPersonalKey || (usesHostedQuota && remaining > 0),
 	};

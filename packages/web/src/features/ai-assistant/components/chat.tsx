@@ -31,7 +31,7 @@ export const Chat = () => {
 		rateLimit,
 		remaining,
 		isLoadingRateLimit,
-		errorRateLimit,
+		quotaUnavailable,
 	} = useAiQuota();
 
 	const limit = rateLimit?.limit ?? 0;
@@ -39,7 +39,7 @@ export const Chat = () => {
 	const getIndicatorColor = () => {
 		if (hasPersonalKey) return "bg-emerald-500";
 
-		if (isLoadingRateLimit || errorRateLimit) return "bg-zinc-500";
+		if (isLoadingRateLimit || quotaUnavailable) return "bg-zinc-500";
 
 		if (!usesHostedQuota) return "bg-red-500";
 
@@ -84,16 +84,14 @@ export const Chat = () => {
 				>
 					{hasPersonalKey ? (
 						<p>AI Assistant · personal {provider} key</p>
-					) : !isLoadingRateLimit && !errorRateLimit ? (
-						remaining > 0 ? (
-							<p>
-								{remaining}/{limit} messages remaining
-							</p>
-						) : (
-							<p>AI Assistant</p>
-						)
+					) : quotaUnavailable ? (
+						<p>AI service unavailable</p>
+					) : !isLoadingRateLimit && remaining > 0 ? (
+						<p>
+							{remaining}/{limit} messages remaining
+						</p>
 					) : (
-						<p>AI status unavailable</p>
+						<p>AI Assistant</p>
 					)}
 				</TooltipContent>
 			</Tooltip>

@@ -3,6 +3,7 @@ import {
 	BYOK_HEADERS,
 	chatSchema,
 	type ProxyChatRequestSchemaType,
+	type RateLimitResponse,
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
 import { z } from "zod";
@@ -91,10 +92,21 @@ const proxyErrorMessage = (body: string): string => {
 	}
 };
 
+/**
+ * The quota is unknown, not used up. A 200, not a 5xx: an offline proxy is expected, and the
+ * error handler would report a 5xx to Sentry.
+ */
+const UNAVAILABLE_LIMIT: RateLimitResponse = {
+	limit: LIMIT,
+	used: 0,
+	remaining: 0,
+	unavailable: true,
+};
+
 export const chatRoutes = new Elysia({ prefix: "/chat" })
-	.get("/limit", async ({ headers }) => {
+	.get("/limit", async ({ headers }): Promise<RateLimitResponse> => {
 		// Outside the try: a misconfigured proxy URL is a server error, not an
-		// exhausted quota, so it must not be masked by the fallback below.
+		// unavailable quota, so it must not be masked by the fallback below.
 		const proxyUrl = resolveProxyUrl();
 
 		try {
@@ -109,13 +121,13 @@ export const chatRoutes = new Elysia({ prefix: "/chat" })
 					proxy_status: proxyResponse.status,
 				});
 
-				return { limit: LIMIT, used: LIMIT, remaining: 0 };
+				return UNAVAILABLE_LIMIT;
 			}
 
 			return await proxyResponse.json();
 		} catch {
 			// An unreachable proxy (offline, or not running in dev) is expected; not worth a log line.
-			return { limit: LIMIT, used: LIMIT, remaining: 0 };
+			return UNAVAILABLE_LIMIT;
 		}
 	})
 
