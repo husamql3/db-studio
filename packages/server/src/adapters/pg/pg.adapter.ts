@@ -20,6 +20,7 @@ import {
 	EXACT_COUNT_LIMIT,
 	probeOnce,
 	READ_ONLY_MESSAGE,
+	sqlStateStatus,
 } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries, SERVER_LOGS_MARKER } from "@/adapters/server-logs.js";
 import {
@@ -55,14 +56,6 @@ type PgQueryable = Pick<PgPool, "query">;
 /** A PostgreSQL server error; it carries the SQLSTATE `code`. */
 const isPgError = (error: unknown): error is DatabaseError =>
 	error instanceof loadedDriver("pg").DatabaseError;
-
-/** SQLSTATE classes that answer with another status than 500. */
-const STATUS_BY_SQLSTATE_CLASS: Record<string, number> = {
-	"08": 503, // connection exception
-	"22": 400, // data exception: invalid date, text in a number column, value too long
-	"23": 409, // integrity constraint violation: foreign key, unique, not null, check
-	"2B": 409, // dependent objects still exist: a view or constraint uses what a DROP removes
-};
 
 /** The codes `errorFields` gives node-postgres's codeless connection failures. */
 const UNREACHABLE = new Set([
@@ -185,9 +178,16 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		// invalid_catalog_name: the database was dropped while open, or a stale ?db= names it.
 		if (e.code === "3D000") return { status: 404 };
 
-		const status = STATUS_BY_SQLSTATE_CLASS[e.code?.slice(0, 2) ?? ""];
+		const status = sqlStateStatus(e.code);
 
 		return status ? { status } : undefined;
+	}
+
+	/** Class 42 (syntax error, missing table or column), but for 42501, a permission refusal. */
+	protected override queryError(e: Error) {
+		return isPgError(e) && e.code?.startsWith("42") && e.code !== "42501"
+			? { status: 400 }
+			: undefined;
 	}
 
 	override getTableData(params: GetTableDataParams) {
@@ -778,13 +778,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	protected async runStatement(conn: PgQueryable, statement: string) {
-		const result = await conn.query(statement).catch((e: unknown) => {
-			// Class 42 (syntax error, missing table or column) is a mistake in the user's SQL.
-			// 42501 is a permission refusal, which classifyDriverError answers with 403.
-			if (isPgError(e) && e.code?.startsWith("42") && e.code !== "42501")
-				throw new HTTPException(400, { message: e.message, cause: e });
-			throw e;
-		});
+		const result = await conn.query(statement);
 
 		// A statement that returns rows reports its columns even when no row matches.
 		return result.fields.length

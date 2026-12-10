@@ -18,6 +18,7 @@ import {
 	type DriverErrorClass,
 	probeOnce,
 	READ_ONLY_MESSAGE,
+	sqlStateStatus,
 } from "@/adapters/base.adapter.js";
 import {
 	logDetail,
@@ -64,14 +65,10 @@ const MYSQL_NO_SUCH_TABLE = 1146;
 const MYSQL_READ_ONLY = 1792;
 
 /**
- * SQLSTATE class 22, a data exception (value out of range, too long, invalid JSON), is 400; class
- * 23, an integrity constraint violation (duplicate key, foreign key, NULL in a NOT NULL column),
- * is 409, as on PostgreSQL.
+ * The user may not reach a database (1044), table (1142), column (1143) or routine (1370), or
+ * lacks a privilege the statement needs (1227). MySQL files these under SQLSTATE class 42 too.
  */
-const STATUS_BY_SQLSTATE_CLASS = new Map([
-	["22", 400],
-	["23", 409],
-]);
+const MYSQL_ACCESS_DENIED = new Set([1044, 1142, 1143, 1227, 1370]);
 
 /**
  * Errors MySQL files under the general SQLSTATE HY000: a CHECK constraint (3819) or a NOT NULL
@@ -117,6 +114,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 
 		if (errno === MYSQL_READ_ONLY) return { status: 403, message: READ_ONLY_MESSAGE };
 
+		if (errno !== undefined && MYSQL_ACCESS_DENIED.has(errno)) return { status: 403 };
+
 		// Dropped, renamed, or a stale URL after switching databases.
 		if (errno === MYSQL_NO_SUCH_TABLE) return { status: 404 };
 
@@ -127,10 +126,20 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			return { status: 503 };
 
 		const status =
-			(errno !== undefined && STATUS_BY_ERRNO.get(errno)) ||
-			STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
+			(errno !== undefined && STATUS_BY_ERRNO.get(errno)) || sqlStateStatus(sqlState);
 
 		return status ? { status } : undefined;
+	}
+
+	/** SQLSTATE class 42 (syntax error, missing table or column), but for an access denial. */
+	protected override queryError(e: Error) {
+		// SAFETY: both fields are optional; mysql2 sets them on every error the server sends.
+		const { errno, sqlState } = e as { errno?: number; sqlState?: string };
+
+		return sqlState?.startsWith("42") &&
+			!(errno !== undefined && MYSQL_ACCESS_DENIED.has(errno))
+			? { status: 400 }
+			: undefined;
 	}
 
 	protected readonly quoteIdentifier = quoteMysqlIdent;

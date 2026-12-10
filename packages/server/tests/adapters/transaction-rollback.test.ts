@@ -60,22 +60,21 @@ describe("PostgreSQL transaction whose rollback fails", () => {
 	it("answers with the write's failure, and hands the connection back", async () => {
 		const adapter = new PgAdapter();
 
-		const failure = await adapter
-			.updateRecords({
-				db: "appdb",
-				params: {
-					tableName: "users",
-					primaryKey: "id",
-					updates: [{ columnName: "email", value: "a@b.c", rowData: { id: 1 } }],
-				},
-			})
-			.then(
-				() => undefined,
-				(e: unknown) => adapter.classifyError(e),
-			);
+		const update = adapter.updateRecords({
+			db: "appdb",
+			params: {
+				tableName: "users",
+				primaryKey: "id",
+				updates: [{ columnName: "email", value: "a@b.c", rowData: { id: 1 } }],
+			},
+		});
 
-		expect(failure?.status).toBe(409);
-		expect(failure?.message).toContain("duplicate key");
+		await expect(
+			update.catch((e) => Promise.reject(adapter.classifyError(e))),
+		).rejects.toMatchObject({
+			status: 409,
+			message: expect.stringContaining("duplicate key"),
+		});
 		expect(released).toEqual(["client"]);
 	});
 });

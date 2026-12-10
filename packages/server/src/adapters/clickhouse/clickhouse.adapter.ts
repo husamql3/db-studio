@@ -30,6 +30,7 @@ import {
 	bulkInserted,
 	type DriverErrorClass,
 	probeOnce,
+	READ_ONLY_MESSAGE,
 } from "@/adapters/base.adapter.js";
 import {
 	logDetail,
@@ -66,6 +67,36 @@ interface TableRow {
 }
 
 type Params = Record<string, unknown>;
+
+// ClickHouse error codes (src/Common/ErrorCodes.cpp), which the client reports as text.
+const READONLY = "164";
+const ACCESS_DENIED = "497";
+
+/**
+ * A value the column cannot hold: text (6), JSON input (27), a date (38), date and time (41) or
+ * number (72) that does not parse, a conversion that fails (70), incorrect data (117), a value
+ * out of the type's range (321).
+ */
+const INVALID_VALUES = new Set(["6", "27", "38", "41", "70", "72", "117", "321"]);
+
+/**
+ * A mistake in the SQL itself: a syntax error (62), an unknown table (60), column (16, 47),
+ * function (46, 63) or database (81), wrong arguments (42, 43), a missing aggregate (215), an
+ * ambiguous column (352).
+ */
+const SQL_MISTAKES = new Set([
+	"16",
+	"42",
+	"43",
+	"46",
+	"47",
+	"60",
+	"62",
+	"63",
+	"81",
+	"215",
+	"352",
+]);
 
 /** Wait for ALTER ... UPDATE/DELETE mutations to finish on every replica before returning. */
 const MUTATION_SETTINGS = { mutations_sync: "2" } as const;
@@ -149,7 +180,21 @@ export class ClickhouseAdapter extends BaseAdapter {
 		)
 			return { status: 503 };
 
+		if (!(e instanceof ClickHouseError)) return undefined;
+
+		if (e.code === READONLY) return { status: 403, message: READ_ONLY_MESSAGE };
+
+		if (e.code === ACCESS_DENIED) return { status: 403 };
+
+		if (INVALID_VALUES.has(e.code)) return { status: 400 };
+
 		return undefined;
+	}
+
+	protected override queryError(e: Error) {
+		return e instanceof ClickHouseError && SQL_MISTAKES.has(e.code)
+			? { status: 400 }
+			: undefined;
 	}
 
 	/** Offset pagination: the sorting key is not unique, so keyset paging could skip rows. */
@@ -517,51 +562,33 @@ export class ClickhouseAdapter extends BaseAdapter {
 		query: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ExecuteQueryResult> {
-		const cleaned = query.trim().replace(/;+\s*$/, "");
-
-		if (!cleaned) throw new HTTPException(400, { message: "Query is required" });
-
-		const start = performance.now();
-
 		const client = await connector("clickhouse").client(db);
 
-		const firstKeyword = cleaned
-			.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, "")
-			.match(/^\s*(\w+)/)?.[1]
-			?.toUpperCase();
+		return this.runQuery(query, async (statement) => {
+			const firstKeyword = statement
+				.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, "")
+				.match(/^\s*(\w+)/)?.[1]
+				?.toUpperCase();
 
-		if (
-			firstKeyword &&
-			["SELECT", "WITH", "SHOW", "DESC", "DESCRIBE", "EXPLAIN", "EXISTS"].includes(
-				firstKeyword,
-			)
-		) {
-			const result = await client.query({ query: cleaned, format: "JSON" });
-			const { meta = [], data } = await result.json<Record<string, unknown>>();
+			if (
+				firstKeyword &&
+				["SELECT", "WITH", "SHOW", "DESC", "DESCRIBE", "EXPLAIN", "EXISTS"].includes(
+					firstKeyword,
+				)
+			) {
+				const result = await client.query({ query: statement, format: "JSON" });
+				const { meta = [], data } = await result.json<Record<string, unknown>>();
 
-			return {
-				columns: meta.map((m) => m.name),
-				rows: data,
-				rowCount: data.length,
-				duration: performance.now() - start,
-				message: data.length === 0 ? "OK" : undefined,
-			};
-		}
+				return { columns: meta.map((m) => m.name), rows: data };
+			}
 
-		const { summary } = await client.command({
-			query: cleaned,
-			clickhouse_settings: MUTATION_SETTINGS,
+			const { summary } = await client.command({
+				query: statement,
+				clickhouse_settings: MUTATION_SETTINGS,
+			});
+
+			return { affected: Number(summary?.written_rows ?? 0) };
 		});
-
-		const rowCount = Number(summary?.written_rows ?? 0);
-
-		return {
-			columns: [],
-			rows: [],
-			rowCount,
-			duration: performance.now() - start,
-			message: `OK (${rowCount} rows affected)`,
-		};
 	}
 
 	/**

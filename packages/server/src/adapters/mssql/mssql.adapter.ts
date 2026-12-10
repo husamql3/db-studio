@@ -83,6 +83,13 @@ const MSSQL_CANNOT_INDEX = new Set([1919, 1978]);
 /** The index enforces a constraint, or a foreign key references it. */
 const MSSQL_INDEX_IN_USE = 3723;
 
+/**
+ * A mistake in the SQL itself: incorrect syntax (102, 156), an unclosed quote (105), an unknown
+ * function (195), column (207, 4104), table (208) or procedure (2812, also a misspelt first
+ * keyword), an ambiguous column (209), a column outside GROUP BY (8120).
+ */
+const MSSQL_SQL_MISTAKES = new Set([102, 105, 156, 195, 207, 208, 209, 2812, 4104, 8120]);
+
 interface IndexColumnRow {
 	indexName: string;
 	isUnique: boolean;
@@ -125,6 +132,15 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		if (e.name === "RequestError" && MSSQL_INVALID_VALUES.has(number)) return { status: 400 };
 
 		return undefined;
+	}
+
+	protected override queryError(e: Error) {
+		// SAFETY: the field is optional; mssql sets it on every RequestError, the only kind read.
+		const { number = 0 } = e as { number?: number };
+
+		return e.name === "RequestError" && MSSQL_SQL_MISTAKES.has(number)
+			? { status: 400 }
+			: undefined;
 	}
 
 	protected readonly quoteIdentifier = quoteMssqlIdent;

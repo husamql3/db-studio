@@ -54,6 +54,42 @@ export interface DriverErrorClass {
 	message?: string;
 }
 
+/** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */
+const STATUS_BY_SQLSTATE_CLASS = new Map([
+	["08", 503], // connection exception
+	["22", 400], // data exception: invalid date, text in a number column, value too long
+	["23", 409], // integrity constraint violation: foreign key, unique, not null, check
+	["2B", 409], // dependent objects still exist: a view or constraint uses what a DROP removes
+]);
+
+/** The status a driver error's SQLSTATE class answers with, on the engines that report one. */
+export const sqlStateStatus = (sqlState: string | undefined) =>
+	STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
+
+/** What one statement of the query runner gave: rows, or how many rows it changed. */
+export type StatementResult =
+	| { columns: string[]; rows: Record<string, unknown>[] }
+	| { affected: number | undefined };
+
+/** The query runner's answer to a query that holds no statement. */
+export const NO_STATEMENT_MESSAGE = "The query has no statement to run.";
+
+/** `work`, with a driver error that `classify` recognises answered by its status and message. */
+export const answering = async <T>(
+	work: () => Promise<T>,
+	classify: (e: Error) => DriverErrorClass | undefined,
+): Promise<T> => {
+	try {
+		return await work();
+	} catch (e) {
+		if (!(e instanceof Error) || e instanceof HTTPException) throw e;
+		const answer = classify(e);
+
+		if (!answer) throw e;
+		throw new HTTPException(answer.status, { message: answer.message ?? e.message, cause: e });
+	}
+};
+
 /** For the engines that report a write refused on a read-only session. */
 export const READ_ONLY_MESSAGE =
 	"This database session is read-only. Disable read-only in Connections if enabled, or connect to a writable database.";
@@ -165,6 +201,54 @@ export abstract class BaseAdapter implements IDbAdapter {
 	/** This engine's driver errors that answer with another status than 500, if `e` is one. */
 	protected classifyDriverError(_e: Error): DriverErrorClass | undefined {
 		return undefined;
+	}
+
+	/** The statement the query runner runs: trimmed, without trailing semicolons. */
+	protected prepareQuery(query: string): string {
+		return query.trim().replace(/[\s;]+$/, "");
+	}
+
+	/**
+	 * A failure of the query runner's statement that is a mistake in the user's SQL (its syntax,
+	 * a table or column that does not exist), answered 400 instead of its usual status.
+	 */
+	protected queryError(_e: Error): DriverErrorClass | undefined {
+		return undefined;
+	}
+
+	/** Runs the query runner's one statement through `run` and reports what it gave. */
+	protected async runQuery(
+		query: string,
+		run: (statement: string) => Promise<StatementResult>,
+	): Promise<ExecuteQueryResult> {
+		const statement = this.prepareQuery(query);
+
+		if (!statement) throw new HTTPException(400, { message: NO_STATEMENT_MESSAGE });
+
+		const start = performance.now();
+
+		const result = await answering(
+			() => run(statement),
+			(e) => this.queryError(e),
+		);
+
+		const duration = performance.now() - start;
+
+		if ("rows" in result)
+			return {
+				...result,
+				rowCount: result.rows.length,
+				duration,
+				message: result.rows.length === 0 ? "OK" : undefined,
+			};
+
+		return {
+			columns: [],
+			rows: [],
+			rowCount: result.affected ?? 0,
+			duration,
+			message: result.affected === undefined ? "OK" : `OK (${result.affected} rows affected)`,
+		};
 	}
 
 	/**

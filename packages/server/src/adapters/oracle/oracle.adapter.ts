@@ -19,7 +19,11 @@ import type {
 import { isSerialType } from "@db-studio/shared/types";
 import type { Connection, Metadata } from "oracledb";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
+import {
+	bulkInserted,
+	type DriverErrorClass,
+	type StatementResult,
+} from "@/adapters/base.adapter.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -36,7 +40,6 @@ import {
 	type ReferencingKey,
 	SqlAdapter,
 	safeNumber,
-	type StatementResult,
 	type TableEstimate,
 	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
@@ -270,6 +273,14 @@ const INVALID_VALUES = [
 	"ORA-40441",
 ];
 
+/**
+ * A mistake in the SQL itself: an invalid statement, identifier, table name or data type, a
+ * missing keyword, parenthesis, comma or expression, a table or view that does not exist (or
+ * that the user may not see), a column outside GROUP BY, and PL/SQL that does not compile.
+ */
+const SQL_MISTAKES =
+	/^ORA-(0090[0-7]|00911|0091[78]|0092[13]|00933|0093[67]|00942|00979|06550):/;
+
 /** The new index repeats an existing one: same column list, or duplicate keys. */
 const INDEX_CONFLICTS = ["ORA-01408", "ORA-01452"];
 
@@ -319,6 +330,12 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		if (UNREACHABLE.test(e.message)) return { status: 503 };
 
 		return undefined;
+	}
+
+	protected override queryError(e: Error) {
+		return SQL_MISTAKES.test(e.message)
+			? { status: 400, message: e.message.split("\n")[0] }
+			: undefined;
 	}
 
 	protected connect<T>(_db: string, work: (conn: Connection) => Promise<T>) {
@@ -877,7 +894,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				trimmed,
 			);
 
-		return isPlsql ? trimmed : trimmed.replace(/;\s*$/, "");
+		return isPlsql ? trimmed : super.prepareQuery(trimmed);
 	}
 
 	/**

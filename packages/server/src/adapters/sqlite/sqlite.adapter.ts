@@ -26,6 +26,7 @@ import {
 	SqlAdapter,
 	safeNumber,
 	type TableEstimate,
+	TRANSACTION_STATEMENT_MESSAGE,
 } from "@/adapters/sql.adapter.js";
 import { D1TokenRefused } from "@/d1-client.js";
 import { HTTPException } from "@/http-exception.js";
@@ -214,15 +215,21 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		const statement = super.prepareQuery(query);
 
 		if (isTransactionControl(statement))
-			throw new HTTPException(400, {
-				message:
-					"Transaction statements (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE) are not supported in the query runner: each query runs on its own connection, so a transaction cannot span queries.",
-			});
+			throw new HTTPException(400, { message: TRANSACTION_STATEMENT_MESSAGE });
 
 		if (hasMultipleStatements(statement))
 			throw new HTTPException(400, { message: ONE_STATEMENT_MESSAGE });
 
 		return statement;
+	}
+
+	/** Matched by message, which a local file, a libSQL server and D1 share. */
+	protected override queryError(e: Error) {
+		return /syntax error|incomplete input|unrecognized token|no such (table|column|function)|ambiguous column name/.test(
+			e.message,
+		)
+			? { status: 400 }
+			: undefined;
 	}
 
 	protected async runStatement(client: SqliteClient, statement: string) {

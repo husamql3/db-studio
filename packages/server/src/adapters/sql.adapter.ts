@@ -28,6 +28,7 @@ import {
 } from "@db-studio/shared/types";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
+	answering,
 	assertForeignKeys,
 	BaseAdapter,
 	bulkInserted,
@@ -35,6 +36,7 @@ import {
 	EXACT_COUNT_LIMIT,
 	type NormalizedRow,
 	notImplemented,
+	type StatementResult,
 } from "@/adapters/base.adapter.js";
 import { decodeCursor } from "@/adapters/cursor.js";
 import {
@@ -99,6 +101,10 @@ export interface ReferencingKey {
 export const ONE_STATEMENT_MESSAGE =
 	"The query runner runs one statement at a time. Run each statement separately.";
 
+/** The query runner's refusal of BEGIN and the like, for the engines that cannot hold one open. */
+export const TRANSACTION_STATEMENT_MESSAGE =
+	"Transaction statements (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE) are not supported in the query runner: each query runs on its own connection, so a transaction cannot span queries.";
+
 /**
  * Integer text as a number when a double holds it exactly; anything else unchanged. Drivers
  * hand wide integers over as text or bigint so no digit is lost on the way to JSON.
@@ -151,11 +157,6 @@ export interface TableEstimate {
 	tableName: string;
 	estimate?: number;
 }
-
-/** What one statement of the query runner gave: rows, or how many rows it changed. */
-export type StatementResult =
-	| { columns: string[]; rows: Record<string, unknown>[] }
-	| { affected: number | undefined };
 
 /** An index as an engine lists it; PostgreSQL adds the schema it lives in. */
 type ListedIndex = IndexInfoSchemaType & { schemaName?: string };
@@ -774,11 +775,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		});
 	}
 
-	/** The query runner's statement: trimmed, without trailing semicolons. */
-	protected prepareQuery(query: string): string {
-		return query.trim().replace(/;+$/, "");
-	}
-
 	protected abstract runStatement(conn: Conn, statement: string): Promise<StatementResult>;
 
 	/** Runs one statement of the query runner, with autocommit. */
@@ -789,30 +785,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		query: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ExecuteQueryResult> {
-		const statement = this.prepareQuery(query);
-
-		return this.connect(db, async (conn) => {
-			const start = performance.now();
-			const result = await this.runStatement(conn, statement);
-			const duration = performance.now() - start;
-
-			if ("rows" in result)
-				return {
-					...result,
-					rowCount: result.rows.length,
-					duration,
-					message: result.rows.length === 0 ? "OK" : undefined,
-				};
-
-			return {
-				columns: [],
-				rows: [],
-				rowCount: result.affected ?? 0,
-				duration,
-				message:
-					result.affected === undefined ? "OK" : `OK (${result.affected} rows affected)`,
-			};
-		});
+		return this.connect(db, (conn) =>
+			this.runQuery(query, (statement) => this.runStatement(conn, statement)),
+		);
 	}
 
 	/** The column names of `tableName`, in order, or undefined when there is no such table. */
@@ -941,17 +916,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	private async runIndexDdl(conn: Conn, sql: string) {
-		try {
-			await this.execute(conn, sql);
-		} catch (e) {
-			const answer = e instanceof Error ? this.indexError(e) : undefined;
-
-			if (!answer || !(e instanceof Error)) throw e;
-			throw new HTTPException(answer.status, {
-				message: answer.message ?? e.message,
-				cause: e,
-			});
-		}
+		await answering(
+			() => this.execute(conn, sql),
+			(e) => this.indexError(e),
+		);
 	}
 
 	/** `tableName` as SQL: quoted, and schema-qualified on an engine that has schemas. */

@@ -26,7 +26,9 @@ import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
+	NO_STATEMENT_MESSAGE,
 	READ_ONLY_MESSAGE,
+	type StatementResult,
 } from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
@@ -35,8 +37,8 @@ import {
 	SqlAdapter,
 	safeNumber,
 	runInTransaction,
-	type StatementResult,
 	type TableEstimate,
+	TRANSACTION_STATEMENT_MESSAGE,
 	type TransactionControl,
 	transactionStatements,
 } from "@/adapters/sql.adapter.js";
@@ -156,6 +158,12 @@ const LIMITATIONS: Array<[signature: string, reason: string]> = [
 	],
 ];
 
+const limitationOf = (e: Error): DriverErrorClass | undefined => {
+	const limitation = LIMITATIONS.find(([signature]) => e.message.includes(signature));
+
+	return limitation && { status: 400, message: `${limitation[1]} (${e.message})` };
+};
+
 /** The `<table>_<column>_seq` sequence an identity or serial column takes its default from. */
 const sequenceOf = (
 	tableName: string,
@@ -191,9 +199,9 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		const limitation = LIMITATIONS.find(([signature]) => e.message.includes(signature));
+		const limitation = limitationOf(e);
 
-		if (limitation) return { status: 400, message: `${limitation[1]} (${e.message})` };
+		if (limitation) return limitation;
 
 		if (e.message.includes("attached in read-only mode"))
 			return { status: 403, message: READ_ONLY_MESSAGE };
@@ -494,33 +502,23 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		return bulkInserted(records.length);
 	}
 
-	protected async runStatement(conn: DuckDBConnection, sql: string): Promise<StatementResult> {
-		try {
-			return await this.runOneStatement(conn, sql);
-		} catch (e) {
-			if (!(e instanceof Error) || this.classifyDriverError(e)) throw e;
-
-			// A mistake in the user's SQL: its syntax, or a table or column that does not exist.
-			if (/^(Failed to extract statements: )?(Parser|Catalog|Binder) Error/.test(e.message))
-				throw new HTTPException(400, { message: e.message, cause: e });
-
-			throw e;
-		}
+	/** A limitation keeps its advice; otherwise DuckDB's parser, catalog and binder errors. */
+	protected override queryError(e: Error) {
+		return (
+			limitationOf(e) ??
+			(/^(Failed to extract statements: )?(Parser|Catalog|Binder) Error/.test(e.message)
+				? { status: 400 }
+				: undefined)
+		);
 	}
 
-	private async runOneStatement(
-		conn: DuckDBConnection,
-		sql: string,
-	): Promise<StatementResult> {
+	protected async runStatement(conn: DuckDBConnection, sql: string): Promise<StatementResult> {
 		const { ResultReturnType, StatementType } = loadedDriver("duckdb");
 
 		const statements = await conn.extractStatements(sql).catch((e: unknown) => {
 			// The driver throws this when the query holds no statement, such as a lone comment.
 			if (e instanceof Error && e.message === "Error in native callback")
-				throw new HTTPException(400, {
-					message: "The query has no statement to run.",
-					cause: e,
-				});
+				throw new HTTPException(400, { message: NO_STATEMENT_MESSAGE, cause: e });
 			throw e;
 		});
 
@@ -531,12 +529,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		const statement = await statements.prepare(0);
 
 		try {
-			if (statement.statementType === StatementType.TRANSACTION) {
-				throw new HTTPException(400, {
-					message:
-						"Transactions cannot span query-runner requests. BEGIN, COMMIT, and ROLLBACK are not supported.",
-				});
-			}
+			if (statement.statementType === StatementType.TRANSACTION)
+				throw new HTTPException(400, { message: TRANSACTION_STATEMENT_MESSAGE });
 
 			const reader = await statement.runAndReadAll();
 
