@@ -29,13 +29,19 @@ import {
 	type TableEstimate,
 	TRANSACTION_STATEMENT_MESSAGE,
 } from "@/adapters/sql.adapter.js";
-import { D1TokenRefused } from "@/d1-client.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import { serialized } from "@/serialized.js";
-import type { SqliteClient, SqlParam, SqlResult, SqlStatement } from "@/sqlite-client.js";
+import {
+	SqliteAuthRefused,
+	type SqliteClient,
+	type SqlParam,
+	type SqlResult,
+	type SqlStatement,
+} from "@/sqlite-client.js";
 import {
 	hasMultipleStatements,
+	indexKeyParts,
 	isTransactionControl,
 	quoteSqliteIdent,
 	recreateTableWithColumn,
@@ -78,47 +84,12 @@ interface IndexKeyRow {
 	columnName: string | null;
 }
 
-const QUOTE_END: Record<string, string> = { "'": "'", '"': '"', "`": "`", "[": "]" };
-
 /**
- * The key list of a CREATE INDEX statement, split at its top-level commas. PRAGMA index_xinfo
- * names no expression keys, so their text has to come from the statement itself.
+ * `column` names no table SQLite or D1 keeps for itself (sqlite_sequence, D1's _cf_KV), which
+ * the table list and the foreign keys leave out.
  */
-const indexKeyParts = (sql: string): string[] => {
-	const parts: string[] = [];
-	let depth = 0;
-	let start = -1;
-
-	for (let i = 0; i < sql.length; i++) {
-		const char = sql[i] ?? "";
-		const end = QUOTE_END[char];
-
-		if (end) {
-			i = sql.indexOf(end, i + 1);
-
-			if (i === -1) break;
-		} else if (char === "-" && sql[i + 1] === "-") {
-			i = sql.indexOf("\n", i + 2);
-
-			if (i === -1) break;
-		} else if (char === "/" && sql[i + 1] === "*") {
-			const endComment = sql.indexOf("*/", i + 2);
-
-			if (endComment === -1) break;
-			i = endComment + 1;
-		} else if (char === "(") {
-			if (depth++ === 0) start = i + 1;
-		} else if (char === ")" && --depth === 0) {
-			parts.push(sql.slice(start, i).trim());
-			break;
-		} else if (char === "," && depth === 1) {
-			parts.push(sql.slice(start, i).trim());
-			start = i + 1;
-		}
-	}
-
-	return parts;
-};
+const listedTable = (column: string) =>
+	`${column} NOT LIKE 'sqlite_%' AND ${column} NOT GLOB '_cf_*'`;
 
 const toSqliteValue = (value: unknown): SqlParam => {
 	if (value === null || value === undefined) return null;
@@ -166,9 +137,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	private schemaChanges = new WeakMap<SqliteClient, ReturnType<typeof serialized>>();
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		// libSQL / Turso answer a bad or missing authToken with HTTP 401 or 403.
-		if (e instanceof D1TokenRefused || /HTTP status (401|403)\b/.test(e.message))
-			return { status: 503 };
+		if (e instanceof SqliteAuthRefused) return { status: 503 };
 
 		// Matched by message, the part a local file, a libSQL server and D1 share: libSQL prefixes
 		// "SQLITE_CONSTRAINT: " and D1 appends ": SQLITE_CONSTRAINT" to "UNIQUE constraint failed".
@@ -282,7 +251,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return all<TableEstimate>(
 			client,
 			`SELECT name AS tableName FROM sqlite_master
-				WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*'
+				WHERE type='table' AND ${listedTable("name")}
 				ORDER BY name`,
 		);
 	}
@@ -469,22 +438,24 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			// DROP TABLE runs an implicit DELETE, which fires the foreign key actions of every
 			// table that references this one, including itself: the new table's self-references
 			// point at the old name until the RENAME.
-			const referencedBy = new Set(
-				(await this.referencingKeys(client, tableName)).map((fk) => fk.table),
-			);
+			const referencedBy = [
+				...new Set((await this.referencingKeys(client, tableName)).map((fk) => fk.table)),
+			];
 
-			await client.rebuildTable(
-				[
-					createTemp,
-					`INSERT INTO ${quoteSqliteIdent(tempName)} (${colNames}) SELECT ${colNames} FROM ${quoteSqliteIdent(tableName)}`,
-					...keepSequence,
-					`DROP TABLE ${quoteSqliteIdent(tableName)}`,
-					`ALTER TABLE ${quoteSqliteIdent(tempName)} RENAME TO ${quoteSqliteIdent(tableName)}`,
-					...existingIndexes.map(({ sql }) => sql),
-					...existingTriggers.map(({ sql }) => sql),
-				],
-				[...referencedBy],
-			);
+			if (referencedBy.length && !client.canSuspendForeignKeys)
+				throw new HTTPException(400, {
+					message: `This database always enforces foreign keys, so changing a column of a table that ${referencedBy.map((t) => `"${t}"`).join(", ")} ${referencedBy.length === 1 ? "references" : "reference"} would delete or block their rows`,
+				});
+
+			await client.rebuildTable([
+				createTemp,
+				`INSERT INTO ${quoteSqliteIdent(tempName)} (${colNames}) SELECT ${colNames} FROM ${quoteSqliteIdent(tableName)}`,
+				...keepSequence,
+				`DROP TABLE ${quoteSqliteIdent(tableName)}`,
+				`ALTER TABLE ${quoteSqliteIdent(tempName)} RENAME TO ${quoteSqliteIdent(tableName)}`,
+				...existingIndexes.map(({ sql }) => sql),
+				...existingTriggers.map(({ sql }) => sql),
+			]);
 		});
 	}
 
@@ -619,7 +590,6 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			await client.batch(statements, "write");
 		} catch (error) {
-			// libSQL names the failing statement of a batch; D1 does not.
 			if (error instanceof Error && "statementIndex" in error) {
 				throw this.recordInsertFailure(error, Number(error.statementIndex));
 			}
@@ -732,7 +702,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			client,
 			`SELECT m.name AS child, f.id, f."table" AS parent, f."from", f."to"
 			FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
-			WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT GLOB '_cf_*'
+			WHERE m.type = 'table' AND ${listedTable("m.name")}
 			ORDER BY m.name, f.id, f.seq`,
 		);
 
