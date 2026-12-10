@@ -16,6 +16,93 @@ export type ChangelogItem = {
 
 export const changelog: ChangelogItem[] = [
 	{
+		version: "2.3.0",
+		date: "2026-12-10",
+		title: "Smoother first run, a stronger query runner and routines",
+		features: [
+			{
+				text: "Browse and run stored procedures and functions on PostgreSQL, MySQL, SQL Server and Oracle",
+				username: "justmahmoud31",
+			},
+			{
+				text: "Open a seeded sample SQLite database in one click, with a short guide and a reset button",
+				username: "husamql3",
+			},
+			{
+				text: "Connect with structured fields, engine templates, TLS options and a file picker, or paste a .env or Prisma URL",
+				username: "husamql3",
+			},
+			{
+				text: "The query runner autocompletes your schema, runs the highlighted selection, exports CSV or JSON and keeps a query history",
+				username: "husamql3",
+			},
+			{
+				text: "Run AI code blocks straight in the query runner while the chat stays open beside it",
+				username: "husamql3",
+			},
+			{
+				text: "Cmd+K searches every table and switches connections and databases",
+				username: "husamql3",
+			},
+			{
+				text: "New table filters: is null, is not null, contains and does not contain, plus filtering by a column or a cell's value",
+				username: "husamql3",
+			},
+		],
+		improvements: [
+			{
+				text: "The first table opens right after you connect",
+				username: "husamql3",
+			},
+			{
+				text: "Table filters stay visible and easy to recover",
+				username: "husamql3",
+			},
+			{
+				text: "Staged cell edits are clearer and harder to lose",
+				username: "husamql3",
+			},
+			{
+				text: "Read-only connections and tables without a primary key block edits up front",
+				username: "husamql3",
+			},
+			{
+				text: "Keyboard navigation in the grid, Cmd/Ctrl+B to toggle the sidebar and Cmd/Ctrl+J to focus AI",
+				username: "husamql3",
+			},
+			{
+				text: "Type or paste ISO dates in date pickers",
+				username: "husamql3",
+			},
+			{
+				text: "The CLI reads .env.local and opens your browser automatically",
+				username: "husamql3",
+			},
+		],
+		bugsFixed: [
+			{
+				text: "Failed connections explain why they failed",
+				username: "husamql3",
+			},
+			{
+				text: "An unreachable DATABASE_URL at startup opens the connect page instead of exiting",
+				username: "husamql3",
+			},
+			{
+				text: "The app recovers after the server or database goes down",
+				username: "husamql3",
+			},
+			{
+				text: "The desktop app keeps your settings between restarts",
+				username: "husamql3",
+			},
+			{
+				text: "SQL mistakes in the query runner show as query errors instead of server errors",
+				username: "husamql3",
+			},
+		],
+	},
+	{
 		version: "2.2.1",
 		date: "2026-11-04",
 		title: "Faster Linux launch",
