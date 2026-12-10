@@ -1,20 +1,8 @@
-import { z } from "zod";
+import type { z } from "zod";
+import { fieldDataSchema } from "./create-table.types.js";
 import { tableNameSchema, tableQuerySchema } from "./database.types.js";
 
-export const addColumnSchema = z.object({
-	columnName: z.string("Column name is required"),
-	columnType: z.string("Column type is required"),
-	defaultValue: z.string().optional(),
-	isPrimaryKey: z.boolean().default(false),
-	isNullable: z.boolean().default(false),
-	isUnique: z.boolean().default(false),
-	isIdentity: z.boolean().default(false),
-	isArray: z.boolean().default(false),
-});
-
-export type AddColumnSchemaType = z.infer<typeof addColumnSchema>;
-
-export const addColumnParamsSchema = addColumnSchema.extend({
+export const addColumnParamsSchema = fieldDataSchema.extend({
 	...tableQuerySchema.shape,
 	...tableNameSchema.shape,
 });

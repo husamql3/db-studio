@@ -1,5 +1,5 @@
 import {
-	addColumnSchema,
+	fieldDataSchema,
 	alterColumnSchema,
 	createIndexSchema,
 	createTableSchema,
@@ -124,7 +124,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 				data: `Column "${body.columnName}" added successfully to table "${tableName}"`,
 			};
 		},
-		{ query: tableQuerySchema, params: tableNameSchema, body: addColumnSchema },
+		{ query: tableQuerySchema, params: tableNameSchema, body: fieldDataSchema },
 	)
 
 	.patch(

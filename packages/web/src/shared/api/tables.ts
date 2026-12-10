@@ -1,5 +1,5 @@
 import type {
-	AddColumnSchemaType,
+	FieldDataType,
 	AlterColumnSchemaType,
 	BaseResponse,
 	ColumnInfoSchemaType,
@@ -115,7 +115,7 @@ export const addColumn = ({
 }: {
 	tableName: string;
 	schemaName?: string;
-	data: AddColumnSchemaType;
+	data: FieldDataType;
 	db?: string | null;
 }) =>
 	api.post<BaseResponse<string>>(`/tables/${encodeURIComponent(tableName)}/columns`, data, {

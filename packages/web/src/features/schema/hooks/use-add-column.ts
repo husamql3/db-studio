@@ -1,4 +1,4 @@
-import type { AddColumnSchemaType } from "@db-studio/shared/types";
+import type { FieldDataType } from "@db-studio/shared/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -7,7 +7,7 @@ import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 
-const normalizeAddColumnPayload = (data: AddColumnSchemaType): AddColumnSchemaType => ({
+const normalizeAddColumnPayload = (data: FieldDataType): FieldDataType => ({
 	...data,
 	defaultValue: data.defaultValue?.trim() ? data.defaultValue.trim() : undefined,
 });
@@ -26,7 +26,7 @@ export const useAddColumn = ({
 	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation<
 		string,
 		ApiError,
-		AddColumnSchemaType
+		FieldDataType
 	>({
 		mutationFn: async (data) => {
 			const res = await addColumnRequest({
@@ -46,7 +46,7 @@ export const useAddColumn = ({
 		},
 	});
 
-	const addColumn = async (data: AddColumnSchemaType) =>
+	const addColumn = async (data: FieldDataType) =>
 		toast
 			.promise(addColumnMutation(data), {
 				loading: "Adding column...",
