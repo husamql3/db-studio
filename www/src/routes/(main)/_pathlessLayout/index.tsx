@@ -26,12 +26,7 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/")({
 
 		return { stats, sponsors };
 	},
-	head: () =>
-		seoHead({
-			title: `${SITE.name} | ${SITE.slogan}`,
-			description: PAGES.home.description,
-			path: PAGES.home.path,
-		}),
+	head: () => seoHead({ ...PAGES.home, title: SITE.slogan }),
 });
 
 const LOGO_TILE =

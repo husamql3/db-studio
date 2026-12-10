@@ -19,12 +19,7 @@ const allTasks = roadmapItems.flatMap((item) => item.items);
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/roadmap")({
 	component: RouteComponent,
-	head: () =>
-		seoHead({
-			title: "Roadmap – dbstudio",
-			description: PAGES.roadmap.description,
-			path: PAGES.roadmap.path,
-		}),
+	head: () => seoHead(PAGES.roadmap),
 });
 
 function Progress({ tasks }: { tasks: RoadmapItemTask[] }) {

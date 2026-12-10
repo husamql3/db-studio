@@ -18,11 +18,7 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/{$engine}-gui")({
 	head: ({ loaderData }) =>
 		loaderData
 			? {
-					...seoHead({
-						title: loaderData.title,
-						description: loaderData.description,
-						path: loaderData.path,
-					}),
+					...seoHead(loaderData),
 					scripts: [
 						{
 							type: "application/ld+json",

@@ -19,16 +19,11 @@ export const Route = createFileRoute("/docs/$")({
 	loader: async ({ params }) => {
 		const slugs = params._splat?.split("/") ?? [];
 		const data = await serverLoader({ data: slugs });
-		await clientLoader.preload(data.path);
+		await clientLoader.preload(data.file);
 
 		return data;
 	},
-	head: ({ loaderData, params }) =>
-		seoHead({
-			title: loaderData?.title ? `${loaderData.title} – dbstudio docs` : "Docs – dbstudio",
-			description: loaderData?.description,
-			path: params._splat ? `/docs/${params._splat}` : "/docs",
-		}),
+	head: ({ loaderData }) => (loaderData ? seoHead(loaderData) : {}),
 });
 
 const serverLoader = createServerFn({
@@ -41,7 +36,8 @@ const serverLoader = createServerFn({
 		if (!page) throw notFound();
 
 		return {
-			path: page.path,
+			file: page.path,
+			path: page.url,
 			title: page.data.title,
 			description: page.data.description,
 			pageTree: await source.serializePageTree(source.getPageTree()),
@@ -76,7 +72,7 @@ const clientLoader = browserCollections.docs.createClientLoader<Record<string, n
 function Page() {
 	const data = Route.useLoaderData();
 	const { pageTree } = useFumadocsLoader(data);
-	const Content = clientLoader.getComponent(data.path);
+	const Content = clientLoader.getComponent(data.file);
 
 	return (
 		<DocsLayout

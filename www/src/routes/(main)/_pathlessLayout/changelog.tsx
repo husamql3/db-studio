@@ -8,12 +8,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/changelog")({
 	component: RouteComponent,
-	head: () =>
-		seoHead({
-			title: "Changelog – dbstudio",
-			description: PAGES.changelog.description,
-			path: PAGES.changelog.path,
-		}),
+	head: () => seoHead(PAGES.changelog),
 });
 
 function Usernames({ usernames }: { usernames?: string[] }) {
