@@ -1,42 +1,31 @@
-import { META } from "@db-studio/shared/constants";
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 import { NotFound } from "@/components/not-found";
+import { DESKTOP_OS_LIST } from "@/lib/content/desktop";
+import { SITE } from "@/lib/site";
 import appCss from "@/styles.css?url";
 
 export const Route = createRootRoute({
 	head: () => ({
 		meta: [
 			{ charSet: "utf-8" },
-			{ title: META.SITE_TITLE },
-			{ name: "author", content: META.AUTHOR_NAME },
+			{ title: SITE.name },
+			{ name: "author", content: SITE.author.name },
 			{ name: "viewport", content: "width=device-width, initial-scale=1" },
-			{
-				name: "description",
-				content: META.SITE_DESCRIPTION,
-			},
+			{ name: "description", content: SITE.description },
 			{ name: "robots", content: "index, follow" },
 			// Open Graph for social sharing & AI previews
-			{
-				property: "og:title",
-				content: `${META.SITE_NAME} – ${META.SITE_DESCRIPTION}`,
-			},
-			{
-				property: "og:description",
-				content: META.SITE_DESCRIPTION,
-			},
+			{ property: "og:title", content: SITE.name },
+			{ property: "og:description", content: SITE.description },
 			{ property: "og:type", content: "website" },
-			{ property: "og:url", content: META.SITE_URL },
-			{ property: "og:site_name", content: META.SITE_NAME },
-			{ property: "og:image", content: META.SITE_IMAGE },
-			{ property: "og:image:width", content: META.SITE_IMAGE_WIDTH },
-			{ property: "og:image:height", content: META.SITE_IMAGE_HEIGHT },
-			{
-				property: "og:image:alt",
-				content: META.SITE_IMAGE_ALT,
-			},
+			{ property: "og:url", content: SITE.url },
+			{ property: "og:site_name", content: SITE.name },
+			{ property: "og:image", content: new URL(SITE.image.path, SITE.url).href },
+			{ property: "og:image:width", content: String(SITE.image.width) },
+			{ property: "og:image:height", content: String(SITE.image.height) },
+			{ property: "og:image:alt", content: `${SITE.name} | ${SITE.slogan}` },
 			{ name: "twitter:card", content: "summary_large_image" },
 		],
 		links: [
@@ -55,31 +44,31 @@ const structuredData = JSON.stringify({
 	"@graph": [
 		{
 			"@type": "WebSite",
-			"@id": `${META.SITE_URL}/#website`,
-			url: META.SITE_URL,
-			name: META.SITE_TITLE,
-			description: META.SITE_DESCRIPTION,
-			publisher: { "@id": `${META.SITE_URL}/#organization` },
+			"@id": `${SITE.url}/#website`,
+			url: SITE.url,
+			name: SITE.name,
+			description: SITE.description,
+			publisher: { "@id": `${SITE.url}/#organization` },
 		},
 		{
 			"@type": "Organization",
-			"@id": `${META.SITE_URL}/#organization`,
-			name: META.SITE_TITLE,
-			url: META.SITE_URL,
-			logo: `${META.SITE_URL}/logo.png`,
-			sameAs: [META.SITE_X_LINK, META.SITE_GITHUB_LINK],
+			"@id": `${SITE.url}/#organization`,
+			name: SITE.name,
+			url: SITE.url,
+			logo: `${SITE.url}/logo.png`,
+			sameAs: [SITE.x, SITE.github],
 		},
 		{
 			"@type": "SoftwareApplication",
-			"@id": `${META.SITE_URL}/#software`,
-			name: META.SITE_TITLE,
-			description: META.SITE_DESCRIPTION,
-			url: META.SITE_URL,
+			"@id": `${SITE.url}/#software`,
+			name: SITE.name,
+			description: SITE.description,
+			url: SITE.url,
 			applicationCategory: "DeveloperApplication",
-			operatingSystem: "macOS, Windows, Linux",
+			operatingSystem: DESKTOP_OS_LIST,
 			offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-			softwareHelp: { "@type": "CreativeWork", url: META.SITE_DOCS_LINK },
-			publisher: { "@id": `${META.SITE_URL}/#organization` },
+			softwareHelp: { "@type": "CreativeWork", url: `${SITE.url}/docs` },
+			publisher: { "@id": `${SITE.url}/#organization` },
 		},
 	],
 });

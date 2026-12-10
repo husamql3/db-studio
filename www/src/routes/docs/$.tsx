@@ -5,18 +5,15 @@ import browserCollections from "fumadocs-mdx:collections/browser";
 import { Accordions } from "fumadocs-ui/components/accordion";
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
-import {
-	CodeBlockTab,
-	CodeBlockTabs,
-	CodeBlockTabsList,
-	CodeBlockTabsTrigger,
-} from "fumadocs-ui/components/codeblock";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import defaultMdxComponents from "fumadocs-ui/mdx";
+import { FaXTwitter } from "react-icons/fa6";
 import { Accordion } from "@/components/accordion";
-import { baseOptions } from "@/components/layout.shared";
+import { DOCS_COMPONENTS } from "@/components/docs-components";
+import { Wordmark } from "@/components/header";
 import { seoHead } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 import { source } from "@/lib/source";
 
 export const Route = createFileRoute("/docs/$")({
@@ -24,16 +21,11 @@ export const Route = createFileRoute("/docs/$")({
 	loader: async ({ params }) => {
 		const slugs = params._splat?.split("/") ?? [];
 		const data = await serverLoader({ data: slugs });
-		await clientLoader.preload(data.path);
+		await clientLoader.preload(data.file);
 
 		return data;
 	},
-	head: ({ loaderData, params }) =>
-		seoHead({
-			title: loaderData?.title ? `${loaderData.title} – dbstudio docs` : "Docs – dbstudio",
-			description: loaderData?.description,
-			path: params._splat ? `/docs/${params._splat}` : "/docs",
-		}),
+	head: ({ loaderData }) => (loaderData ? seoHead(loaderData) : {}),
 });
 
 const serverLoader = createServerFn({
@@ -46,7 +38,8 @@ const serverLoader = createServerFn({
 		if (!page) throw notFound();
 
 		return {
-			path: page.path,
+			file: page.path,
+			path: page.url,
 			title: page.data.title,
 			description: page.data.description,
 			pageTree: await source.serializePageTree(source.getPageTree()),
@@ -69,10 +62,7 @@ const clientLoader = browserCollections.docs.createClientLoader<Record<string, n
 							Callout,
 							Accordions,
 							Accordion,
-							CodeBlockTabs,
-							CodeBlockTabsList,
-							CodeBlockTabsTrigger,
-							CodeBlockTab,
+							...DOCS_COMPONENTS,
 						}}
 					/>
 				</DocsBody>
@@ -84,11 +74,23 @@ const clientLoader = browserCollections.docs.createClientLoader<Record<string, n
 function Page() {
 	const data = Route.useLoaderData();
 	const { pageTree } = useFumadocsLoader(data);
-	const Content = clientLoader.getComponent(data.path);
+	const Content = clientLoader.getComponent(data.file);
 
 	return (
 		<DocsLayout
-			{...baseOptions()}
+			// Fumadocs wraps the title in its own link to `url`, so the title must not be a link.
+			nav={{ title: <Wordmark />, url: "/" }}
+			themeSwitch={{ enabled: false }}
+			links={[
+				{
+					type: "icon",
+					icon: <FaXTwitter className="size-4" />,
+					text: "X",
+					url: SITE.x,
+					external: true,
+				},
+			]}
+			githubUrl={SITE.github}
 			tree={pageTree}
 			containerProps={{ className: "[--fd-layout-width:100vw]" }}
 		>

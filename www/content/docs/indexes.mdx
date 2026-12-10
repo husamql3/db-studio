@@ -1,7 +1,11 @@
 ---
 title: Indexes
-description: "View, create, and drop table indexes from the Indexes tab in db-studio, with the limits for PostgreSQL, MySQL, SQL Server, SQLite, DuckDB, Oracle, and MongoDB."
+description: "View, create, and drop table indexes from the Indexes tab in db-studio, and what differs between databases."
+lastmod: "2026-10-11"
 ---
+
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
+import { NO_INDEXES_LIST } from "@/lib/content/engines";
 
 The Indexes tab lists the indexes of the selected table. Open a table, then switch to **Indexes** in the top bar; the tab keeps the table you had selected.
 
@@ -17,7 +21,9 @@ Each row shows the index name, its columns in index order, whether it is unique,
 
 Creating a unique index fails when existing rows already hold duplicate values, and a name that is already taken is rejected.
 
-On PostgreSQL, SQL Server, and Oracle, creating an index blocks writes to the table until it finishes.
+The form notes what building an index costs on some databases:
+
+<IndexCreateNotes />
 
 ## Drop an index
 
@@ -29,12 +35,12 @@ A primary-key index cannot be dropped from the tab. On PostgreSQL, MySQL, SQL Se
 
 | Database | Notes |
 | --- | --- |
-| PostgreSQL | The only database with a method picker: choose the access method when creating the index. Primary-key and unique-constraint indexes cannot be dropped. |
+| PostgreSQL | Choose the access method ({DATABASE_ENGINES.pg.indexes.methods.join(", ")}) when creating the index. Primary-key and unique-constraint indexes cannot be dropped. |
 | MySQL | A `UNIQUE` constraint and a unique index are one object, so all unique indexes and the primary-key index are protected from drops here. Use the query runner to remove uniqueness with explicit SQL. |
 | SQL Server | Primary-key and unique-constraint indexes cannot be dropped. |
 | SQLite and libSQL | Rowid tables list no primary-key index. Primary-key and unique-constraint indexes cannot be dropped. |
-| DuckDB | No primary-key index is listed. DuckDB cannot alter or rename a table that has an index; drop the index, make the change, then create the index again. |
+| DuckDB | No primary-key index is listed. To change a table that has an index, drop the index, make the change, then create the index again. |
 | Oracle | Primary-key and unique-constraint indexes cannot be dropped. |
 | MongoDB | Besides the listed fields, you can add a nested field path such as `address.city`; the field does not have to exist in any document. Indexes created from the tab are ascending. The `_id_` index cannot be dropped. Sparse, TTL, partial, and descending indexes show their options in the Definition column. |
 
-Redis and ClickHouse have no Indexes tab.
+{NO_INDEXES_LIST} have no Indexes tab.

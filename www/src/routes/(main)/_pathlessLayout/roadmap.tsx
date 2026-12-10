@@ -1,23 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckIcon, CircleDashedIcon, CircleDotIcon } from "lucide-react";
 import { SectionHeader } from "@/components/section";
 import { Silk } from "@/components/silk";
 import {
+	ROADMAP_STATUS,
 	type RoadmapItem,
-	type RoadmapItemStatus,
 	type RoadmapItemTask,
 	roadmapItems,
+	sectionStatus,
 } from "@/lib/content/roadmap";
-import { ROADMAP_STATUS } from "@/lib/roadmap-helpers";
 import { seoHead } from "@/lib/seo";
+import { PAGES } from "@/lib/site-pages";
 import { cn } from "@/lib/utils";
-
-// Static icons: a spinner says "loading", not "being built".
-const TASK_ICONS = {
-	completed: CheckIcon,
-	"in-progress": CircleDotIcon,
-	planned: CircleDashedIcon,
-} satisfies Record<RoadmapItemStatus, unknown>;
 
 const shipped = (tasks: RoadmapItemTask[]) =>
 	tasks.filter((task) => task.status === "completed").length;
@@ -26,13 +19,7 @@ const allTasks = roadmapItems.flatMap((item) => item.items);
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/roadmap")({
 	component: RouteComponent,
-	head: () =>
-		seoHead({
-			title: "Roadmap – dbstudio",
-			description:
-				"What's shipped, in progress, and planned for dbstudio: database support, table editing, query tools, and more.",
-			path: "/roadmap",
-		}),
+	head: () => seoHead(PAGES.roadmap),
 });
 
 function Progress({ tasks }: { tasks: RoadmapItemTask[] }) {
@@ -50,13 +37,7 @@ function RouteComponent() {
 	return (
 		<main className="mx-auto w-full max-w-5xl flex-1 border-x">
 			<div className="relative isolate overflow-hidden">
-				<Silk
-					speed={4}
-					scale={1}
-					color="#222222"
-					noiseIntensity={0.4}
-					rotation={0}
-				/>
+				<Silk />
 				<SectionHeader
 					level={1}
 					eyebrow="Roadmap"
@@ -69,54 +50,58 @@ function RouteComponent() {
 			</div>
 
 			<ol className="border-t">
-				{roadmapItems.map((item: RoadmapItem) => (
-					<li
-						key={item.title}
-						className="grid gap-5 border-b px-5 py-8 last:border-b-0 md:grid-cols-[220px_1fr] md:gap-8 md:px-8"
-					>
-						<div className="flex flex-col gap-3 md:sticky md:top-24 md:self-start">
-							<div className="flex flex-wrap items-center gap-2">
-								<h2 className="text-base font-medium tracking-tight">{item.title}</h2>
-								<span
-									className={cn(
-										"rounded-[3px] border px-1.5 py-0.5 text-[10px]",
-										ROADMAP_STATUS[item.status].badgeClass,
-									)}
-								>
-									{ROADMAP_STATUS[item.status].label}
-								</span>
-							</div>
-							<Progress tasks={item.items} />
-						</div>
+				{roadmapItems.map((item: RoadmapItem) => {
+					const status = ROADMAP_STATUS[sectionStatus(item)];
 
-						<ul className="flex max-w-2xl flex-col gap-2.5">
-							{item.items.map((task: RoadmapItemTask) => {
-								const Icon = TASK_ICONS[task.status];
-
-								return (
-									<li
-										key={task.title}
+					return (
+						<li
+							key={item.title}
+							className="grid gap-5 border-b px-5 py-8 last:border-b-0 md:grid-cols-[220px_1fr] md:gap-8 md:px-8"
+						>
+							<div className="flex flex-col gap-3 md:sticky md:top-24 md:self-start">
+								<div className="flex flex-wrap items-center gap-2">
+									<h2 className="text-base font-medium tracking-tight">{item.title}</h2>
+									<span
 										className={cn(
-											"flex items-start gap-2.5 text-[13px] leading-relaxed text-pretty",
-											task.status === "planned"
-												? "text-muted-foreground"
-												: "text-foreground/85",
+											"rounded-[3px] border px-1.5 py-0.5 text-[10px]",
+											status.badgeClass,
 										)}
 									>
-										<Icon
-											aria-label={ROADMAP_STATUS[task.status].label}
+										{status.label}
+									</span>
+								</div>
+								<Progress tasks={item.items} />
+							</div>
+
+							<ul className="flex max-w-2xl flex-col gap-2.5">
+								{item.items.map((task: RoadmapItemTask) => {
+									const {
+										icon: Icon,
+										label,
+										iconClass,
+										textClass,
+									} = ROADMAP_STATUS[task.status];
+
+									return (
+										<li
+											key={task.title}
 											className={cn(
-												"mt-[3px] size-3.5 shrink-0",
-												ROADMAP_STATUS[task.status].taskIconClass,
+												"flex items-start gap-2.5 text-[13px] leading-relaxed text-pretty",
+												textClass,
 											)}
-										/>
-										{task.title}
-									</li>
-								);
-							})}
-						</ul>
-					</li>
-				))}
+										>
+											<Icon
+												aria-label={label}
+												className={cn("mt-[3px] size-3.5 shrink-0", iconClass)}
+											/>
+											{task.title}
+										</li>
+									);
+								})}
+							</ul>
+						</li>
+					);
+				})}
 			</ol>
 		</main>
 	);

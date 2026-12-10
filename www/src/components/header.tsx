@@ -1,28 +1,42 @@
-import { HEADER_LINKS, META } from "@db-studio/shared/constants";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FaXTwitter } from "react-icons/fa6";
 import { IoLogoGithub } from "react-icons/io";
 import { IoMenuOutline } from "react-icons/io5";
+import { Footer } from "@/components/footer";
 import { Button } from "@/components/ui/btn";
-import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
+import { NAV_LINKS, SITE } from "@/lib/site";
 
 // TanStack marks the current route's link with data-status="active".
 const NAV_LINK =
 	"flex h-8 items-center rounded-sm px-3 text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground data-[status=active]:text-foreground";
 
-export const Header = () => {
+/** The logo and name, in the site header and the docs nav. */
+export const Wordmark = () => (
+	<span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+		<img
+			src="/logo.png"
+			alt=""
+			width={24}
+			height={24}
+		/>
+		{SITE.name}
+	</span>
+);
+
+const Header = () => {
 	const [open, setOpen] = useState(false);
 
 	return (
 		<header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
 			<div className="mx-auto flex h-14 max-w-5xl items-center justify-between border-x px-3 md:px-5">
 				<div className="flex items-center gap-1">
-					<Sheet
+					<Dialog.Root
 						open={open}
 						onOpenChange={setOpen}
 					>
-						<SheetTrigger
+						<Dialog.Trigger
 							asChild
 							className="md:hidden"
 						>
@@ -33,52 +47,47 @@ export const Header = () => {
 							>
 								<IoMenuOutline className="size-5" />
 							</Button>
-						</SheetTrigger>
+						</Dialog.Trigger>
 
-						<SheetContent
-							side="bottom"
-							showCloseButton={false}
-							onOpenAutoFocus={(e) => e.preventDefault()}
-						>
-							<SheetHeader className="flex flex-col gap-0.5">
-								{HEADER_LINKS.map((link) => (
-									<Link
-										to={link.href}
-										key={link.href}
-										activeOptions={{ exact: link.href === "/" }}
-										onClick={() => setOpen(false)}
-										className={NAV_LINK}
-									>
-										{link.label}
-									</Link>
-								))}
-							</SheetHeader>
-						</SheetContent>
-					</Sheet>
+						{/* The mobile menu: a sheet that slides up from the bottom. */}
+						<Dialog.Portal>
+							<Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+							<Dialog.Content
+								onOpenAutoFocus={(e) => e.preventDefault()}
+								className="fixed inset-x-0 bottom-0 z-50 flex h-auto flex-col gap-4 border-t bg-background shadow-lg transition ease-drawer data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=closed]:duration-200"
+							>
+								<div className="flex flex-col gap-0.5 p-4">
+									{NAV_LINKS.map(({ label, ...link }) => (
+										<Link
+											{...link}
+											key={link.to}
+											onClick={() => setOpen(false)}
+											className={NAV_LINK}
+										>
+											{label}
+										</Link>
+									))}
+								</div>
+							</Dialog.Content>
+						</Dialog.Portal>
+					</Dialog.Root>
 
 					<Link
 						to="/"
-						className="flex items-center gap-2 rounded-sm px-1 text-sm font-semibold tracking-tight"
+						className="flex rounded-sm px-1"
 					>
-						<img
-							src="/logo.png"
-							alt=""
-							width={24}
-							height={24}
-						/>
-						db-studio
+						<Wordmark />
 					</Link>
 				</div>
 
 				<nav className="flex items-center gap-0.5">
-					{HEADER_LINKS.map((link) => (
+					{NAV_LINKS.map(({ label, ...link }) => (
 						<Link
-							to={link.href}
-							key={link.href}
-							activeOptions={{ exact: link.href === "/" }}
+							{...link}
+							key={link.to}
 							className={`${NAV_LINK} hidden md:flex`}
 						>
-							{link.label}
+							{label}
 						</Link>
 					))}
 
@@ -93,7 +102,7 @@ export const Header = () => {
 						size="icon-sm"
 					>
 						<a
-							href={META.SITE_GITHUB_LINK}
+							href={SITE.github}
 							target="_blank"
 							rel="noopener noreferrer"
 							aria-label="GitHub"
@@ -107,7 +116,7 @@ export const Header = () => {
 						size="icon-sm"
 					>
 						<a
-							href={META.SITE_X_LINK}
+							href={SITE.x}
 							target="_blank"
 							rel="noopener noreferrer"
 							aria-label="X"
@@ -120,3 +129,12 @@ export const Header = () => {
 		</header>
 	);
 };
+
+/** The header and footer around every page outside the docs; a div, not <main>, since each page renders its own. */
+export const SiteShell = ({ children }: { children: ReactNode }) => (
+	<div className="relative flex min-h-dvh w-full flex-col">
+		<Header />
+		{children}
+		<Footer />
+	</div>
+);

@@ -1,57 +1,25 @@
-/* eslint-disable react/no-unknown-property */
-
-import { Canvas, type RootState, useFrame, useThree } from "@react-three/fiber";
-import { useReducedMotion } from "motion/react";
-import type React from "react";
-import { type Ref, useLayoutEffect, useMemo, useRef } from "react";
-import { Color, type IUniform, type Mesh, type ShaderMaterial } from "three";
-
-type NormalizedRGB = [number, number, number];
-
-const hexToNormalizedRGB = (hex: string): NormalizedRGB => {
-	const clean = hex.replace("#", "");
-	const r = parseInt(clean.slice(0, 2), 16) / 255;
-	const g = parseInt(clean.slice(2, 4), 16) / 255;
-	const b = parseInt(clean.slice(4, 6), 16) / 255;
-
-	return [r, g, b];
-};
-
-interface UniformValue<T = number | Color> {
-	value: T;
-}
-
-interface SilkUniforms {
-	uSpeed: UniformValue<number>;
-	uScale: UniformValue<number>;
-	uNoiseIntensity: UniformValue<number>;
-	uColor: UniformValue<Color>;
-	uRotation: UniformValue<number>;
-	uTime: UniformValue<number>;
-	[uniform: string]: IUniform;
-}
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useRef, useState, useSyncExternalStore } from "react";
+import type { ShaderMaterial } from "three";
 
 const vertexShader = `
 varying vec2 vUv;
-varying vec3 vPosition;
 
 void main() {
-  vPosition = position;
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
+// A slow, dark silk for the roadmap header.
 const fragmentShader = `
 varying vec2 vUv;
-varying vec3 vPosition;
 
 uniform float uTime;
-uniform vec3  uColor;
-uniform float uSpeed;
-uniform float uScale;
-uniform float uRotation;
-uniform float uNoiseIntensity;
+
+const vec3  COLOR = vec3(0.13333); // #222222
+const float SPEED = 4.0;
+const float NOISE_INTENSITY = 0.4;
 
 const float e = 2.71828182845904523536;
 
@@ -61,18 +29,10 @@ float noise(vec2 texCoord) {
   return fract(r.x * r.y * (1.0 + texCoord.x));
 }
 
-vec2 rotateUvs(vec2 uv, float angle) {
-  float c = cos(angle);
-  float s = sin(angle);
-  mat2  rot = mat2(c, -s, s, c);
-  return rot * uv;
-}
-
 void main() {
-  float rnd        = noise(gl_FragCoord.xy);
-  vec2  uv         = rotateUvs(vUv * uScale, uRotation);
-  vec2  tex        = uv * uScale;
-  float tOffset    = uSpeed * uTime;
+  float rnd     = noise(gl_FragCoord.xy);
+  vec2  tex     = vUv;
+  float tOffset = SPEED * uTime;
 
   tex.y += 0.03 * sin(8.0 * tex.x - tOffset);
 
@@ -82,44 +42,29 @@ void main() {
                                    0.02 * tOffset) +
                            sin(20.0 * (tex.x + tex.y - 0.1 * tOffset)));
 
-  vec4 col = vec4(uColor, 1.0) * vec4(pattern) - rnd / 15.0 * uNoiseIntensity;
+  vec4 col = vec4(COLOR, 1.0) * vec4(pattern) - rnd / 15.0 * NOISE_INTENSITY;
   col.a = 1.0;
   gl_FragColor = col;
 }
 `;
 
-interface SilkPlaneProps {
-	uniforms: SilkUniforms;
-	ref?: Ref<Mesh>;
-}
-
-function SilkPlane({ uniforms, ref }: SilkPlaneProps) {
+function SilkPlane() {
 	const { viewport } = useThree();
+	const material = useRef<ShaderMaterial>(null);
+	// Created once, so a re-render (a resize) does not hand the material fresh uniforms and restart the time.
+	const [uniforms] = useState(() => ({ uTime: { value: 0 } }));
 
-	useLayoutEffect(() => {
-		const mesh = ref as React.MutableRefObject<Mesh | null>;
+	useFrame((_state, delta) => {
+		const time = material.current?.uniforms.uTime;
 
-		if (mesh?.current) {
-			mesh.current.scale.set(viewport.width, viewport.height, 1);
-		}
-	}, [ref, viewport]);
-
-	useFrame((_state: RootState, delta: number) => {
-		const mesh = ref as React.MutableRefObject<Mesh | null>;
-
-		if (mesh?.current) {
-			const material = mesh.current.material as ShaderMaterial & {
-				uniforms: SilkUniforms;
-			};
-
-			material.uniforms.uTime.value += 0.1 * delta;
-		}
+		if (time) time.value += 0.1 * delta;
 	});
 
 	return (
-		<mesh ref={ref}>
+		<mesh scale={[viewport.width, viewport.height, 1]}>
 			<planeGeometry args={[1, 1, 1, 1]} />
 			<shaderMaterial
+				ref={material}
 				uniforms={uniforms}
 				vertexShader={vertexShader}
 				fragmentShader={fragmentShader}
@@ -128,34 +73,21 @@ function SilkPlane({ uniforms, ref }: SilkPlaneProps) {
 	);
 }
 
-interface SilkProps {
-	speed?: number;
-	scale?: number;
-	color?: string;
-	noiseIntensity?: number;
-	rotation?: number;
-}
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-export const Silk: React.FC<SilkProps> = ({
-	speed = 5,
-	scale = 1,
-	color = "#7B7481",
-	noiseIntensity = 1.5,
-	rotation = 0,
-}) => {
-	const meshRef = useRef<Mesh>(null);
-	const reduceMotion = useReducedMotion();
+const onReducedMotionChange = (onChange: () => void) => {
+	const query = window.matchMedia(REDUCED_MOTION);
+	query.addEventListener("change", onChange);
 
-	const uniforms = useMemo<SilkUniforms>(
-		() => ({
-			uSpeed: { value: speed },
-			uScale: { value: scale },
-			uNoiseIntensity: { value: noiseIntensity },
-			uColor: { value: new Color(...hexToNormalizedRGB(color)) },
-			uRotation: { value: rotation },
-			uTime: { value: 0 },
-		}),
-		[speed, scale, noiseIntensity, color, rotation],
+	return () => query.removeEventListener("change", onChange);
+};
+
+/** An animated silk texture that fills its positioned parent, behind the content. */
+export const Silk = () => {
+	const reduceMotion = useSyncExternalStore(
+		onReducedMotionChange,
+		() => window.matchMedia(REDUCED_MOTION).matches,
+		() => false,
 	);
 
 	return (
@@ -163,19 +95,9 @@ export const Silk: React.FC<SilkProps> = ({
 			dpr={[1, 2]}
 			// "demand" draws the first frame and then holds it still.
 			frameloop={reduceMotion ? "demand" : "always"}
-			style={{
-				position: "absolute",
-				top: 0,
-				left: 0,
-				right: 0,
-				bottom: 0,
-				zIndex: -1,
-			}}
+			style={{ position: "absolute", inset: 0, zIndex: -1 }}
 		>
-			<SilkPlane
-				ref={meshRef}
-				uniforms={uniforms}
-			/>
+			<SilkPlane />
 		</Canvas>
 	);
 };

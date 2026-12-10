@@ -1,29 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Image } from "fumadocs-core/framework";
 import { SectionHeader } from "@/components/section";
-import { type ChangelogItem, changelog } from "@/lib/content/changelog";
+import { CHANGELOG_GROUPS, type ChangelogItem, changelog } from "@/lib/content/changelog";
 import { seoHead } from "@/lib/seo";
+import { PAGES } from "@/lib/site-pages";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/changelog")({
 	component: RouteComponent,
-	head: () =>
-		seoHead({
-			title: "Changelog – dbstudio",
-			description: "Release notes for dbstudio: new features, improvements, and bug fixes.",
-			path: "/changelog",
-		}),
+	head: () => seoHead(PAGES.changelog),
 });
 
-const GROUPS = [
-	{ key: "features", label: "Features", dot: "bg-emerald-400" },
-	{ key: "improvements", label: "Improvements", dot: "bg-brand-light" },
-	{ key: "bugsFixed", label: "Fixes", dot: "bg-amber-400" },
-] as const;
-
-function Usernames({ username }: { username?: string | string[] }) {
-	if (!username) return null;
-	const usernames = Array.isArray(username) ? username : [username];
+function Usernames({ usernames }: { usernames?: string[] }) {
+	if (!usernames) return null;
 
 	return (
 		<span className="text-muted-foreground/70">
@@ -118,7 +107,7 @@ function RouteComponent() {
 								/>
 							)}
 
-							{GROUPS.map(({ key, label, dot }) => {
+							{CHANGELOG_GROUPS.map(({ key, label, dot }) => {
 								const entries = item[key];
 
 								if (!entries?.length) return null;
@@ -139,7 +128,7 @@ function RouteComponent() {
 													className="relative pl-4 text-pretty before:absolute before:left-0 before:text-muted-foreground/60 before:content-['–']"
 												>
 													{entry.text}
-													<Usernames username={entry.username} />
+													<Usernames usernames={entry.usernames} />
 												</li>
 											))}
 										</ul>

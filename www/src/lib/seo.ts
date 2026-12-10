@@ -1,20 +1,14 @@
-import { META } from "@db-studio/shared/constants";
+import { SITE } from "@/lib/site";
 
 /**
- * Per-route head tags: unique title/description, canonical URL, and
- * matching Open Graph overrides. Root-level tags are deduped by
- * name/property, so these win over the defaults in __root.tsx.
+ * Per-route head tags: a "<page> | db-studio" title, the description, canonical URL, and
+ * matching Open Graph overrides. Root-level tags are deduped by name/property, so these win
+ * over the defaults in __root.tsx.
  */
-export const seoHead = ({
-	title,
-	description,
-	path,
-}: {
-	title: string;
-	description?: string;
-	path: string;
-}) => {
-	const url = path === "/" ? `${META.SITE_URL}/` : `${META.SITE_URL}${path}`;
+export const seoHead = (page: { title: string; description?: string; path: string }) => {
+	const title = `${page.title} | ${SITE.name}`;
+	const { description } = page;
+	const url = new URL(page.path, SITE.url).href;
 
 	return {
 		meta: [

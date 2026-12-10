@@ -4,8 +4,6 @@ export * from "./defaults.js";
 
 export * from "./headers.js";
 
-export * from "./links.js";
-
 export * from "./meta.js";
 
 export * from "./proxy-limits.js";

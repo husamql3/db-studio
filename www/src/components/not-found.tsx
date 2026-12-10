@@ -1,15 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Footer } from "@/components/footer";
-import { Header } from "@/components/header";
+import { SiteShell } from "@/components/header";
 import { Button } from "@/components/ui/btn";
 
-// Rendered by the root route, outside the page layout, so it brings its own header and footer.
+// Rendered by the root route, outside the page layout, so it brings its own shell.
 export const NotFound = () => {
 	const pathname = useLocation({ select: (location) => location.pathname });
 
 	return (
-		<div className="flex min-h-dvh w-full flex-col">
-			<Header />
+		<SiteShell>
 			<main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center border-x px-5 py-24 md:px-8">
 				<div className="stagger flex flex-col items-start gap-6">
 					<p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -40,7 +38,6 @@ export const NotFound = () => {
 					</div>
 				</div>
 			</main>
-			<Footer />
-		</div>
+		</SiteShell>
 	);
 };

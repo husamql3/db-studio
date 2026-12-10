@@ -6,6 +6,7 @@ import {
 	TableIcon,
 	ZapIcon,
 } from "lucide-react";
+import { ENGINE_NAMES } from "@/lib/content/engines";
 
 type Feature = {
 	icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
@@ -13,7 +14,8 @@ type Feature = {
 	description: string;
 };
 
-const features: Feature[] = [
+/** The landing page's feature list, also in its Markdown version. */
+export const FEATURES: Feature[] = [
 	{
 		icon: ZapIcon,
 		title: "Zero Installation",
@@ -22,8 +24,7 @@ const features: Feature[] = [
 	{
 		icon: DatabaseIcon,
 		title: "Multi-Database",
-		description:
-			"PostgreSQL, MySQL, SQL Server, MongoDB, SQLite, Redis, DuckDB, Oracle, ClickHouse, and more from one UI.",
+		description: `${ENGINE_NAMES.join(", ")}, and more from one UI.`,
 	},
 	{
 		icon: TableIcon,
@@ -53,7 +54,7 @@ const features: Feature[] = [
 export function FeaturesGrid() {
 	return (
 		<div className="grid gap-px border-t bg-border sm:grid-cols-2 lg:grid-cols-3">
-			{features.map(({ icon: Icon, title, description }) => (
+			{FEATURES.map(({ icon: Icon, title, description }) => (
 				<div
 					key={title}
 					className="flex flex-col gap-2 bg-background px-5 py-6 md:px-8"

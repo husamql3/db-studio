@@ -1,9 +1,14 @@
 ---
 title: Introduction
 description: "What db-studio is and what it does: a local, open-source database GUI for browsing and editing tables, running queries, managing indexes, and importing or exporting data."
+lastmod: "2026-10-18"
 ---
 
-Every database. One studio
+import { AI_PROVIDER_LIST } from "@/lib/content/ai";
+import { ENGINE_NAMES } from "@/lib/content/engines";
+import { SITE } from "@/lib/site";
+
+{SITE.slogan}
 
 db-studio gives you a clean, spreadsheet-like interface to browse and manage your database tables, run SQL queries, and more.
 
@@ -15,7 +20,7 @@ db-studio gives you a clean, spreadsheet-like interface to browse and manage you
   </Card>
 
   <Card title="Works with Any Database">
-    Connects to PostgreSQL, MySQL, SQL Server, MongoDB, SQLite, Turso, Cloudflare D1, Redis, DuckDB, Oracle, ClickHouse, and more. See [Supported Databases](/docs/databases).
+    Connects to {ENGINE_NAMES.join(", ")}, and more. See [Supported Databases](/docs/databases).
   </Card>
 
   <Card title="Easy for Developers">
@@ -37,7 +42,7 @@ db-studio gives you a clean, spreadsheet-like interface to browse and manage you
 - **Export data** to CSV, JSON, or Excel files
 - **Import data** from CSV, JSON, or Excel files
 - **Command palette** to jump to tables and run actions from the keyboard
-- **AI assistant** to ask questions about your data in plain English, with your own key for Gemini, OpenAI, Anthropic, Grok, or OpenRouter
+- **AI assistant** to ask questions about your data in plain English, with your own key for {AI_PROVIDER_LIST}
 - **Switch databases** easily when you have multiple databases on the same server
 
 <Callout title="Your Data Stays Yours">
