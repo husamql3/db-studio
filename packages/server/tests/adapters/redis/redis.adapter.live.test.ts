@@ -4,17 +4,20 @@
  * Failure modes it covers:
  * - a grid insert of each type stores the wrong structure, drops its TTL, or overwrites a key
  *   that already exists; a bulk insert miscounts or overwrites on conflict;
- * - a grid update of a collection merges instead of replacing, or a key edit loses the value;
+ * - a grid update of a collection merges instead of replacing, a key edit loses the value, or
+ *   a refused update deletes the key;
  * - grid rows of a type come back in the wrong shape (hash object, list array, zset pairs,
- *   stream summary), a cursor for one type-table is accepted by another, or paging a
- *   type-table skips or repeats keys;
- * - table counts are not refreshed after a grid insert;
+ *   stream summary), infinite scores read as 0, a cursor for one type-table is accepted by
+ *   another, or paging a type-table skips or repeats keys;
+ * - a type-table's total counts other types' keys, or counts are not refreshed after a write,
+ *   a runner command's too;
  * - the key browser loses binary key names, field names or values, overwrites on create,
  *   applies a write over a newer value, pages a large hash with repeats or gaps, turns
  *   infinite scores into invalid JSON, or reads streams in the wrong order;
  * - a large string downloads in wrong-sized or mis-ordered chunks;
  * - query runner replies get the wrong columns (RESP3 member/score pairs misread as values),
- *   or a reply error throws instead of a row;
+ *   a reply error answers as a row, input of several lines runs, or a SELECT moves the
+ *   adapter's shared client to another database;
  * - the database list or connection info disagrees with the server.
  *
  * It uses logical database 13 of the Redis at REDIS_TEST_URL (default redis://127.0.0.1:6379,

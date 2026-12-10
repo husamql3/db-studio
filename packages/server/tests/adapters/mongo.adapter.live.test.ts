@@ -1,6 +1,6 @@
 /**
- * Field changes of the MongoDB adapter against a real server: what each one leaves in the
- * collection's `$jsonSchema` validator.
+ * The MongoDB adapter against a real server: what field changes leave in the collection's
+ * `$jsonSchema` validator, and what the grid, export, bulk insert and runner read and write.
  *
  * Failure modes it covers:
  * - the edit-column form sends back the type label `getTableColumns` gave a field (`numeric`,
@@ -16,7 +16,15 @@
  *   server refuses;
  * - a BSON wrapper (ObjectId, Decimal128) or a field first sampled as null is labeled `text`, so
  *   saving the edit-column form unchanged makes the validator demand a string and refuse the
- *   field's own values.
+ *   field's own values;
+ * - a BSON wrapper shows as junk in the grid, or a new field's default is written in another
+ *   type than the field's;
+ * - a grid `_id` naming an ObjectId is stored as a string, or a filter value misses the same
+ *   value held as text or as a number or ObjectId;
+ * - paging ignores the requested order or skips and repeats documents on ties, or a large
+ *   collection's count is not flagged as an estimate;
+ * - a bulk insert with one refused record answers for all, export stops at 10,000 documents
+ *   or answers a missing collection, or a runner payload of the wrong shape reaches the driver.
  *
  * It uses a scratch database of the MongoDB at MONGO_TEST_URL (default mongodb://127.0.0.1:27017,
  * the `bun run init-db:mongo` container) and drops it after each test. When no MongoDB answers
@@ -63,7 +71,7 @@ const collectionOptions = async () => {
 	};
 };
 
-describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB", () => {
+describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 	const adapter = new MongoAdapter();
 
 	beforeAll(() => {
