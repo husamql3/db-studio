@@ -92,6 +92,14 @@ export const probeOnce = <K extends object, V>(probe: (client: K) => Promise<V>)
 	};
 };
 
+/** The answer to a bulk insert that wrote every record. */
+export const bulkInserted = (count: number): BulkInsertResult => ({
+	success: true,
+	message: `Successfully inserted ${count} record${count !== 1 ? "s" : ""}`,
+	successCount: count,
+	failureCount: 0,
+});
+
 export function notImplemented(method: string): never {
 	throw new HTTPException(501, {
 		message: `${method} is not implemented for this database type`,
@@ -197,6 +205,23 @@ export abstract class BaseAdapter implements IDbAdapter {
 
 	protected tableMissing(tableName: string) {
 		return new HTTPException(404, { message: `Table "${tableName}" does not exist` });
+	}
+
+	protected tableExists(tableName: string) {
+		return new HTTPException(409, { message: `Table "${tableName}" already exists` });
+	}
+
+	/** 404 when the route addresses the column, 400 when the request body names it. */
+	protected columnMissing(tableName: string, columnName: string, status: 400 | 404 = 404) {
+		return new HTTPException(status, {
+			message: `Column "${columnName}" does not exist in table "${tableName}"`,
+		});
+	}
+
+	protected columnExists(tableName: string, columnName: string) {
+		return new HTTPException(409, {
+			message: `Column "${columnName}" already exists in table "${tableName}"`,
+		});
 	}
 
 	protected assertDifferentTableName(tableName: string, newTableName: string): void {

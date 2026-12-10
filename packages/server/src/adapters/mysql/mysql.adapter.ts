@@ -468,9 +468,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		const colRow = (colRows as Array<{ EXTRA?: string | null }>)[0];
 
 		if (!colRow) {
-			throw new HTTPException(404, {
-				message: `Column "${columnName}" does not exist in table "${tableName}"`,
-			});
+			throw this.columnMissing(tableName, columnName);
 		}
 
 		const colDef = buildMysqlColumnDefinition(

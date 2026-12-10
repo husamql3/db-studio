@@ -24,7 +24,12 @@ import type {
 } from "@db-studio/shared/types";
 import { isSerialType } from "@db-studio/shared/types";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { BaseAdapter, type DriverErrorClass, probeOnce } from "@/adapters/base.adapter.js";
+import {
+	BaseAdapter,
+	bulkInserted,
+	type DriverErrorClass,
+	probeOnce,
+} from "@/adapters/base.adapter.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -34,7 +39,6 @@ import {
 } from "@/adapters/server-logs.js";
 import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
 import { offsetOf, offsetOrderBy, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
-import { bulkInserted } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
@@ -316,7 +320,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		}
 
 		if (await this.findTable(db, tableName)) {
-			throw new HTTPException(409, { message: `Table "${tableName}" already exists` });
+			throw this.tableExists(tableName);
 		}
 
 		const supportsJson = await this.isAtLeast(db, 25, 3);
@@ -360,7 +364,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		await this.getTable(db, tableName);
 
 		if (await this.findTable(db, newTableName)) {
-			throw new HTTPException(409, { message: `Table "${newTableName}" already exists` });
+			throw this.tableExists(newTableName);
 		}
 
 		await this.command(db, `RENAME TABLE ${q(tableName)} TO ${q(newTableName)}`);
@@ -422,9 +426,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		const columns = await this.getColumns(db, tableName);
 
 		if (columns.some((c) => c.name === columnName)) {
-			throw new HTTPException(409, {
-				message: `Column "${columnName}" already exists in table "${tableName}"`,
-			});
+			throw this.columnExists(tableName, columnName);
 		}
 
 		const def = buildClickhouseColumnDefinition(
@@ -474,9 +476,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		const columns = await this.getColumns(db, tableName);
 
 		if (columns.some((c) => c.name === newColumnName)) {
-			throw new HTTPException(409, {
-				message: `Column "${newColumnName}" already exists in table "${tableName}"`,
-			});
+			throw this.columnExists(tableName, newColumnName);
 		}
 
 		await this.command(
@@ -713,9 +713,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		const column = (await this.getColumns(db, tableName)).find((c) => c.name === columnName);
 
 		if (!column) {
-			throw new HTTPException(404, {
-				message: `Column "${columnName}" does not exist in table "${tableName}"`,
-			});
+			throw this.columnMissing(tableName, columnName);
 		}
 
 		return column;
@@ -736,9 +734,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 					const type = types.get(column);
 
 					if (!type) {
-						throw new HTTPException(400, {
-							message: `Column "${column}" does not exist in table "${tableName}"`,
-						});
+						throw this.columnMissing(tableName, column, 400);
 					}
 
 					const shaped = toClickhouseValue(value, type);

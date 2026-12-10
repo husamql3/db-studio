@@ -29,6 +29,7 @@ import {
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	BaseAdapter,
+	bulkInserted,
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
 	type NormalizedRow,
@@ -110,14 +111,6 @@ export const safeNumber = <T>(value: T): T | number => {
 
 /** The name a page selects its row id under, apart from any column of the table. */
 export const PAGE_ROW_ID = "__db_studio_row_id";
-
-/** The answer to a bulk insert that wrote every record. */
-export const bulkInserted = (count: number): BulkInsertResult => ({
-	success: true,
-	message: `Successfully inserted ${count} record${count !== 1 ? "s" : ""}`,
-	successCount: count,
-	failureCount: 0,
-});
 
 /** The foreign key name PostgreSQL and MySQL tables get: every column it joins. */
 export const fullForeignKeyName = (tableName: string, fk: ForeignKeyDataType) =>
@@ -370,7 +363,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			await this.requireTable(conn, tableName, schemaName);
 
 			if (await this.columnNames(conn, newTableName, schemaName))
-				throw new HTTPException(409, { message: `Table "${newTableName}" already exists` });
+				throw this.tableExists(newTableName);
 
 			const { values, bind } = createBinds(this.placeholder);
 
@@ -418,8 +411,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const primaryKey = fields.filter((f) => f.isPrimaryKey).map((f) => f.columnName);
 
 		await this.connect(db, async (conn) => {
-			if (await this.columnNames(conn, tableName))
-				throw new HTTPException(409, { message: `Table "${tableName}" already exists` });
+			if (await this.columnNames(conn, tableName)) throw this.tableExists(tableName);
 
 			const definitions = [
 				...fields.map((field) =>
@@ -803,20 +795,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	): Promise<string[]> {
 		const columns = await this.requireTable(conn, tableName, schemaName);
 
-		if (!columns.includes(columnName))
-			throw new HTTPException(404, {
-				message: `Column "${columnName}" does not exist in table "${tableName}"`,
-			});
+		if (!columns.includes(columnName)) throw this.columnMissing(tableName, columnName);
 
 		return columns;
 	}
 
 	/** 409 when `columns` of `tableName` already hold `columnName`. */
 	protected assertColumnAbsent(columns: string[], tableName: string, columnName: string) {
-		if (columns.includes(columnName))
-			throw new HTTPException(409, {
-				message: `Column "${columnName}" already exists in table "${tableName}"`,
-			});
+		if (columns.includes(columnName)) throw this.columnExists(tableName, columnName);
 	}
 
 	/** The indexes of `tableName`, its primary key first; 404 when there is no such table. */
@@ -871,10 +857,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			const existing = await this.requireTable(conn, tableName, schemaName);
 			const missing = columns.find((column) => !existing.includes(column));
 
-			if (missing !== undefined)
-				throw new HTTPException(400, {
-					message: `Column "${missing}" does not exist in table "${tableName}"`,
-				});
+			if (missing !== undefined) throw this.columnMissing(tableName, missing, 400);
 
 			if (method !== undefined && !indexes.methods.some((offered) => offered === method))
 				throw new HTTPException(400, { message: `Unsupported index method "${method}"` });

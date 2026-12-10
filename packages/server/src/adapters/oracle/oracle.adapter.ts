@@ -21,7 +21,7 @@ import type {
 import { isSerialType } from "@db-studio/shared/types";
 import type { Connection, Metadata } from "oracledb";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import type { DriverErrorClass } from "@/adapters/base.adapter.js";
+import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -33,7 +33,6 @@ import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-fil
 import { offsetOf, offsetOrderBy, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
 import {
 	type InlineConstraints,
-	bulkInserted,
 	groupKeyColumns,
 	RELATED_SAMPLE,
 	type ReferencingKey,

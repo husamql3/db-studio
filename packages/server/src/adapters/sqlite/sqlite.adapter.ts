@@ -19,10 +19,9 @@ import type {
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { type DriverErrorClass } from "@/adapters/base.adapter.js";
+import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
-	bulkInserted,
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,

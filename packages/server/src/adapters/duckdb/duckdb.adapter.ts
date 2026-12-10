@@ -23,10 +23,13 @@ import type {
 	Json,
 } from "@duckdb/node-api";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { type DriverErrorClass, READ_ONLY_MESSAGE } from "@/adapters/base.adapter.js";
+import {
+	bulkInserted,
+	type DriverErrorClass,
+	READ_ONLY_MESSAGE,
+} from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
-	bulkInserted,
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,
