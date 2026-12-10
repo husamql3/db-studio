@@ -1,6 +1,7 @@
 import type { DuckDBConnection } from "@duckdb/node-api";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
+import { serialized } from "@/serialized.js";
 import { openOnce } from "./open-once.js";
 
 /** Another process holds the DuckDB file. */
@@ -35,19 +36,15 @@ export const duckdbConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		}
 	});
 
-	let queue: Promise<unknown> = Promise.resolve();
+	const queued = serialized();
 
 	/**
 	 * Run `fn` with the DuckDB connection, opening the file on first use. DuckDB holds one
 	 * connection per file, so calls are serialized: a transaction opened inside `fn` cannot
 	 * interleave with statements from a concurrent request.
 	 */
-	const withConnection = <T>(fn: (connection: DuckDBConnection) => Promise<T>): Promise<T> => {
-		const run = queue.then(async () => fn((await handles.get()).connection));
-		queue = run.catch(() => {});
-
-		return run;
-	};
+	const withConnection = <T>(fn: (connection: DuckDBConnection) => Promise<T>): Promise<T> =>
+		queued(async () => fn((await handles.get()).connection));
 
 	return {
 		withConnection,

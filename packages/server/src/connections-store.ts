@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { parseConnectionUrl } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
+import { serialized } from "@/serialized.js";
 
 /**
  * Saved connections live in `~/.dbstudio/connections.json` (`DB_STUDIO_CONFIG_DIR` overrides the
@@ -105,26 +106,20 @@ const writeAll = async (connections: SavedConnection[]) => {
 	await rename(temp, connectionsFile());
 };
 
-let queue: Promise<unknown> = Promise.resolve();
+/** Reads and read-modify-write cycles, one at a time, so concurrent saves cannot drop each other. */
+const queued = serialized();
 
-/** Runs read-modify-write cycles one at a time, so concurrent saves cannot drop each other. */
-const mutate = <T>(change: (connections: SavedConnection[]) => [SavedConnection[], T]) => {
-	const run = queue.then(async () => {
+const mutate = <T>(change: (connections: SavedConnection[]) => [SavedConnection[], T]) =>
+	queued(async () => {
 		const [next, result] = change(await readAll());
 		await writeAll(next);
 
 		return result;
 	});
 
-	queue = run.catch(() => {});
-
-	return run;
-};
-
 const notFound = () => new HTTPException(404, { message: "Saved connection not found" });
 
-export const listSavedConnections = (): Promise<SavedConnection[]> =>
-	queue.then(readAll, readAll);
+export const listSavedConnections = (): Promise<SavedConnection[]> => queued(readAll);
 
 export const findSavedConnection = async (id: string): Promise<SavedConnection> => {
 	const found = (await listSavedConnections()).find((c) => c.id === id);

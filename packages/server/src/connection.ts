@@ -29,20 +29,14 @@ import {
 } from "@/open-connections.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import { sanitizeErrorMessage } from "@/sanitize-error.js";
+import { serialized } from "@/serialized.js";
 
 /**
  * Opening connections and switching their mode, one at a time: an open that read the old mode must
  * not register after the switch closed that mode's connections. A new URL is tested on its own
  * clients before it joins the open ones; the connections other browser tabs work with are never touched.
  */
-let opening: Promise<unknown> = Promise.resolve();
-
-const queued = <T>(run: () => Promise<T>): Promise<T> => {
-	const result = opening.then(run);
-	opening = result.catch(() => {});
-
-	return result;
-};
+const queued = serialized();
 
 /**
  * What went wrong, never blank: Node's `AggregateError` for `localhost` (one refusal per

@@ -32,6 +32,7 @@ import {
 import { D1TokenRefused } from "@/d1-client.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
+import { serialized } from "@/serialized.js";
 import type { SqliteClient, SqlParam, SqlResult, SqlStatement } from "@/sqlite-client.js";
 import {
 	hasMultipleStatements,
@@ -162,7 +163,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	// alterColumn reads the column list and then rebuilds the table from it; a column added
 	// between the two would be dropped by the rebuild, so column changes to one database run
 	// one at a time. Keyed by client: tabs can work with two databases at once.
-	private schemaChanges = new WeakMap<SqliteClient, Promise<unknown>>();
+	private schemaChanges = new WeakMap<SqliteClient, ReturnType<typeof serialized>>();
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
 		// libSQL / Turso answer a bad or missing authToken with HTTP 401 or 403.
@@ -188,17 +189,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		change: (client: SqliteClient) => Promise<T>,
 	): Promise<T> {
 		const client = await connector("sqlite").client();
+		let queued = this.schemaChanges.get(client);
 
-		const run = (this.schemaChanges.get(client) ?? Promise.resolve()).then(() =>
-			change(client),
-		);
+		if (!queued) this.schemaChanges.set(client, (queued = serialized()));
 
-		this.schemaChanges.set(
-			client,
-			run.catch(() => {}),
-		);
-
-		return run;
+		return queued(() => change(client));
 	}
 
 	protected readonly quoteIdentifier = quoteSqliteIdent;
