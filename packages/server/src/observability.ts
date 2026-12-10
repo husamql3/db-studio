@@ -4,7 +4,11 @@ import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEFAULTS, operationName } from "@db-studio/shared/constants";
-import { DATABASE_TYPES, type DatabaseTypeSchema } from "@db-studio/shared/types";
+import {
+	DATABASE_TYPES,
+	type DatabaseTypeSchema,
+	type TelemetryConfig,
+} from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
 import { stateDir } from "@/config.js";
@@ -115,11 +119,12 @@ const currentState = (): TelemetryState => (state ??= readState());
 
 const isTelemetryEnabled = (): boolean => options.enabled && currentState().enabled;
 
-export const getTelemetryConfig = () => ({
-	enabled: isTelemetryEnabled(),
-	installationId: currentState().installationId,
-	appVersion: packageJson.version,
-});
+export const getTelemetryConfig = () =>
+	({
+		enabled: isTelemetryEnabled(),
+		installationId: currentState().installationId,
+		appVersion: packageJson.version,
+	}) satisfies TelemetryConfig;
 
 export const setTelemetryEnabled = (enabled: boolean): void => {
 	state = { ...currentState(), enabled };

@@ -1,14 +1,12 @@
 import { HEADERS } from "@db-studio/shared/constants";
+import { telemetryPreferenceSchema } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
-import { z } from "zod";
 import {
 	captureInstallationActive,
 	getTelemetryConfig,
 	resetTelemetryId,
 	setTelemetryEnabled,
 } from "@/observability.js";
-
-const preferenceSchema = z.object({ enabled: z.boolean() }).strict();
 
 export const telemetryRoutes = new Elysia({ prefix: "/telemetry" })
 	.get("/config", ({ headers }) => {
@@ -27,6 +25,6 @@ export const telemetryRoutes = new Elysia({ prefix: "/telemetry" })
 
 			return { data: getTelemetryConfig() };
 		},
-		{ body: preferenceSchema },
+		{ body: telemetryPreferenceSchema },
 	)
 	.post("/reset", () => ({ data: { installationId: resetTelemetryId() } }));

@@ -60,4 +60,6 @@ export * from "./table-info.type.js";
 
 export * from "./table-schema.types.js";
 
+export * from "./telemetry.types.js";
+
 export * from "./update-recors.types.js";

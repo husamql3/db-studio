@@ -21,7 +21,7 @@ export const useAiQuota = () => {
 		refetch: refetchRateLimit,
 	} = useQuery<RateLimitResponse>({
 		queryKey: chatKeys.rateLimit(),
-		queryFn: async () => (await getRateLimit()).data,
+		queryFn: async () => (await getRateLimit()).data.data,
 		enabled: isByokReady && usesHostedQuota,
 	});
 

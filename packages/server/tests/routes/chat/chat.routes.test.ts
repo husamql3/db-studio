@@ -71,15 +71,42 @@ describe("Chat routes", () => {
 		expect(JSON.parse(String(init?.body)).model).toBe(openai?.models[0].id);
 	});
 
-	it("reports hosted quota as unavailable when the proxy limit check fails", async () => {
-		vi.mocked(fetch).mockRejectedValueOnce(new Error("proxy unavailable"));
+	const getLimit = () =>
+		app.handle(new Request(new URL("/api/pg/chat/limit", "http://localhost")));
 
-		const response = await app.handle(
-			new Request(new URL("/api/pg/chat/limit", "http://localhost")),
-		);
+	it("answers the proxy's quota in a data envelope", async () => {
+		const quota = { limit: LIMIT, used: 3, remaining: LIMIT - 3 };
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json(quota));
+
+		const response = await getLimit();
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ limit: LIMIT, used: LIMIT, remaining: 0 });
+		expect(await response.json()).toEqual({ data: quota });
+	});
+
+	// A failed limit check answered 200 with a made-up quota of zero messages left, so the
+	// assistant reported an exhausted quota instead of an unavailable one; a body that was not a
+	// quota went to the browser as is.
+	it.each([
+		["is unreachable", () => Promise.reject(new Error("proxy unavailable"))],
+		[
+			"fails",
+			() =>
+				Promise.resolve(
+					Response.json({ error: "Message limit unavailable" }, { status: 503 }),
+				),
+		],
+		[
+			"answers something that is not a quota",
+			() => Promise.resolve(Response.json({ status: "ok" })),
+		],
+	])("answers 503 when the proxy %s", async (_, proxy) => {
+		vi.mocked(fetch).mockImplementationOnce(proxy);
+
+		const response = await getLimit();
+
+		expect(response.status).toBe(503);
+		expect(await response.json()).toMatchObject({ error: "Message limit unavailable" });
 	});
 
 	// The proxy's rate limiter answered 429 in plain text, and reading it as JSON turned the

@@ -1,14 +1,9 @@
 import { HEADERS } from "@db-studio/shared/constants";
+import type { BaseResponse, TelemetryConfig } from "@db-studio/shared/types";
 import { rootApi } from "./client";
-
-export type TelemetryConfig = {
-	enabled: boolean;
-	installationId: string;
-	appVersion: string;
-};
 
 /** `globalPrivacyControl` makes the server turn telemetry off before it answers. */
 export const fetchTelemetryConfig = (globalPrivacyControl: boolean) =>
-	rootApi.get<{ data?: TelemetryConfig }>("/telemetry/config", {
+	rootApi.get<BaseResponse<TelemetryConfig>>("/telemetry/config", {
 		headers: globalPrivacyControl ? { [HEADERS.GPC]: "1" } : undefined,
 	});

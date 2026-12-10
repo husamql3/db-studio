@@ -1,11 +1,13 @@
-import { HEADERS, LIMIT } from "@db-studio/shared/constants";
+import { HEADERS } from "@db-studio/shared/constants";
 import {
+	type ApiError,
+	apiErrorSchema,
 	BYOK_HEADERS,
 	chatSchema,
 	type ProxyChatRequestSchemaType,
+	rateLimitResponseSchema,
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
-import { z } from "zod";
 import { requestAdapter } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
 import { currentRequestId, writeOperationalLog } from "@/operational-log.js";
@@ -45,12 +47,10 @@ const proxyHeaders = (
 	return sent;
 };
 
-/** The proxy answers `{ error }`; anything between it and this server may answer plain text. */
-const proxyErrorSchema = z.object({ error: z.string().min(1) });
-
+/** The proxy answers an ApiError; anything between it and this server may answer plain text. */
 const proxyErrorMessage = (body: string): string => {
 	try {
-		return proxyErrorSchema.parse(JSON.parse(body)).error;
+		return apiErrorSchema.parse(JSON.parse(body)).error;
 	} catch {
 		return "Proxy request failed";
 	}
@@ -59,27 +59,40 @@ const proxyErrorMessage = (body: string): string => {
 /** The chat routes, forwarding to the AI proxy at `proxyUrl`, an origin. */
 export const chatRoutes = (proxyUrl: string) =>
 	new Elysia({ prefix: "/chat" })
-		.get("/limit", async ({ headers }) => {
+		/**
+		 * Answers 503 itself, not through onError: an unreachable proxy (offline, or not running in
+		 * dev) is expected and not worth an error report.
+		 */
+		.get("/limit", async ({ headers, status }) => {
+			const unavailable = () =>
+				status(503, {
+					error: "Message limit unavailable",
+					requestId: currentRequestId(),
+				} satisfies ApiError);
+
+			let proxyResponse: Response;
+
 			try {
-				const proxyResponse = await fetch(`${proxyUrl}/chat/limit`, {
-					headers: {
-						...proxyHeaders(headers),
-					},
+				proxyResponse = await fetch(`${proxyUrl}/chat/limit`, {
+					headers: proxyHeaders(headers),
+				});
+			} catch {
+				return unavailable();
+			}
+
+			const quota = rateLimitResponseSchema.safeParse(
+				proxyResponse.ok ? await proxyResponse.json().catch(() => null) : null,
+			);
+
+			if (!quota.success) {
+				writeOperationalLog("warn", "chat_limit_unavailable", {
+					proxy_status: proxyResponse.status,
 				});
 
-				if (!proxyResponse.ok) {
-					writeOperationalLog("warn", "chat_limit_unavailable", {
-						proxy_status: proxyResponse.status,
-					});
-
-					return { limit: LIMIT, used: LIMIT, remaining: 0 };
-				}
-
-				return await proxyResponse.json();
-			} catch {
-				// An unreachable proxy (offline, or not running in dev) is expected; not worth a log line.
-				return { limit: LIMIT, used: LIMIT, remaining: 0 };
+				return unavailable();
 			}
+
+			return { data: quota.data };
 		})
 
 		/** Streams the proxy's answer; the proxy holds the hosted provider's API key. */
