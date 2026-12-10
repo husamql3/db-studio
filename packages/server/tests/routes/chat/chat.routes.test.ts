@@ -90,15 +90,26 @@ describe("Chat routes", () => {
 		expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toBe("http://127.0.0.1:4998/chat");
 	});
 
-	it("reports hosted quota as unavailable when the proxy limit check fails", async () => {
-		vi.mocked(fetch).mockRejectedValueOnce(new Error("proxy unavailable"));
+	// An unreachable proxy was answered as `used === limit`, so the web app told users who had
+	// sent nothing that their hosted quota was exhausted.
+	it.each([
+		["is unreachable", () => Promise.reject(new Error("proxy unavailable"))],
+		["answers 503", () => Promise.resolve(new Response("{}", { status: 503 }))],
+	])("marks the quota unavailable, not used up, when the proxy %s", async (_, proxy) => {
+		vi.mocked(fetch).mockImplementationOnce(proxy);
 
 		const response = await app.handle(
 			new Request(new URL("/api/pg/chat/limit", "http://localhost")),
 		);
 
+		// 200, not 5xx: an offline proxy is expected and must not reach Sentry as a server error.
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ limit: LIMIT, used: LIMIT, remaining: 0 });
+		expect(await response.json()).toEqual({
+			limit: LIMIT,
+			used: 0,
+			remaining: 0,
+			unavailable: true,
+		});
 	});
 
 	// The proxy's rate limiter answered 429 in plain text, and reading it as JSON turned the
