@@ -5,7 +5,8 @@
  * - Tab never reaches a data cell because no cell is tabbable until one was clicked, while column
  *   resize handles, hover-only copy buttons and row-details buttons fill the Tab order;
  * - focusing the grid on open steals the caret from a search box that already has it;
- * - arrowing past the rendered rows unmounts the focused cell and drops focus to the body.
+ * - arrowing past the rendered rows unmounts the focused cell and drops focus to the body;
+ * - `/` on the auto-focused cell starts editing it instead of reaching the table search.
  */
 import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
@@ -13,9 +14,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { rootApi } from "@/shared/api/client";
 import { connectionKeys, tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -41,6 +43,18 @@ const Grid = ({ tableDataRows }: { tableDataRows: TableRecord[] }) => {
 			table={table}
 			tableName="events"
 			pageKey="events"
+		/>
+	);
+};
+
+const SlashSearch = () => {
+	const ref = useRef<HTMLInputElement>(null);
+	useFocusOnSlash(ref);
+
+	return (
+		<input
+			ref={ref}
+			aria-label="Search tables"
 		/>
 	);
 };
@@ -152,6 +166,26 @@ describe("grid keyboard entry", () => {
 		expect(stops).not.toContain("separator");
 		expect(stops).not.toContain("Copy");
 		expect(stops).not.toContain("Open row details");
+	});
+
+	it("lets `/` on a focused cell reach the table search, while other keys still edit", async () => {
+		const user = userEvent.setup();
+		render(
+			<>
+				<SlashSearch />
+				<Grid tableDataRows={rows.slice(0, 3)} />
+			</>,
+			{ wrapper },
+		);
+		await waitFor(() => expect(focusedCell()).toEqual({ row: "0", text: "1" }));
+
+		await user.keyboard("/");
+		expect(document.activeElement).toBe(screen.getByLabelText("Search tables"));
+		expect(document.querySelector("[data-editing]")).toBeNull();
+
+		screen.getByText("1").closest<HTMLElement>("[data-slot=grid-cell-wrapper]")?.focus();
+		await user.keyboard("x");
+		expect(document.querySelector("[data-editing]")).not.toBeNull();
 	});
 
 	it("brings focus into the grid when an arrow key is pressed with focus on the page", async () => {

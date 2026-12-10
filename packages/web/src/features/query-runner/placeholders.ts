@@ -26,13 +26,13 @@ export const starterQuery = (
 	dbType: DatabaseTypeSchema,
 	table: TableInfoSchemaType | undefined,
 ): string => {
-	const { editorLanguage, sqlInsert } = DATABASE_ENGINES[dbType];
+	const { editorLanguage, sqlInsert, rowLimit } = DATABASE_ENGINES[dbType];
 
 	if (!table) return PLACEHOLDER_QUERIES[editorLanguage];
 
 	if (editorLanguage === "json") return mongoFind(table.tableName);
 
-	if (!sqlInsert) return PLACEHOLDER_QUERIES[editorLanguage];
+	if (!sqlInsert || !rowLimit) return PLACEHOLDER_QUERIES[editorLanguage];
 
 	const tableName = quoteIdentifier(table.tableName, sqlInsert);
 
@@ -40,9 +40,9 @@ export const starterQuery = (
 		? `${quoteIdentifier(table.schemaName, sqlInsert)}.${tableName}`
 		: tableName;
 
-	if (dbType === "mssql") return `SELECT TOP 50 * FROM ${name};\n`;
+	if (rowLimit === "top") return `SELECT TOP 50 * FROM ${name};\n`;
 
-	if (dbType === "oracle") return `SELECT * FROM ${name} FETCH FIRST 50 ROWS ONLY;\n`;
+	if (rowLimit === "fetch-first") return `SELECT * FROM ${name} FETCH FIRST 50 ROWS ONLY;\n`;
 
 	return `SELECT * FROM ${name} LIMIT 50;\n`;
 };

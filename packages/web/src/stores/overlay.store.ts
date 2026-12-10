@@ -26,6 +26,7 @@ type OverlayId =
 	| `tables.rename-table.${string}`
 	| `tables.delete-table.${string}`
 	| `tables.force-delete-table.${string}`
+	| "connections.reset-sample"
 	| "command-palette.root"
 	| "redis-browser.create-key"
 	| "settings.app"

@@ -220,6 +220,20 @@ describe("TableDateCell", () => {
 			expect(screen.getByText(/Not a valid date/)).toBeInTheDocument();
 		});
 
+		it.each(["2026-03-01T14:30:00+05:90", "2026-03-01T14:30:00+99:99"])(
+			"keeps the text and stages nothing for an offset that does not exist: %s",
+			(text) => {
+				const row = { id: 1, day: "2026-11-01T09:30:00.000Z" };
+				renderDateCell(row, "timestamptz");
+
+				const input = typeText("Date and time", text, "Enter");
+
+				expect(staged(row)).toBeUndefined();
+				expect(input).toHaveValue(text);
+				expect(screen.getByText(/Not a valid date/)).toBeInTheDocument();
+			},
+		);
+
 		it("stays in the cell on Tab when the text is not a date", () => {
 			const row = { id: 1, day: "2026-11-01" };
 			renderDateCell(row, "date");

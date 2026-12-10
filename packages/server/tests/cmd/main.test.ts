@@ -5,6 +5,7 @@ import { log } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "@/index.js";
+import { closeAllConnections, listOpenConnections } from "@/open-connections.js";
 
 // The real CLI runs against a real .env file; only the terminal output and the HTTP listener
 // are replaced, so the test sees where the server would listen.
@@ -60,7 +61,8 @@ describe("main configuration resolution", () => {
 		delete process.env.DATABASE_URL;
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
+		await closeAllConnections();
 		process.env = { ...initialEnv };
 		process.argv = initialArgv;
 		rmSync(dir, { recursive: true, force: true });
@@ -123,6 +125,18 @@ describe("main configuration resolution", () => {
 		const warning = String(vi.mocked(log.warn).mock.calls.at(-1)?.[0]);
 		expect(warning).toContain("Choose or fix a connection in the browser");
 		expect(warning).not.toContain("secret");
+	});
+
+	// The shell's DATABASE_URL lost to the one in .env, so `DATABASE_URL=… npx db-studio` in a
+	// project with its own .env opened the project's database instead.
+	it("connects to the environment's DATABASE_URL over the one in .env", async () => {
+		const shellUrl = `sqlite://${join(dir, "shell.sqlite")}`;
+		process.env.DATABASE_URL = shellUrl;
+
+		await run(`DATABASE_URL=${STALE_URL}\n`);
+
+		expect(listOpenConnections().map(([, connection]) => connection.url)).toEqual([shellUrl]);
+		expect(log.warn).not.toHaveBeenCalled();
 	});
 
 	it("refuses to start when the --database-url is unreachable", async () => {

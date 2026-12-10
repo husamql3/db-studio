@@ -10,9 +10,9 @@ import { cn } from "@db-studio/ui/utils";
 import { Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { type KeyboardEvent, useRef, useState } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
 import { VisualizerLegend } from "@/features/visualizer/components/visualizer-legend";
 import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { CONSTANTS } from "@/utils/constants";
 
 const TableSearch = ({
@@ -27,7 +27,7 @@ const TableSearch = ({
 	const [open, setOpen] = useState(false);
 	const [highlighted, setHighlighted] = useState(0);
 
-	useHotkeys("/", () => inputRef.current?.focus(), { useKey: true, preventDefault: true });
+	useFocusOnSlash(inputRef);
 
 	const term = query.trim().toLowerCase();
 	const matches = tables.filter((table) => table.id.toLowerCase().includes(term));

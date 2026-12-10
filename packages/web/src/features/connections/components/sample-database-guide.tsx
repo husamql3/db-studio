@@ -2,8 +2,8 @@ import { Button } from "@db-studio/ui/button";
 import { cn } from "@db-studio/ui/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, RotateCcw, X } from "lucide-react";
-import { useState } from "react";
 import { sendToRunner } from "@/features/query-runner";
+import { useOverlayStore } from "@/stores/overlay.store";
 import { useConnect, useIsSampleConnection } from "../hooks/use-connections";
 import { type SampleGuideStep, useSampleGuideStore } from "../stores/sample-guide.store";
 import { ResetSampleDialog } from "./reset-sample-dialog";
@@ -39,9 +39,9 @@ const StepMark = ({ step, index }: { step: SampleGuideStep; index: number }) =>
 export const SampleDatabaseGuide = () => {
 	const isSample = useIsSampleConnection();
 	const { dismissed, dismiss, complete } = useSampleGuideStore();
-	const { resetSample, isResettingSample } = useConnect();
+	const { isResettingSample } = useConnect();
+	const { openOverlay } = useOverlayStore();
 	const navigate = useNavigate();
-	const [confirmingReset, setConfirmingReset] = useState(false);
 
 	if (!isSample || dismissed) return null;
 
@@ -76,8 +76,10 @@ export const SampleDatabaseGuide = () => {
 				className={segment}
 				onClick={() => {
 					complete("join");
-					sendToRunner(SAMPLE_JOIN_QUERY, { run: true });
-					void navigate({ to: "/runner" });
+					// Sent after arriving, or a saved query's runner still mounted takes it.
+					void navigate({ to: "/runner" }).then(() =>
+						sendToRunner(SAMPLE_JOIN_QUERY, { run: true }),
+					);
 				}}
 			>
 				<StepMark
@@ -109,7 +111,7 @@ export const SampleDatabaseGuide = () => {
 					size="sm"
 					className={cn(segment, "border-l border-r-0")}
 					disabled={isResettingSample}
-					onClick={() => setConfirmingReset(true)}
+					onClick={() => openOverlay("connections.reset-sample")}
 				>
 					<RotateCcw />
 					Reset sample
@@ -124,11 +126,7 @@ export const SampleDatabaseGuide = () => {
 					<X />
 				</Button>
 			</div>
-			<ResetSampleDialog
-				open={confirmingReset}
-				onOpenChange={setConfirmingReset}
-				onConfirm={() => void resetSample()}
-			/>
+			<ResetSampleDialog />
 		</div>
 	);
 };

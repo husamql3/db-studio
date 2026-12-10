@@ -100,6 +100,7 @@ const useResetToConnection = () => {
 
 export const useConnect = () => {
 	const resetTo = useResetToConnection();
+	const queryClient = useQueryClient();
 	const { active } = useConnections();
 
 	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
@@ -124,6 +125,9 @@ export const useConnect = () => {
 	const resetSampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
 		mutationFn: async () => (await resetSampleDatabase()).data.data,
 		onSuccess: resetTo,
+		// The server closes the sample before reseeding, so a failed reset can leave this tab on a
+		// closed connection; refetching lets the connection watcher notice.
+		onError: () => void queryClient.invalidateQueries({ queryKey: connectionKeys.state() }),
 	});
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */

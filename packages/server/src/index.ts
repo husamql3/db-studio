@@ -62,7 +62,7 @@ export const main = async () => {
 		log.success(
 			databaseUrl
 				? "Using database URL from --database-url"
-				: ENV?.values[VAR_NAME]
+				: ENV && ENV.values[VAR_NAME] === DATABASE_URL
 					? `Found ${VAR_NAME} in ${env ?? relative(process.cwd(), ENV.sources[VAR_NAME])}`
 					: `Found ${VAR_NAME} in environment`,
 		);

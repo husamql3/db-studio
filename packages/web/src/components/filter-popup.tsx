@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { Filter, X } from "lucide-react";
 import { useState } from "react";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 
 const OPERATORS = [
@@ -149,6 +150,9 @@ const FilterForm = ({
 	focusColumn: string | undefined;
 	onApply: (filters: FilterType[]) => void;
 }) => {
+	// MongoDB matches `like` values as literal text, so SQL's `%` wildcards would never match.
+	const engine = useDatabaseEngine();
+
 	const newFilter = (columnName = tableCols?.[0]?.columnName ?? ""): FilterType => ({
 		columnName,
 		operator: "=",
@@ -282,7 +286,13 @@ const FilterForm = ({
 									// Opened for a column, the popup waits for that row's value.
 									autoFocus={!!focusColumn && index === localFilters.length - 1}
 									type="text"
-									placeholder={LIKE.has(filter.operator) ? "%pattern%" : "Value"}
+									placeholder={
+										!LIKE.has(filter.operator)
+											? "Value"
+											: engine?.dataModel === "document"
+												? "Text to match"
+												: "%pattern%"
+									}
 									aria-label="Filter value"
 									value={filter.value as string}
 									onChange={(e) => handleFilterValueChange(index, e.target.value)}

@@ -44,10 +44,10 @@ This runs the latest version of db-studio using your current folder as the proje
 
 db-studio looks for your database connection in this order:
 
-1. Checks for a `.env` or `.env.local` file in your current folder
-2. If neither is there, searches parent folders until it finds one
-3. Reads `DATABASE_URL` from those files; when both exist, `.env.local` overrides `.env`
-4. If `DATABASE_URL` isn't in the file, checks your system environment variables
+1. Uses `DATABASE_URL` from your system environment variables, if set
+2. Otherwise checks for a `.env` or `.env.local` file in your current folder
+3. If neither is there, searches parent folders and stops at the first one that has either file
+4. Reads `DATABASE_URL` from those files; when both exist, `.env.local` overrides `.env`
 5. If there is still no URL, the app opens on the Connect page, where you paste one
 
 ### Saved connections

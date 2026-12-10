@@ -89,6 +89,9 @@ const parsePickerText = (text: string) => {
 	if (utcZone) return utc;
 
 	if (!offsetSign) return new Date(...fields, ms);
+
+	// Real offsets run from -12:00 to +14:00.
+	if (+offsetHours > 14 || +offsetMinutes > 59) return undefined;
 	const offset = (offsetSign === "-" ? -1 : 1) * (+offsetHours * 60 + +offsetMinutes);
 
 	return new Date(utc.getTime() - offset * 60_000);

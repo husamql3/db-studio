@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConnectUrlForm } from "../components/connect-url-form";
 import { SavedConnectionsTable } from "../components/saved-connections-table";
@@ -9,21 +9,22 @@ import { useConnect, useConnections } from "../hooks/use-connections";
 
 /**
  * Opens the saved connection `openId` names once the list has loaded, so a tab opened on
- * `/connect?open=<id>` starts on that connection, kept in its own session storage.
+ * `/connect?open=<id>` starts on that connection, kept in its own session storage. While the
+ * server cannot be reached it waits for the list instead of reading an empty one as final.
  */
 const useOpenRequestedConnection = (openId: string | undefined) => {
-	const { connections, isLoading } = useConnections();
+	const { connections, isLoading, isServerUnreachable } = useConnections();
 	const { connectSaved } = useConnect();
-	const handled = useRef(false);
+	const [handledId, setHandledId] = useState<string>();
 
 	useEffect(() => {
-		if (!openId || isLoading || handled.current) return;
-		handled.current = true;
+		if (!openId || isLoading || isServerUnreachable || handledId === openId) return;
+		setHandledId(openId);
 		const connection = connections.find((c) => c.id === openId);
 
 		if (connection) void connectSaved(connection);
 		else toast.error("That saved connection no longer exists");
-	}, [openId, isLoading, connections, connectSaved]);
+	}, [openId, isLoading, isServerUnreachable, handledId, connections, connectSaved]);
 };
 
 /** The first page without a connection, and where every connection is managed. */

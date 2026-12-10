@@ -199,7 +199,8 @@ export function TableCellWrapper<TData>({
 				return;
 			}
 
-			if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+			// `/` falls through to the page's search shortcut instead of starting an edit.
+			if (event.key.length === 1 && event.key !== "/" && !event.ctrlKey && !event.metaKey) {
 				event.preventDefault();
 				event.stopPropagation();
 				meta?.onCellEditingStart?.(rowIndex, columnId);

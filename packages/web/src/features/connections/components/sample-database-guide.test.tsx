@@ -7,13 +7,15 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useRunnerRequestStore } from "@/features/query-runner/stores/runner-request.store";
+import { sendToRunner } from "@/features/query-runner";
 import { getConnectionId, rootApi } from "@/shared/api";
 import { fakeServer } from "../../../../tests/api";
 import { useSampleGuideStore } from "../stores/sample-guide.store";
 import { SampleDatabaseGuide } from "./sample-database-guide";
 
 const navigate = vi.hoisted(() => vi.fn());
+
+vi.mock("@/features/query-runner", () => ({ sendToRunner: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
@@ -92,7 +94,7 @@ describe("SampleDatabaseGuide", () => {
 	beforeEach(() => {
 		navigate.mockClear();
 		useSampleGuideStore.setState({ dismissed: false, done: [] });
-		useRunnerRequestStore.setState({ request: null });
+		vi.mocked(sendToRunner).mockClear();
 	});
 
 	it("shows on the sample connection, recognized after a rename", async () => {
@@ -109,17 +111,28 @@ describe("SampleDatabaseGuide", () => {
 		expect(screen.queryByRole("region", { name: "Sample database guide" })).toBeNull();
 	});
 
-	it("sends a JOIN across customers and orders to the runner and runs it", async () => {
+	// Sent before leaving a saved query's page, the runner mounted there takes the JOIN and runs
+	// it inside that saved query instead of the scratchpad.
+	it("sends a JOIN across customers and orders to the runner once there, and runs it", async () => {
+		let resolveNavigation = () => {};
+
+		navigate.mockReturnValueOnce(
+			new Promise<void>((resolve) => (resolveNavigation = resolve)),
+		);
 		renderGuide(sample);
 
 		await userEvent.click(await screen.findByRole("button", { name: /Run a sample JOIN/ }));
 
-		const request = useRunnerRequestStore.getState().request;
-		expect(request?.run).toBe(true);
-		expect(request?.query).toMatch(
-			/FROM customers c\s+JOIN orders o ON o\.customer_id = c\.id/,
-		);
 		expect(navigate).toHaveBeenCalledWith({ to: "/runner" });
+		expect(sendToRunner).not.toHaveBeenCalled();
+
+		resolveNavigation();
+		await waitFor(() =>
+			expect(sendToRunner).toHaveBeenCalledWith(
+				expect.stringMatching(/FROM customers c\s+JOIN orders o ON o\.customer_id = c\.id/),
+				{ run: true },
+			),
+		);
 		expect(
 			within(await guide()).getByRole("button", { name: /Run a sample JOIN/ }),
 		).toContainElement(screen.getByLabelText("Done"));

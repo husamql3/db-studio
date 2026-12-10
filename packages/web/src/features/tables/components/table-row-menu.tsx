@@ -14,10 +14,14 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { toDateValue } from "@/utils/date-values";
 import { formatCellValue } from "@/utils/format-cell-value";
 import { useTableFilters } from "../hooks/use-grid-page";
 import { toDuplicateValues, toInsertStatement } from "../utils/row-actions";
 import { copyTextToClipboard } from "../utils/row-details-utils";
+
+/** How JSON writes a JS Date, which is how drivers that parse dates (pg) hand them over. */
+const DATE_JSON = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const copy = (text: string, success: string) =>
 	toast.promise(copyTextToClipboard(text), {
@@ -50,6 +54,14 @@ export const TableRowMenu = ({
 	const { filters, applyFilters } = useTableFilters();
 
 	const cellValue = row && columnId ? row[columnId] : undefined;
+	const column = tableCols?.find((col) => col.columnName === columnId);
+
+	// A DATE arrives as the UTC instant of local midnight, the previous day east of UTC, and a
+	// timestamp as its wall-clock time shifted to UTC: filter on the value the column holds.
+	const filterValue =
+		column?.dataType === "date" && typeof cellValue === "string" && DATE_JSON.test(cellValue)
+			? toDateValue(new Date(cellValue), column.dataTypeLabel)
+			: formatCellValue(cellValue);
 
 	// "=" matches a scalar exactly; NULL and JSON values need other operators.
 	const canFilterByValue =
@@ -97,7 +109,7 @@ export const TableRowMenu = ({
 								onClick={() =>
 									applyFilters([
 										...filters.filter((filter) => filter.columnName !== columnId),
-										{ columnName: columnId, operator: "=", value: formatCellValue(cellValue) },
+										{ columnName: columnId, operator: "=", value: filterValue },
 									])
 								}
 							>

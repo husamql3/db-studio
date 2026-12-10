@@ -18,8 +18,8 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { cn } from "@db-studio/ui/utils";
 import { Ellipsis, Lock, Palette, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
-import { useConnect } from "../hooks/use-connections";
+import { useRef } from "react";
+import { useOverlayStore } from "@/stores/overlay.store";
 import { useManageConnection } from "../hooks/use-manage-connection";
 import { ConnectionColorDot } from "./connection-color-dot";
 import { ResetSampleDialog } from "./reset-sample-dialog";
@@ -37,8 +37,7 @@ export const ConnectionActionsMenu = ({
 	// Rename shows an auto-focused field. It mounts once the menu has closed: before that the
 	// menu holds focus, and closing it would return focus to the "…" button.
 	const renaming = useRef(false);
-	const { resetSample } = useConnect();
-	const [confirmingReset, setConfirmingReset] = useState(false);
+	const { openOverlay } = useOverlayStore();
 
 	return (
 		<>
@@ -107,7 +106,7 @@ export const ConnectionActionsMenu = ({
 						</DropdownMenuCheckboxItem>
 					)}
 					{connection.isSample && (
-						<DropdownMenuItem onSelect={() => setConfirmingReset(true)}>
+						<DropdownMenuItem onSelect={() => openOverlay("connections.reset-sample")}>
 							<RotateCcw /> Reset sample data
 						</DropdownMenuItem>
 					)}
@@ -120,11 +119,8 @@ export const ConnectionActionsMenu = ({
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<ResetSampleDialog
-				open={confirmingReset}
-				onOpenChange={setConfirmingReset}
-				onConfirm={() => void resetSample()}
-			/>
+			{/* One per sample row, so the shared overlay opens a single dialog. */}
+			{connection.isSample && <ResetSampleDialog />}
 		</>
 	);
 };

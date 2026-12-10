@@ -3,11 +3,13 @@ import type {
 	ConnectionsStateSchemaType,
 } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 import { getConnectionId, rootApi } from "@/shared/api";
+import { connectionKeys } from "@/shared/query/keys";
 import { fakeServer } from "../../../../tests/api";
 import { ConnectScreen } from "./connect-screen";
 
@@ -92,18 +94,23 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 		maskedUrl: "sqlite:///work/app-a/dev.sqlite",
 	};
 
-	const renderOpening = (openId: string) => {
+	// A new tab first hears of the connection another tab opened last.
+	const listed = {
+		data: {
+			data: {
+				connections: [sample, appA],
+				active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
+			},
+		},
+	};
+
+	const renderOpening = (openId: string, failedLoads = 0) => {
+		let loads = 0;
+
 		const sent = fakeServer(
 			{
-				// A new tab first hears of the connection another tab opened last.
-				"GET /connections": {
-					data: {
-						data: {
-							connections: [sample, appA],
-							active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
-						},
-					},
-				},
+				"GET /connections": () =>
+					++loads <= failedLoads ? { status: 503, data: {} } : listed,
 				"POST /connections/saved-app-a/connect": {
 					data: {
 						data: {
@@ -126,11 +133,11 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 			</QueryClientProvider>,
 		);
 
-		return sent;
+		return { sent, queryClient };
 	};
 
 	it("connects this tab to that saved connection once, without a click", async () => {
-		const sent = renderOpening(appA.id);
+		const { sent } = renderOpening(appA.id);
 
 		await waitFor(() => expect(getConnectionId()).toBe("tab-app-a"));
 		expect(navigate).toHaveBeenCalledWith({ to: "/", search: {} });
@@ -140,10 +147,27 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 	});
 
 	it("connects nothing when the id names no saved connection", async () => {
-		const sent = renderOpening("deleted-id");
+		const { sent } = renderOpening("deleted-id");
 
 		await screen.findByText("dev.sqlite");
 
 		expect(sent.some((r) => r.method === "POST")).toBe(false);
+	});
+
+	it("waits out a server that cannot be reached, then connects once the list loads", async () => {
+		const error = vi.spyOn(toast, "error");
+		const { sent, queryClient } = renderOpening(appA.id, 1);
+
+		await waitFor(() =>
+			expect(queryClient.getQueryState(connectionKeys.state())?.status).toBe("error"),
+		);
+		await act(() => queryClient.refetchQueries({ queryKey: connectionKeys.state() }));
+
+		await waitFor(() =>
+			expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
+				"/connections/saved-app-a/connect",
+			]),
+		);
+		expect(error).not.toHaveBeenCalledWith("That saved connection no longer exists");
 	});
 });
