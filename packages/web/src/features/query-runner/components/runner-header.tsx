@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
+import { isMac } from "@/lib/platform";
 import { RUNNER_STATE_KEYS } from "../constants";
 
 export const RunnerHeader = ({
@@ -28,6 +29,7 @@ export const RunnerHeader = ({
 	hasUnsavedChanges,
 	queryResult,
 	currentQuery,
+	hasSelection,
 	minimal = false,
 }: {
 	isExecutingQuery: boolean;
@@ -40,6 +42,8 @@ export const RunnerHeader = ({
 	hasUnsavedChanges: boolean;
 	queryResult: ExecuteQueryResult | null;
 	currentQuery: string;
+	/** Text is highlighted in the editor, so Run runs only that. */
+	hasSelection: boolean;
 	/** Hides the actions that only apply to saved runner queries (and Generate). */
 	minimal?: boolean;
 }) => {
@@ -57,10 +61,10 @@ export const RunnerHeader = ({
 					className="border-l-0 border-r border-border bg-green-700 text-white hover:bg-green-800 disabled:opacity-50"
 					onClick={handleButtonClick}
 					disabled={isExecutingQuery}
-					aria-label="Run the query"
+					aria-label={hasSelection ? "Run selection" : "Run"}
 				>
-					Run
-					<Command className="size-3" />
+					{hasSelection ? "Run selection" : "Run"}
+					{isMac ? <Command className="size-3" /> : <span className="text-xs">Ctrl</span>}
 					<CornerDownLeft className="size-3" />
 				</Button>
 

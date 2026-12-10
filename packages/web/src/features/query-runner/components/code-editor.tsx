@@ -20,7 +20,11 @@ import {
 } from "../runner-editor";
 import { schemaCompletions } from "../schema-completions";
 
-export type CodeEditorHandle = { format: () => void };
+export type CodeEditorHandle = {
+	format: () => void;
+	/** The highlighted text, or the whole editor when nothing but whitespace is highlighted. */
+	getExecutableQuery: () => string;
+};
 
 interface CodeEditorProps {
 	ref: Ref<CodeEditorHandle>;
@@ -34,12 +38,27 @@ interface CodeEditorProps {
 	onUnsavedChanges: (hasChanges: boolean) => void;
 	onExecuteQuery: (query: string) => void;
 	onSaveQuery: () => void;
+	/** Whether some non-whitespace text is highlighted, so Run runs only that. */
+	onSelectionChange: (hasSelection: boolean) => void;
 }
 
 const formatDocument = (editor: monaco.editor.IStandaloneCodeEditor) => {
 	editor.trigger("keyboard", "editor.action.formatDocument", {});
 	toast.success("Query formatted");
 };
+
+/** The highlighted text, or "" when the selection is empty or only whitespace. */
+const selectedText = (editor: monaco.editor.ICodeEditor) => {
+	const selection = editor.getSelection();
+
+	if (!selection || selection.isEmpty()) return "";
+	const text = editor.getModel()?.getValueInRange(selection) ?? "";
+
+	return text.trim() ? text : "";
+};
+
+const executableQuery = (editor: monaco.editor.ICodeEditor) =>
+	selectedText(editor) || editor.getValue();
 
 export const CodeEditor = ({
 	ref,
@@ -52,6 +71,7 @@ export const CodeEditor = ({
 	onUnsavedChanges,
 	onExecuteQuery,
 	onSaveQuery,
+	onSelectionChange,
 }: CodeEditorProps) => {
 	const monacoEl = useRef<HTMLDivElement>(null);
 	const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -64,6 +84,7 @@ export const CodeEditor = ({
 			format: () => {
 				if (editorRef.current) formatDocument(editorRef.current);
 			},
+			getExecutableQuery: () => (editorRef.current ? executableQuery(editorRef.current) : ""),
 		}),
 		[],
 	);
@@ -75,13 +96,20 @@ export const CodeEditor = ({
 		onUnsavedChanges,
 		onExecuteQuery,
 		onSaveQuery,
+		onSelectionChange,
 	});
 
 	// Same for the schema: tables loading or changing must not recreate the editor.
 	const schemaTablesRef = useRef(schemaTables);
 
 	useEffect(() => {
-		callbacksRef.current = { onQueryChange, onUnsavedChanges, onExecuteQuery, onSaveQuery };
+		callbacksRef.current = {
+			onQueryChange,
+			onUnsavedChanges,
+			onExecuteQuery,
+			onSaveQuery,
+			onSelectionChange,
+		};
 		schemaTablesRef.current = schemaTables;
 	});
 
@@ -357,8 +385,11 @@ export const CodeEditor = ({
 
 		editorRef.current = editorInstance;
 
-		editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-			callbacksRef.current.onExecuteQuery(editorInstance.getValue());
+		editorInstance.addAction({
+			id: "runner.execute",
+			label: "Run Query",
+			keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+			run: () => callbacksRef.current.onExecuteQuery(executableQuery(editorInstance)),
 		});
 
 		editorInstance.addCommand(
@@ -371,6 +402,7 @@ export const CodeEditor = ({
 		});
 
 		callbacksRef.current.onQueryChange(editorInstance.getValue());
+		callbacksRef.current.onSelectionChange(false);
 
 		if (queryId) {
 			const initialValue = editorInstance.getValue();
@@ -392,9 +424,14 @@ export const CodeEditor = ({
 			callbacksRef.current.onUnsavedChanges(currentValue !== savedQuery);
 		});
 
+		const selectionDisposable = editorInstance.onDidChangeCursorSelection(() => {
+			callbacksRef.current.onSelectionChange(selectedText(editorInstance) !== "");
+		});
+
 		return () => {
 			for (const d of languageDisposables) d.dispose();
 			disposable.dispose();
+			selectionDisposable.dispose();
 			editorInstance.dispose();
 		};
 	}, [initialQuery, queryId, savedQuery, language]);
