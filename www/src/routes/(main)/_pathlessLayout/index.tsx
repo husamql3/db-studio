@@ -178,7 +178,7 @@ function DownloadButton() {
 	);
 }
 
-function Hero({ stars }: { stars: number }) {
+function Hero({ stars }: { stars: number | undefined }) {
 	const latest = changelog[0];
 
 	return (
@@ -233,9 +233,11 @@ function Hero({ stars }: { stars: number }) {
 						>
 							<IoLogoGithub />
 							Star on GitHub
-							<span className="tabular-nums text-muted-foreground">
-								{stars.toLocaleString()}
-							</span>
+							{stars !== undefined && (
+								<span className="tabular-nums text-muted-foreground">
+									{stars.toLocaleString()}
+								</span>
+							)}
 						</a>
 					</Button>
 				</div>
@@ -249,7 +251,7 @@ function App() {
 
 	return (
 		<main className="mx-auto w-full max-w-5xl flex-1 border-x">
-			<Hero stars={stats.stars} />
+			<Hero stars={stats.github?.stars} />
 
 			<div className="border-t">
 				<DemoVideo />
@@ -302,7 +304,6 @@ function App() {
 			</section>
 
 			<section className="border-t">
-				{/* <HomeStats stats={stats} /> adds page views and referrers; use it once traffic grows. */}
 				<BuiltInPublic stats={stats} />
 			</section>
 
