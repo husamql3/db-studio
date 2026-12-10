@@ -157,7 +157,8 @@ const isAuthorized = (authorization: string | null, password: string): boolean =
 /**
  * Gives every request one ID, reused from the caller when it sent one, so the browser, this
  * server's logs and error reports, and the AI proxy all name the same request. API requests also
- * get a tracing span and a `server_operation` event.
+ * get a tracing span and a `server_operation` event, except the telemetry routes' own, which the
+ * web app makes on every load.
  */
 const trackRequest = (
 	request: Request,
@@ -177,7 +178,7 @@ const trackRequest = (
 	return runWithRequestContext(context, async () => {
 		if (
 			!pathname.startsWith(`${API_PREFIX}/`) ||
-			pathname.startsWith(`${API_PREFIX}/telemetry`)
+			pathname.startsWith(`${API_PREFIX}${telemetryRoutes.config.prefix}`)
 		) {
 			return respond();
 		}
