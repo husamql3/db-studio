@@ -81,13 +81,15 @@ export const tableDataQuerySchema = tableQuerySchema
 		filters: z
 			.string()
 			.optional()
-			.transform((val) => {
+			.transform((val, ctx) => {
 				if (!val) return [];
 
 				try {
 					return JSON.parse(val);
 				} catch {
-					return [];
+					ctx.addIssue({ code: "custom", message: "filters must be a JSON array" });
+
+					return z.NEVER;
 				}
 			})
 			.pipe(z.array(filterSchema)),
