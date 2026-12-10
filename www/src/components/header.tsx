@@ -1,3 +1,4 @@
+import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { FaXTwitter } from "react-icons/fa6";
@@ -5,7 +6,6 @@ import { IoLogoGithub } from "react-icons/io";
 import { IoMenuOutline } from "react-icons/io5";
 import { Footer } from "@/components/footer";
 import { Button } from "@/components/ui/btn";
-import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
 import { NAV_LINKS, SITE } from "@/lib/site";
 
 // TanStack marks the current route's link with data-status="active".
@@ -32,11 +32,11 @@ const Header = () => {
 		<header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
 			<div className="mx-auto flex h-14 max-w-5xl items-center justify-between border-x px-3 md:px-5">
 				<div className="flex items-center gap-1">
-					<Sheet
+					<Dialog.Root
 						open={open}
 						onOpenChange={setOpen}
 					>
-						<SheetTrigger
+						<Dialog.Trigger
 							asChild
 							className="md:hidden"
 						>
@@ -47,27 +47,30 @@ const Header = () => {
 							>
 								<IoMenuOutline className="size-5" />
 							</Button>
-						</SheetTrigger>
+						</Dialog.Trigger>
 
-						<SheetContent
-							side="bottom"
-							showCloseButton={false}
-							onOpenAutoFocus={(e) => e.preventDefault()}
-						>
-							<SheetHeader className="flex flex-col gap-0.5">
-								{NAV_LINKS.map(({ label, ...link }) => (
-									<Link
-										{...link}
-										key={link.to}
-										onClick={() => setOpen(false)}
-										className={NAV_LINK}
-									>
-										{label}
-									</Link>
-								))}
-							</SheetHeader>
-						</SheetContent>
-					</Sheet>
+						{/* The mobile menu: a sheet that slides up from the bottom. */}
+						<Dialog.Portal>
+							<Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+							<Dialog.Content
+								onOpenAutoFocus={(e) => e.preventDefault()}
+								className="fixed inset-x-0 bottom-0 z-50 flex h-auto flex-col gap-4 border-t bg-background shadow-lg transition ease-drawer data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=closed]:duration-200"
+							>
+								<div className="flex flex-col gap-0.5 p-4">
+									{NAV_LINKS.map(({ label, ...link }) => (
+										<Link
+											{...link}
+											key={link.to}
+											onClick={() => setOpen(false)}
+											className={NAV_LINK}
+										>
+											{label}
+										</Link>
+									))}
+								</div>
+							</Dialog.Content>
+						</Dialog.Portal>
+					</Dialog.Root>
 
 					<Link
 						to="/"

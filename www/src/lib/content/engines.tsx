@@ -80,8 +80,6 @@ export const PRODUCTS = DATABASE_TYPES.flatMap((engine) =>
 		}),
 );
 
-export type Product = (typeof PRODUCTS)[number];
-
 /** The first product of each engine, for prose that names the engines rather than every product. */
 export const ENGINE_NAMES = PRODUCTS.filter(
 	(product, i) => PRODUCTS[i - 1]?.engine !== product.engine,
