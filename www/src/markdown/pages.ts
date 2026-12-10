@@ -1,18 +1,17 @@
 import { FEATURES } from "@/components/features";
-import { type ChangelogEntry, changelog } from "@/lib/content/changelog";
+import { CHANGELOG_GROUPS, type ChangelogEntry, changelog } from "@/lib/content/changelog";
 import { ENGINE_PAGES, type EnginePageContent, PRODUCTS } from "@/lib/content/engines";
 import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
 import { LANDING } from "@/lib/content/landing";
-import { roadmapItems } from "@/lib/content/roadmap";
+import { ROADMAP_STATUS, roadmapItems, sectionStatus } from "@/lib/content/roadmap";
 import { SPONSOR_EMAIL, type Sponsor, sponsorTiers } from "@/lib/content/sponsors";
 import { SITE } from "@/lib/site";
 import { PAGES, SITE_PAGES } from "@/lib/site-pages";
 import { readSponsors } from "@/lib/sponsors-store";
 import { docsMarkdown } from "./docs";
 
-const changelogEntryLine = ({ text, username }: ChangelogEntry): string => {
-	const usernames = username ? (Array.isArray(username) ? username : [username]) : [];
-	const credit = usernames.map((u) => `[@${u}](https://github.com/${u})`).join(", ");
+const changelogEntryLine = ({ text, usernames }: ChangelogEntry): string => {
+	const credit = usernames?.map((u) => `[@${u}](https://github.com/${u})`).join(", ");
 
 	return `- ${text}${credit ? ` — ${credit}` : ""}`;
 };
@@ -25,14 +24,12 @@ const changelogMarkdown = (): string => {
 
 		if (item.image) lines.push(`![v${item.version}](${SITE.url}${item.image})`);
 
-		if (item.features?.length)
-			lines.push("### Features", item.features.map(changelogEntryLine).join("\n"));
+		for (const { key, label } of CHANGELOG_GROUPS) {
+			const entries = item[key];
 
-		if (item.improvements?.length)
-			lines.push("### Improvements", item.improvements.map(changelogEntryLine).join("\n"));
-
-		if (item.bugsFixed?.length)
-			lines.push("### Bug fixes", item.bugsFixed.map(changelogEntryLine).join("\n"));
+			if (entries?.length)
+				lines.push(`### ${label}`, entries.map(changelogEntryLine).join("\n"));
+		}
 
 		return lines.join("\n\n");
 	});
@@ -43,15 +40,14 @@ const changelogMarkdown = (): string => {
 const roadmapMarkdown = (): string => {
 	const sections = roadmapItems.map((section) => {
 		const tasks = section.items
-			.map(
-				(task) =>
-					`- [${task.status === "completed" ? "x" : " "}] ${task.title}${
-						task.status === "in-progress" ? " _(in progress)_" : ""
-					}`,
-			)
+			.map(({ title, status }) => {
+				const { checkbox, note } = ROADMAP_STATUS[status];
+
+				return `- [${checkbox}] ${title}${note}`;
+			})
 			.join("\n");
 
-		return `## ${section.title} (${section.status})\n\n${tasks}`;
+		return `## ${section.title} (${sectionStatus(section)})\n\n${tasks}`;
 	});
 
 	return `# Roadmap\n\n${PAGES.roadmap.description}\n\n${sections.join("\n\n")}\n`;

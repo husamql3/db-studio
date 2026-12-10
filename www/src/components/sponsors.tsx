@@ -4,19 +4,12 @@ import { useState } from "react";
 import {
 	SPONSOR_EMAIL,
 	type Sponsor,
-	type SponsorTierId,
+	type SponsorTier,
 	sponsorLogoUrl,
 	sponsorTiers,
 } from "@/lib/content/sponsors";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
-
-const CELL_HEIGHTS: Record<SponsorTierId, string> = {
-	mythic: "h-48",
-	legendary: "h-40",
-	sponsor: "h-32",
-	platform: "h-32",
-};
 
 const ACTION =
 	"cursor-pointer rounded-sm border bg-white/[0.03] px-2.5 py-1 text-foreground/70 transition-[color,transform] duration-150 ease-out hover:text-foreground active:scale-[0.97]";
@@ -25,13 +18,13 @@ const ACTION =
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 /** An empty slot; clicking it swaps the plus for the two ways to get in touch. */
-function OpenSpot({ tier }: { tier: SponsorTierId }) {
+function OpenSpot({ tier }: { tier: SponsorTier }) {
 	const [open, setOpen] = useState(false);
 	const [copied, copy] = useCopyButton(() => navigator.clipboard.writeText(SPONSOR_EMAIL));
 
 	const cell = cn(
 		"flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground",
-		CELL_HEIGHTS[tier],
+		tier.height,
 	);
 
 	if (open) {
@@ -74,7 +67,7 @@ function OpenSpot({ tier }: { tier: SponsorTierId }) {
 					strokeWidth={1.5}
 				/>
 			</span>
-			{tier === "platform" ? "Offer your platform" : "Your logo here"}
+			{tier.openLabel}
 		</button>
 	);
 }
@@ -117,20 +110,15 @@ export function SponsorsSection({ sponsors }: { sponsors: Sponsor[] }) {
 										className={cn(
 											"flex items-center justify-center font-semibold tracking-tight transition-colors duration-200",
 											"hover:bg-white/[0.02]",
-											tier.id === "mythic"
-												? "text-2xl bg-[radial-gradient(60%_90%_at_50%_0%,--theme(--color-brand/.15),transparent)]"
-												: "text-sm dark:bg-[radial-gradient(50%_80%_at_50%_0%,--theme(--color-foreground/.05),transparent)]",
-											CELL_HEIGHTS[tier.id],
+											tier.cellClass,
+											tier.height,
 										)}
 									>
 										{sponsor.logo ? (
 											<img
 												src={sponsorLogoUrl(sponsor)}
 												alt={sponsor.name}
-												className={cn(
-													"w-auto max-w-[70%] object-contain",
-													tier.id === "mythic" ? "h-12" : "h-7",
-												)}
+												className={cn("w-auto max-w-[70%] object-contain", tier.logoClass)}
 											/>
 										) : (
 											sponsor.name
@@ -144,7 +132,7 @@ export function SponsorsSection({ sponsors }: { sponsors: Sponsor[] }) {
 									key={i}
 									className="bg-background"
 								>
-									<OpenSpot tier={tier.id} />
+									<OpenSpot tier={tier} />
 								</div>
 							))}
 						</div>
