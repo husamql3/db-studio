@@ -2,6 +2,7 @@ import { Separator } from "@db-studio/ui/separator";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
 import { FolderToggleButton } from "@/components/sidebar/folder-toggle-button";
+import { SidebarListHistory } from "@/components/sidebar/sidebar-list-history";
 import { SidebarListQueryItem } from "@/components/sidebar/sidebar-list-query-item";
 import { useQueriesStore } from "@/stores/queries.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -111,6 +112,10 @@ export const SidebarListQueries = () => {
 					))}
 				</>
 			)}
+
+			<Separator className="bg-sidebar-border" />
+
+			<SidebarListHistory />
 		</div>
 	);
 };
