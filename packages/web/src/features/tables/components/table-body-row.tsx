@@ -65,6 +65,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 				return (
 					<td
 						key={cell.id}
+						data-column-id={vc.index === 0 ? undefined : cell.column.id}
 						className="group relative flex border-r border-border h-8"
 						style={{
 							width: vc.index === 0 ? "64px" : cell.column.getSize(),
@@ -74,6 +75,8 @@ export const TableBodyRow = memo(function TableBodyRow({
 						{vc.index === 0 ? (
 							<button
 								type="button"
+								// Space opens row details from the focused cell, so the button stays off the Tab order.
+								tabIndex={-1}
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"
 								onClick={() => tableMeta?.onRowDetailsOpen?.(virtualRow.index)}
 								aria-label="Open row details"
@@ -82,7 +85,11 @@ export const TableBodyRow = memo(function TableBodyRow({
 								<Maximize2 className="size-3.5!" />
 							</button>
 						) : (
-							<CopyButton value={formatCellValue(cell.getValue())} />
+							// Shown on hover only; the keyboard copies the focused cell with Ctrl+C.
+							<CopyButton
+								value={formatCellValue(cell.getValue())}
+								tabIndex={-1}
+							/>
 						)}
 					</td>
 				);

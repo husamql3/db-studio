@@ -9,6 +9,7 @@ export const TableSelector = (): ColumnDef<TableRecord, unknown> => ({
 		<div className="w-full h-full flex items-center justify-center">
 			<Checkbox
 				checked={table.getIsAllRowsSelected()}
+				disabled={table.getRowModel().rows.length === 0}
 				onCheckedChange={() => table.toggleAllRowsSelected()}
 			/>
 		</div>

@@ -1,6 +1,17 @@
-import { DATABASE_ENGINES, type DatabaseSchema } from "@db-studio/shared/types";
+import {
+	type ChatActiveViewSchemaType,
+	DATABASE_ENGINES,
+	type DatabaseSchema,
+} from "@db-studio/shared/types";
 
-export function generateSystemPrompt(schema: DatabaseSchema | null): string {
+/**
+ * `activeView` is the table the user has open. It only reaches the prompt with `schema`: a user
+ * who chose not to share the schema shares no table names either.
+ */
+export function generateSystemPrompt(
+	schema: DatabaseSchema | null,
+	activeView: ChatActiveViewSchemaType = {},
+): string {
 	if (!schema) {
 		return `You are a database assistant for db-studio. Keep answers concise and focused.
 
@@ -24,7 +35,7 @@ The user chose not to share their database schema. Do not claim to know their ta
 6. IMPORTANT: When the user asks about collections, fields, or any schema information, answer DIRECTLY from the "Database Context" above — do NOT generate a query to retrieve schema info you already have
 
 **Database Context:**
-${formatSchemaForPrompt(schema)}
+${formatSchemaForPrompt(schema)}${formatActiveView(activeView)}
 
 **Guidelines:**
 1. Always generate syntactically correct MongoDB queries
@@ -87,7 +98,7 @@ This will return the top 5 customers by revenue."`;
 5. IMPORTANT: When the user asks about keys or key types, answer DIRECTLY from the "Database Context" above — do NOT generate a command to retrieve information you already have
 
 **Database Context:**
-${formatSchemaForPrompt(schema)}
+${formatSchemaForPrompt(schema)}${formatActiveView(activeView)}
 
 ${dbTypeLabel} is a key-value store, not a SQL database. db-studio shows its keys grouped by type: each "table" above is one key type (strings, hashes, lists, sets, sorted sets, streams), with one row per key.
 
@@ -127,7 +138,7 @@ This returns a cursor and up to about 100 matching keys; repeat with the returne
 7. IMPORTANT: When the user asks about tables, columns, relationships, or any schema information, answer DIRECTLY from the "Database Context" above — do NOT generate a SQL query to retrieve schema info you already have
 
 **Database Context:**
-${formatSchemaForPrompt(schema)}
+${formatSchemaForPrompt(schema)}${formatActiveView(activeView)}
 
 **Guidelines:**
 1. Always generate syntactically correct SQL for the database type (${dbTypeLabel})
@@ -205,4 +216,22 @@ function formatSchemaForPrompt(schema: DatabaseSchema): string {
 	}
 
 	return output;
+}
+
+function formatActiveView({
+	activeTable,
+	activeSchema,
+	activeFilterColumns = [],
+}: ChatActiveViewSchemaType): string {
+	if (!activeTable) return "";
+
+	const table = activeSchema ? `${activeSchema}.${activeTable}` : activeTable;
+
+	const filtered =
+		activeFilterColumns.length > 0 ? `, filtered on ${activeFilterColumns.join(", ")}` : "";
+
+	return `
+**Current View:**
+The user has \`${table}\` open${filtered}. Read "this table" or a question that names no table as being about it.
+`;
 }

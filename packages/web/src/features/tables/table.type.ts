@@ -51,6 +51,8 @@ declare module "@tanstack/react-table" {
 		canMutateRows?: boolean;
 		rowMutationReason?: string;
 		focusedCell?: CellPosition | null;
+		/** The one cell in the Tab order: the focused cell, else the first data cell. */
+		tabStopCell?: CellPosition | null;
 		editingCell?: CellPosition | null;
 		selection?: CellRange | null;
 
@@ -62,6 +64,8 @@ declare module "@tanstack/react-table" {
 			direction: NavigationDirection,
 		) => boolean;
 		onRowDetailsOpen?: (rowIndex: number) => void;
+		/** Opens the filter popup on a new row for the column; absent when the engine cannot filter. */
+		onColumnFilter?: (columnId: string) => void;
 		onCellClick?: (rowIndex: number, columnId: string, event?: React.MouseEvent) => void;
 
 		getIsCellSelected?: (rowIndex: number, columnId: string) => boolean;

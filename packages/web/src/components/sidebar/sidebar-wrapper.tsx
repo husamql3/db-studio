@@ -1,6 +1,8 @@
 import { Sheet, SheetContent, SheetTrigger } from "@db-studio/ui/sheet";
 import { cn } from "@db-studio/ui/utils";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
+import { useSidebar } from "@/hooks/use-sidebar";
 import {
 	SIDEBAR_DEFAULT_WIDTH,
 	usePersonalPreferencesStore,
@@ -8,13 +10,15 @@ import {
 import { CONSTANTS } from "@/utils/constants";
 
 export const SidebarWrapper = ({ children }: { children: ReactNode }) => {
-	const {
-		sidebar: { width, mode },
-		setSidebarWidth,
-		setSidebarMode,
-	} = usePersonalPreferencesStore();
+	const { setSidebarWidth } = usePersonalPreferencesStore();
+	const { width, mode, isNarrow, setMode, toggle } = useSidebar();
 
 	const isPinned = mode === "pinned";
+
+	// Monaco binds nothing to Cmd/Ctrl+B, so the shortcut works from the editors too.
+	useHotkeys("meta+b, ctrl+b", toggle, { enableOnFormTags: true, preventDefault: true }, [
+		toggle,
+	]);
 
 	const handleResizeStart = (e: ReactMouseEvent) => {
 		e.preventDefault();
@@ -53,7 +57,7 @@ export const SidebarWrapper = ({ children }: { children: ReactNode }) => {
 		<Sheet
 			open={mode !== "hidden"}
 			onOpenChange={(open) => {
-				if (!isPinned) setSidebarMode(open ? "peek" : "hidden");
+				if (!isPinned) setMode(open ? "peek" : "hidden");
 			}}
 			modal={false}
 		>
@@ -69,11 +73,22 @@ export const SidebarWrapper = ({ children }: { children: ReactNode }) => {
 				)}
 				style={{ width: `${width}px`, left: `${CONSTANTS.RAIL_WIDTH}px` }}
 				onOpenAutoFocus={(e) => e.preventDefault()}
-				onMouseEnter={() => {
-					if (!isPinned) setSidebarMode("peek");
+				// The rail's toggle button closes the sidebar itself; dismissing here first would reopen it.
+				onInteractOutside={(e) => {
+					if (e.target instanceof Element && e.target.closest("[data-sidebar-toggle]"))
+						e.preventDefault();
 				}}
+				// An overlay closes once a table, query or routine is picked.
+				onClick={(e) => {
+					if (!isPinned && e.target instanceof Element && e.target.closest("a"))
+						setMode("hidden");
+				}}
+				onMouseEnter={() => {
+					if (!isPinned) setMode("peek");
+				}}
+				// A narrow window's overlay was opened on purpose, so it stays until dismissed.
 				onMouseLeave={() => {
-					if (!isPinned) setSidebarMode("hidden");
+					if (!isPinned && !isNarrow) setMode("hidden");
 				}}
 			>
 				<div className="relative h-full flex flex-col">

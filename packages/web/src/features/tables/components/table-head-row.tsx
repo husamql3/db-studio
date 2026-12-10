@@ -21,19 +21,21 @@ import {
 	ArrowUp,
 	ChevronDown,
 	ChevronUp,
+	Filter,
 	Key,
 	Link,
 	Trash2,
 	X,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { DropColumnDialog } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { CONSTANTS } from "@/utils/constants";
+import { openGridFilter } from "../stores/grid-filter.store";
 import { TableColumnResizer } from "./table-col-resizer";
 
 interface TableHeadRowProps {
@@ -57,6 +59,8 @@ export const TableHeadRow = ({
 	const readOnly = useIsReadOnlyConnection();
 
 	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
+	// The column whose filter opens once its header menu has closed.
+	const filterColumn = useRef<string | null>(null);
 	const schemaName = useTableSchemaName();
 
 	const [, setSort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
@@ -184,6 +188,13 @@ export const TableHeadRow = ({
 											<DropdownMenuContent
 												className="w-44"
 												align="start"
+												onCloseAutoFocus={(event) => {
+													if (filterColumn.current === null) return;
+													// Focus returning to the header would close the popup at once.
+													event.preventDefault();
+													openGridFilter(filterColumn.current);
+													filterColumn.current = null;
+												}}
 											>
 												{engine?.filterSort !== false && (
 													<>
@@ -210,6 +221,13 @@ export const TableHeadRow = ({
 																	Remove sort
 																</DropdownMenuItem>
 															)}
+
+															<DropdownMenuItem
+																onClick={() => (filterColumn.current = header.column.id)}
+															>
+																<Filter />
+																Filter by {header.column.id}
+															</DropdownMenuItem>
 														</DropdownMenuGroup>
 														<DropdownMenuSeparator />
 													</>
