@@ -1,4 +1,4 @@
-import type { FormatType } from "@db-studio/shared/types";
+import { exportFileName, type FormatType } from "@db-studio/shared/types";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -27,7 +27,6 @@ export const useExportFile = () => {
 				db: selectedDatabase,
 			});
 
-			const filename = `${tableName}_export.${format}`;
 			const contentTypeHeader = response.headers["content-type"];
 
 			const contentType =
@@ -40,7 +39,7 @@ export const useExportFile = () => {
 			const url = window.URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = filename;
+			link.download = exportFileName(tableName, format);
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
