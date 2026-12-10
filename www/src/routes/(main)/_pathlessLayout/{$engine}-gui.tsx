@@ -2,14 +2,14 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { SectionHeader } from "@/components/section";
 import { Button } from "@/components/ui/btn";
-import { enginePages } from "@/lib/content/engine-pages";
+import { ENGINE_PAGES } from "@/lib/content/engines";
 import { seoHead } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/{$engine}-gui")({
 	component: RouteComponent,
 	loader: ({ params }) => {
-		const page = enginePages.find((p) => p.slug === params.engine);
+		const page = ENGINE_PAGES.find((p) => p.slug === params.engine);
 
 		if (!page) throw notFound();
 
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/{$engine}-gui")({
 
 function RouteComponent() {
 	const page = Route.useLoaderData();
-	const others = enginePages.filter((p) => p.slug !== page.slug);
+	const others = ENGINE_PAGES.filter((p) => p.slug !== page.slug);
 
 	return (
 		<main className="mx-auto w-full max-w-5xl flex-1 border-x">

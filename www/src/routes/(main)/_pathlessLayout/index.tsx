@@ -8,20 +8,8 @@ import { InstallCommand } from "@/components/install-command";
 import { SectionHeader } from "@/components/section";
 import { SponsorsSection } from "@/components/sponsors";
 import { Button } from "@/components/ui/btn";
-import { ClickhouseIcon } from "@/components/ui/svgs/clickhouseIcon";
-import { CockroachdbIcon } from "@/components/ui/svgs/cockroachdbIcon";
-import { DuckdbIcon } from "@/components/ui/svgs/duckdbIcon";
-import { MariadbIconDark } from "@/components/ui/svgs/mariadbIconDark";
-import { MongodbWordmarkDark } from "@/components/ui/svgs/mongodbWordmarkDark";
-import { MysqlWordmarkDark } from "@/components/ui/svgs/mysqlWordmarkDark";
-import { OracleIcon } from "@/components/ui/svgs/oracleIcon";
-import { PostgresqlWordmarkDark } from "@/components/ui/svgs/postgresqlWordmarkDark";
-import { SQLite } from "@/components/ui/svgs/sqliteWordmark";
-import { SqlServer } from "@/components/ui/svgs/sqlServer";
-import { TidbIcon } from "@/components/ui/svgs/tidbIcon";
-import { TursoWordmarkDark } from "@/components/ui/svgs/tursoWordmarkDark";
 import { changelog } from "@/lib/content/changelog";
-import { enginePages } from "@/lib/content/engine-pages";
+import { ENGINE_LIST, PRODUCTS } from "@/lib/content/engines";
 import { seoHead } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -38,48 +26,16 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/")({
 	head: () =>
 		seoHead({
 			title: "db-studio | Every database. One studio",
-			description:
-				"dbstudio is a modern database client for PostgreSQL, MySQL, SQL Server, MongoDB, SQLite, Redis, DuckDB, Oracle, ClickHouse, and Turso. Browse tables, edit records, and run queries from one UI.",
+			description: `db-studio is a modern database client for ${ENGINE_LIST}. Browse tables, edit records, and run queries from one UI.`,
 			path: "/",
 		}),
 });
-
-/** Engines whose brand ships an icon only; the grid pairs each with its name. */
-const iconLogo = (name: string, Icon: typeof OracleIcon) => (
-	<>
-		<Icon
-			aria-hidden="true"
-			className="h-6 w-auto"
-		/>
-		<span className="text-lg font-semibold tracking-tight">{name}</span>
-	</>
-);
 
 const LOGO_TILE =
 	"group flex h-24 items-center justify-center px-4 transition-colors duration-200 hover:bg-white/[0.025]";
 
 const LOGO =
 	"flex items-center gap-2 opacity-60 brightness-0 invert transition-opacity duration-200 group-hover:opacity-100";
-
-/** Engine logos, each linking to its GUI page, or its section on /docs/databases without one. */
-const LOGOS = [
-	{
-		slug: "postgresql",
-		name: "PostgreSQL",
-		logo: <PostgresqlWordmarkDark className="h-9 w-auto" />,
-	},
-	{ slug: "mysql", name: "MySQL", logo: <MysqlWordmarkDark className="h-9 w-auto" /> },
-	{ slug: "mongodb", name: "MongoDB", logo: <MongodbWordmarkDark className="h-8 w-auto" /> },
-	{ slug: "sql-server", name: "SQL Server", logo: iconLogo("SQL Server", SqlServer) },
-	{ slug: "sqlite", name: "SQLite", logo: <SQLite className="h-9 w-auto" /> },
-	{ slug: "turso", name: "Turso", logo: <TursoWordmarkDark className="h-7 w-auto" /> },
-	{ slug: "mariadb", name: "MariaDB", logo: iconLogo("MariaDB", MariadbIconDark) },
-	{ slug: "cockroachdb", name: "CockroachDB", logo: iconLogo("CockroachDB", CockroachdbIcon) },
-	{ slug: "tidb", name: "TiDB", logo: iconLogo("TiDB", TidbIcon) },
-	{ slug: "duckdb", name: "DuckDB", logo: iconLogo("DuckDB", DuckdbIcon) },
-	{ slug: "oracle", name: "Oracle", logo: iconLogo("Oracle", OracleIcon) },
-	{ slug: "clickhouse", name: "ClickHouse", logo: iconLogo("ClickHouse", ClickhouseIcon) },
-];
 
 // Plays from an effect, not autoPlay, so reduced-motion users keep the first frame.
 function DemoVideo() {
@@ -213,9 +169,8 @@ function Hero({ stars }: { stars: number | undefined }) {
 				</h1>
 
 				<p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty">
-					Browse tables, edit records, and run queries on PostgreSQL, MySQL, SQL Server,
-					MongoDB, SQLite, Redis, DuckDB, Oracle, and ClickHouse from one UI. One command,
-					nothing to install.
+					Browse tables, edit records, and run queries on {ENGINE_LIST} from one UI. One
+					command, nothing to install.
 				</p>
 
 				<InstallCommand />
@@ -264,34 +219,54 @@ function App() {
 					description="Every engine db-studio speaks, plus the databases built on their protocols. Pick one to see how to connect."
 				/>
 				<ul className="grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-3 md:grid-cols-4">
-					{LOGOS.map(({ slug, name, logo }) => (
-						<li
-							key={slug}
-							className="bg-background"
-						>
-							{/* brightness-0 + invert flattens the brand colors to white on the dark-only site. */}
-							{enginePages.some((page) => page.slug === slug) ? (
-								<Link
-									to="/{$engine}-gui"
-									params={{ engine: slug }}
-									aria-label={`${name} GUI`}
-									className={LOGO_TILE}
-								>
-									<span className={LOGO}>{logo}</span>
-								</Link>
-							) : (
-								<Link
-									to="/docs/$"
-									params={{ _splat: "databases" }}
-									hash={slug}
-									aria-label={`${name} docs`}
-									className={LOGO_TILE}
-								>
-									<span className={LOGO}>{logo}</span>
-								</Link>
-							)}
-						</li>
-					))}
+					{PRODUCTS.map((product) => {
+						// brightness-0 + invert flattens the brand colors to white on the dark-only site.
+						const logo = (
+							<span className={LOGO}>
+								{"wordmark" in product ? (
+									product.wordmark
+								) : (
+									<>
+										<product.icon
+											aria-hidden
+											className="h-6 w-auto"
+										/>
+										<span className="text-lg font-semibold tracking-tight">
+											{product.name}
+										</span>
+									</>
+								)}
+							</span>
+						);
+
+						return (
+							<li
+								key={product.slug}
+								className="bg-background"
+							>
+								{product.page ? (
+									<Link
+										to="/{$engine}-gui"
+										params={{ engine: product.slug }}
+										aria-label={`${product.name} GUI`}
+										className={LOGO_TILE}
+									>
+										{logo}
+									</Link>
+								) : (
+									<Link
+										to="/docs/$"
+										params={{ _splat: "databases" }}
+										hash={product.slug}
+										aria-label={`${product.name} docs`}
+										className={LOGO_TILE}
+									>
+										{logo}
+									</Link>
+								)}
+							</li>
+						);
+					})}
 				</ul>
 			</section>
 

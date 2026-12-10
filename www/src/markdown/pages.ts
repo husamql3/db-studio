@@ -1,7 +1,7 @@
 import rawDocs from "virtual:raw-docs";
+import { FEATURES } from "@/components/features";
 import { type ChangelogEntry, changelog } from "@/lib/content/changelog";
-import { supportedDatabases } from "@/lib/content/databases";
-import { type EnginePage, enginePages } from "@/lib/content/engine-pages";
+import { ENGINE_PAGES, type EnginePageContent, PRODUCTS } from "@/lib/content/engines";
 import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
 import { roadmapItems } from "@/lib/content/roadmap";
 import { SPONSOR_EMAIL, type Sponsor, sponsorTiers } from "@/lib/content/sponsors";
@@ -78,21 +78,14 @@ ${INSTALL_COMMANDS.npx}    # or: ${INSTALL_COMMANDS.yarn} / ${INSTALL_COMMANDS.p
 
 ## Works with your stack
 
-${supportedDatabases
-	.map(
-		({ name, slug, scheme }) =>
-			`- [${name}](${SITE.url}/docs/databases#${slug}) — \`${scheme}\``,
-	)
-	.join("\n")}
+${PRODUCTS.map(
+	({ name, slug, scheme }) =>
+		`- [${name}](${SITE.url}/docs/databases#${slug}) — \`${scheme}://\``,
+).join("\n")}
 
 ## Everything you need to manage your database
 
-- **Zero Installation** — Launch instantly with a single npx command. No setup required.
-- **Multi-Database** — PostgreSQL, MySQL, SQL Server, MongoDB, SQLite, Redis, DuckDB, Oracle, ClickHouse, and more from one UI.
-- **Table Browser** — Browse, filter, sort, and paginate rows. Full CRUD without writing SQL.
-- **Query Editor** — Monaco-powered SQL editor with syntax highlighting built right in.
-- **Saved Connections** — Every database you open is remembered. Switch, rename, and color connections without leaving the app.
-- **AI Assistant** — Ask about your schema and draft queries in chat, with your own AI provider key.
+${FEATURES.map(({ title, description }) => `- **${title}** — ${description}`).join("\n")}
 
 ## Links
 
@@ -117,7 +110,7 @@ ${sponsorTiers
 Interested in sponsoring db-studio? Reach out at ${SPONSOR_EMAIL}
 `;
 
-const engineMarkdown = (page: EnginePage): string => `# ${page.headline}
+const engineMarkdown = (page: EnginePageContent): string => `# ${page.headline}
 
 ${page.intro}
 
@@ -153,7 +146,7 @@ export const getMarkdownForPath = async (pathname: string): Promise<string | nul
 
 	if (path === "/roadmap") return roadmapMarkdown();
 
-	const enginePage = enginePages.find(({ slug }) => path === `/${slug}-gui`);
+	const enginePage = ENGINE_PAGES.find(({ slug }) => path === `/${slug}-gui`);
 
 	if (enginePage) return engineMarkdown(enginePage);
 

@@ -1,6 +1,6 @@
 ---
 title: Supported Databases
-description: "Every database db-studio connects to, with the connection URL and limits for each: PostgreSQL, MySQL, MariaDB, CockroachDB, TiDB, SQL Server, MongoDB, SQLite, Turso, Cloudflare D1, Redis, DuckDB, Oracle, and ClickHouse."
+description: "Every database db-studio connects to, with the connection URL and limits for each: PostgreSQL, CockroachDB, MySQL, MariaDB, TiDB, SQL Server, MongoDB, SQLite, Turso, Cloudflare D1, Redis, DuckDB, Oracle, and ClickHouse."
 ---
 
 db-studio picks the database from the scheme of your connection URL. Pass it with `--database-url`, or set `DATABASE_URL` in your `.env` file and run `npx db-studio`.
@@ -19,6 +19,14 @@ npx db-studio --database-url "postgresql://user:password@localhost:5432/mydb"
 
 Both `postgresql://` and `postgres://` work. You can switch between databases on the same server and between schemas.
 
+## CockroachDB
+
+```bash
+npx db-studio --database-url "cockroachdb://root@localhost:26257/defaultdb"
+```
+
+Connects through the PostgreSQL support. Database size is not shown, because CockroachDB lacks the functions PostgreSQL uses for it.
+
 ## MySQL
 
 ```bash
@@ -34,14 +42,6 @@ npx db-studio --database-url "mariadb://user:password@localhost:3306/mydb"
 ```
 
 Connects through the MySQL support, so everything MySQL supports works. JSON columns are reported as JSON, even though MariaDB stores them as text.
-
-## CockroachDB
-
-```bash
-npx db-studio --database-url "cockroachdb://root@localhost:26257/defaultdb"
-```
-
-Connects through the PostgreSQL support. Database size is not shown, because CockroachDB lacks the functions PostgreSQL uses for it.
 
 ## TiDB
 
