@@ -37,13 +37,7 @@ function RouteComponent() {
 	return (
 		<main className="mx-auto w-full max-w-5xl flex-1 border-x">
 			<div className="relative isolate overflow-hidden">
-				<Silk
-					speed={4}
-					scale={1}
-					color="#222222"
-					noiseIntensity={0.4}
-					rotation={0}
-				/>
+				<Silk />
 				<SectionHeader
 					level={1}
 					eyebrow="Roadmap"
