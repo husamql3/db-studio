@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { parseConnectionUrl } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
+import { isSecretParam } from "@/sanitize-error.js";
 import { serialized } from "@/serialized.js";
 
 /**
@@ -40,24 +41,13 @@ const connectionsFile = () => join(configDir(), "connections.json");
 
 const SECRET = "••••";
 
-const SECRET_PARAMS = new Set(["authtoken", "password", "token"]);
-
-/** A query parameter name as the driver reads it: `%61uthToken` is `authToken`. */
-const decodeParamName = (name: string) => {
-	try {
-		return decodeURIComponent(name.replaceAll("+", " ")).toLowerCase();
-	} catch {
-		return name.toLowerCase();
-	}
-};
-
 /** Replaces the password and any auth token or password query parameter with `••••`. */
 export const maskConnectionUrl = (url: string): string =>
 	url
 		// The last `@` of the authority ends the password: drivers read `u:p@ss@host` as `p@ss`.
 		.replace(/^([a-z][a-z0-9+.-]*:\/\/[^:/@?#]*:)[^/?#]*@/i, `$1${SECRET}@`)
 		.replace(/([?&])([^=&#]*)=[^&#]*/g, (param, separator: string, name: string) =>
-			SECRET_PARAMS.has(decodeParamName(name)) ? `${separator}${name}=${SECRET}` : param,
+			isSecretParam(name) ? `${separator}${name}=${SECRET}` : param,
 		);
 
 /** `host/database` for a server, the file name for a file. */
