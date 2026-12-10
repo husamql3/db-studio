@@ -1,4 +1,8 @@
-import { AI_PROVIDER_OPTIONS, type AiProvider } from "@db-studio/shared/types";
+import {
+	AI_PROVIDER_OPTIONS,
+	type AiProvider,
+	HOSTED_AI_PROVIDER,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
@@ -13,7 +17,7 @@ import { Switch } from "@db-studio/ui/switch";
 import { useByok } from "@tanstack/ai-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { aiByok, HOSTED_AI_PROVIDER } from "../byok";
+import { aiByok } from "../byok";
 import { useAiSettingsStore } from "../stores/ai-settings.store";
 
 export const AiSettingsSection = () => {

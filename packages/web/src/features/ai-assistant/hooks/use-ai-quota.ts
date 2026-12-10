@@ -1,12 +1,7 @@
-import type { RateLimitResponse } from "@db-studio/shared/types";
+import { HOSTED_AI_PROVIDER, type RateLimitResponse } from "@db-studio/shared/types";
 import { useByok } from "@tanstack/ai-react";
 import { useQuery } from "@tanstack/react-query";
-import {
-	aiByok,
-	HOSTED_AI_PROVIDER,
-	useAiByokReady,
-	useAiSettingsStore,
-} from "@/features/settings";
+import { aiByok, useAiByokReady, useAiSettingsStore } from "@/features/settings";
 import { getRateLimit } from "@/shared/api";
 import { chatKeys } from "@/shared/query/keys";
 

@@ -1,3 +1,4 @@
+import { HOSTED_AI_PROVIDER } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { SheetClose } from "@db-studio/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
@@ -5,7 +6,7 @@ import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { aiByok, HOSTED_AI_PROVIDER, useAiSettingsStore } from "@/features/settings";
+import { aiByok, useAiSettingsStore } from "@/features/settings";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { chatUrl, requestHeaders } from "@/shared/api";

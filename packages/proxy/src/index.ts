@@ -4,6 +4,7 @@ import {
 	type AiModel,
 	type AiProvider,
 	BYOK_HEADERS,
+	HOSTED_AI_PROVIDER,
 	proxyChatRequestSchema,
 } from "@db-studio/shared/types";
 import { chat, EventType, type ModelMessage, toServerSentEventsResponse } from "@tanstack/ai";
@@ -66,7 +67,7 @@ app.post("/chat", async (c) => {
 
 		const byokKey = getByokKey(c.req.raw, provider);
 		byok = Boolean(byokKey);
-		const apiKey = byokKey ?? (provider === "gemini" ? env.GEMINI_API_KEY : null);
+		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? env.GEMINI_API_KEY : null);
 
 		if (!apiKey) {
 			return c.json({ error: `An API key is required for ${providerOption.label}` }, 401);

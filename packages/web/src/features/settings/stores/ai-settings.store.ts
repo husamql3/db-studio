@@ -1,3 +1,8 @@
+import {
+	type AiProvider,
+	getDefaultAiModel,
+	HOSTED_AI_PROVIDER,
+} from "@db-studio/shared/types";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -24,6 +29,3 @@ export const useAiSettingsStore = create<AiSettingsStore>()(
 		{ name: "db-studio-ai-settings" },
 	),
 );
-
-import { type AiProvider, getDefaultAiModel } from "@db-studio/shared/types";
-import { HOSTED_AI_PROVIDER } from "../byok";

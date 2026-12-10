@@ -1,4 +1,4 @@
-export { aiByok, HOSTED_AI_PROVIDER } from "./byok";
+export { aiByok } from "./byok";
 
 export { SettingsOverlay } from "./components/settings-overlay";
 

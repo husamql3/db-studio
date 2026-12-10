@@ -5,6 +5,9 @@ export const aiProviderSchema = z.enum(AI_PROVIDERS);
 
 export type AiProvider = z.infer<typeof aiProviderSchema>;
 
+/** The provider the hosted proxy holds a key for, with a shared message quota. */
+export const HOSTED_AI_PROVIDER = "gemini" satisfies AiProvider;
+
 /** The header that carries a personal API key, as `@tanstack/ai/byok` reads it. */
 export const byokHeader = (provider: AiProvider) => `x-byok-${provider}` as const;
 export const BYOK_HEADERS = AI_PROVIDERS.map(byokHeader);

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { aiProviderSchema, getDefaultAiModel } from "./ai-provider.types.js";
+import {
+	aiProviderSchema,
+	getDefaultAiModel,
+	HOSTED_AI_PROVIDER,
+} from "./ai-provider.types.js";
 import { databaseSchema } from "./database.types.js";
 
 // Legacy UI message part schema. Current TanStack AI clients serialize messages
@@ -14,7 +18,7 @@ const messagePart = z
 // `fetchServerSentEvents` wraps extra body under `data`. Accept both the current
 // AG-UI wire messages and legacy UI messages so older clients remain compatible.
 const chatBodySchema = z.object({
-	provider: aiProviderSchema.optional().default("gemini"),
+	provider: aiProviderSchema.optional().default(HOSTED_AI_PROVIDER),
 	// Left optional here: a fixed default would pair, say, `provider: "openai"`
 	// with a Gemini model and the proxy would reject the combination with a 400.
 	// The default is resolved from the parsed provider in the transform below.
