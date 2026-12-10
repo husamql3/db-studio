@@ -1,27 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createServer } from "node:net";
 import path from "node:path";
 import { app } from "electron";
 import type { Logger } from "./log";
+import { allocatePort, preferredPort } from "./port";
 import { serverEnv } from "./server-env";
 
 const READY_TIMEOUT_MS = 20_000;
 const READY_POLL_MS = 250;
 const TAIL_LINES = 10;
-
-const freePort = () =>
-	new Promise<number>((resolve, reject) => {
-		const probe = createServer();
-		probe.on("error", reject);
-		probe.listen(0, "127.0.0.1", () => {
-			const address = probe.address();
-			probe.close(() =>
-				typeof address === "object" && address
-					? resolve(address.port)
-					: reject(new Error("Could not allocate a port")),
-			);
-		});
-	});
 
 /**
  * Starts the server CLI without a database URL; its /connect page takes it from there. Resolves
@@ -42,7 +28,7 @@ export const startServer = async (
 	// Dev runs the workspace node_modules, built for the system Node ABI. Packaged runs Electron
 	// as Node against the staged install.
 	const command = dev ? (process.env.DB_STUDIO_DESKTOP_NODE ?? "node") : process.execPath;
-	const port = await freePort();
+	const port = await allocatePort(preferredPort(process.env));
 	const url = `http://127.0.0.1:${port}`;
 
 	const child = spawn(command, [entry], {
