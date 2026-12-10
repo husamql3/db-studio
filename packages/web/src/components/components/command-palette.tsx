@@ -48,7 +48,7 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
-import { tableId } from "@/utils/table-id";
+import { CommandPaletteTables, queryStartsTableWord } from "./command-palette-tables";
 import {
 	NO_TABLE_HINT,
 	useCommandPaletteCapabilities,
@@ -113,8 +113,25 @@ export function CommandPalette() {
 		});
 	};
 
+	const tables = tablesList ?? [];
+
+	const tablesFirst =
+		hasSection("table") && tables.some((table) => queryStartsTableWord(table, inputValue));
+
+	const tableItems = (
+		<CommandPaletteTables
+			tables={tables}
+			mode={mode}
+			search={inputValue}
+			onSelect={(table) => handleNavigateToTable(table.tableName, table.schemaName)}
+			onShowAll={switchToTablesMode}
+		/>
+	);
+
 	const placeholder =
-		mode === "all" ? "Search commands... (type > for tables)" : "Search tables...";
+		mode === "all"
+			? "Search commands and tables... (type > for tables only)"
+			: "Search tables...";
 
 	return (
 		<CommandDialog
@@ -149,32 +166,17 @@ export function CommandPalette() {
 					{mode === "tables" ? "No tables found." : "No results found."}
 				</CommandEmpty>
 
-				{mode === "tables" && !isLoadingTablesList && !errorTablesList && tablesList && (
-					<CommandGroup heading="Tables">
-						{tablesList.length === 0 ? (
-							<div className="py-6 text-center text-sm text-muted-foreground">
-								No tables in database
-							</div>
-						) : (
-							tablesList.map((table) => (
-								<CommandItem
-									key={tableId(table)}
-									value={tableId(table)}
-									onSelect={() => handleNavigateToTable(table.tableName, table.schemaName)}
-								>
-									<Database className="mr-2 size-4 text-primary" />
-									<div className="flex flex-1 items-center justify-between">
-										<span className="font-medium">{table.tableName}</span>
-										<span className="text-xs text-muted-foreground">
-											{table.rowCountEstimated && "~"}
-											{table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
-										</span>
-									</div>
-								</CommandItem>
-							))
-						)}
-					</CommandGroup>
-				)}
+				{mode === "tables" &&
+					!isLoadingTablesList &&
+					!errorTablesList &&
+					tablesList &&
+					(tablesList.length === 0 ? (
+						<div className="py-6 text-center text-sm text-muted-foreground">
+							No tables in database
+						</div>
+					) : (
+						tableItems
+					))}
 				{mode === "tables" && isLoadingTablesList && (
 					<div className="py-6 text-center text-sm text-muted-foreground">
 						Loading tables...
@@ -188,6 +190,8 @@ export function CommandPalette() {
 
 				{mode === "all" && (
 					<>
+						{tablesFirst && tableItems}
+
 						{hasSection("table") && (
 							<>
 								<CommandGroup heading="Quick Access">
@@ -626,50 +630,12 @@ export function CommandPalette() {
 							</CommandItem>
 						</CommandGroup>
 
-						{hasSection("table") &&
-							!isLoadingTablesList &&
-							!errorTablesList &&
-							tablesList &&
-							tablesList.length > 0 && (
-								<>
-									<CommandSeparator />
-									<CommandGroup heading="Recent Tables">
-										{tablesList.slice(0, 5).map((table) => (
-											<CommandItem
-												key={tableId(table)}
-												value={tableId(table)}
-												keywords={["table", "recent", table.tableName]}
-												onSelect={() =>
-													handleNavigateToTable(table.tableName, table.schemaName)
-												}
-											>
-												<Database className="mr-2 size-4" />
-												<div className="flex flex-col">
-													<span>{table.tableName}</span>
-													<span className="text-xs text-muted-foreground">
-														{table.rowCountEstimated && "~"}
-														{table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
-													</span>
-												</div>
-											</CommandItem>
-										))}
-										{tablesList.length > 5 && (
-											<CommandItem
-												onSelect={switchToTablesMode}
-												className="text-muted-foreground"
-											>
-												<span className="text-xs">
-													+{tablesList.length - 5} more tables — press{" "}
-													<Kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">
-														&gt;
-													</Kbd>{" "}
-													to see all
-												</span>
-											</CommandItem>
-										)}
-									</CommandGroup>
-								</>
-							)}
+						{hasSection("table") && !tablesFirst && tables.length > 0 && (
+							<>
+								<CommandSeparator />
+								{tableItems}
+							</>
+						)}
 					</>
 				)}
 			</CommandList>
