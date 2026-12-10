@@ -473,6 +473,15 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		);
 	});
 
+	it("answers 400 for a runner payload of the wrong shape", async () => {
+		await expect(
+			adapter.executeQuery({
+				db: DB,
+				query: JSON.stringify({ collection: COLLECTION, operation: "find", limit: "ten" }),
+			}),
+		).rejects.toMatchObject({ status: 400 });
+	});
+
 	it("creates a collection whose fields are all nullable", async () => {
 		await adapter.createTable({
 			db: DB,

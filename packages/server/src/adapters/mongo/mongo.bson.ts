@@ -6,6 +6,7 @@ import type {
 	Code,
 	DBRef,
 	Decimal128,
+	Document,
 	Double,
 	Int32,
 	Long,
@@ -325,3 +326,7 @@ export const toCell = (value: unknown): Cell => {
 
 	return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, toCell(field)]));
 };
+
+/** A document as the grid shows it. */
+export const toRow = (doc: Document): Record<string, Cell> =>
+	Object.fromEntries(Object.entries(doc).map(([field, value]) => [field, toCell(value)]));

@@ -49,12 +49,11 @@ import {
 	fieldDefault,
 	toBsonType,
 	toCell,
+	toRow,
 } from "./mongo.bson.js";
 import { buildMatchStage } from "./mongo.pipeline-builder.js";
+import { runQuery } from "./mongo.runner.js";
 import { coerceObjectId, withObjectIds } from "./object-id.js";
-
-const normalizeDoc = (doc: unknown): Record<string, unknown> =>
-	toCell(doc) as Record<string, unknown>;
 
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
 const toInsertDoc = ({ _id, ...fields }: Record<string, unknown>): Record<string, unknown> =>
@@ -242,28 +241,6 @@ const sampleFields = async (mongoDb: Db, tableName: string) => {
 	};
 };
 
-type MongoQueryPayload = {
-	collection: string;
-	operation:
-		| "find"
-		| "aggregate"
-		| "insertOne"
-		| "insertMany"
-		| "updateOne"
-		| "updateMany"
-		| "deleteOne"
-		| "deleteMany"
-		| "count";
-	filter?: Record<string, unknown>;
-	pipeline?: Record<string, unknown>[];
-	document?: Record<string, unknown> | Record<string, unknown>[];
-	update?: Record<string, unknown>;
-	options?: Record<string, unknown>;
-	sort?: Record<string, 1 | -1>;
-	limit?: number;
-	skip?: number;
-};
-
 const MONGO_UNAUTHORIZED = 13;
 const MONGO_ATLAS_ERROR = 8000;
 
@@ -373,7 +350,7 @@ export class MongoAdapter extends BaseAdapter {
 		const { rows, ...page } = offsetPage(fetched, offset, limit);
 
 		return {
-			data: rows.map((row) => normalizeDoc(row)),
+			data: rows.map(toRow),
 			meta: { limit, total: count, ...(estimated && { totalEstimated: true }), ...page },
 		};
 	}
@@ -390,7 +367,7 @@ export class MongoAdapter extends BaseAdapter {
 		const rows = await collection.find({}).limit(10000).toArray();
 		// Nested documents stay nested: the JSON export needs the real structure,
 		// and `getExportFile` flattens them for the CSV/XLSX sheet writer.
-		const normalized = rows.map((row) => normalizeDoc(row));
+		const normalized = rows.map(toRow);
 		const cols = Array.from(new Set(normalized.flatMap((row) => Object.keys(row))));
 
 		return { cols, rows: normalized };
@@ -960,139 +937,6 @@ export class MongoAdapter extends BaseAdapter {
 		query: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ExecuteQueryResult> {
-		if (!query.trim()) {
-			throw new HTTPException(400, { message: "Query is required" });
-		}
-
-		let payload: MongoQueryPayload;
-
-		try {
-			payload = JSON.parse(query) as MongoQueryPayload;
-		} catch {
-			throw new HTTPException(400, { message: "Mongo query must be valid JSON" });
-		}
-
-		if (!payload.collection || !payload.operation) {
-			throw new HTTPException(400, {
-				message: "Mongo query must include collection and operation",
-			});
-		}
-
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(payload.collection);
-
-		const startTime = performance.now();
-		let rows: Record<string, unknown>[] = [];
-		let rowCount = 0;
-		let message: string | undefined;
-
-		switch (payload.operation) {
-			case "find": {
-				const filter = withObjectIds(payload.filter ?? {});
-				const cursor = collection.find(filter, payload.options ?? {});
-				cursor.sort(payload.sort ?? { _id: 1 });
-
-				if (payload.skip) cursor.skip(payload.skip);
-
-				if (payload.limit) cursor.limit(payload.limit);
-				rows = await cursor.toArray();
-				rowCount = rows.length;
-				break;
-			}
-
-			case "aggregate": {
-				rows = await collection
-					.aggregate(payload.pipeline ?? [], payload.options ?? {})
-					.toArray();
-				rowCount = rows.length;
-				break;
-			}
-
-			case "insertOne": {
-				const doc = payload.document as Record<string, unknown> | undefined;
-
-				if (!doc) throw new HTTPException(400, { message: "document is required" });
-				const result = await collection.insertOne(withObjectIds(doc));
-				rowCount = result.insertedId ? 1 : 0;
-				message = "OK";
-				break;
-			}
-
-			case "insertMany": {
-				const docs = payload.document as Record<string, unknown>[] | undefined;
-
-				if (!Array.isArray(docs))
-					throw new HTTPException(400, { message: "document array is required" });
-				const result = await collection.insertMany(docs.map(withObjectIds));
-				rowCount = result.insertedCount;
-				message = "OK";
-				break;
-			}
-
-			case "updateOne": {
-				const filter = withObjectIds(payload.filter ?? {});
-
-				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
-
-				const result = await collection.updateOne(
-					filter,
-					payload.update,
-					payload.options ?? {},
-				);
-
-				rowCount = result.matchedCount;
-				message = `OK (${result.modifiedCount} modified)`;
-				break;
-			}
-
-			case "updateMany": {
-				const filter = withObjectIds(payload.filter ?? {});
-
-				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
-
-				const result = await collection.updateMany(
-					filter,
-					payload.update,
-					payload.options ?? {},
-				);
-
-				rowCount = result.matchedCount;
-				message = `OK (${result.modifiedCount} modified)`;
-				break;
-			}
-
-			case "deleteOne": {
-				const filter = withObjectIds(payload.filter ?? {});
-				const result = await collection.deleteOne(filter, payload.options ?? {});
-				rowCount = result.deletedCount;
-				message = "OK";
-				break;
-			}
-
-			case "deleteMany": {
-				const filter = withObjectIds(payload.filter ?? {});
-				const result = await collection.deleteMany(filter, payload.options ?? {});
-				rowCount = result.deletedCount;
-				message = "OK";
-				break;
-			}
-
-			case "count": {
-				const filter = withObjectIds(payload.filter ?? {});
-				rowCount = await collection.countDocuments(filter);
-				rows = [{ count: rowCount }];
-				message = "OK";
-				break;
-			}
-
-			default:
-				throw new HTTPException(400, { message: "Unsupported Mongo operation" });
-		}
-
-		const duration = performance.now() - startTime;
-		const normalizedRows = rows.map((row) => normalizeDoc(row));
-		const columns = normalizedRows[0] ? Object.keys(normalizedRows[0]) : [];
-
-		return { columns, rows: normalizedRows, rowCount, duration, message };
+		return await runQuery(db, query);
 	}
 }
