@@ -66,7 +66,11 @@ export type ProtocolTraits =
 	/** `scheme://<path>`: a local file, or `:memory:`. */
 	| { file: true }
 	/** A hosted database its client addresses by the URL alone (libSQL / Turso, Cloudflare D1). */
-	| { hosted: true };
+	| {
+			hosted: true;
+			/** The service to name instead of the URL's host, when that host is no address. */
+			service?: string;
+	  };
 
 export type SqlInsertDialect = {
 	/** Opening identifier quote; `[` closes with `]`. */
@@ -223,7 +227,11 @@ export const DATABASE_ENGINES = {
 	},
 	sqlite: {
 		label: "SQLite / libSQL / D1",
-		protocols: { sqlite: { file: true }, libsql: { hosted: true }, d1: { hosted: true } },
+		protocols: {
+			sqlite: { file: true },
+			libsql: { hosted: true },
+			d1: { hosted: true, service: "Cloudflare D1" },
+		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: true,
