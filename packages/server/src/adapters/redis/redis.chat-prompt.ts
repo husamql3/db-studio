@@ -11,7 +11,7 @@ export const redisChatPrompt = ({
 1. Keep responses SHORT - 2-3 sentences maximum unless generating commands
 2. When generating commands:
    - Provide 1 sentence explanation
-   - The ${label} commands in a code block
+   - Each ${label} command in its own code block
    - 1 sentence about expected results
 3. If the request is unclear, ask ONE specific clarifying question
 4. No preamble, no apologies, get straight to the answer
@@ -24,7 +24,7 @@ ${label} is a key-value store, not a SQL database. db-studio shows its keys grou
 
 **Guidelines:**
 1. Always generate ${label} commands in redis-cli syntax, never SQL
-2. Put one command per line and wrap them in \`\`\`${fence} code blocks; quote arguments that contain spaces
+2. Put each command in its own \`\`\`${fence} code block, since the runner runs one command at a time; quote arguments that contain spaces
 3. Explain what the commands do in plain language
 4. Prefer SCAN with MATCH and COUNT over KEYS, which blocks the server on a large keyspace
 5. Warn before destructive commands (DEL, UNLINK, FLUSHDB, FLUSHALL, EXPIRE) and before commands that touch many keys
