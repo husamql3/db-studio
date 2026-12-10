@@ -39,6 +39,7 @@ import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
+import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
@@ -60,9 +61,11 @@ export function CommandPalette() {
 	const { openOverlay } = useOverlayStore();
 
 	const {
-		sidebar: { mode: sidebarMode },
+		sidebar: { mode: savedSidebarMode },
 		setSidebarMode,
 	} = usePersonalPreferencesStore();
+
+	const { mode: sidebarMode, toggle: toggleSidebar } = useSidebar();
 
 	const { toggleTheme, isDark } = useTheme();
 	const { tablesList, isLoadingTablesList, errorTablesList } = useTablesList();
@@ -565,11 +568,7 @@ export function CommandPalette() {
 
 						<CommandGroup heading="View & Settings">
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										setSidebarMode(sidebarMode === "hidden" ? "peek" : "hidden"),
-									)
-								}
+								onSelect={() => handleAction(toggleSidebar)}
 								keywords={["sidebar", "show", "hide", "toggle", "view"]}
 							>
 								<Sidebar className="mr-2 size-4" />
@@ -579,22 +578,23 @@ export function CommandPalette() {
 										Toggle sidebar visibility
 									</span>
 								</div>
+								<CommandShortcut>{SIDEBAR_SHORTCUT}</CommandShortcut>
 							</CommandItem>
 							<CommandItem
 								onSelect={() =>
 									handleAction(() =>
-										setSidebarMode(sidebarMode === "pinned" ? "peek" : "pinned"),
+										setSidebarMode(savedSidebarMode === "pinned" ? "peek" : "pinned"),
 									)
 								}
 								keywords={["sidebar", "pin", "unpin"]}
 							>
-								{sidebarMode === "pinned" ? (
+								{savedSidebarMode === "pinned" ? (
 									<PinOff className="mr-2 size-4" />
 								) : (
 									<Pin className="mr-2 size-4" />
 								)}
 								<div className="flex flex-col">
-									<span>{sidebarMode === "pinned" ? "Unpin" : "Pin"} Sidebar</span>
+									<span>{savedSidebarMode === "pinned" ? "Unpin" : "Pin"} Sidebar</span>
 									<span className="text-xs text-muted-foreground">
 										Keep sidebar always visible
 									</span>
