@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { ArrowUpRight, Diamond, KeyRound, Link2, Table2 } from "lucide-react";
 import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { CONSTANTS } from "@/utils/constants";
 
 export const HEADER_HEIGHT = 36;
@@ -47,6 +48,7 @@ const rowHandle = "size-1! min-h-0! min-w-0! border-0! bg-transparent!";
 
 export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>) => {
 	const { table, active, dimmed, highlightedColumns } = data;
+	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
 	return (
 		<div
@@ -64,7 +66,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 			>
 				<Table2 className="size-4 shrink-0 text-muted-foreground" />
 				<span className="flex-1 truncate">
-					{table.schemaName && table.schemaName !== CONSTANTS.DEFAULT_SCHEMA && (
+					{table.schemaName && table.schemaName !== defaultSchema && (
 						<span className="text-muted-foreground">{table.schemaName}.</span>
 					)}
 					{table.tableName}

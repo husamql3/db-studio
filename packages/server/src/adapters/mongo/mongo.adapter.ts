@@ -31,7 +31,11 @@ import type {
 } from "@db-studio/shared/types";
 import type { CollectionInfo, Db, IndexDescriptionInfo } from "mongodb";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { BaseAdapter, type DriverErrorClass } from "@/adapters/base.adapter.js";
+import {
+	assertForeignKeys,
+	BaseAdapter,
+	type DriverErrorClass,
+} from "@/adapters/base.adapter.js";
 import { visibleMongoDatabases } from "@/adapters/mongo/mongo-database-visibility.js";
 import { logDetail, logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import type { ServerAddress } from "@/connection-url.js";
@@ -670,7 +674,8 @@ export class MongoAdapter extends BaseAdapter {
 		tableData: CreateTableSchemaType;
 		db: DatabaseSchemaType["db"];
 	}): Promise<void> {
-		const { tableName, fields } = tableData;
+		const { tableName, fields, foreignKeys } = tableData;
+		assertForeignKeys("mongodb", foreignKeys);
 		const mongoDb = await connector("mongodb").db(db);
 		const collections = await mongoDb.listCollections({ name: tableName }).toArray();
 

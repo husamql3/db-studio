@@ -25,6 +25,7 @@ import type {
 import { isSerialType } from "@db-studio/shared/types";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
+	assertForeignKeys,
 	BaseAdapter,
 	bulkInserted,
 	type DriverErrorClass,
@@ -307,9 +308,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	}): Promise<void> {
 		const { tableName, fields, foreignKeys } = tableData;
 
-		if (foreignKeys?.length) {
-			throw new HTTPException(400, { message: "ClickHouse does not support foreign keys" });
-		}
+		assertForeignKeys("clickhouse", foreignKeys);
 
 		const unique = fields.find((f) => f.isUnique && !f.isPrimaryKey);
 

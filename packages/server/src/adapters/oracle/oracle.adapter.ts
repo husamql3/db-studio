@@ -4,7 +4,6 @@ import type {
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
-	CreateTableSchemaType,
 	FieldDataType,
 	ForeignKeyDataType,
 	DatabaseInfoSchemaType,
@@ -286,7 +285,7 @@ const INDEX_IN_USE = "ORA-02429";
 const startsWithAny = (e: Error, codes: string[]) =>
 	codes.some((code) => e.message.startsWith(code));
 
-/** ON UPDATE actions do not exist in Oracle, and ON DELETE has no SET DEFAULT. */
+/** Oracle has no ON UPDATE actions; DATABASE_ENGINES.oracle.foreignKeys refuses the rest. */
 const FK_DELETE_ACTIONS: Record<string, string> = {
 	CASCADE: " ON DELETE CASCADE",
 	"SET NULL": " ON DELETE SET NULL",
@@ -578,26 +577,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 			ORDER BY table_name`,
 			tableName === undefined ? [] : [tableName],
 		);
-	}
-
-	/** One CREATE TABLE statement: identity, keys and foreign keys succeed or fail together. */
-	override async createTable(params: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
-		for (const fk of params.tableData.foreignKeys ?? []) {
-			if (fk.onUpdate !== "NO ACTION" && fk.onUpdate !== "RESTRICT")
-				throw new HTTPException(400, {
-					message: `Oracle foreign keys have no ON UPDATE actions (${fk.onUpdate} on "${fk.columnName}"). Use NO ACTION.`,
-				});
-
-			if (!(fk.onDelete in FK_DELETE_ACTIONS))
-				throw new HTTPException(400, {
-					message: `Oracle foreign keys do not support ON DELETE ${fk.onDelete} (on "${fk.columnName}"). Use CASCADE, SET NULL or NO ACTION.`,
-				});
-		}
-
-		return super.createTable(params);
 	}
 
 	protected override readonly keysAsTableConstraints = true;

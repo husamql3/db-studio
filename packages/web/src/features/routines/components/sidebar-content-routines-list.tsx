@@ -16,6 +16,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
@@ -46,6 +47,7 @@ const RoutinesList = () => {
 	const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
 	const selected = useSearch({ from: "/_pathlessLayout/routines" });
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
+	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
 	useHotkeys("/", () => inputRef.current?.focus(), { preventDefault: true });
 
@@ -186,12 +188,9 @@ const RoutinesList = () => {
 										)}
 									>
 										<span className="min-w-0 flex-1 truncate">
-											{routine.schemaName &&
-												routine.schemaName !== CONSTANTS.DEFAULT_SCHEMA && (
-													<span className="text-muted-foreground/60">
-														{routine.schemaName}.
-													</span>
-												)}
+											{routine.schemaName && routine.schemaName !== defaultSchema && (
+												<span className="text-muted-foreground/60">{routine.schemaName}.</span>
+											)}
 											{routine.routineName}
 											<span className="text-muted-foreground/60">
 												({routine.signature ?? "…"})

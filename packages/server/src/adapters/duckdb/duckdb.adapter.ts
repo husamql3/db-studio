@@ -161,8 +161,6 @@ const LIMITATIONS: Array<[signature: string, reason: string]> = [
 	],
 ];
 
-const FK_ACTIONS_DUCKDB_REJECTS = new Set(["CASCADE", "SET NULL", "SET DEFAULT"]);
-
 /** The `<table>_<column>_seq` sequence an identity or serial column takes its default from. */
 const sequenceOf = (
 	tableName: string,
@@ -284,24 +282,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 			conn,
 			`SELECT table_name AS "tableName" FROM duckdb_tables() WHERE ${IN_CURRENT_SCHEMA} AND NOT temporary ORDER BY table_name`,
 		);
-	}
-
-	override async createTable(params: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
-		for (const fk of params.tableData.foreignKeys ?? []) {
-			const rejected = [fk.onUpdate, fk.onDelete].find((a) =>
-				FK_ACTIONS_DUCKDB_REJECTS.has(a),
-			);
-
-			if (rejected)
-				throw new HTTPException(400, {
-					message: `DuckDB foreign keys do not support ${rejected} (on "${fk.columnName}"). Use NO ACTION or RESTRICT.`,
-				});
-		}
-
-		return super.createTable(params);
 	}
 
 	protected columnDefinition(

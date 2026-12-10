@@ -1,31 +1,34 @@
-import type {
-	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
-	BulkInsertResult,
-	CellValue,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	CreateTableSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteRecordParams,
-	DeleteRecordResult,
-	DeleteTableParams,
-	DeleteTableResult,
-	DropIndexParamsSchemaType,
-	ExecuteQueryResult,
-	IndexInfoSchemaType,
-	RenameColumnParamsSchemaType,
-	RenameTableParamsSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogsResult,
-	TableDataResultSchemaType,
-	TableInfoSchemaType,
-	UpdateRecordsSchemaType,
+import {
+	DATABASE_ENGINES,
+	type AddColumnParamsSchemaType,
+	type AddRecordSchemaType,
+	type AlterColumnParamsSchemaType,
+	type BulkInsertRecordsParams,
+	type BulkInsertResult,
+	type CellValue,
+	type ColumnInfoSchemaType,
+	type ConnectionInfoSchemaType,
+	type CreateIndexParamsSchemaType,
+	type CreateTableSchemaType,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DatabaseTypeSchema,
+	type DeleteColumnParamsSchemaType,
+	type DeleteRecordParams,
+	type DeleteRecordResult,
+	type DeleteTableParams,
+	type DeleteTableResult,
+	type DropIndexParamsSchemaType,
+	type ExecuteQueryResult,
+	type ForeignKeyDataType,
+	type IndexInfoSchemaType,
+	type RenameColumnParamsSchemaType,
+	type RenameTableParamsSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogsResult,
+	type TableDataResultSchemaType,
+	type TableInfoSchemaType,
+	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { GetTableDataParams, IDbAdapter } from "@/adapters/adapter.interface.js";
 import type { ServerAddress } from "@/connection-url.js";
@@ -99,6 +102,29 @@ export const bulkInserted = (count: number): BulkInsertResult => ({
 	successCount: count,
 	failureCount: 0,
 });
+
+/** 400 when a foreign key asks for an action `engine` cannot take, or `engine` has none. */
+export const assertForeignKeys = (
+	engine: DatabaseTypeSchema,
+	foreignKeys: ForeignKeyDataType[] = [],
+): void => {
+	const { label, foreignKeys: actions } = DATABASE_ENGINES[engine];
+
+	for (const fk of foreignKeys) {
+		if (!actions)
+			throw new HTTPException(400, { message: `${label} does not support foreign keys` });
+
+		for (const [clause, action, allowed] of [
+			["ON UPDATE", fk.onUpdate, actions.onUpdate],
+			["ON DELETE", fk.onDelete, actions.onDelete],
+		] as const) {
+			if (!allowed.some((offered) => offered === action))
+				throw new HTTPException(400, {
+					message: `${label} foreign keys do not support ${clause} ${action} (on "${fk.columnName}"). Use ${new Intl.ListFormat("en", { type: "disjunction" }).format(allowed)}.`,
+				});
+		}
+	}
+};
 
 export function notImplemented(method: string): never {
 	throw new HTTPException(501, {

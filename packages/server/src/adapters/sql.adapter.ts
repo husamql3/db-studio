@@ -28,6 +28,7 @@ import {
 } from "@db-studio/shared/types";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
+	assertForeignKeys,
 	BaseAdapter,
 	bulkInserted,
 	type DriverErrorClass,
@@ -408,6 +409,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db: DatabaseSchemaType["db"];
 	}): Promise<void> {
 		const { tableName, fields, foreignKeys = [] } = tableData;
+		assertForeignKeys(this.engine, foreignKeys);
 		const primaryKey = fields.filter((f) => f.isPrimaryKey).map((f) => f.columnName);
 
 		await this.connect(db, async (conn) => {

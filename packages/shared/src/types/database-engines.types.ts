@@ -1,4 +1,7 @@
+import { FOREIGN_KEY_ACTIONS } from "./create-table.types.js";
 import { DATABASE_TYPES, type DatabaseTypeSchema } from "./database.types.js";
+
+type ForeignKeyAction = (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export type DataModel = "relational" | "document" | "key-value";
 
@@ -22,6 +25,12 @@ interface DatabaseEngineBase {
 	readOnly: boolean;
 	/** How "Copy as SQL INSERT" writes literals; `null` hides it. */
 	sqlInsert: SqlInsertDialect | null;
+	/** The schema objects belong to when none is named; names in it are shown without it. */
+	defaultSchema: string | null;
+	/** The actions a foreign key can take; `false` when the engine has no foreign keys. */
+	foreignKeys:
+		| false
+		| { onUpdate: readonly ForeignKeyAction[]; onDelete: readonly ForeignKeyAction[] };
 }
 
 /** How a URL scheme names its database. */
@@ -76,6 +85,9 @@ export type DatabaseEngine = DatabaseEngineBase &
 	ServerLogsCapability &
 	RoutinesCapability;
 
+/** SQL Server has no RESTRICT; NO ACTION refuses the same changes. */
+const MSSQL_FK_ACTIONS = ["NO ACTION", "CASCADE", "SET NULL", "SET DEFAULT"] as const;
+
 export const DATABASE_ENGINES = {
 	pg: {
 		label: "PostgreSQL",
@@ -99,6 +111,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: false,
 			unicodePrefix: false,
 		},
+		defaultSchema: "public",
+		foreignKeys: { onUpdate: FOREIGN_KEY_ACTIONS, onDelete: FOREIGN_KEY_ACTIONS },
 		rowMutation: true,
 		indexes: {
 			methods: ["btree", "hash", "gin", "gist", "spgist", "brin"],
@@ -130,6 +144,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: true,
 			unicodePrefix: false,
 		},
+		defaultSchema: null,
+		foreignKeys: { onUpdate: FOREIGN_KEY_ACTIONS, onDelete: FOREIGN_KEY_ACTIONS },
 		rowMutation: true,
 		indexes: { methods: [], createNote: null },
 		serverLogs: true,
@@ -153,6 +169,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: false,
 			unicodePrefix: true,
 		},
+		defaultSchema: "dbo",
+		foreignKeys: { onUpdate: MSSQL_FK_ACTIONS, onDelete: MSSQL_FK_ACTIONS },
 		rowMutation: true,
 		indexes: {
 			methods: [],
@@ -174,6 +192,8 @@ export const DATABASE_ENGINES = {
 		filterSort: true,
 		readOnly: false,
 		sqlInsert: null,
+		defaultSchema: null,
+		foreignKeys: false,
 		rowMutation: true,
 		indexes: { methods: [], createNote: null },
 		serverLogs: true,
@@ -197,6 +217,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: false,
 			unicodePrefix: false,
 		},
+		defaultSchema: null,
+		foreignKeys: { onUpdate: FOREIGN_KEY_ACTIONS, onDelete: FOREIGN_KEY_ACTIONS },
 		rowMutation: true,
 		indexes: { methods: [], createNote: null },
 		serverLogs: false,
@@ -215,6 +237,8 @@ export const DATABASE_ENGINES = {
 		filterSort: false,
 		readOnly: false,
 		sqlInsert: null,
+		defaultSchema: null,
+		foreignKeys: false,
 		rowMutation: true,
 		indexes: false,
 		serverLogs: true,
@@ -238,6 +262,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: false,
 			unicodePrefix: false,
 		},
+		defaultSchema: null,
+		foreignKeys: { onUpdate: ["NO ACTION", "RESTRICT"], onDelete: ["NO ACTION", "RESTRICT"] },
 		rowMutation: true,
 		indexes: {
 			methods: [],
@@ -265,6 +291,11 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: false,
 			unicodePrefix: false,
 		},
+		defaultSchema: null,
+		foreignKeys: {
+			onUpdate: ["NO ACTION", "RESTRICT"],
+			onDelete: ["NO ACTION", "RESTRICT", "CASCADE", "SET NULL"],
+		},
 		rowMutation: true,
 		indexes: {
 			methods: [],
@@ -291,6 +322,8 @@ export const DATABASE_ENGINES = {
 			backslashEscapes: true,
 			unicodePrefix: false,
 		},
+		defaultSchema: null,
+		foreignKeys: false,
 		indexes: false,
 		rowMutation: false,
 		rowMutationReason:

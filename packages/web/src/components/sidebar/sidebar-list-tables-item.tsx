@@ -3,6 +3,7 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tablePath } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";
@@ -19,13 +20,14 @@ export const SidebarListTablesItem = ({
 	const table = params.table;
 	// A link without a schema predates it and matches every same-named table.
 	const openSchema = useTableSchemaName();
+	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
 	const isActive =
 		table === tableName && (openSchema === undefined || openSchema === schemaName);
 
 	const label = (
 		<span className="flex-1 truncate">
-			{showSchemaName && schemaName && schemaName !== CONSTANTS.DEFAULT_SCHEMA && (
+			{showSchemaName && schemaName && schemaName !== defaultSchema && (
 				<span className="text-muted-foreground/60">{schemaName}.</span>
 			)}
 			{tableName}
