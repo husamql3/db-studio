@@ -64,4 +64,19 @@ describe("PostgreSQL query builder", () => {
 		).toBe("");
 		expect(buildWhereClause([])).toEqual({ clause: "", values: [] });
 	});
+
+	// The real-engine runs of these operators are in sqlite/duckdb.query-builder.test.ts.
+	it("tests NULL without binding a value, and escapes LIKE wildcards in contains", () => {
+		expect(
+			buildWhereClause([
+				{ columnName: "deleted_at", operator: "is null", value: "" },
+				{ columnName: "created_at", operator: "is not null", value: "" },
+				{ columnName: "name", operator: "contains", value: "50%_!" },
+				{ columnName: "name", operator: "not contains", value: "bot" },
+			]),
+		).toEqual({
+			clause: `WHERE "deleted_at" IS NULL AND "created_at" IS NOT NULL AND "name"::text ILIKE $1 ESCAPE '!' AND "name"::text NOT ILIKE $2 ESCAPE '!'`,
+			values: ["%50!%!_!!%", "%bot%"],
+		});
+	});
 });

@@ -1,5 +1,5 @@
 import type { FilterType } from "@db-studio/shared/types";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { column } from "../../tests/column";
@@ -24,6 +24,16 @@ const renderPopup = (filters: FilterType[], variant?: "toolbar" | "sheet") => {
 	return { onApply };
 };
 
+const chooseOperator = async (name: string) => {
+	fireEvent.keyDown(await screen.findByRole("combobox", { name: "Filter operator" }), {
+		key: "Enter",
+	});
+	fireEvent.click(await screen.findByRole("option", { name }));
+};
+
+// Failure modes: a value-less `is null` is dropped on Apply as an empty filter; a value typed
+// before switching to `is null` is sent with it; LIKE gives no hint that it needs `%`; a saved
+// `is` filter opens with a blank operator once `is` leaves the menu.
 describe("FilterPopup", () => {
 	it("opens on an empty row and applies it when Enter is pressed in the value", async () => {
 		const user = userEvent.setup();
@@ -57,5 +67,57 @@ describe("FilterPopup", () => {
 
 		const values = await screen.findAllByLabelText("Filter value");
 		expect(values.map((input) => (input as HTMLInputElement).value)).toEqual(["London"]);
+	});
+
+	it("applies is null without a value, hiding the value input", async () => {
+		const user = userEvent.setup();
+		const { onApply } = renderPopup([]);
+
+		await user.click(screen.getByRole("button", { name: "Filter table data" }));
+		await user.type(await screen.findByLabelText("Filter value"), "Ada");
+		await chooseOperator("is null");
+
+		expect(screen.queryByLabelText("Filter value")).not.toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Apply" }));
+
+		expect(onApply).toHaveBeenCalledWith([
+			{ columnName: "name", operator: "is null", value: "" },
+		]);
+	});
+
+	it("still drops a row whose operator needs a value and has none", async () => {
+		const user = userEvent.setup();
+		const { onApply } = renderPopup([]);
+
+		await user.click(screen.getByRole("button", { name: "Filter table data" }));
+		await chooseOperator("contains");
+		await user.click(screen.getByRole("button", { name: "Apply" }));
+
+		expect(onApply).toHaveBeenCalledWith([]);
+	});
+
+	it("hints at LIKE's % wildcard", async () => {
+		const user = userEvent.setup();
+		renderPopup([]);
+
+		await user.click(screen.getByRole("button", { name: "Filter table data" }));
+		expect(await screen.findByLabelText("Filter value")).toHaveAttribute(
+			"placeholder",
+			"Value",
+		);
+		await chooseOperator("ilike");
+
+		expect(screen.getByLabelText("Filter value")).toHaveAttribute("placeholder", "%pattern%");
+	});
+
+	it("opens a saved is filter with its operator shown", async () => {
+		const user = userEvent.setup();
+		renderPopup([{ columnName: "city", operator: "is", value: "null" }]);
+
+		await user.click(screen.getByRole("button", { name: "Filter table data (1 active)" }));
+
+		expect(await screen.findByRole("combobox", { name: "Filter operator" })).toHaveTextContent(
+			/^is$/,
+		);
 	});
 });
