@@ -1,5 +1,7 @@
 export { ConnectionMenu } from "./components/connection-menu";
 
+export { ServerUnreachable } from "./components/server-unreachable";
+
 export {
 	READ_ONLY_REASON,
 	useConnect,

@@ -42,6 +42,7 @@ export const useInitializeDatabase = () => {
 		data: databasesData,
 		isLoading: isLoadingDatabases,
 		error: databasesError,
+		refetch: refetchDatabases,
 	} = useQuery(databasesListQuery);
 
 	// The current database comes from its own endpoint, so it loads alongside the list.
@@ -49,6 +50,7 @@ export const useInitializeDatabase = () => {
 		data: currentDatabase,
 		isLoading: isLoadingCurrentDatabase,
 		error: currentDatabaseError,
+		refetch: refetchCurrentDatabase,
 	} = useQuery({
 		queryKey: databaseKeys.current(),
 		queryFn: async () => (await getCurrentDatabase()).data.data,
@@ -76,5 +78,9 @@ export const useInitializeDatabase = () => {
 		isInitialized:
 			!isLoading && dbType !== null && (selectedDatabase !== null || !databaseToSelect),
 		error: databasesError || currentDatabaseError,
+		retry: () => {
+			void refetchDatabases();
+			void refetchCurrentDatabase();
+		},
 	};
 };

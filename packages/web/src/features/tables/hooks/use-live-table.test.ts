@@ -6,7 +6,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { useLiveTable } from "./use-live-table";
+import { LIVE_MAX_CONSECUTIVE_FAILURES, useLiveTable } from "./use-live-table";
 
 describe("useLiveTable", () => {
 	beforeEach(() => {
@@ -371,5 +371,94 @@ describe("useLiveTable", () => {
 		});
 
 		expect(useLiveModeStore.getState().status).toBe("idle");
+	});
+	it("stops Live mode after 3 consecutive failed polls instead of polling a dead database forever", async () => {
+		const refetch = vi.fn().mockResolvedValue({ isError: true });
+
+		renderHook(() =>
+			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+		);
+
+		await act(async () => useLiveModeStore.getState().setLive(true));
+		await act(async () => vi.advanceTimersByTime(1_000));
+		expect(useLiveModeStore.getState()).toMatchObject({
+			isLive: true,
+			status: "disconnected",
+		});
+
+		await act(async () => vi.advanceTimersByTime(1_000));
+		expect(useLiveModeStore.getState()).toMatchObject({
+			isLive: false,
+			status: "disconnected",
+		});
+
+		await act(async () => vi.advanceTimersByTime(10_000));
+		expect(refetch).toHaveBeenCalledTimes(LIVE_MAX_CONSECUTIVE_FAILURES);
+	});
+
+	it("stops after polls that throw, too", async () => {
+		const refetch = vi.fn().mockRejectedValue(new Error("Network Error"));
+
+		renderHook(() =>
+			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+		);
+
+		await act(async () => useLiveModeStore.getState().setLive(true));
+
+		for (let second = 1; second <= 5; second++) {
+			await act(async () => vi.advanceTimersByTime(1_000));
+		}
+
+		expect(refetch).toHaveBeenCalledTimes(3);
+		expect(useLiveModeStore.getState()).toMatchObject({
+			isLive: false,
+			status: "disconnected",
+		});
+	});
+
+	it("keeps polling when a successful poll breaks the run of failures", async () => {
+		const refetch = vi
+			.fn()
+			.mockResolvedValueOnce({ isError: true })
+			.mockResolvedValueOnce({ isError: true })
+			.mockResolvedValueOnce({ isError: false })
+			.mockResolvedValueOnce({ isError: true })
+			.mockResolvedValueOnce({ isError: true })
+			.mockResolvedValue({ isError: false });
+
+		renderHook(() =>
+			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+		);
+
+		await act(async () => useLiveModeStore.getState().setLive(true));
+
+		for (let poll = 2; poll <= 6; poll++) {
+			await act(async () => vi.advanceTimersByTime(1_000));
+		}
+
+		expect(refetch).toHaveBeenCalledTimes(6);
+		expect(useLiveModeStore.getState()).toMatchObject({ isLive: true, status: "healthy" });
+	});
+
+	it("resumes with a fresh set of attempts when Live is turned back on", async () => {
+		const refetch = vi.fn().mockResolvedValue({ isError: true });
+
+		renderHook(() =>
+			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+		);
+
+		await act(async () => useLiveModeStore.getState().setLive(true));
+		await act(async () => vi.advanceTimersByTime(1_000));
+		await act(async () => vi.advanceTimersByTime(1_000));
+		expect(useLiveModeStore.getState().isLive).toBe(false);
+
+		await act(async () => useLiveModeStore.getState().setLive(true));
+		await act(async () => vi.advanceTimersByTime(1_000));
+
+		expect(refetch).toHaveBeenCalledTimes(5);
+		expect(useLiveModeStore.getState()).toMatchObject({
+			isLive: true,
+			status: "disconnected",
+		});
 	});
 });

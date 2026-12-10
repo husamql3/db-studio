@@ -23,12 +23,15 @@ import { resetConnectionState } from "@/stores/connection-reset";
 /** Whether this tab took the connection the server first named; once per page load. */
 let hasAdoptedConnection = false;
 
+/** How often the app asks again while the DB Studio server cannot be reached. */
+export const SERVER_RECONNECT_INTERVAL_MS = 3_000;
+
 /**
  * The saved connections and the one this tab has open. Refetched on focus to notice that the
- * server restarted and closed it.
+ * server restarted and closed it, and every few seconds while the server cannot be reached.
  */
 export const useConnections = () => {
-	const { data, isLoading, error } = useQuery({
+	const { data, isLoading, isFetching, error, errorUpdateCount, refetch } = useQuery({
 		queryKey: connectionKeys.state(),
 		queryFn: async () => {
 			const state = (await getConnections()).data.data;
@@ -43,6 +46,8 @@ export const useConnections = () => {
 			return state;
 		},
 		refetchOnWindowFocus: true,
+		refetchInterval: (query) =>
+			query.state.status === "error" ? SERVER_RECONNECT_INTERVAL_MS : false,
 		staleTime: 0,
 	});
 
@@ -50,7 +55,12 @@ export const useConnections = () => {
 		connections: data?.connections ?? [],
 		active: data?.active ?? null,
 		isLoading,
+		// A refetch of a query that never loaded drops its error until it settles, so a failed load
+		// stays unreachable through each reconnect attempt instead of flashing back to loading.
+		isServerUnreachable: error !== null || (data === undefined && errorUpdateCount > 0),
+		isReconnecting: isFetching,
 		error,
+		reconnect: refetch,
 	};
 };
 
