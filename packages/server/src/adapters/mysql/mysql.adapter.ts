@@ -210,20 +210,15 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 				ORDER BY s.SCHEMA_NAME
 			`);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No databases returned from server" });
-
 		return rows as DatabaseInfoSchemaType[];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("mysql").pool();
-		const [rows] = await pool.execute<RowDataPacket[]>("SELECT DATABASE() AS db");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT DATABASE() AS db"),
+		);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No current database returned from server" });
-
-		return (rows as Array<{ db: string }>)[0] as DatabaseSchemaType;
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {

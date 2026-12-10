@@ -242,22 +242,15 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				ORDER BY d.name
 			`);
 
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, { message: "No databases returned from server" });
-		}
-
 		return result.recordset as DatabaseInfoSchemaType[];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("mssql").pool();
-		const result = await pool.request().query("SELECT DB_NAME() AS db");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT DB_NAME() AS db"),
+		);
 
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, { message: "No current database returned from server" });
-		}
-
-		return result.recordset[0] as DatabaseSchemaType;
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {

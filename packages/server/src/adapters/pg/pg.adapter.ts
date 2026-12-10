@@ -34,7 +34,6 @@ import {
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { loadedDriver } from "@/drivers.js";
-import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import { errorFields } from "@/operational-log.js";
 import { type PgLogFormat, parsePgLog } from "./pg.log-parser.js";
@@ -245,20 +244,15 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				ORDER BY d.datname;
 			`);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No databases returned from database" });
-
 		return rows;
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("pg").pool();
-		const { rows } = await pool.query<DatabaseSchemaType>("SELECT current_database() AS db;");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT current_database() AS db"),
+		);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No current database returned from database" });
-
-		return rows[0];
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {

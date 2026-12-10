@@ -1006,6 +1006,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}: DropIndexParamsSchemaType): Promise<void> {
 		await this.connect(db, async (conn) => {
 			await this.requireTable(conn, tableName, schemaName);
+
 			const index = (await this.listIndexes(conn, tableName, schemaName)).find(
 				(candidate) => candidate.indexName === indexName,
 			);

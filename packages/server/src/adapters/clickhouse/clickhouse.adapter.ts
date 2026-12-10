@@ -309,10 +309,6 @@ export class ClickhouseAdapter extends BaseAdapter {
 					(SELECT value FROM system.server_settings WHERE name = 'max_connections') AS max_connections`,
 		);
 
-		if (!info) {
-			throw new HTTPException(500, { message: "No connection information returned" });
-		}
-
 		return {
 			...server,
 			user: info.user,
