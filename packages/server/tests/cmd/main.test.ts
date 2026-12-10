@@ -85,6 +85,16 @@ describe("main configuration resolution", () => {
 		expect(await run("PORT=8080\n", ["--port", "9000"])).toMatchObject({ port: 9000 });
 	});
 
+	it("opens the DATABASE_URL of the .env file over one the shell exports", async () => {
+		process.env.DATABASE_URL = "postgres://user:secret@127.0.0.1:1/shell";
+
+		await run(`DATABASE_URL=postgres://user:secret@127.0.0.1:1/project\n`);
+
+		expect(vi.mocked(log.success)).toHaveBeenCalledWith(
+			expect.stringContaining(`DATABASE_URL in ${join(dir, ".env")}`),
+		);
+	});
+
 	it("prefers environment variables over .env PORT and HOST", async () => {
 		process.env.PORT = "7000";
 		process.env.HOST = "127.0.0.3";

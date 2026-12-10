@@ -71,7 +71,11 @@ const webDist = (): string => {
 		: path.resolve(here, "../../web/dist");
 };
 
-/** The database URL to open at startup, and where it came from for the startup message. */
+/**
+ * The database URL to open at startup, and where it came from for the startup message. The
+ * `.env` file wins over the shell: `npx db-studio` in a project folder opens that project's
+ * database even when the shell still exports another project's `DATABASE_URL`.
+ */
 export const startupDatabaseUrl = (
 	flags: Pick<CliFlags, "databaseUrl" | "varName">,
 	env: Env,
@@ -84,16 +88,17 @@ export const startupDatabaseUrl = (
 
 	const name = flags.varName || DEFAULTS.VAR_NAME;
 
-	if (env[name]) return { url: env[name], source: `${name} in the environment` };
-
 	if (dotenv[name]) return { url: dotenv[name], source: `${name} in ${envFile}` };
+
+	if (env[name]) return { url: env[name], source: `${name} in the environment` };
 
 	return null;
 };
 
 /**
  * Everything the server reads from its flags and environment, parsed once at startup. A flag
- * wins over the environment, which wins over the `.env` file.
+ * wins over the environment, which wins over the `.env` file (the database URL excepted, see
+ * `startupDatabaseUrl`).
  */
 export const resolveConfig = (flags: CliFlags, env: Env, dotenv: Env) => {
 	const merged = { ...dotenv, ...env };
