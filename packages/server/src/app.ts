@@ -80,6 +80,28 @@ const CONTENT_TYPES: Record<string, string> = {
 	".woff2": "font/woff2",
 };
 
+/** The build's file at `pathname`; index.html for a client route, a directory or a path outside the build. */
+const builtFilePath = async (webDist: string, pathname: string): Promise<string> => {
+	const index = path.join(webDist, "index.html");
+	let requested: string;
+
+	try {
+		requested = path.resolve(webDist, `.${decodeURIComponent(pathname)}`);
+	} catch {
+		// A malformed percent escape names no file.
+		return index;
+	}
+
+	if (!requested.startsWith(`${webDist}${path.sep}`)) return index;
+
+	const stats = await stat(requested).catch((error: NodeJS.ErrnoException) => {
+		if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+		throw error;
+	});
+
+	return stats?.isFile() ? requested : index;
+};
+
 /**
  * Serves a file from the web build, or index.html for anything that is not one, so a refresh on
  * a client route like `/table/:name` loads the SPA. Paths that escape the build directory get
@@ -89,15 +111,7 @@ const CONTENT_TYPES: Record<string, string> = {
  * for good and reuse its compiled code; anything else, index.html above all, is revalidated.
  */
 const serveWebFile = async (webDist: string, pathname: string): Promise<Response> => {
-	let filePath = path.join(webDist, "index.html");
-
-	try {
-		const requested = path.resolve(webDist, `.${decodeURIComponent(pathname)}`);
-
-		if (requested.startsWith(`${webDist}${path.sep}`) && (await stat(requested)).isFile()) {
-			filePath = requested;
-		}
-	} catch {}
+	const filePath = await builtFilePath(webDist, pathname);
 
 	const file = await readFile(filePath).catch((error: NodeJS.ErrnoException) => {
 		if (error.code === "ENOENT") return null;
