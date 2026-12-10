@@ -28,11 +28,10 @@ export function buildMatchStage(filters: FilterType[]): Record<string, unknown> 
 	for (const filter of filters) {
 		const field = filter.columnName;
 		const value = parseFilterValue(filter.value);
-		const op = filter.operator.toLowerCase();
 
 		if (!field) continue;
 
-		switch (op) {
+		switch (filter.operator) {
 			case "=":
 				andConditions.push({ [field]: value });
 				break;
@@ -72,9 +71,6 @@ export function buildMatchStage(filters: FilterType[]): Record<string, unknown> 
 				andConditions.push({
 					[field]: { $not: { $regex: escapeRegex(String(value)), $options: "i" } },
 				});
-				break;
-			default:
-				andConditions.push({ [field]: value });
 				break;
 		}
 	}

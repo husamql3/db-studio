@@ -26,7 +26,6 @@ describe("Mongo pipeline builder", () => {
 			{ columnName: "archivedAt", operator: "is not", value: "null" },
 			{ columnName: "_id", operator: "=", value: "507f1f77bcf86cd799439011" },
 			{ columnName: "", operator: "=", value: "ignored" },
-			{ columnName: "fallback", operator: "unknown", value: "true" },
 		]);
 
 		expect(result).toEqual({
@@ -42,7 +41,6 @@ describe("Mongo pipeline builder", () => {
 				{ deletedAt: null },
 				{ archivedAt: { $ne: null } },
 				{ _id: new ObjectId("507f1f77bcf86cd799439011") },
-				{ fallback: true },
 			],
 		});
 		expect(buildMatchStage([])).toEqual({});

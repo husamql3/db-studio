@@ -42,9 +42,6 @@ describe("MySQL query builder", () => {
 		expect(result.clause).toContain("`archived` != ?");
 		expect(result.clause).toContain("`deleted_at` IS NOT NULL");
 		expect(result.values).toEqual(["archived", "50", "18", "%ada%", "%bot%", "user", "true"]);
-		expect(
-			buildWhereClause([{ columnName: "x", operator: "unknown", value: "1" }]).clause,
-		).toBe("");
 		expect(buildWhereClause([])).toEqual({ clause: "", values: [] });
 	});
 

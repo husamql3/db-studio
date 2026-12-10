@@ -1,9 +1,26 @@
 import { z } from "zod";
 import { tableQuerySchema } from "./database.types.js";
 
+export const FILTER_OPERATORS = [
+	"=",
+	"!=",
+	">",
+	">=",
+	"<",
+	"<=",
+	"is",
+	"is not",
+	"like",
+	"not like",
+	"ilike",
+	"not ilike",
+] as const;
+
+export type FilterOperator = (typeof FILTER_OPERATORS)[number];
+
 export const filterSchema = z.object({
 	columnName: z.string(),
-	operator: z.string(),
+	operator: z.enum(FILTER_OPERATORS),
 	value: z.string(),
 });
 

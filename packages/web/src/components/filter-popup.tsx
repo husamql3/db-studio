@@ -1,4 +1,4 @@
-import type { FilterType } from "@db-studio/shared/types";
+import { FILTER_OPERATORS, type FilterType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
@@ -61,7 +61,10 @@ export const FilterPopup = ({
 		);
 	};
 
-	const handleFilterOperatorChange = (index: number, operator: string) => {
+	const handleFilterOperatorChange = (index: number, value: string) => {
+		const operator = FILTER_OPERATORS.find((op) => op === value);
+
+		if (!operator) return;
 		setLocalFilters(
 			localFilters.map((filter, i) => (i === index ? { ...filter, operator } : filter)),
 		);
@@ -188,18 +191,14 @@ export const FilterPopup = ({
 											<SelectValue placeholder="Op" />
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value="=">=</SelectItem>
-											<SelectItem value="!=">!=</SelectItem>
-											<SelectItem value=">">&gt;</SelectItem>
-											<SelectItem value=">=">&gt;=</SelectItem>
-											<SelectItem value="<">&lt;</SelectItem>
-											<SelectItem value="<=">&lt;=</SelectItem>
-											<SelectItem value="is">is</SelectItem>
-											<SelectItem value="is not">is not</SelectItem>
-											<SelectItem value="like">like</SelectItem>
-											<SelectItem value="not like">not like</SelectItem>
-											<SelectItem value="ilike">ilike</SelectItem>
-											<SelectItem value="not ilike">not ilike</SelectItem>
+											{FILTER_OPERATORS.map((op) => (
+												<SelectItem
+													key={op}
+													value={op}
+												>
+													{op}
+												</SelectItem>
+											))}
 										</SelectContent>
 									</Select>
 
@@ -207,7 +206,7 @@ export const FilterPopup = ({
 										type="text"
 										placeholder="Value"
 										aria-label="Filter value"
-										value={filter.value as string}
+										value={filter.value}
 										onChange={(e) => handleFilterValueChange(index, e.target.value)}
 									/>
 

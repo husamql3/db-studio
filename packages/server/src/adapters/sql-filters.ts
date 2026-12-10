@@ -14,9 +14,7 @@ export interface FilterDialect {
 	bindComparison?: (value: string, columnName: string) => string;
 }
 
-const COMPARISONS = new Set(["=", "!=", ">", ">=", "<", "<="]);
-
-/** One condition per filter; unknown operators are skipped. Values go through `bind`. */
+/** One condition per filter. Values go through `bind`. */
 export function buildFilterConditions(
 	filters: FilterType[],
 	bind: (value: string) => string,
@@ -24,37 +22,44 @@ export function buildFilterConditions(
 ): string[] {
 	const bindComparison = dialect.bindComparison ?? bind;
 
-	return filters.flatMap(({ columnName, operator, value }) => {
+	return filters.map(({ columnName, operator, value }) => {
 		const col = dialect.quote(columnName);
 		const isNull = value.toLowerCase() === "null";
 
-		if (COMPARISONS.has(operator))
-			return [`${col} ${operator} ${bindComparison(value, columnName)}`];
+		switch (operator) {
+			case "=":
+			case "!=":
+			case ">":
+			case ">=":
+			case "<":
+			case "<=":
+				return `${col} ${operator} ${bindComparison(value, columnName)}`;
+			case "is":
+				return isNull ? `${col} IS NULL` : `${col} = ${bindComparison(value, columnName)}`;
+			case "is not":
+				return isNull
+					? `${col} IS NOT NULL`
+					: `${col} != ${bindComparison(value, columnName)}`;
+			case "like":
+			case "not like":
+			case "ilike":
+			case "not ilike": {
+				const operand = dialect.likeOperand?.(col, columnName) ?? col;
+				const not = operator.startsWith("not ") ? "NOT " : "";
+				const placeholder = bind(value);
 
-		if (operator === "is")
-			return [isNull ? `${col} IS NULL` : `${col} = ${bindComparison(value, columnName)}`];
+				if (!operator.endsWith("ilike") || dialect.ilike === "like")
+					return `${operand} ${not}LIKE ${placeholder}`;
 
-		if (operator === "is not")
-			return [
-				isNull ? `${col} IS NOT NULL` : `${col} != ${bindComparison(value, columnName)}`,
-			];
-
-		const like = /^(not )?(i)?like$/.exec(operator);
-
-		if (!like) return [];
-
-		const operand = dialect.likeOperand?.(col, columnName) ?? col;
-		const not = like[1] ? "NOT " : "";
-
-		if (!like[2] || dialect.ilike === "like") return [`${operand} ${not}LIKE ${bind(value)}`];
-
-		switch (dialect.ilike) {
-			case "keyword":
-				return [`${operand} ${not}ILIKE ${bind(value)}`];
-			case "nocase":
-				return [`${operand} ${not}LIKE ${bind(value)} COLLATE NOCASE`];
-			case "upper":
-				return [`UPPER(${operand}) ${not}LIKE UPPER(${bind(value)})`];
+				switch (dialect.ilike) {
+					case "keyword":
+						return `${operand} ${not}ILIKE ${placeholder}`;
+					case "nocase":
+						return `${operand} ${not}LIKE ${placeholder} COLLATE NOCASE`;
+					case "upper":
+						return `UPPER(${operand}) ${not}LIKE UPPER(${placeholder})`;
+				}
+			}
 		}
 	});
 }

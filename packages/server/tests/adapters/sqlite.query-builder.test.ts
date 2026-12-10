@@ -110,13 +110,6 @@ describe("sqlite filters", () => {
 			4,
 		]);
 	});
-
-	it("ignores an unknown operator", async () => {
-		const unknown = "unknown" as FilterType["operator"];
-		expect(await matching([{ columnName: "age", operator: unknown, value: "1" }])).toEqual([
-			1, 2, 3, 4,
-		]);
-	});
 });
 
 // Failure modes for detecting a second statement in a query-runner input:

@@ -59,9 +59,6 @@ describe("PostgreSQL query builder", () => {
 		expect(result.clause).toContain('"deleted_at" IS NULL');
 		expect(result.clause).toContain('"created_at" IS NOT NULL');
 		expect(result.values).toEqual(["active", "90", "100", "%sam%", "%bot%", "user", "true"]);
-		expect(
-			buildWhereClause([{ columnName: "x", operator: "unknown", value: "1" }]).clause,
-		).toBe("");
 		expect(buildWhereClause([])).toEqual({ clause: "", values: [] });
 	});
 });
