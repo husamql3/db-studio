@@ -30,6 +30,7 @@ const sample: ConnectionSummarySchemaType = {
 	lastUsedAt: 1,
 	dbType: "sqlite",
 	maskedUrl: "sqlite:///home/ada/.dbstudio/sample.sqlite",
+	isSample: true,
 };
 
 const renderScreen = (connections: ConnectionSummarySchemaType[]) => {
@@ -73,7 +74,9 @@ describe("ConnectScreen sample database", () => {
 	});
 
 	it("still offers it beside saved connections", async () => {
-		renderScreen([{ ...sample, id: "saved-pg", name: "Production", dbType: "pg" }]);
+		renderScreen([
+			{ ...sample, id: "saved-pg", name: "Production", dbType: "pg", isSample: false },
+		]);
 
 		await screen.findByText("Production");
 

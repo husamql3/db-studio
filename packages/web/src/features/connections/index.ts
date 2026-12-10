@@ -1,5 +1,6 @@
 export { ConnectionMenu } from "./components/connection-menu";
 
+export { SampleDatabaseGuide } from "./components/sample-database-guide";
 export { ServerUnreachable } from "./components/server-unreachable";
 
 export {

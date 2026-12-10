@@ -37,6 +37,12 @@ export const configDir = () =>
 
 const connectionsFile = () => join(configDir(), "connections.json");
 
+/** The bundled sample database's file; `sample-database.ts` seeds it. */
+export const sampleDatabaseFile = () => join(configDir(), "sample.sqlite");
+
+export const isSampleDatabaseUrl = (url: string) =>
+	sameConnection(url, `sqlite://${sampleDatabaseFile()}`);
+
 const SECRET = "••••";
 
 const SECRET_PARAMS = new Set(["authtoken", "password", "token"]);
