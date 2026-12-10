@@ -1,8 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
 	API_DB_RESOURCES,
 	API_ROOT_RESOURCES,
@@ -13,6 +11,7 @@ import { BYOK_HEADERS } from "@db-studio/shared/types";
 import { cors } from "@elysiajs/cors";
 import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
+import { DEFAULT_PROXY_URL } from "@/config.js";
 import { HTTPException } from "@/http-exception.js";
 import { isLoopbackHostname } from "@/loopback.js";
 import { handleError } from "@/middlewares/error-handler.js";
@@ -24,7 +23,7 @@ import {
 	outcomeForStatus,
 	startServerSpan,
 } from "@/observability.js";
-import { latestConnectionId } from "@/open-connections.js";
+import { arrivingConnectionId } from "@/open-connections.js";
 import {
 	currentRequestId,
 	resolveRequestId,
@@ -48,25 +47,6 @@ type MountedUnder<Resources extends readonly string[]> = {
 
 const { API_PREFIX } = DEFAULTS;
 
-const getWebDistPath = () => {
-	if (process.env.NODE_ENV === "development") {
-		return path.resolve(process.cwd(), "../web/dist");
-	}
-
-	const __dirname = path.dirname(fileURLToPath(import.meta.url));
-	const bundledWebDistPath = path.resolve(__dirname, "./web-dist");
-	const localWebDistPath = path.resolve(process.cwd(), "../web/dist");
-
-	const bundledIndexPath = path.resolve(bundledWebDistPath, "index.html");
-	const localIndexPath = path.resolve(localWebDistPath, "index.html");
-
-	if (!existsSync(bundledIndexPath) && existsSync(localIndexPath)) {
-		return localWebDistPath;
-	}
-
-	return bundledWebDistPath;
-};
-
 const CONTENT_TYPES: Record<string, string> = {
 	".html": "text/html; charset=utf-8",
 	".js": "text/javascript; charset=utf-8",
@@ -80,6 +60,28 @@ const CONTENT_TYPES: Record<string, string> = {
 	".woff2": "font/woff2",
 };
 
+/** The build's file at `pathname`; index.html for a client route, a directory or a path outside the build. */
+const builtFilePath = async (webDist: string, pathname: string): Promise<string> => {
+	const index = path.join(webDist, "index.html");
+	let requested: string;
+
+	try {
+		requested = path.resolve(webDist, `.${decodeURIComponent(pathname)}`);
+	} catch {
+		// A malformed percent escape names no file.
+		return index;
+	}
+
+	if (!requested.startsWith(`${webDist}${path.sep}`)) return index;
+
+	const stats = await stat(requested).catch((error: NodeJS.ErrnoException) => {
+		if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+		throw error;
+	});
+
+	return stats?.isFile() ? requested : index;
+};
+
 /**
  * Serves a file from the web build, or index.html for anything that is not one, so a refresh on
  * a client route like `/table/:name` loads the SPA. Paths that escape the build directory get
@@ -89,15 +91,7 @@ const CONTENT_TYPES: Record<string, string> = {
  * for good and reuse its compiled code; anything else, index.html above all, is revalidated.
  */
 const serveWebFile = async (webDist: string, pathname: string): Promise<Response> => {
-	let filePath = path.join(webDist, "index.html");
-
-	try {
-		const requested = path.resolve(webDist, `.${decodeURIComponent(pathname)}`);
-
-		if (requested.startsWith(`${webDist}${path.sep}`) && (await stat(requested)).isFile()) {
-			filePath = requested;
-		}
-	} catch {}
+	const filePath = await builtFilePath(webDist, pathname);
 
 	const file = await readFile(filePath).catch((error: NodeJS.ErrnoException) => {
 		if (error.code === "ENOENT") return null;
@@ -122,82 +116,37 @@ const serveWebFile = async (webDist: string, pathname: string): Promise<Response
 	});
 };
 
-/**
- * Same-origin by default: the SPA is served from the same origin as the API, so no cross-origin
- * access is needed. Refusing every other origin prevents drive-by-localhost attacks (any other
- * browser tab issuing cross-origin reads/edits/drops against the user's DB).
- *
- * Deployments that genuinely need cross-origin access (e.g. a hosted fork serving the SPA from a
- * different origin) set `ALLOWED_ORIGINS` to a comma-separated list of explicit origins. Never `*`.
- */
-const isAllowedOrigin = (origin: string | null): boolean => {
-	if (!origin) return false;
-
-	const allowed =
-		process.env.ALLOWED_ORIGINS?.split(",")
-			.map((o) => o.trim())
-			.filter(Boolean) ?? [];
-
-	if (allowed.includes(origin)) return true;
-
-	if (process.env.NODE_ENV !== "development") return false;
-
-	try {
-		const { hostname } = new URL(origin);
-
-		return (
-			hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1"
-		);
-	} catch {
-		return false;
-	}
-};
-
-/**
- * The server holds saved database passwords. A web page can still reach it through DNS
- * rebinding (its own domain resolving to 127.0.0.1), so a request must name an allowed host in
- * its `Host` header, whatever address the server listens on. Loopback hosts are always allowed.
- * To serve db-studio under another name (a LAN host, a reverse proxy), set `ALLOWED_HOSTS` to a
- * comma-separated list of extra hostnames: no ports, no wildcards.
- */
-const isAllowedHost = (hostHeader: string): boolean => {
-	const hostname = hostHeader.replace(/:\d+$/, "").toLowerCase();
-
-	if (isLoopbackHostname(hostname)) return true;
-
-	const allowed =
-		process.env.ALLOWED_HOSTS?.split(",")
-			.map((h) => h.trim().toLowerCase())
-			.filter(Boolean) ?? [];
-
-	return allowed.includes(hostname);
-};
-
-/**
- * A GET needs no CORS preflight, so any page can make the browser send one here; its response is
- * unreadable, but the request still runs. Browsers label such requests with `Sec-Fetch-Site`.
- */
-const isCrossSiteRequest = (request: Request): boolean => {
-	const site = request.headers.get("sec-fetch-site");
-
-	return (
-		(site === "cross-site" || site === "same-site") &&
-		!isAllowedOrigin(request.headers.get("origin"))
-	);
+/** What `createServer` serves and whom it lets in. Each default is the most restrictive. */
+export type ServerOptions = {
+	/** Every request needs it as the HTTP Basic password, with any username. */
+	password?: string;
+	/**
+	 * Hostnames besides loopback a request's `Host` may name (a LAN host, a reverse proxy). The
+	 * server holds saved database passwords, and a web page can still reach it through DNS
+	 * rebinding (its own domain resolving to 127.0.0.1), whatever address it listens on.
+	 */
+	allowedHosts?: readonly string[];
+	/**
+	 * Origins besides the server's own that may call the API. The SPA is served from the API's
+	 * origin, so none is needed; refusing every other one keeps other browser tabs from reading
+	 * or editing the user's database (drive-by-localhost). Never `*`.
+	 */
+	allowedOrigins?: readonly string[];
+	/** Pages served from any loopback origin may call the API: the web dev server. */
+	loopbackOrigins?: boolean;
+	/** The web build, served for every GET outside the API; without one those answer 404. */
+	webDist?: string;
+	/** The AI proxy the chat routes forward to. */
+	proxyUrl?: string;
 };
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
 /**
- * With `DB_STUDIO_PASSWORD` set (the CLI generates one when `HOST` is not loopback), every request
- * needs HTTP Basic auth with that password and any username. The `Host` check is not auth: any
- * non-browser client can send `Host: localhost`.
+ * Whether an `Authorization` header carries `password`, with any username. The `Host` check is
+ * not auth: any non-browser client can send `Host: localhost`.
  */
-const isAuthorized = (authorization: string | null): boolean => {
-	const password = process.env.DB_STUDIO_PASSWORD;
-
-	if (!password) return true;
-
+const isAuthorized = (authorization: string | null, password: string): boolean => {
 	if (!authorization?.startsWith("Basic ")) return false;
 	const decoded = Buffer.from(authorization.slice(6), "base64").toString("utf8");
 	const colon = decoded.indexOf(":");
@@ -208,7 +157,8 @@ const isAuthorized = (authorization: string | null): boolean => {
 /**
  * Gives every request one ID, reused from the caller when it sent one, so the browser, this
  * server's logs and error reports, and the AI proxy all name the same request. API requests also
- * get a tracing span and a `server_operation` event.
+ * get a tracing span and a `server_operation` event, except the telemetry routes' own, which the
+ * web app makes on every load.
  */
 const trackRequest = (
 	request: Request,
@@ -222,15 +172,13 @@ const trackRequest = (
 		requestId: resolveRequestId(request.headers.get(HEADERS.REQUEST_ID) ?? undefined),
 		operation,
 		dbType,
-		// Resolved now: a connection another tab opens mid-request must not take over this one.
-		connectionId:
-			request.headers.get(HEADERS.CONNECTION_ID) ?? latestConnectionId() ?? undefined,
+		connectionId: arrivingConnectionId(request.headers.get(HEADERS.CONNECTION_ID)),
 	};
 
 	return runWithRequestContext(context, async () => {
 		if (
 			!pathname.startsWith(`${API_PREFIX}/`) ||
-			pathname.startsWith(`${API_PREFIX}/telemetry`)
+			pathname.startsWith(`${API_PREFIX}${telemetryRoutes.config.prefix}`)
 		) {
 			return respond();
 		}
@@ -252,8 +200,47 @@ const trackRequest = (
 	});
 };
 
-export const createServer = () => {
-	const webDist = getWebDistPath();
+export const createServer = ({
+	password,
+	allowedHosts = [],
+	allowedOrigins = [],
+	loopbackOrigins = false,
+	webDist,
+	proxyUrl = DEFAULT_PROXY_URL,
+}: ServerOptions = {}) => {
+	const isAllowedOrigin = (origin: string | null): boolean => {
+		if (!origin) return false;
+
+		if (allowedOrigins.includes(origin)) return true;
+
+		if (!loopbackOrigins) return false;
+
+		try {
+			return isLoopbackHostname(new URL(origin).hostname);
+		} catch {
+			return false;
+		}
+	};
+
+	const isAllowedHost = (hostHeader: string): boolean => {
+		const hostname = hostHeader.replace(/:\d+$/, "").toLowerCase();
+
+		return isLoopbackHostname(hostname) || allowedHosts.includes(hostname);
+	};
+
+	/**
+	 * A GET needs no CORS preflight, so any page can make the browser send one here; its
+	 * response is unreadable, but the request still runs. Browsers label such requests with
+	 * `Sec-Fetch-Site`.
+	 */
+	const isCrossSiteRequest = (request: Request): boolean => {
+		const site = request.headers.get("sec-fetch-site");
+
+		return (
+			(site === "cross-site" || site === "same-site") &&
+			!isAllowedOrigin(request.headers.get("origin"))
+		);
+	};
 
 	const app = new Elysia({ adapter: node() })
 		.wrap(
@@ -274,8 +261,9 @@ export const createServer = () => {
 
 			// CORS preflights never carry credentials.
 			if (
+				password &&
 				request.method !== "OPTIONS" &&
-				!isAuthorized(request.headers.get("authorization"))
+				!isAuthorized(request.headers.get("authorization"), password)
 			) {
 				return new Response("Authentication required", {
 					status: 401,
@@ -297,13 +285,13 @@ export const createServer = () => {
 				allowedHeaders: [
 					"Content-Type",
 					"Authorization",
-					"X-Run-Id",
 					HEADERS.REQUEST_ID,
 					HEADERS.CONNECTION_ID,
 					HEADERS.GPC,
 					...BYOK_HEADERS,
 				],
-				exposeHeaders: [HEADERS.REQUEST_ID],
+				// The web app names a table export's download from Content-Disposition.
+				exposeHeaders: [HEADERS.REQUEST_ID, "Content-Disposition"],
 				credentials: false,
 				maxAge: 600,
 			}),
@@ -337,7 +325,7 @@ export const createServer = () => {
 				.use([
 					connectionsRoutes,
 					databasesRoutes,
-					chatRoutes,
+					chatRoutes(proxyUrl),
 					telemetryRoutes,
 				] satisfies MountedUnder<typeof API_ROOT_RESOURCES>)
 				.group("/:dbType", (scoped) =>
@@ -352,7 +340,7 @@ export const createServer = () => {
 				),
 		);
 
-	if (process.env.NODE_ENV !== "test") {
+	if (webDist) {
 		/**
 		 * Unmatched API paths answer with JSON so API clients never receive the SPA's index.html;
 		 * every other GET serves the web build.

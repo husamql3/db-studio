@@ -27,8 +27,12 @@ export const useExportFile = () => {
 				db: selectedDatabase,
 			});
 
-			const filename = `${tableName}_export.${format}`;
 			const contentTypeHeader = response.headers["content-type"];
+
+			// The server names the file: `attachment; filename="…"; filename*=UTF-8''<encoded>`.
+			const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(
+				String(response.headers["content-disposition"]),
+			)?.[1];
 
 			const contentType =
 				typeof contentTypeHeader === "string" ? contentTypeHeader : "application/octet-stream";
@@ -40,7 +44,7 @@ export const useExportFile = () => {
 			const url = window.URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = filename;
+			link.download = encodedName ? decodeURIComponent(encodedName) : "";
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);

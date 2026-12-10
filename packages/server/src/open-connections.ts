@@ -2,7 +2,12 @@ import { DATABASE_ENGINES, type DatabaseTypeSchema } from "@db-studio/shared/typ
 import { type ConnectionUrl, parseConnectionUrl } from "@/connection-url.js";
 import { CONNECTORS, type ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
-import { currentConnectionId } from "@/operational-log.js";
+import {
+	currentConnectionId,
+	currentRequestContext,
+	errorFields,
+	writeOperationalLog,
+} from "@/operational-log.js";
 
 export type OpenConnection = {
 	[T in DatabaseTypeSchema]: {
@@ -70,6 +75,19 @@ export const registerConnection = (id: string, connection: OpenConnection): void
 	latestId = id;
 };
 
+/** Closes the clients of `connection`. Nothing waits on a failed close, so it is logged. */
+export const closeClients = async ({ dbType, connector }: OpenConnection): Promise<void> => {
+	try {
+		await connector.close();
+		writeOperationalLog("info", "db_pool_closed", { db_type: dbType });
+	} catch (error) {
+		writeOperationalLog("warn", "db_pool_close_failed", {
+			db_type: dbType,
+			...errorFields(error),
+		});
+	}
+};
+
 /** Close connection `id`; requests that name it get 409 from then on. */
 export const closeConnection = async (id: string): Promise<void> => {
 	const connection = connections.get(id);
@@ -77,19 +95,28 @@ export const closeConnection = async (id: string): Promise<void> => {
 	closedIds.add(id);
 
 	if (latestId === id) latestId = null;
-	await connection?.connector.close();
+
+	if (connection) await closeClients(connection);
 };
 
 export const closeAllConnections = async (): Promise<void> => {
-	await Promise.all([...connections.values()].map(({ connector }) => connector.close()));
+	await Promise.all([...connections.values()].map(closeClients));
 };
 
 export const getOpenConnection = (id: string) => connections.get(id);
 
 export const listOpenConnections = () => [...connections];
 
-/** Read once when a request arrives that names no connection; it keeps that one throughout. */
-export const latestConnectionId = (): string | null => latestId;
+/**
+ * The connection a request arriving now reaches: the one it names, else the latest. Fixed on
+ * arrival, so a connection another tab opens mid-request never takes this request over.
+ */
+export const arrivingConnectionId = (sent: string | null): string | undefined =>
+	sent ?? latestId ?? undefined;
+
+/** Inside a request, the connection fixed on its arrival; outside one (CLI startup, scripts), the latest. */
+const scopedConnectionId = (): string | null | undefined =>
+	currentRequestContext() ? currentConnectionId() : latestId;
 
 /**
  * The connection the requesting tab shows on `/connections` and adopts: the one it names while it
@@ -105,14 +132,12 @@ export const requestConnectionId = (): string | null => {
 };
 
 /**
- * The connection this request reaches: the one it named, or the latest when it arrived. Outside a
- * request (CLI startup, scripts), the latest. None when that connection is gone: a request is
- * never handed another tab's database.
+ * The connection this request reaches (see {@link arrivingConnectionId}). None when that
+ * connection is gone: a request is never handed another tab's database.
  */
 export const findRequestConnection = (): OpenConnection | undefined =>
-	connections.get(currentConnectionId() ?? latestId ?? "");
+	connections.get(scopedConnectionId() ?? "");
 
-/** {@link findRequestConnection}, answering 409 when there is none. */
 export const requestConnection = (): OpenConnection => {
 	const connection = findRequestConnection();
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { tableQuerySchema } from "./database.types.js";
-import { deleteColumnParamSchema } from "./delete-column.types.js";
+import type { tableQuerySchema } from "./database.types.js";
+import type { deleteColumnParamSchema } from "./delete-column.types.js";
 
 export const alterColumnSchema = z.object({
 	columnType: z.string("Column type is required"),
@@ -10,9 +10,6 @@ export const alterColumnSchema = z.object({
 
 export type AlterColumnSchemaType = z.infer<typeof alterColumnSchema>;
 
-export const alterColumnParamsSchema = alterColumnSchema.extend({
-	...tableQuerySchema.shape,
-	...deleteColumnParamSchema.shape,
-});
-
-export type AlterColumnParamsSchemaType = z.infer<typeof alterColumnParamsSchema>;
+export type AlterColumnParamsSchemaType = AlterColumnSchemaType &
+	z.infer<typeof tableQuerySchema> &
+	z.infer<typeof deleteColumnParamSchema>;

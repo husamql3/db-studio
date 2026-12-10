@@ -2,27 +2,22 @@ import { intro, note, outro } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import color from "picocolors";
-import { getDatabaseUrl } from "@/cmd/get-db-url.js";
+import { SUPPORTED_DATABASES } from "@/cmd/args.js";
 import { loadEnv } from "@/cmd/load-env.js";
+import { type CliFlags, startupDatabaseUrl } from "@/config.js";
 
-export const showStatus = async (env?: string, databaseUrl?: string, varName?: string) => {
+export const showStatus = async (flags: CliFlags) => {
 	intro(color.inverse(" db-studio "));
 
-	const envVarName = varName || DEFAULTS.VAR_NAME;
-	const foundUrl = databaseUrl || getDatabaseUrl(await loadEnv(env), envVarName);
+	const envVarName = flags.varName || DEFAULTS.VAR_NAME;
+	const dotenv = await loadEnv(flags.env);
 
-	if (foundUrl) {
+	if (startupDatabaseUrl(flags, process.env, dotenv.vars, dotenv.path)) {
 		outro(color.green(`✓ Database connection configured (using ${envVarName})`));
 	} else {
 		note(color.red(`✗ ${envVarName} not found`), "Status");
 		console.log(color.yellow("\n  To configure database connection:"));
-		console.log(
-			color.dim(
-				`  • Supported databases: ${Object.values(DATABASE_ENGINES)
-					.map(({ label }) => label)
-					.join(", ")}`,
-			),
-		);
+		console.log(color.dim(`  • Supported databases: ${SUPPORTED_DATABASES}`));
 		console.log(
 			color.dim(
 				`  • Also via wire-compatible URLs: ${Object.values(DATABASE_ENGINES)

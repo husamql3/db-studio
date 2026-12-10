@@ -2,7 +2,6 @@
   "name": "@db-studio/shared",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./types": "./src/types/index.ts",
     "./constants": "./src/constants/index.ts"
   },

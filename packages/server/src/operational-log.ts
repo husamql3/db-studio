@@ -88,10 +88,12 @@ const safeErrorCode = (error: unknown): string | undefined => {
 	);
 };
 
-/** The error an HTTPException wraps is the one worth diagnosing. */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- thrown values and Error.cause are unknown by definition
-export const diagnosticErrorFor = (error: unknown): unknown =>
-	error instanceof HTTPException && error.cause ? error.cause : error;
+/** The error an HTTPException wraps is the one worth diagnosing; `undefined` when it is no Error. */
+export const diagnosticErrorFor = (error: unknown): Error | undefined => {
+	const diagnosed = error instanceof HTTPException && error.cause ? error.cause : error;
+
+	return diagnosed instanceof Error ? diagnosed : undefined;
+};
 
 export const errorFields = (error: unknown): { error_type: string; error_code?: string } => {
 	const diagnosticError = diagnosticErrorFor(error);

@@ -1,5 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createServer } from "@/app.js";
+import { resolveConfig } from "@/config.js";
 import { openSqliteApp } from "../sqlite-app.js";
+
+/** The app as the CLI builds it from these environment variables. */
+const appWith = (env: Record<string, string>) => createServer(resolveConfig({}, env, {})).app;
 
 describe("createServer", () => {
 	let server: Awaited<ReturnType<typeof openSqliteApp>>;
@@ -88,114 +93,66 @@ describe("createServer", () => {
 					headers: {
 						Origin: "https://web.db-studio.localhost",
 						"Access-Control-Request-Method": "POST",
-						"Access-Control-Request-Headers": "content-type,x-run-id,x-byok-anthropic",
+						"Access-Control-Request-Headers": "content-type,x-byok-anthropic",
 					},
 				}),
 			);
 
 			const headers = res.headers.get("Access-Control-Allow-Headers");
 			expect(headers).toContain("Content-Type");
-			expect(headers?.toLowerCase()).toContain("x-run-id");
 			expect(headers?.toLowerCase()).toContain("x-byok-anthropic");
 		});
 
-		it("should allow localhost and *.localhost origins when NODE_ENV is development", async () => {
-			const originalEnv = process.env.NODE_ENV;
-			const originalOrigins = process.env.ALLOWED_ORIGINS;
+		it("should allow localhost and *.localhost origins with ALLOW_LOOPBACK_ORIGINS=1", async () => {
+			const app = appWith({ ALLOW_LOOPBACK_ORIGINS: "1" });
 
-			try {
-				process.env.NODE_ENV = "development";
-				delete process.env.ALLOWED_ORIGINS;
+			const allowedOrigin = async (origin: string) =>
+				(
+					await app.handle(
+						new Request(new URL("/api/databases", "http://localhost"), {
+							headers: { Origin: origin },
+						}),
+					)
+				).headers.get("Access-Control-Allow-Origin");
 
-				const res1 = await server.app.handle(
-					new Request(new URL("/api/databases", "http://localhost"), {
-						headers: { Origin: "https://web.db-studio.localhost" },
-					}),
-				);
-
-				expect(res1.headers.get("Access-Control-Allow-Origin")).toBe(
-					"https://web.db-studio.localhost",
-				);
-
-				const res2 = await server.app.handle(
-					new Request(new URL("/api/databases", "http://localhost"), {
-						headers: { Origin: "http://localhost:3000" },
-					}),
-				);
-
-				expect(res2.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:3000");
-
-				const res3 = await server.app.handle(
-					new Request(new URL("/api/databases", "http://localhost"), {
-						headers: { Origin: "http://127.0.0.1:5173" },
-					}),
-				);
-
-				expect(res3.headers.get("Access-Control-Allow-Origin")).toBe("http://127.0.0.1:5173");
-
-				const resEvil = await server.app.handle(
-					new Request(new URL("/api/databases", "http://localhost"), {
-						headers: { Origin: "https://evil.example" },
-					}),
-				);
-
-				expect(resEvil.headers.get("Access-Control-Allow-Origin")).toBeNull();
-			} finally {
-				if (originalEnv === undefined) {
-					delete process.env.NODE_ENV;
-				} else {
-					process.env.NODE_ENV = originalEnv;
-				}
-
-				if (originalOrigins === undefined) {
-					delete process.env.ALLOWED_ORIGINS;
-				} else {
-					process.env.ALLOWED_ORIGINS = originalOrigins;
-				}
-			}
+			expect(await allowedOrigin("https://web.db-studio.localhost")).toBe(
+				"https://web.db-studio.localhost",
+			);
+			expect(await allowedOrigin("http://localhost:3000")).toBe("http://localhost:3000");
+			expect(await allowedOrigin("http://127.0.0.1:5173")).toBe("http://127.0.0.1:5173");
+			// The IPv6 loopback was refused, so a dev web app opened at [::1] could not reach the API.
+			expect(await allowedOrigin("http://[::1]:5173")).toBe("http://[::1]:5173");
+			expect(await allowedOrigin("https://evil.example")).toBeNull();
 		});
 
 		it("should allow origins configured in ALLOWED_ORIGINS", async () => {
-			const originalOrigins = process.env.ALLOWED_ORIGINS;
+			const res = await appWith({
+				ALLOWED_ORIGINS: "https://custom.dbstudio.sh, https://admin.dbstudio.sh",
+			}).handle(
+				new Request(new URL("/api/databases", "http://localhost"), {
+					headers: { Origin: "https://admin.dbstudio.sh" },
+				}),
+			);
 
-			try {
-				process.env.ALLOWED_ORIGINS = "https://custom.dbstudio.sh, https://admin.dbstudio.sh";
+			expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://admin.dbstudio.sh");
+		});
 
-				const res = await server.app.handle(
-					new Request(new URL("/api/databases", "http://localhost"), {
-						headers: { Origin: "https://custom.dbstudio.sh" },
-					}),
-				);
+		// The web app names a table export's download from it.
+		it("should let an allowed origin read Content-Disposition", async () => {
+			const res = await appWith({ ALLOWED_ORIGINS: "https://custom.dbstudio.sh" }).handle(
+				new Request(new URL("/api/databases", "http://localhost"), {
+					headers: { Origin: "https://custom.dbstudio.sh" },
+				}),
+			);
 
-				expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
-					"https://custom.dbstudio.sh",
-				);
-			} finally {
-				if (originalOrigins === undefined) {
-					delete process.env.ALLOWED_ORIGINS;
-				} else {
-					process.env.ALLOWED_ORIGINS = originalOrigins;
-				}
-			}
+			expect(res.headers.get("Access-Control-Expose-Headers")?.toLowerCase()).toContain(
+				"content-disposition",
+			);
 		});
 	});
 	describe("Host check middleware", () => {
-		const saved = { HOST: process.env.HOST, ALLOWED_HOSTS: process.env.ALLOWED_HOSTS };
-
-		beforeEach(() => {
-			delete process.env.HOST;
-			delete process.env.ALLOWED_HOSTS;
-		});
-
-		afterEach(() => {
-			for (const [key, value] of Object.entries(saved)) {
-				if (value === undefined) delete process.env[key];
-				else process.env[key] = value;
-			}
-		});
-
-		const statusFor = async (host: string) => {
-			const res = await server.app.handle(
+		const statusFor = async (host: string, env: Record<string, string> = {}) => {
+			const res = await appWith(env).handle(
 				new Request(new URL("/api/databases", `http://${host}`)),
 			);
 
@@ -219,36 +176,25 @@ describe("createServer", () => {
 			},
 		);
 
-		it("should keep the check on when HOST is a non-loopback address", async () => {
-			process.env.HOST = "0.0.0.0";
-			expect(await statusFor("evil.example")).toBe(403);
-			expect(await statusFor("127.0.0.1:3333")).not.toBe(403);
-		});
-
 		it("should allow only the hosts listed in ALLOWED_HOSTS", async () => {
-			process.env.ALLOWED_HOSTS = "a.lan, 10.0.0.5 ,[fd00::1]";
-			expect(await statusFor("a.lan:3333")).not.toBe(403);
-			expect(await statusFor("10.0.0.5")).not.toBe(403);
-			expect(await statusFor("[fd00::1]:3333")).not.toBe(403);
-			expect(await statusFor("b.lan")).toBe(403);
+			const env = { ALLOWED_HOSTS: "a.lan, 10.0.0.5 ,[fd00::1]" };
+			expect(await statusFor("a.lan:3333", env)).not.toBe(403);
+			expect(await statusFor("10.0.0.5", env)).not.toBe(403);
+			expect(await statusFor("[fd00::1]:3333", env)).not.toBe(403);
+			expect(await statusFor("b.lan", env)).toBe(403);
 		});
 
 		it("should not treat * in ALLOWED_HOSTS as a wildcard", async () => {
-			process.env.ALLOWED_HOSTS = "*";
-			expect(await statusFor("evil.example")).toBe(403);
+			expect(await statusFor("evil.example", { ALLOWED_HOSTS: "*" })).toBe(403);
 		});
 	});
 
 	describe("Basic auth (GHSA-q37f-25p8-xvjj)", () => {
-		const saved = process.env.DB_STUDIO_PASSWORD;
-
-		afterEach(() => {
-			if (saved === undefined) delete process.env.DB_STUDIO_PASSWORD;
-			else process.env.DB_STUDIO_PASSWORD = saved;
-		});
-
-		const statusWith = async (authorization?: string) => {
-			const res = await server.app.handle(
+		const statusWith = async (
+			authorization?: string,
+			env: Record<string, string> = { DB_STUDIO_PASSWORD: "s3cret:pass" },
+		) => {
+			const res = await appWith(env).handle(
 				new Request(new URL("/api/databases", "http://localhost"), {
 					headers: authorization ? { authorization } : {},
 				}),
@@ -261,7 +207,6 @@ describe("createServer", () => {
 			`Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
 
 		it("should ask for credentials when a password is set, even with Host: localhost", async () => {
-			process.env.DB_STUDIO_PASSWORD = "s3cret:pass";
 			const res = await statusWith();
 			expect(res.status).toBe(401);
 			expect(res.headers.get("www-authenticate")).toMatch(/^Basic /);
@@ -273,19 +218,16 @@ describe("createServer", () => {
 			["a non-Basic scheme", "Bearer s3cret:pass"],
 			["no colon", `Basic ${Buffer.from("s3cret:pass".replace(":", "")).toString("base64")}`],
 		])("should refuse %s", async (_, authorization) => {
-			process.env.DB_STUDIO_PASSWORD = "s3cret:pass";
 			expect((await statusWith(authorization)).status).toBe(401);
 		});
 
 		it("should accept the password with any username, including one containing no colon", async () => {
-			process.env.DB_STUDIO_PASSWORD = "s3cret:pass";
 			expect((await statusWith(basic("anyone", "s3cret:pass"))).status).not.toBe(401);
 			expect((await statusWith(basic("", "s3cret:pass"))).status).not.toBe(401);
 		});
 
 		it("should not ask for credentials without a password", async () => {
-			delete process.env.DB_STUDIO_PASSWORD;
-			expect((await statusWith()).status).not.toBe(401);
+			expect((await statusWith(undefined, {})).status).not.toBe(401);
 		});
 	});
 

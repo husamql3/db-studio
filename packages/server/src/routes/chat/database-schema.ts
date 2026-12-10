@@ -1,4 +1,6 @@
-import type { DatabaseTypeSchema } from "./database.types.js";
+import type { DatabaseTypeSchema } from "@db-studio/shared/types";
+
+/** The schema the chat assistant is shown: structure only, never row values. */
 
 export type DatabaseSchema = {
 	dbType: DatabaseTypeSchema;
@@ -8,7 +10,6 @@ export type DatabaseSchema = {
 
 export type Table = {
 	name: string;
-	description?: string;
 	columns: Column[];
 };
 
@@ -19,7 +20,6 @@ export type Column = {
 	isPrimaryKey?: boolean;
 	foreignKey?: string;
 	description?: string;
-	enumValues?: string[];
 };
 
 export type Relationship = {

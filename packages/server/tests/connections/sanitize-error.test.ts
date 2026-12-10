@@ -75,6 +75,17 @@ describe("sanitizeErrorMessage", () => {
 		);
 	});
 
+	// Only authToken was redacted, so a password or token parameter reached the terminal and logs.
+	it("redacts every credential parameter the saved-connection mask hides", () => {
+		expect(
+			sanitizeErrorMessage(
+				"GET https://gateway.example/v1?password=hunter2&%54OKEN=abc&tls=1 failed",
+			),
+		).toBe(
+			"GET https://gateway.example/v1?password=[redacted]&%54OKEN=[redacted]&tls=1 failed",
+		);
+	});
+
 	it("keeps non-database URLs", () => {
 		expect(sanitizeErrorMessage("see https://dbstudio.sh/docs")).toBe(
 			"see https://dbstudio.sh/docs",

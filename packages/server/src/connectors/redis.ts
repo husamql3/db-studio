@@ -1,8 +1,7 @@
 import type { Redis, RedisOptions } from "ioredis";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
-import { writeOperationalLog } from "@/operational-log.js";
-import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
+import { CONNECT_TIMEOUT_MS } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 /** A server db-studio cannot browse. */
@@ -109,12 +108,7 @@ export const redisConnector = (url: ConnectionUrl) => {
 			await (await client()).ping();
 		},
 		close: async () => {
-			const closing = (await clients.drain()).map(async (c) => {
-				await c.quit().catch(() => {});
-				writeOperationalLog("info", "db_pool_closed", { db_type: "redis" });
-			});
-
-			await Promise.all(closing);
+			await Promise.all((await clients.drain()).map((c) => c.quit()));
 		},
 	};
 };

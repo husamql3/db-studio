@@ -1,5 +1,4 @@
-import type { DatabaseTypeSchema } from "@db-studio/shared/types";
-import type { ApiError } from "@db-studio/shared/types/api-response.types.js";
+import type { ApiError, DatabaseTypeSchema } from "@db-studio/shared/types";
 import { NotFoundError, ParseError, ValidationError } from "elysia";
 import { ZodError } from "zod";
 import { ADAPTERS } from "@/adapters/adapter.registry.js";
@@ -47,7 +46,6 @@ const toApiError = (
 		};
 	}
 
-	// The engine whose driver threw: the one the path names, else the one the request reached.
 	const engine = dbType ?? findRequestConnection()?.dbType;
 
 	if (engine) {

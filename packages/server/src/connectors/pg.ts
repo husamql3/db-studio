@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
-import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
+import { CONNECT_TIMEOUT_MS, POOL_IDLE_MS, POOL_MAX } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 /** The URL with `database` as its path; the name is literal, so it is encoded for the driver. */
@@ -13,6 +13,15 @@ const connectionString = (driverUrl: string, database: string) => {
 
 	return url.toString();
 };
+
+/**
+ * SQL that holds when `column` names a user schema: not PostgreSQL's catalogs, TOAST or temporary
+ * schemas, nor CockroachDB's.
+ */
+export const pgUserSchema = (column: string) =>
+	`${column} NOT IN ('pg_catalog', 'information_schema', 'crdb_internal', 'pg_extension')
+	AND ${column} NOT LIKE 'pg_toast%'
+	AND ${column} NOT LIKE 'pg_temp%'`;
 
 export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 	const pools = openOnce(async (database: string): Promise<Pool> => {
@@ -30,8 +39,8 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		// block, because CockroachDB does not run PL/pgSQL.
 		const pool = new Pool({
 			connectionString: connectionString(url.driverUrl, database),
-			max: 10,
-			idleTimeoutMillis: 30000,
+			max: POOL_MAX,
+			idleTimeoutMillis: POOL_IDLE_MS,
 			connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
 			onConnect: async (client) => {
 				// shortcut: a transaction-mode pooler (PgBouncer, Neon -pooler, Supabase :6543) can
@@ -50,9 +59,7 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 							false
 						)
 						FROM pg_namespace
-						WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public', 'crdb_internal', 'pg_extension')
-							AND nspname NOT LIKE 'pg_toast%'
-							AND nspname NOT LIKE 'pg_temp%';`,
+						WHERE nspname <> 'public' AND ${pgUserSchema("nspname")};`,
 					)
 					.then(
 						() => {},
@@ -80,12 +87,7 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			await (await pools.get("")).query("SELECT 1");
 		},
 		close: async () => {
-			const closing = (await pools.drain()).map(async (pool) => {
-				await pool.end();
-				writeOperationalLog("info", "db_pool_closed", { db_type: "pg" });
-			});
-
-			await Promise.all(closing);
+			await Promise.all((await pools.drain()).map((pool) => pool.end()));
 		},
 	};
 };

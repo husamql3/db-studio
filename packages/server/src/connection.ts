@@ -19,6 +19,7 @@ import { checkConnection } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
 import {
 	assertCanOpenReadOnly,
+	closeClients,
 	closeConnection,
 	createConnection,
 	getOpenConnection,
@@ -72,7 +73,7 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 	try {
 		await checkConnection(candidate.connector);
 	} catch (error) {
-		await candidate.connector.close().catch(() => {});
+		await closeClients(candidate);
 		throw new HTTPException(400, {
 			message: `Could not connect: ${connectFailureMessage(error)}`,
 			cause: error,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { databaseTypeSchema } from "./database.types.js";
+import type { DatabaseTypeSchema } from "./database.types.js";
 
 export const CONNECTION_COLORS = [
 	"red",
@@ -17,40 +17,34 @@ export const connectionColorSchema = z.enum(CONNECTION_COLORS);
 export type ConnectionColorSchemaType = z.infer<typeof connectionColorSchema>;
 
 /** A saved connection as the browser sees it: never the URL itself, which holds the password. */
-export const connectionSummarySchema = z.object({
-	id: z.string(),
-	name: z.string(),
-	color: connectionColorSchema.nullable(),
+export type ConnectionSummarySchemaType = {
+	id: string;
+	name: string;
+	color: ConnectionColorSchemaType | null;
 	/** Opens in a read-only database session, so a stray write fails. */
-	readOnly: z.boolean(),
-	lastUsedAt: z.number(),
-	dbType: databaseTypeSchema,
+	readOnly: boolean;
+	lastUsedAt: number;
+	dbType: DatabaseTypeSchema;
 	/** The URL with its password and auth token replaced by `••••`. */
-	maskedUrl: z.string(),
-});
+	maskedUrl: string;
+};
 
-export type ConnectionSummarySchemaType = z.infer<typeof connectionSummarySchema>;
-
-export const connectionsStateSchema = z.object({
-	connections: z.array(connectionSummarySchema),
+export type ConnectionsStateSchemaType = {
+	connections: ConnectionSummarySchemaType[];
 	/**
 	 * The open connection this browser tab works with, or `null` before the first connection. `id`
 	 * is `null` when the user deleted the saved entry of the connection that is still open.
 	 * Each open connection has its own `connectionId`. A tab sends it as `X-Connection-Id`, the
 	 * server answers from that connection, and it refuses one the server no longer has open.
 	 */
-	active: z
-		.object({
-			id: z.string().nullable(),
-			dbType: databaseTypeSchema,
-			connectionId: z.string(),
-			/** The session refuses writes, so the app offers none. */
-			readOnly: z.boolean(),
-		})
-		.nullable(),
-});
-
-export type ConnectionsStateSchemaType = z.infer<typeof connectionsStateSchema>;
+	active: {
+		id: string | null;
+		dbType: DatabaseTypeSchema;
+		connectionId: string;
+		/** The session refuses writes, so the app offers none. */
+		readOnly: boolean;
+	} | null;
+};
 
 export const connectUrlSchema = z.object({
 	url: z.string().trim().min(1, "Paste a connection URL"),

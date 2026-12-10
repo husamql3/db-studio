@@ -26,13 +26,13 @@ export * from "./database-engines.types.js";
 
 export * from "./database-list.types.js";
 
-export * from "./database-schema.type.js";
-
 export * from "./delete-column.types.js";
 
 export * from "./delete-record.types.js";
 
 export * from "./delete-table.types.js";
+
+export * from "./desktop-bridge.types.js";
 
 export * from "./execute-query.types.js";
 
@@ -57,5 +57,7 @@ export * from "./table-data.types.js";
 export * from "./table-info.type.js";
 
 export * from "./table-schema.types.js";
+
+export * from "./telemetry.types.js";
 
 export * from "./update-recors.types.js";

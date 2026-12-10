@@ -5,12 +5,34 @@ type ForeignKeyAction = (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export type DataModel = "relational" | "document" | "key-value";
 
+type EditorLanguage = "pgsql" | "json" | "plaintext";
+
+/**
+ * The code fence tags whose blocks the runner of each editor language runs. The chat assistant is
+ * asked for the first.
+ */
+export const RUNNABLE_FENCES: Record<EditorLanguage, readonly [string, ...string[]]> = {
+	pgsql: [
+		"sql",
+		"pgsql",
+		"postgres",
+		"postgresql",
+		"mysql",
+		"tsql",
+		"sqlite",
+		"plsql",
+		"clickhouse",
+	],
+	json: ["json"],
+	plaintext: ["redis"],
+};
+
 interface DatabaseEngineBase {
 	label: string;
 	/** URL schemes; the first is canonical. */
 	protocols: Readonly<Record<string, ProtocolTraits>>;
 	dataModel: DataModel;
-	editorLanguage: "pgsql" | "json" | "plaintext";
+	editorLanguage: EditorLanguage;
 	liveMode: boolean;
 	schemaSelector: boolean;
 	/** Grid edits can set a cell to its column default (`UPDATE … SET c = DEFAULT`). */
@@ -44,7 +66,11 @@ export type ProtocolTraits =
 	/** `scheme://<path>`: a local file, or `:memory:`. */
 	| { file: true }
 	/** A hosted database its client addresses by the URL alone (libSQL / Turso, Cloudflare D1). */
-	| { hosted: true };
+	| {
+			hosted: true;
+			/** The service to name instead of the URL's host, when that host is no address. */
+			service?: string;
+	  };
 
 export type SqlInsertDialect = {
 	/** Opening identifier quote; `[` closes with `]`. */
@@ -201,7 +227,11 @@ export const DATABASE_ENGINES = {
 	},
 	sqlite: {
 		label: "SQLite / libSQL / D1",
-		protocols: { sqlite: { file: true }, libsql: { hosted: true }, d1: { hosted: true } },
+		protocols: {
+			sqlite: { file: true },
+			libsql: { hosted: true },
+			d1: { hosted: true, service: "Cloudflare D1" },
+		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: true,

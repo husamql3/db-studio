@@ -1,7 +1,7 @@
-import type { DatabaseTypeSchema } from "@db-studio/shared/types";
+import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
 import type { PostHog } from "posthog-js";
 import type { SectionId } from "@/lib/sections";
-import { fetchTelemetryConfig, type TelemetryConfig } from "@/shared/api";
+import { fetchTelemetryConfig } from "@/shared/api";
 
 const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 

@@ -2,7 +2,7 @@ import type { ConnectionPool } from "mssql";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
-import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
+import { CONNECT_TIMEOUT_MS, POOL_IDLE_MS, POOL_MAX } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 /** `true`/`false` (also `yes`/`no`, `1`/`0`) for `name`, matched case-insensitively. */
@@ -40,7 +40,7 @@ export const mssqlConnector = (url: ConnectionUrl) => {
 				enableArithAbort: true,
 				connectTimeout: CONNECT_TIMEOUT_MS,
 			},
-			pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
+			pool: { max: POOL_MAX, min: 0, idleTimeoutMillis: POOL_IDLE_MS },
 		}).connect();
 
 		pool.on("error", (err) => {
@@ -57,12 +57,7 @@ export const mssqlConnector = (url: ConnectionUrl) => {
 			await (await pools.get("")).request().query("SELECT 1");
 		},
 		close: async () => {
-			const closing = (await pools.drain()).map(async (pool) => {
-				await pool.close();
-				writeOperationalLog("info", "db_pool_closed", { db_type: "mssql" });
-			});
-
-			await Promise.all(closing);
+			await Promise.all((await pools.drain()).map((pool) => pool.close()));
 		},
 	};
 };

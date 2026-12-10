@@ -1,20 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import {
 	connectionColorSchema,
 	type UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { z } from "zod";
+import { stateDir } from "@/config.js";
 import { parseConnectionUrl } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
+import { isSecretParam } from "@/sanitize-error.js";
 import { serialized } from "@/serialized.js";
 
 /**
- * Saved connections live in `~/.dbstudio/connections.json` (`DB_STUDIO_CONFIG_DIR` overrides the
- * directory). The file holds passwords, so it is written owner-only and its URLs never leave
- * the server: the browser gets `maskConnectionUrl` output and refers to entries by id.
+ * Saved connections live in `connections.json` in the state directory. The file holds passwords,
+ * so it is written owner-only and its URLs never leave the server: the browser gets
+ * `maskConnectionUrl` output and refers to entries by id.
  */
 const savedConnectionSchema = z.object({
 	id: z.string(),
@@ -33,23 +34,9 @@ const fileSchema = z.object({
 	connections: z.array(savedConnectionSchema),
 });
 
-export const configDir = () =>
-	process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
-
-const connectionsFile = () => join(configDir(), "connections.json");
+const connectionsFile = () => join(stateDir(), "connections.json");
 
 const SECRET = "••••";
-
-const SECRET_PARAMS = new Set(["authtoken", "password", "token"]);
-
-/** A query parameter name as the driver reads it: `%61uthToken` is `authToken`. */
-const decodeParamName = (name: string) => {
-	try {
-		return decodeURIComponent(name.replaceAll("+", " ")).toLowerCase();
-	} catch {
-		return name.toLowerCase();
-	}
-};
 
 /** Replaces the password and any auth token or password query parameter with `••••`. */
 export const maskConnectionUrl = (url: string): string =>
@@ -57,7 +44,7 @@ export const maskConnectionUrl = (url: string): string =>
 		// The last `@` of the authority ends the password: drivers read `u:p@ss@host` as `p@ss`.
 		.replace(/^([a-z][a-z0-9+.-]*:\/\/[^:/@?#]*:)[^/?#]*@/i, `$1${SECRET}@`)
 		.replace(/([?&])([^=&#]*)=[^&#]*/g, (param, separator: string, name: string) =>
-			SECRET_PARAMS.has(decodeParamName(name)) ? `${separator}${name}=${SECRET}` : param,
+			isSecretParam(name) ? `${separator}${name}=${SECRET}` : param,
 		);
 
 /** `host/database` for a server, the file name for a file. */
@@ -95,7 +82,7 @@ const readAll = async (): Promise<SavedConnection[]> => {
 };
 
 const writeAll = async (connections: SavedConnection[]) => {
-	const dir = configDir();
+	const dir = stateDir();
 	await mkdir(dir, { recursive: true, mode: 0o700 });
 	await chmod(dir, 0o700);
 	// Write a sibling file and rename it over the old one, so a crash never leaves half a file.

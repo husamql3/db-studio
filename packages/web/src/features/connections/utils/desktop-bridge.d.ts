@@ -1,15 +1,8 @@
-/** What the desktop app's preload exposes to this page; absent in a browser. */
-interface DesktopBridge {
-	/** Opens the native file dialog; `null` when the user cancels. */
-	pickDatabaseFile: () => Promise<string | null>;
-	/** The absolute path of a dropped file. */
-	pathForFile: (file: File) => string;
-}
+import type { DesktopBridge } from "@db-studio/shared/types";
 
 declare global {
 	interface Window {
+		/** Absent in a browser. */
 		dbStudioDesktop?: DesktopBridge;
 	}
 }
-
-export {};

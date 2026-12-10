@@ -70,6 +70,8 @@ describe("Tables Routes", () => {
 				"a filter that is not a filter object",
 				`filters=${encodeURIComponent(JSON.stringify([{ columnName: "id", operator: "=" }]))}`,
 			],
+			// Filters that were not JSON answered an unfiltered page, as if the filter had matched every row.
+			["filters that are not JSON", "filters=invalid-json"],
 			["an invalid direction", "direction=invalid"],
 			["an invalid order", "order=invalid"],
 			["a limit that is not a number", "limit=abc"],
@@ -78,10 +80,6 @@ describe("Tables Routes", () => {
 			const res = await sqlite.request(`/sqlite/tables/users/data?db=main&${query}`);
 
 			expect(res.status).toBe(400);
-		});
-
-		it("reads filters that are not JSON as no filters", async () => {
-			expect(await names("filters=invalid-json")).toEqual(["Linus", "Ada"]);
 		});
 
 		it("reads a sort that is not JSON as one column sorted ascending", async () => {

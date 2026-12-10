@@ -4,9 +4,14 @@ import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { DEFAULTS, operationName } from "@db-studio/shared/constants";
-import { DATABASE_TYPES, type DatabaseTypeSchema } from "@db-studio/shared/types";
+import {
+	DATABASE_TYPES,
+	type DatabaseTypeSchema,
+	type TelemetryConfig,
+} from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
+import { stateDir } from "@/config.js";
 import { currentRequestId, diagnosticErrorFor, errorFields } from "@/operational-log.js";
 import packageJson from "../package.json" with { type: "json" };
 
@@ -33,10 +38,19 @@ type ServerEvent =
 			};
 	  };
 
-const isTestOrDevelopment = () =>
-	process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development";
+/** What `initServerObservability` reports with; the official project keys by default. */
+export type TelemetryOptions = {
+	/** `DB_STUDIO_TELEMETRY=0` turns telemetry off whatever the stored preference says. */
+	enabled: boolean;
+	sentryDsn?: string;
+	posthogKey?: string;
+	posthogHost?: string;
+};
 
-const telemetryStatePath = () => {
+const telemetryStatePath = () => path.join(stateDir(), "telemetry.json");
+
+/** Where the state lived before it moved to the state directory; read once to keep an opt-out. */
+const legacyTelemetryStatePath = () => {
 	const base =
 		process.env.DB_STUDIO_DATA_DIR ??
 		process.env.XDG_STATE_HOME ??
@@ -50,7 +64,7 @@ const telemetryStatePath = () => {
 const writeState = (value: TelemetryState): void => {
 	try {
 		const file = telemetryStatePath();
-		mkdirSync(path.dirname(file), { recursive: true });
+		mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 		writeFileSync(file, JSON.stringify(value), { encoding: "utf8", mode: 0o600 });
 	} catch {
 		// Telemetry persistence is best-effort and cannot affect the product.
@@ -59,9 +73,7 @@ const writeState = (value: TelemetryState): void => {
 
 const createState = (): TelemetryState => ({ installationId: randomUUID(), enabled: true });
 
-const readState = (): TelemetryState => {
-	const file = telemetryStatePath();
-
+const readStateFile = (file: string): TelemetryState | undefined => {
 	try {
 		if (existsSync(file)) {
 			const value = JSON.parse(readFileSync(file, "utf8")) as Partial<TelemetryState>;
@@ -79,7 +91,15 @@ const readState = (): TelemetryState => {
 		// A damaged local telemetry file must never prevent DB Studio from starting.
 	}
 
-	const value = createState();
+	return undefined;
+};
+
+const readState = (): TelemetryState => {
+	const saved = readStateFile(telemetryStatePath());
+
+	if (saved) return saved;
+
+	const value = readStateFile(legacyTelemetryStatePath()) ?? createState();
 	writeState(value);
 
 	return value;
@@ -88,20 +108,23 @@ const readState = (): TelemetryState => {
 let state: TelemetryState | undefined;
 let posthog: PostHog | undefined;
 
+/** Set by `initServerObservability`; until then, as in tests, nothing is reported. */
+let options: TelemetryOptions = { enabled: false };
+
 const OFFICIAL_SENTRY_DSN =
 	"https://a1e890d1105f1f27fcb1dbead71c30dd@o4509725125181440.ingest.de.sentry.io/4512040493383760";
 
 const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 const currentState = (): TelemetryState => (state ??= readState());
 
-const isTelemetryEnabled = (): boolean =>
-	!isTestOrDevelopment() && process.env.DB_STUDIO_TELEMETRY !== "0" && currentState().enabled;
+const isTelemetryEnabled = (): boolean => options.enabled && currentState().enabled;
 
-export const getTelemetryConfig = () => ({
-	enabled: isTelemetryEnabled(),
-	installationId: currentState().installationId,
-	appVersion: packageJson.version,
-});
+export const getTelemetryConfig = () =>
+	({
+		enabled: isTelemetryEnabled(),
+		installationId: currentState().installationId,
+		appVersion: packageJson.version,
+	}) satisfies TelemetryConfig;
 
 export const setTelemetryEnabled = (enabled: boolean): void => {
 	state = { ...currentState(), enabled };
@@ -109,7 +132,7 @@ export const setTelemetryEnabled = (enabled: boolean): void => {
 
 	if (enabled) {
 		void posthog?.enable();
-		initServerObservability();
+		initServerObservability(options);
 	} else {
 		void posthog?.disable();
 		void Sentry.close(500);
@@ -154,9 +177,11 @@ export const operationForRequest = (method: string, pathname: string): string =>
 export const databaseTypeForRequest = (pathname: string): DatabaseTypeSchema | undefined =>
 	pathname.match(DB_TYPE_PATH)?.[1] as DatabaseTypeSchema | undefined;
 
-export const initServerObservability = (): void => {
+export const initServerObservability = (telemetry: TelemetryOptions): void => {
+	options = telemetry;
+
 	if (!isTelemetryEnabled()) return;
-	const sentryDsn = process.env.DB_STUDIO_SENTRY_DSN ?? OFFICIAL_SENTRY_DSN;
+	const sentryDsn = telemetry.sentryDsn ?? OFFICIAL_SENTRY_DSN;
 
 	if (
 		sentryDsn &&
@@ -164,7 +189,6 @@ export const initServerObservability = (): void => {
 	) {
 		Sentry.init({
 			dsn: sentryDsn,
-			environment: process.env.NODE_ENV ?? "production",
 			release: `db-studio@${packageJson.version}`,
 			tracesSampleRate: 0.1,
 			sendDefaultPii: false,
@@ -191,11 +215,11 @@ export const initServerObservability = (): void => {
 		});
 	}
 
-	const posthogKey = process.env.DB_STUDIO_POSTHOG_KEY ?? OFFICIAL_POSTHOG_KEY;
+	const posthogKey = telemetry.posthogKey ?? OFFICIAL_POSTHOG_KEY;
 
 	if (posthogKey && !posthog) {
 		posthog = new PostHog(posthogKey, {
-			host: process.env.DB_STUDIO_POSTHOG_HOST ?? "https://eu.i.posthog.com",
+			host: telemetry.posthogHost ?? "https://eu.i.posthog.com",
 			flushAt: 20,
 			flushInterval: 10_000,
 			requestTimeout: 2_000,

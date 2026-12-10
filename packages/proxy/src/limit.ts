@@ -1,5 +1,5 @@
 import { BYOK_LIMIT, LIMIT, ONE_DAY } from "@db-studio/shared/constants";
-import { aiProviderSchema, byokHeader } from "@db-studio/shared/types";
+import { aiProviderSchema, type ApiError, byokHeader } from "@db-studio/shared/types";
 import { env } from "cloudflare:workers";
 import type { Context, MiddlewareHandler } from "hono";
 import { rateLimiter } from "hono-rate-limiter";
@@ -42,7 +42,7 @@ export const createProxyLimiter = (): MiddlewareHandler => {
 			store: getRedisStore(prefix),
 			standardHeaders: "draft-7",
 			statusCode: 429,
-			message: { error: "Too many requests" },
+			message: { error: "Too many requests" } satisfies ApiError,
 		});
 
 		return limiter(c, next);

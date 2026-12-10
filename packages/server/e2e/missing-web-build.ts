@@ -6,15 +6,13 @@ import { fileURLToPath } from "node:url";
 import { writeArtifact } from "./lib.js";
 
 // Regression for DB-STUDIO-SERVER-G: a server started from a checkout whose web app was never
-// built (no index.html where getWebDistPath looks) answered every page with 500 ENOENT and
+// built (no index.html in its web build directory) answered every page with 500 ENOENT and
 // reported each one to Sentry. It must answer 404 and say how to build the web app, while the
 // API keeps working.
 
-// getWebDistPath falls back to <cwd>/../web/dist; an empty temp directory has none.
-process.chdir(await mkdtemp(path.join(tmpdir(), "dbstudio-e2e-")));
-
+// An empty directory stands for a web build that was never made.
 const { createServer } = await import("../src/app.js");
-const { app } = createServer();
+const { app } = createServer({ webDist: await mkdtemp(path.join(tmpdir(), "dbstudio-e2e-")) });
 const evidence: Record<string, unknown> = {};
 
 // A failing run captures the error body; keep the artifact free of machine paths and request IDs.

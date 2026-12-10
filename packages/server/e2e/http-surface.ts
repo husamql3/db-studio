@@ -114,7 +114,7 @@ const proxyPort = (fakeProxy.address() as AddressInfo).port;
 
 const serverDir = fileURLToPath(new URL("..", import.meta.url));
 
-// The source server finds the web build at ../web/dist from its working directory.
+// The source server serves the workspace's web build, packages/web/dist.
 const server = await startCli({
 	cli: path.join(serverDir, "src/index.ts"),
 	args: ["--database-url", databaseUrl],
