@@ -3,12 +3,32 @@ import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
 import JsonView from "@uiw/react-json-view";
 import { vscodeTheme } from "@uiw/react-json-view/vscode";
-import { X } from "lucide-react";
+import { Braces, Download, X } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
+import { toast } from "sonner";
 import { askAssistant } from "@/features/ai-assistant";
 import { RUNNER_STATE_KEYS } from "../constants";
+import { resultsToCsv } from "../utils/export-results";
 import { TableView } from "./table-view";
+
+const downloadCsv = (results: ExecuteQueryResult) => {
+	const url = URL.createObjectURL(
+		new Blob([resultsToCsv(results)], { type: "text/csv;charset=utf-8" }),
+	);
+
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = "query-results.csv";
+	anchor.click();
+	URL.revokeObjectURL(url);
+};
+
+const copyJson = (results: ExecuteQueryResult) =>
+	toast.promise(navigator.clipboard.writeText(JSON.stringify(results.rows, null, 2)), {
+		success: `Copied ${results.rows.length} ${results.rows.length === 1 ? "row" : "rows"} as JSON`,
+		error: "Could not copy to the clipboard",
+	});
 
 export const QueryResultContainer = ({
 	results,
@@ -24,11 +44,11 @@ export const QueryResultContainer = ({
 	onClose: () => void;
 }) => {
 	const [showAs] = useQueryState(RUNNER_STATE_KEYS.SHOW_AS);
+	// Redis answers a failed command with 200 and the reply in `error`.
+	const errorMessage = error?.message ?? results?.error;
+	const exportable = !isLoading && !errorMessage && results && results.rows.length > 0;
 
 	const renderResults = useMemo(() => {
-		// Redis answers a failed command with 200 and the reply in `error`.
-		const errorMessage = error?.message ?? results?.error;
-
 		if (errorMessage) {
 			return (
 				<div className="flex h-full p-2">
@@ -69,7 +89,7 @@ export const QueryResultContainer = ({
 						shortenTextAfterLength={100}
 						highlightUpdates={false}
 						style={vscodeTheme}
-						enableClipboard={false}
+						enableClipboard={true}
 						className="size-full"
 					/>
 				</div>
@@ -86,15 +106,37 @@ export const QueryResultContainer = ({
 				{results.message ?? "0 rows returned"}
 			</p>
 		);
-	}, [showAs, results, error, lastExecutedQuery]);
+	}, [showAs, results, errorMessage, lastExecutedQuery]);
 
 	return (
 		<section
 			aria-label="Query results"
 			className="h-[45%] min-h-40 max-h-[65%] shrink-0 border-t border-border flex flex-col bg-background text-foreground w-full"
 		>
-			<header className="h-7 shrink-0 flex items-center justify-between border-b border-border pl-2 text-xs text-muted-foreground">
-				Results
+			<header className="h-7 shrink-0 flex items-center gap-1 border-b border-border pl-2 text-xs text-muted-foreground">
+				<span className="flex-1">Results</span>
+				{exportable && (
+					<>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => downloadCsv(results)}
+						>
+							<Download />
+							Export CSV
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => copyJson(results)}
+						>
+							<Braces />
+							Copy JSON
+						</Button>
+					</>
+				)}
 				<Button
 					type="button"
 					variant="ghost"
