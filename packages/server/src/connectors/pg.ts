@@ -14,6 +14,15 @@ const connectionString = (driverUrl: string, database: string) => {
 	return url.toString();
 };
 
+/**
+ * SQL that holds when `column` names a user schema: not PostgreSQL's catalogs, TOAST or temporary
+ * schemas, nor CockroachDB's.
+ */
+export const pgUserSchema = (column: string) =>
+	`${column} NOT IN ('pg_catalog', 'information_schema', 'crdb_internal', 'pg_extension')
+	AND ${column} NOT LIKE 'pg_toast%'
+	AND ${column} NOT LIKE 'pg_temp%'`;
+
 export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 	const pools = openOnce(async (database: string): Promise<Pool> => {
 		const { Pool } = await loadDriver("pg");
@@ -50,9 +59,7 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 							false
 						)
 						FROM pg_namespace
-						WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public', 'crdb_internal', 'pg_extension')
-							AND nspname NOT LIKE 'pg_toast%'
-							AND nspname NOT LIKE 'pg_temp%';`,
+						WHERE nspname <> 'public' AND ${pgUserSchema("nspname")};`,
 					)
 					.then(
 						() => {},

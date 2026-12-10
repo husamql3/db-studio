@@ -31,6 +31,7 @@ import {
 	type TableEstimate,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
+import { pgUserSchema } from "@/connectors/pg.js";
 import { loadedDriver } from "@/drivers.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
@@ -328,8 +329,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 			JOIN pg_catalog.pg_language l ON l.oid = p.prolang
 			WHERE p.prokind IN ('f', 'p')
-				AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-				AND n.nspname NOT LIKE 'pg_toast%'
+				AND ${pgUserSchema("n.nspname")}
 				-- Functions an extension installed (pgcrypto, PostGIS, …) are not the user's routines.
 				AND NOT EXISTS (
 					SELECT 1 FROM pg_catalog.pg_depend d
@@ -361,8 +361,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			JOIN pg_catalog.pg_namespace n ON n.nspname = t.table_schema
 			JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = t.table_name
 			WHERE t.table_type = 'BASE TABLE'
-				AND t.table_schema NOT IN ('pg_catalog', 'information_schema')
-				AND t.table_schema NOT LIKE 'pg_toast%'
+				AND ${pgUserSchema("t.table_schema")}
 				${tableName === undefined ? "" : "AND c.oid = to_regclass($1)"}
 			ORDER BY t.table_schema, t.table_name`,
 			tableName === undefined ? [] : [qualifiedTable(tableName, schemaName)],
