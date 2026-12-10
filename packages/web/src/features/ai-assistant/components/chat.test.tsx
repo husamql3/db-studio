@@ -1,13 +1,14 @@
 import type { RateLimitResponse } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, rootApi } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
+import { renderAtPath } from "../../../../tests/router";
 import { Chat } from "./chat";
 
 // Failure modes of the hosted-quota state (an unreachable AI proxy, issue: UX fix #4):
@@ -38,7 +39,7 @@ const answerLimit = (data: RateLimitResponse) => {
 const renderOpenAssistant = () => {
 	useOverlayStore.getState().openOverlay("chat.assistant");
 
-	return render(
+	return renderAtPath(
 		<QueryClientProvider
 			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
 		>

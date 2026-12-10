@@ -42,7 +42,11 @@ import {
 	Workflow,
 } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
+import {
+	ASSISTANT_SHORTCUT_LABEL,
+	askAssistant,
+	draftQueryWithAssistant,
+} from "@/features/ai-assistant";
 import {
 	duplicateNameHints,
 	openConnectionInNewTab,
@@ -497,6 +501,7 @@ export function CommandPalette() {
 										Ask questions about your database
 									</span>
 								</div>
+								<CommandShortcut>{ASSISTANT_SHORTCUT_LABEL}</CommandShortcut>
 							</CommandItem>
 							<CommandItem
 								onSelect={() => handleAction(draftQueryWithAssistant)}

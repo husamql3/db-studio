@@ -11,6 +11,18 @@ const messagePart = z
 	})
 	.passthrough();
 
+/**
+ * The table the user has open, sent only while schema sharing is on. Names only: the filtered
+ * columns, never the values they filter on, which are row data.
+ */
+export const chatActiveViewSchema = z.object({
+	activeTable: z.string().min(1).optional(),
+	activeSchema: z.string().min(1).optional(),
+	activeFilterColumns: z.array(z.string()).optional(),
+});
+
+export type ChatActiveViewSchemaType = z.infer<typeof chatActiveViewSchema>;
+
 // `fetchServerSentEvents` wraps extra body under `data`. Accept both the current
 // AG-UI wire messages and legacy UI messages so older clients remain compatible.
 const chatBodySchema = z.object({
@@ -29,7 +41,7 @@ const chatBodySchema = z.object({
 			})
 			.passthrough(),
 	),
-	data: z.object({
+	data: chatActiveViewSchema.extend({
 		conversationId: z.string().optional(),
 		db: databaseSchema.shape.db,
 		includeSchema: z.boolean().optional().default(true),
