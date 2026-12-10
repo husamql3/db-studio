@@ -1,6 +1,7 @@
 import type { SortDirection, SortType } from "@db-studio/shared/types";
 import { z } from "zod";
-import { decodeCursor, encodeCursor } from "@/adapters/cursor.js";
+import { encodeCursor, INVALID_CURSOR_MESSAGE, requireCursor } from "@/adapters/cursor.js";
+import { HTTPException } from "@/http-exception.js";
 
 /**
  * One ORDER BY term. `raw` marks an SQL expression, such as Oracle's ROWID or a ClickHouse
@@ -45,9 +46,24 @@ export function orderTerms(
 const sqlOf = (term: OrderTerm, quote: (name: string) => string) =>
 	term.raw ? term.column : (term.sql ?? quote(term.column));
 
-/** A SQL page cursor: the boundary row's values on the order columns. */
-export const sqlCursorSchema = z.object({
+/** A keyset page cursor: the boundary row's values on the order columns. */
+const keysetCursorSchema = z.object({
 	values: z.record(z.string(), z.unknown()),
+});
+
+/** The boundary row of a keyset `cursor`; 400 unless it holds every column of `terms`. */
+export const keysetCursorValues = (cursor: string, terms: OrderTerm[]) => {
+	const { values } = requireCursor(cursor, keysetCursorSchema);
+
+	if (terms.some((term) => !Object.hasOwn(values, term.column)))
+		throw new HTTPException(400, { message: INVALID_CURSOR_MESSAGE });
+
+	return values;
+};
+
+/** An OFFSET page cursor: the number of rows before the page. */
+const offsetCursorSchema = z.object({
+	values: z.object({ _offset: z.number().int().nonnegative() }),
 });
 
 /** For OFFSET pagination: each term in its own direction; "" without terms. */
@@ -56,8 +72,9 @@ export const offsetOrderBy = (terms: OrderTerm[], quote: (name: string) => strin
 		? `ORDER BY ${terms.map((t) => `${sqlOf(t, quote)} ${t.direction.toUpperCase()}`).join(", ")}`
 		: "";
 
+/** Where the page of an OFFSET `cursor` starts; 400 for a cursor no OFFSET page made. */
 export const offsetOf = (cursor: string | undefined) =>
-	cursor ? Number(decodeCursor(cursor, sqlCursorSchema)?.values._offset ?? 0) : 0;
+	cursor ? requireCursor(cursor, offsetCursorSchema).values._offset : 0;
 
 const offsetCursor = (offset: number) => encodeCursor({ values: { _offset: offset } });
 

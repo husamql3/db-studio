@@ -46,7 +46,6 @@ import {
 	notImplemented,
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
-import { decodeCursor } from "@/adapters/cursor.js";
 import {
 	buildFilterConditions,
 	createBinds,
@@ -56,13 +55,13 @@ import {
 import {
 	type KeysetDialect,
 	keysetOrderBy,
+	keysetCursorValues,
 	keysetPage,
 	keysetPredicate,
 	offsetOf,
 	offsetOrderBy,
 	offsetPage,
 	orderTerms,
-	sqlCursorSchema,
 } from "@/adapters/sql-pagination.js";
 import { HTTPException } from "@/http-exception.js";
 
@@ -739,9 +738,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 				const backward = direction === "desc";
 
-				const cursorValues = cursor
-					? decodeCursor(cursor, sqlCursorSchema)?.values
-					: undefined;
+				const cursorValues = cursor ? keysetCursorValues(cursor, terms) : undefined;
 
 				const where = whereSql(
 					cursorValues
