@@ -37,7 +37,7 @@ export interface GetTableDataParams {
 	schemaName?: string;
 	db: DatabaseSchemaType["db"];
 	cursor?: string;
-	limit?: number;
+	limit: number;
 	direction?: SortDirection;
 	sort?: SortType[];
 	/** The key's direction when nothing is sorted. */

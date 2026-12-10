@@ -1,12 +1,5 @@
-import {
-	DataTypes,
-	type SortDirection,
-	type SortType,
-	StandardizedDataType,
-	type FormColumnType,
-} from "@db-studio/shared/types";
+import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
-import { offsetOrderBy, orderTerms } from "@/adapters/sql-pagination.js";
 import type { InlineConstraints } from "@/adapters/sql.adapter.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
@@ -15,15 +8,6 @@ export const mssqlFilters: FilterDialect = { quote: quoteMssqlIdent, ilike: "lik
 
 /** `mssql` binds each value by name: `@p0`, `@p1`, … */
 export const mssqlPlaceholder = (position: number) => `@p${position - 1}`;
-
-/** OFFSET/FETCH requires an ORDER BY, so an unsorted table without a key gets a no-op one. */
-export const buildOrderByClause = (
-	sorts: SortType[],
-	order: SortDirection,
-	keyColumns: string[],
-) =>
-	offsetOrderBy(orderTerms(sorts, order, keyColumns), quoteMssqlIdent) ||
-	"ORDER BY (SELECT NULL)";
 
 export function mapColumnTypeToMssql(columnType: string, isArray: boolean): string {
 	if (isArray) return "NVARCHAR(MAX)";

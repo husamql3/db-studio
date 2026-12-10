@@ -14,11 +14,9 @@ import type {
 	RoutineInfoSchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
-	TableDataResultSchemaType,
 } from "@db-studio/shared/types";
 import { isSerialType } from "@db-studio/shared/types";
 import type { Connection, Metadata } from "oracledb";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
@@ -31,8 +29,7 @@ import {
 	SERVER_LOGS_LIMIT,
 	SERVER_LOGS_MARKER,
 } from "@/adapters/server-logs.js";
-import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
-import { offsetOf, offsetOrderBy, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
+import { createBinds } from "@/adapters/sql-filters.js";
 import {
 	type InlineConstraints,
 	groupKeyColumns,
@@ -316,6 +313,9 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	protected readonly quoteIdentifier = ident;
 	protected readonly engine = "oracle";
 	protected readonly placeholder = oraclePlaceholder;
+	// Unused: every page reads the filter dialect of its table's column types from pageSource.
+	protected readonly filterDialect = oracleFilters(new Map());
+	protected readonly paging = "offset";
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
 		const firstLine = e.message.split("\n")[0];
@@ -417,55 +417,21 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return (await conn.execute(sql, values, { autoCommit })).rowsAffected ?? 0;
 	}
 
-	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, limit = 50, sort = [], order = "asc", cursor, filters = [] } = params;
+	/** Columns are selected by type, so dates read as text; filters bind by the column's type. */
+	protected override async pageSource(conn: Connection, tableName: string) {
+		const columns = await this.requireColumns(conn, tableName);
+		const keys = await this.primaryKey(conn, tableName);
 
-		return this.withConnection(async (conn) => {
-			const columns = await this.requireColumns(conn, tableName);
+		return {
+			keys,
+			...(!keys.length && { rowId: "ROWID" }),
+			columns: buildOracleSelectList(columns),
+			filters: oracleFilters(new Map(columns.map((c) => [c.COLUMN_NAME, c.DATA_TYPE]))),
+		};
+	}
 
-			const columnTypes = new Map(
-				columns.map((column) => [column.COLUMN_NAME, column.DATA_TYPE]),
-			);
-
-			const primaryKey = await this.primaryKey(conn, tableName);
-			const tableAlias = "t";
-
-			// ROWID breaks ties for a table without a key.
-			const terms = orderTerms(
-				sort,
-				order,
-				primaryKey.length ? primaryKey : [{ raw: `${tableAlias}.ROWID` }],
-			);
-
-			const offset = offsetOf(cursor);
-			const { values, bind } = createBinds(oraclePlaceholder);
-
-			const where = whereSql(
-				buildFilterConditions(filters, bind, oracleFilters(columnTypes, bind)),
-			);
-
-			const { total, estimated } = await this.pageTotal(
-				conn,
-				params.db,
-				tableName,
-				undefined,
-				where,
-				[...values],
-			);
-
-			const fetched = await this.rows(
-				conn,
-				`SELECT ${buildOracleSelectList(columns, tableAlias)} FROM ${ident(tableName)} ${tableAlias} ${where} ${offsetOrderBy(terms, (name) => `${tableAlias}.${ident(name)}`)} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(limit + 1)} ROWS ONLY`,
-				values,
-			);
-
-			const { rows, ...page } = offsetPage(fetched, offset, limit);
-
-			return {
-				data: rows,
-				meta: { limit, total, ...(estimated && { totalEstimated: true }), ...page },
-			};
-		});
+	protected override limitSql(orderBy: string, take: number, offset: number) {
+		return `${orderBy} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
 	}
 
 	override async exportTableData({

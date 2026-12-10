@@ -125,15 +125,12 @@ export const buildOracleSelectList = (
  * Comparisons bind through `bindOracleValue`, so a temporal value gets an explicit format;
  * LIKE compares the canonical string a table read returns.
  */
-export const oracleFilters = (
-	columnTypes: ReadonlyMap<string, string>,
-	bind: (value: unknown) => string,
-): FilterDialect => ({
+export const oracleFilters = (columnTypes: ReadonlyMap<string, string>): FilterDialect => ({
 	quote: quoteOracleIdent,
 	likeOperand: (column, columnName) =>
 		formatTemporalColumn(column, columnTypes.get(columnName)),
 	ilike: "upper",
-	bindComparison: (value, columnName) =>
+	bindComparison: (value, columnName, bind) =>
 		bindOracleValue(value, columnTypes.get(columnName), bind),
 });
 

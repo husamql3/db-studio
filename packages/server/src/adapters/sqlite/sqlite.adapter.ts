@@ -17,7 +17,6 @@ import type {
 	UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
@@ -198,6 +197,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	protected readonly quoteIdentifier = quoteSqliteIdent;
 	protected readonly engine = "sqlite";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = sqliteFilters;
+	protected readonly paging = sqliteKeyset;
+	// Views have none, but requireTable admits only tables, and a WITHOUT ROWID table always has
+	// a primary key.
+	protected override readonly rowIdNames = ["rowid", "_rowid_", "oid"];
 
 	protected async connect<T>(_db: string, work: (client: SqliteClient) => Promise<T>) {
 		return work(await connector("sqlite").client());
@@ -243,28 +247,6 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	protected isFkViolation(e: unknown) {
 		return e instanceof Error && e.message.includes("FOREIGN KEY constraint failed");
-	}
-
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: sqliteFilters, keyset: sqliteKeyset });
-	}
-
-	/**
-	 * A table without a key pages by rowid, or its other names `_rowid_` and `oid` when a column
-	 * takes the name; with all three taken it pages by OFFSET. Views have none, but requireTable
-	 * admits only tables, and a WITHOUT ROWID table always has a primary key.
-	 */
-	protected override async pageKey(client: SqliteClient, tableName: string) {
-		// PRAGMA table_info returns no rows instead of failing for a dropped table or stale URL.
-		await this.requireTable(client, tableName);
-		const keys = await this.primaryKey(client, tableName);
-
-		if (keys.length) return { keys };
-
-		const columns = (await this.columnNames(client, tableName))?.map((c) => c.toLowerCase());
-		const rowId = ["rowid", "_rowid_", "oid"].find((name) => !columns?.includes(name));
-
-		return { keys, rowId };
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {

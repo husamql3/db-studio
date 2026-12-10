@@ -117,7 +117,7 @@ describe("Oracle temporal SQL", () => {
 					},
 				],
 				bind,
-				oracleFilters(new Map([["zoned_at", "TIMESTAMP(9) WITH TIME ZONE"]]), bind),
+				oracleFilters(new Map([["zoned_at", "TIMESTAMP(9) WITH TIME ZONE"]])),
 			),
 		).toEqual([
 			`TO_CHAR("zoned_at", 'YYYY-MM-DD"T"HH24:MI:SS.FF9TZH:TZM') LIKE :1`,

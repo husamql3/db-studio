@@ -14,7 +14,6 @@ import type {
 } from "@db-studio/shared/types";
 import { connectionInfoSchema } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool } from "pg";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
@@ -26,7 +25,6 @@ import { logsUnavailable, newestEntries, SERVER_LOGS_MARKER } from "@/adapters/s
 import {
 	type InlineConstraints,
 	fullForeignKeyName,
-	PAGE_ROW_ID,
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
@@ -81,6 +79,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	protected readonly quoteIdentifier = quotePgIdent;
 	protected readonly engine = "pg";
 	protected readonly placeholder = pgPlaceholder;
+	protected readonly filterDialect = pgFilters;
+	protected readonly paging = pgKeyset;
 
 	protected async connect<T>(db: string, work: (conn: PgQueryable) => Promise<T>) {
 		return work(await connector("pg").pool(db));
@@ -190,27 +190,19 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			: undefined;
 	}
 
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: pgFilters, keyset: pgKeyset });
-	}
-
-	protected override async pageKey(conn: PgQueryable, tableName: string, schemaName?: string) {
-		const keys = await this.primaryKey(conn, tableName, schemaName);
-
-		return keys.length ? { keys } : { keys, rowId: "ctid" };
-	}
-
 	/**
-	 * SELECT * omits ctid and CockroachDB's hidden rowid primary key, so the key columns are
-	 * selected by name too. ctid is a reserved system column name, so it cannot shadow a user
-	 * column.
+	 * SELECT * omits CockroachDB's hidden rowid primary key, so the key columns are selected by
+	 * name too. ctid is a reserved system column name, so no user column hides it.
 	 */
-	protected override pageColumns(keys: string[], rowId: string | undefined) {
-		return [
-			"*",
-			...keys.map(quotePgIdent),
-			...(rowId ? [`${rowId} AS ${quotePgIdent(PAGE_ROW_ID)}`] : []),
-		].join(", ");
+	protected override async pageSource(
+		conn: PgQueryable,
+		tableName: string,
+		schemaName: string | undefined,
+	) {
+		const keys = await this.primaryKey(conn, tableName, schemaName);
+		const columns = ["*", ...keys.map(quotePgIdent)].join(", ");
+
+		return keys.length ? { keys, columns } : { keys, columns, rowId: "ctid" };
 	}
 
 	/** Unfiltered, the planner's estimate and the count are one query. */

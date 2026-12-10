@@ -13,19 +13,14 @@ import type {
 	RoutineInfoSchemaType,
 	ServerLogEntrySchemaType,
 	ServerLogsResult,
-	TableDataResultSchemaType,
 } from "@db-studio/shared/types";
 import type { Request } from "mssql";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
-import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
-import { offsetOf, offsetPage } from "@/adapters/sql-pagination.js";
 import {
 	type InlineConstraints,
 	flagOrJsonTarget,
 	groupKeyColumns,
-	RELATED_SAMPLE,
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
@@ -36,7 +31,6 @@ import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
 	buildMssqlColumnDefinition,
-	buildOrderByClause,
 	mssqlFilters,
 	mssqlPlaceholder,
 	quoteMssqlIdent,
@@ -146,6 +140,14 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected readonly quoteIdentifier = quoteMssqlIdent;
 	protected readonly engine = "mssql";
 	protected readonly placeholder = mssqlPlaceholder;
+	protected readonly filterDialect = mssqlFilters;
+	// ORDER BY has no NULLS LAST, which a keyset predicate relies on.
+	protected readonly paging = "offset";
+
+	// OFFSET needs an ORDER BY.
+	protected override limitSql(orderBy: string, take: number, offset: number) {
+		return `${orderBy || "ORDER BY (SELECT NULL)"} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
+	}
 
 	protected async connect<T>(db: string, work: (conn: MssqlConn) => Promise<T>) {
 		return work(await connector("mssql").pool(db));
@@ -204,55 +206,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		);
 
 		return identity.map(({ name }) => name);
-	}
-
-	protected override sampleRows(
-		conn: MssqlConn,
-		fk: ReferencingKey,
-		rest: string,
-		values: unknown[],
-	) {
-		return this.rows<Record<string, unknown>>(
-			conn,
-			`SELECT TOP ${RELATED_SAMPLE} c.* FROM ${quoteMssqlIdent(fk.table)} c ${rest}`,
-			values,
-		);
-	}
-
-	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const {
-			tableName,
-			db,
-			limit = 50,
-			sort = [],
-			order = "asc",
-			cursor,
-			filters = [],
-		} = params;
-
-		const pool = await connector("mssql").pool(db);
-
-		const offset = offsetOf(cursor);
-		const { values, bind } = createBinds(mssqlPlaceholder);
-		const filterWhere = whereSql(buildFilterConditions(filters, bind, mssqlFilters));
-
-		const [pkColumns, { total, estimated }] = await Promise.all([
-			this.primaryKey(pool, tableName),
-			this.pageTotal(pool, db, tableName, undefined, filterWhere, [...values]),
-		]);
-
-		const sql = `SELECT * FROM ${quoteMssqlIdent(tableName)} ${filterWhere} ${buildOrderByClause(sort, order, pkColumns)} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(limit + 1)} ROWS ONLY`;
-
-		const { rows, ...page } = offsetPage(
-			await this.rows<Record<string, unknown>>(pool, sql, values),
-			offset,
-			limit,
-		);
-
-		return {
-			data: rows,
-			meta: { limit, total, ...(estimated && { totalEstimated: true }), ...page },
-		};
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {

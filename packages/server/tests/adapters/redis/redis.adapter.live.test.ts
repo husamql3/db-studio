@@ -236,7 +236,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			).toString("base64url");
 
 			await expect(
-				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor }),
+				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
 			).rejects.toMatchObject({ status: 400 });
 		});
 

@@ -199,15 +199,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 	/** Offset pagination: the sorting key is not unique, so keyset paging could skip rows. */
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const {
-			db,
-			tableName,
-			filters = [],
-			sort = [],
-			order = "asc",
-			limit = 50,
-			cursor,
-		} = params;
+		const { db, tableName, filters = [], sort = [], order = "asc", limit, cursor } = params;
 
 		const table = await this.getTable(db, tableName);
 		const tieBreakers = table.sorting_key ? [`(${table.sorting_key})`] : [];

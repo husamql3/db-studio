@@ -13,7 +13,6 @@ import type {
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection, Pool as MysqlPool } from "mysql2/promise";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -145,6 +144,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	protected readonly quoteIdentifier = quoteMysqlIdent;
 	protected readonly engine = "mysql";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = mysqlFilters;
+	protected readonly paging = mysqlKeyset;
 	// MySQL has no DEFAULT VALUES.
 	protected override async insertDefaultsSql() {
 		return "() VALUES ()";
@@ -188,10 +189,6 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 
 	protected override async writeTarget(_conn: Connection, db: string, tableName: string) {
 		return flagOrJsonTarget(await this.getTableColumns({ tableName, db }));
-	}
-
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: mysqlFilters, keyset: mysqlKeyset });
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {

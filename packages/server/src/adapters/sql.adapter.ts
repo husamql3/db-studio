@@ -51,6 +51,7 @@ import {
 	keysetPage,
 	keysetPredicate,
 	offsetOf,
+	offsetOrderBy,
 	offsetPage,
 	orderTerms,
 	sqlCursorSchema,
@@ -158,6 +159,18 @@ export interface TableEstimate {
 	estimate?: number;
 }
 
+/** What a page selects and orders by; see SqlAdapter.pageSource. */
+export interface PageSource {
+	/** The primary key, which gives every row one place after the requested sorts. */
+	keys: string[];
+	/** Without a key: the SQL of a row id SELECT * leaves out, which orders the rows instead. */
+	rowId?: string;
+	/** The select list, where SELECT * does not read every column the way the grid shows it. */
+	columns?: string;
+	/** The table's own filter dialect, where filters depend on its column types. */
+	filters?: FilterDialect;
+}
+
 /** An index as an engine lists it; PostgreSQL adds the schema it lives in. */
 type ListedIndex = IndexInfoSchemaType & { schemaName?: string };
 
@@ -212,6 +225,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract readonly quoteIdentifier: (name: string) => string;
 	/** The n-th bound value's placeholder, counting from 1. */
 	protected abstract readonly placeholder: (position: number) => string;
+	/** How the grid's filters are written. */
+	protected abstract readonly filterDialect: FilterDialect;
+	/** How a page continues from the one before: after its cursor row, or by OFFSET. */
+	protected abstract readonly paging: KeysetDialect | "offset";
 
 	protected abstract connect<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T>;
 
@@ -592,81 +609,100 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/**
-	 * What gives every row one place after the requested sorts: the primary key, or `rowId`, the
-	 * SQL of a row id SELECT * leaves out, which no column of the table may shadow. With neither,
-	 * pages go by OFFSET.
+	 * Names of a row id SELECT * leaves out, tried in order for a table without a key; a column
+	 * of the same name hides one. With none left, such a table pages by OFFSET.
 	 */
-	protected async pageKey(
+	protected readonly rowIdNames: string[] = [];
+
+	/** What a page of `tableName` selects, and what gives every row one place in its order. */
+	protected async pageSource(
 		conn: Conn,
 		tableName: string,
 		schemaName: string | undefined,
-	): Promise<{ keys: string[]; rowId?: string }> {
-		return { keys: await this.primaryKey(conn, tableName, schemaName) };
+	): Promise<PageSource> {
+		const keys = await this.primaryKey(conn, tableName, schemaName);
+
+		if (keys.length || !this.rowIdNames.length) return { keys };
+
+		// A missing table has no key either, so it answers 404 here.
+		const columns = (await this.requireTable(conn, tableName, schemaName)).map((column) =>
+			column.toLowerCase(),
+		);
+
+		return { keys, rowId: this.rowIdNames.find((name) => !columns.includes(name)) };
 	}
 
-	/** What a page selects: every column, and the row id it is ordered by under PAGE_ROW_ID. */
-	protected pageColumns(_keys: string[], rowId: string | undefined): string {
-		return rowId ? `*, ${rowId} AS ${this.quoteIdentifier(PAGE_ROW_ID)}` : "*";
+	/** A read's ORDER BY and limit: `take` rows after the first `offset`. */
+	protected limitSql(orderBy: string, take: number, offset: number): string {
+		return `${orderBy} LIMIT ${take}${offset ? ` OFFSET ${offset}` : ""}`;
 	}
 
 	/**
-	 * A page after the cursor row, in the order of the sorts and then the key. Without a key or
-	 * row id, ties in the sorts would repeat or skip rows at a page boundary, so such a table
-	 * pages by OFFSET.
+	 * A page in the order of the sorts and then the key or row id. With paging by keyset it
+	 * continues after the cursor row; without a key or row id, ties in the sorts would repeat or
+	 * skip rows at a page boundary, so such a table pages by OFFSET.
 	 */
-	protected keysetTableData(
-		params: GetTableDataParams,
-		dialects: { filters: FilterDialect; keyset: KeysetDialect },
-	): Promise<TableDataResultSchemaType> {
-		const {
-			tableName,
-			schemaName,
-			db,
-			limit = 50,
-			direction = "asc",
-			sort = [],
-			order = "asc",
-			cursor,
-			filters = [],
-		} = params;
-
+	async getTableData({
+		tableName,
+		schemaName,
+		db,
+		limit,
+		direction = "asc",
+		sort = [],
+		order = "asc",
+		cursor,
+		filters = [],
+	}: GetTableDataParams): Promise<TableDataResultSchemaType> {
 		return this.connect(db, async (conn) => {
-			const { values, bind } = createBinds(this.placeholder);
-			const filterConditions = buildFilterConditions(filters, bind, dialects.filters);
+			const {
+				keys,
+				rowId,
+				columns = "*",
+				...source
+			} = await this.pageSource(conn, tableName, schemaName);
 
-			// Counted while the key is read. The key's failure wins, so a missing table answers
-			// the adapter's 404; the count's own failure is held until its await below.
-			const counting = this.pageTotal(
-				conn,
-				db,
-				tableName,
-				schemaName,
-				whereSql(filterConditions),
-				[...values],
+			const q = this.quoteIdentifier;
+			const { values, bind } = createBinds(this.placeholder);
+
+			const filterConditions = buildFilterConditions(
+				filters,
+				bind,
+				source.filters ?? this.filterDialect,
 			);
 
-			counting.catch(() => {});
-			const { keys, rowId } = await this.pageKey(conn, tableName, schemaName);
-			const { total, estimated } = await counting;
-			const tieBreakers = rowId ? [{ column: PAGE_ROW_ID, sql: rowId }] : keys;
-			const terms = orderTerms(sort, order, tieBreakers);
-			const select = `SELECT ${this.pageColumns(keys, rowId)} FROM ${this.tableRef(tableName, schemaName)}`;
-			// Inlined: MySQL refuses a bound LIMIT in a prepared statement.
-			const take = `LIMIT ${Math.floor(limit) + 1}`;
-			const backward = direction === "desc";
+			const filterWhere = whereSql(filterConditions);
+			const filterValues = [...values];
 
-			const { rows, ...page } = await (async () => {
-				if (!keys.length && !rowId) {
+			const terms = orderTerms(
+				sort,
+				order,
+				rowId ? [{ column: PAGE_ROW_ID, sql: rowId }] : keys,
+			);
+
+			const select = `SELECT ${columns}${rowId ? `, ${rowId} AS ${q(PAGE_ROW_ID)}` : ""} FROM ${this.tableRef(tableName, schemaName)} t`;
+			// Through the alias, the order reads the table's own column rather than one the select
+			// list reads converted under its name, so an Oracle date sorts by value, not as text.
+			const column = (name: string) => `t.${q(name)}`;
+			const keyset = this.paging === "offset" ? undefined : { ...this.paging, quote: column };
+
+			const read = async () => {
+				if (!keyset || (!keys.length && !rowId)) {
 					const offset = offsetOf(cursor);
+
+					const orderBy = keyset
+						? keysetOrderBy(terms, false, keyset)
+						: offsetOrderBy(terms, column);
 
 					const fetched = await this.rows<NormalizedRow>(
 						conn,
-						`${select} ${whereSql(filterConditions)} ${keysetOrderBy(terms, false, dialects.keyset)} ${take} OFFSET ${offset}`,
+						`${select} ${filterWhere} ${this.limitSql(orderBy, limit + 1, offset)}`,
 						values,
 					);
 
 					return offsetPage(fetched, offset, limit);
 				}
+
+				const backward = direction === "desc";
 
 				const cursorValues = cursor
 					? decodeCursor(cursor, sqlCursorSchema)?.values
@@ -676,19 +712,24 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 					cursorValues
 						? [
 								...filterConditions,
-								keysetPredicate(terms, cursorValues, backward, bind, dialects.keyset),
+								keysetPredicate(terms, cursorValues, backward, bind, keyset),
 							]
 						: filterConditions,
 				);
 
 				const fetched = await this.rows<NormalizedRow>(
 					conn,
-					`${select} ${where} ${keysetOrderBy(terms, backward, dialects.keyset)} ${take}`,
+					`${select} ${where} ${this.limitSql(keysetOrderBy(terms, backward, keyset), limit + 1, 0)}`,
 					values,
 				);
 
 				return keysetPage(fetched, { limit, cursor, backward, terms });
-			})();
+			};
+
+			const [{ total, estimated }, { rows, ...page }] = await Promise.all([
+				this.pageTotal(conn, db, tableName, schemaName, filterWhere, filterValues),
+				read(),
+			]);
 
 			return {
 				data: rows
@@ -936,7 +977,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	): Promise<Record<string, unknown>[]> {
 		return this.rows(
 			conn,
-			`SELECT c.* FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} LIMIT ${RELATED_SAMPLE}`,
+			`SELECT c.* FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} ${this.limitSql("", RELATED_SAMPLE, 0)}`,
 			values,
 		);
 	}

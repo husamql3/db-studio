@@ -22,7 +22,6 @@ import type {
 	DuckDBValue,
 	Json,
 } from "@duckdb/node-api";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
@@ -174,6 +173,9 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	protected readonly quoteIdentifier = ident;
 	protected readonly engine = "duckdb";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = duckdbFilters;
+	protected readonly paging = duckdbKeyset;
+	protected override readonly rowIdNames = ["rowid"];
 
 	protected connect<T>(_db: string, work: (conn: DuckDBConnection) => Promise<T>) {
 		return connector("duckdb").withConnection(work);
@@ -215,23 +217,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		if (/^(Conversion|Out of Range) Error/.test(e.message)) return { status: 400 };
 
 		return undefined;
-	}
-
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: duckdbFilters, keyset: duckdbKeyset });
-	}
-
-	protected override async pageKey(conn: DuckDBConnection, tableName: string) {
-		await this.requireTable(conn, tableName);
-		const keys = await this.primaryKey(conn, tableName);
-
-		if (keys.length) return { keys };
-
-		// A column named rowid hides the row id, so such a table pages by OFFSET.
-		const columns = await this.columnNames(conn, tableName);
-		const shadowed = columns?.some((column) => column.toLowerCase() === "rowid");
-
-		return shadowed ? { keys } : { keys, rowId: "rowid" };
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
