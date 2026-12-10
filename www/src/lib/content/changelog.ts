@@ -71,6 +71,10 @@ export const changelog: ChangelogItem[] = [
 				username: "husamql3",
 			},
 			{
+				text: "Type or paste ISO dates in date pickers",
+				username: "husamql3",
+			},
+			{
 				text: "The CLI reads .env.local and opens your browser automatically",
 				username: "husamql3",
 			},
