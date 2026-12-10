@@ -12,7 +12,6 @@ import type {
 	DatabaseSchemaType,
 	DeleteColumnParamsSchemaType,
 	DeleteRecordParams,
-	DeleteRecordResult,
 	DeleteTableParams,
 	DeleteTableResult,
 	DropIndexParamsSchemaType,
@@ -31,14 +30,17 @@ import type { Collection, CollectionInfo, Db, Document, IndexDescriptionInfo } f
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
-	BaseAdapter,
 	EXACT_COUNT_LIMIT,
 	type DriverErrorClass,
 } from "@/adapters/base.adapter.js";
+import { bulkInsertOutcome } from "@/adapters/bulk-insert.js";
+import { ForeignKeyFreeAdapter } from "@/adapters/foreign-key-free.adapter.js";
 import { visibleMongoDatabases } from "@/adapters/mongo/mongo-database-visibility.js";
 import { logDetail, logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import { offsetOf, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
 import type { ServerAddress } from "@/connection-url.js";
+import { loadedDriver } from "@/drivers.js";
+import { formatFileSize } from "@/file-size.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
@@ -130,29 +132,6 @@ const INDEX_CONFLICT_CODES = new Set([85, 86]);
 
 /** A duplicate key (11000), also on a unique index build, or a document the validator refuses (121). */
 const CONFLICT_CODES = new Set<unknown>([11000, 121]);
-
-const formatBytes = (bytes: number): string => {
-	if (!Number.isFinite(bytes)) return "n/a";
-	const units = ["B", "KB", "MB", "GB", "TB"];
-	let v = bytes;
-	let i = 0;
-
-	while (v >= 1024 && i < units.length - 1) {
-		v /= 1024;
-		i++;
-	}
-
-	return `${v.toFixed(1)} ${units[i]}`;
-};
-
-/** The collection's `listCollections` entry; 404 when there is none. */
-const assertCollection = async (mongoDb: Db, name: string) => {
-	const [info] = await mongoDb.listCollections<CollectionInfo>({ name }).toArray();
-
-	if (!info) throw new HTTPException(404, { message: `Collection "${name}" does not exist` });
-
-	return info;
-};
 
 interface CollectionValidator {
 	options?: {
@@ -304,7 +283,28 @@ const toServerLogEntry = ({
 	};
 };
 
-export class MongoAdapter extends BaseAdapter {
+export class MongoAdapter extends ForeignKeyFreeAdapter {
+	/** The collection's `listCollections` entry; 404 when there is none. */
+	private async collectionInfo(mongoDb: Db, name: string) {
+		const [info] = await mongoDb.listCollections<CollectionInfo>({ name }).toArray();
+
+		if (!info) throw this.tableMissing(name);
+
+		return info;
+	}
+
+	/** 409 when a collection named `name` exists. */
+	private async assertNoCollection(mongoDb: Db, name: string) {
+		if (await mongoDb.listCollections({ name }, { nameOnly: true }).hasNext())
+			throw this.tableExists(name);
+	}
+
+	/** 409 when some document of `tableName` holds `field`. */
+	private async assertNoField(mongoDb: Db, tableName: string, field: string) {
+		if (await mongoDb.collection(tableName).findOne({ [field]: { $exists: true } }))
+			throw this.columnExists(tableName, field);
+	}
+
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
 		if (
 			UNREACHABLE_ERRORS.has(e.name) ||
@@ -363,8 +363,8 @@ export class MongoAdapter extends BaseAdapter {
 		db: DatabaseSchemaType["db"];
 	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-		const rows = await collection.find({}).limit(10000).toArray();
+		await this.collectionInfo(mongoDb, tableName);
+		const rows = await mongoDb.collection(tableName).find({}).toArray();
 		// Nested documents stay nested: the JSON export needs the real structure,
 		// and `getExportFile` flattens them for the CSV/XLSX sheet writer.
 		const normalized = rows.map(toRow);
@@ -377,15 +377,10 @@ export class MongoAdapter extends BaseAdapter {
 		const client = await connector("mongodb").client();
 		const admin = client.db().admin();
 		const result = await admin.listDatabases();
-		const databases = result.databases ?? [];
 
-		if (!databases[0]) {
-			throw new HTTPException(500, { message: "No databases returned from MongoDB" });
-		}
-
-		return visibleMongoDatabases(databases, connector("mongodb").dbName).map((db) => ({
+		return visibleMongoDatabases(result.databases, connector("mongodb").dbName).map((db) => ({
 			name: db.name,
-			size: formatBytes(db.sizeOnDisk ?? 0),
+			size: formatFileSize(db.sizeOnDisk ?? 0),
 			owner: "n/a",
 			encoding: "n/a",
 		}));
@@ -409,6 +404,9 @@ export class MongoAdapter extends BaseAdapter {
 		try {
 			serverStatus = await admin.serverStatus();
 		} catch (error) {
+			// serverStatus needs the clusterMonitor role; the rest answers without it.
+			if (!(error instanceof Error && "code" in error && error.code === MONGO_UNAUTHORIZED))
+				throw error;
 			writeOperationalLog("warn", "db_server_status_failed", errorFields(error));
 		}
 
@@ -454,13 +452,7 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, fields, foreignKeys } = tableData;
 		assertForeignKeys("mongodb", foreignKeys);
 		const mongoDb = await connector("mongodb").db(db);
-		const collections = await mongoDb.listCollections({ name: tableName }).toArray();
-
-		if (collections.length > 0) {
-			throw new HTTPException(409, {
-				message: `Collection "${tableName}" already exists`,
-			});
-		}
+		await this.assertNoCollection(mongoDb, tableName);
 
 		if (fields.length === 0) {
 			await mongoDb.createCollection(tableName);
@@ -516,14 +508,8 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, newTableName, db } = params;
 		this.assertDifferentTableName(tableName, newTableName);
 		const mongoDb = await connector("mongodb").db(db);
-		await assertCollection(mongoDb, tableName);
-		const target = await mongoDb.listCollections({ name: newTableName }).toArray();
-
-		if (target.length > 0) {
-			throw new HTTPException(409, {
-				message: `Collection "${newTableName}" already exists`,
-			});
-		}
+		await this.collectionInfo(mongoDb, tableName);
+		await this.assertNoCollection(mongoDb, newTableName);
 
 		await mongoDb.collection(tableName).rename(newTableName);
 	}
@@ -536,7 +522,7 @@ export class MongoAdapter extends BaseAdapter {
 		db: DatabaseSchemaType["db"];
 	}): Promise<string> {
 		const mongoDb = await connector("mongodb").db(db);
-		await assertCollection(mongoDb, tableName);
+		await this.collectionInfo(mongoDb, tableName);
 		const { sampled, fields } = await sampleFields(mongoDb, tableName);
 		const totalDocs = await mongoDb.collection(tableName).estimatedDocumentCount();
 
@@ -601,17 +587,8 @@ export class MongoAdapter extends BaseAdapter {
 		const { tableName, columnName, defaultValue, isNullable, db } = params;
 		const bsonType = toBsonType(params.columnType, columnName);
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
-
-		const conflict = await mongoDb
-			.collection(tableName)
-			.findOne({ [columnName]: { $exists: true } });
-
-		if (conflict) {
-			throw new HTTPException(409, {
-				message: `Field "${columnName}" already exists in collection "${tableName}"`,
-			});
-		}
+		const info = await this.collectionInfo(mongoDb, tableName);
+		await this.assertNoField(mongoDb, tableName, columnName);
 
 		await mongoDb
 			.collection(tableName)
@@ -629,7 +606,7 @@ export class MongoAdapter extends BaseAdapter {
 		db,
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 		// A field the validator requires cannot be unset while it does.
 		await editFieldValidator(mongoDb, tableName, info, columnName);
 		await mongoDb.collection(tableName).updateMany({}, { $unset: { [columnName]: "" } });
@@ -638,7 +615,7 @@ export class MongoAdapter extends BaseAdapter {
 	override async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 
 		if (columnName === "_id") {
 			throw new HTTPException(400, { message: 'Cannot alter the "_id" field' });
@@ -653,31 +630,15 @@ export class MongoAdapter extends BaseAdapter {
 	override async renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, newColumnName, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
-		const info = await assertCollection(mongoDb, tableName);
+		const info = await this.collectionInfo(mongoDb, tableName);
 
 		if (columnName === "_id") {
 			throw new HTTPException(400, { message: 'Cannot rename the "_id" field' });
 		}
 
-		const sample = await mongoDb
-			.collection(tableName)
-			.findOne({ [columnName]: { $exists: true } });
-
-		if (!sample) {
-			throw new HTTPException(404, {
-				message: `Field "${columnName}" does not exist in collection "${tableName}"`,
-			});
-		}
-
-		const conflict = await mongoDb
-			.collection(tableName)
-			.findOne({ [newColumnName]: { $exists: true } });
-
-		if (conflict) {
-			throw new HTTPException(409, {
-				message: `Field "${newColumnName}" already exists in collection "${tableName}"`,
-			});
-		}
+		if (!(await mongoDb.collection(tableName).findOne({ [columnName]: { $exists: true } })))
+			throw this.columnMissing(tableName, columnName);
+		await this.assertNoField(mongoDb, tableName, newColumnName);
 
 		await editFieldValidator(mongoDb, tableName, info, columnName, { name: newColumnName });
 		await mongoDb
@@ -728,7 +689,7 @@ export class MongoAdapter extends BaseAdapter {
 	}
 
 	private async listIndexes(mongoDb: Db, tableName: string): Promise<IndexInfoSchemaType[]> {
-		await assertCollection(mongoDb, tableName);
+		await this.collectionInfo(mongoDb, tableName);
 
 		const indexes = (await mongoDb.collection(tableName).listIndexes().toArray()).map(
 			toIndexInfo,
@@ -885,49 +846,45 @@ export class MongoAdapter extends BaseAdapter {
 		return { updatedCount: totalUpdated };
 	}
 
-	override async deleteRecords(params: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const { tableName, primaryKeys, db } = params;
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
+	protected override async deleteRows({
+		tableName,
+		primaryKeys,
+		db,
+	}: DeleteRecordParams): Promise<number> {
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
 		const pkColumn = primaryKeys[0]?.columnName ?? "_id";
 
 		const pkValues = primaryKeys.map((pk) =>
 			pkColumn === "_id" ? coerceObjectId(pk.value) : pk.value,
 		);
 
-		const result = await collection.deleteMany({ [pkColumn]: { $in: pkValues } });
+		const { deletedCount } = await collection.deleteMany({ [pkColumn]: { $in: pkValues } });
 
-		return {
-			deletedCount: result.deletedCount,
-			fkViolation: false,
-			relatedRecords: [],
-		};
+		return deletedCount;
 	}
 
-	override async forceDeleteRecords(
-		params: DeleteRecordParams,
-	): Promise<{ deletedCount: number }> {
-		const result = await this.deleteRecords(params);
+	override async bulkInsertRecords({
+		tableName,
+		records,
+		db,
+	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
 
-		return { deletedCount: result.deletedCount };
-	}
+		try {
+			await collection.insertMany(records.map(toInsertDoc), { ordered: false });
 
-	override async bulkInsertRecords(
-		params: BulkInsertRecordsParams,
-	): Promise<BulkInsertResult> {
-		const { tableName, records, db } = params;
+			return bulkInsertOutcome(records.length, []);
+		} catch (e) {
+			if (!(e instanceof loadedDriver("mongodb").MongoBulkWriteError)) throw e;
 
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-
-		const result = await collection.insertMany(records.map(toInsertDoc), { ordered: false });
-
-		return {
-			success: true,
-			message: `Successfully inserted ${result.insertedCount} record${result.insertedCount !== 1 ? "s" : ""}`,
-			successCount: result.insertedCount,
-			failureCount: records.length - result.insertedCount,
-		};
+			return bulkInsertOutcome(
+				records.length,
+				[e.writeErrors].flat().map(({ index, errmsg }) => ({
+					recordIndex: index,
+					error: errmsg ?? "Refused by MongoDB",
+				})),
+			);
+		}
 	}
 
 	override async executeQuery({

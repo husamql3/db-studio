@@ -473,6 +473,37 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		);
 	});
 
+	it("reports which records of a bulk insert were refused and keeps the rest", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertOne({ _id: 2 as never });
+
+		const result = await adapter.bulkInsertRecords({
+			db: DB,
+			tableName: "things",
+			records: [{ _id: 1 }, { _id: 2 }, { _id: 3 }],
+		});
+
+		expect(result).toMatchObject({ success: false, successCount: 2, failureCount: 1 });
+		expect(result.errors?.map((error) => error.recordIndex)).toEqual([1]);
+		expect(await raw.db(DB).collection("things").countDocuments()).toBe(3);
+	});
+
+	it("exports every document of a collection, and 404 for a missing one", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 10_001 }, (_, n) => ({ n })));
+
+		const { rows } = await adapter.exportTableData({ db: DB, tableName: "things" });
+
+		expect(rows).toHaveLength(10_001);
+		await expect(
+			adapter.exportTableData({ db: DB, tableName: "missing" }),
+		).rejects.toMatchObject({ status: 404 });
+	});
+
 	it("answers 400 for a runner payload of the wrong shape", async () => {
 		await expect(
 			adapter.executeQuery({

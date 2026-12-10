@@ -14,7 +14,7 @@ vi.mock("@/open-connections.js", () => ({
 
 import { MongoAdapter } from "@/adapters/mongo/mongo.adapter.js";
 
-const admin = { listDatabases: vi.fn() };
+const admin = { listDatabases: vi.fn(), serverStatus: vi.fn() };
 
 describe("MongoAdapter.getDatabasesList", () => {
 	let adapter: MongoAdapter;
@@ -47,6 +47,13 @@ describe("MongoAdapter.getDatabasesList", () => {
 			expect(result.map((d) => d.name)).toEqual(["admin", "myapp"]);
 		});
 
+		it("lists the connected db when the server lists no database", async () => {
+			mockGetMongoDbName.mockReturnValue("testdb");
+			admin.listDatabases.mockResolvedValue({ databases: [] });
+			const result = await adapter.getDatabasesList();
+			expect(result.map((d) => d.name)).toEqual(["testdb"]);
+		});
+
 		// Regression: Mongo omits databases that hold no data, so an empty connected
 		// database is absent from listDatabases. A blanket "fall back to everything"
 		// rule surfaced exactly the admin/config/local entries #277 asked us to hide.
@@ -61,6 +68,35 @@ describe("MongoAdapter.getDatabasesList", () => {
 			const result = await adapter.getDatabasesList();
 			expect(result.map((d) => d.name)).toEqual(["testdb"]);
 		});
+	});
+});
+
+describe("MongoAdapter.getDatabaseConnectionInfo", () => {
+	const server = { host: "127.0.0.1", port: 27017 };
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockGetMongoClient.mockResolvedValue({ db: () => ({ admin: () => admin }) });
+	});
+
+	it("answers without the server status when the user may not read it", async () => {
+		admin.serverStatus.mockRejectedValue(
+			Object.assign(new Error("not authorized on admin"), { code: 13 }),
+		);
+
+		await expect(new MongoAdapter().getDatabaseConnectionInfo(server)).resolves.toMatchObject({
+			version: "unknown",
+		});
+	});
+
+	it("fails when the server does not answer its status", async () => {
+		admin.serverStatus.mockRejectedValue(
+			Object.assign(new Error("connection reset"), { name: "MongoNetworkError" }),
+		);
+
+		await expect(new MongoAdapter().getDatabaseConnectionInfo(server)).rejects.toThrow(
+			"connection reset",
+		);
 	});
 });
 
