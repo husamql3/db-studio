@@ -46,7 +46,6 @@ const toApiError = (
 		};
 	}
 
-	// The engine whose driver threw: the one the path names, else the one the request reached.
 	const engine = dbType ?? findRequestConnection()?.dbType;
 
 	if (engine) {

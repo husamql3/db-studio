@@ -138,7 +138,6 @@ export const requestConnectionId = (): string | null => {
 export const findRequestConnection = (): OpenConnection | undefined =>
 	connections.get(scopedConnectionId() ?? "");
 
-/** {@link findRequestConnection}, answering 409 when there is none. */
 export const requestConnection = (): OpenConnection => {
 	const connection = findRequestConnection();
 

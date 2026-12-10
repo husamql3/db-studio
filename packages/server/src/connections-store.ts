@@ -13,8 +13,9 @@ import { isSecretParam } from "@/sanitize-error.js";
 import { serialized } from "@/serialized.js";
 
 /**
- * Saved connections live in `connections.json` in the state directory (`~/.dbstudio`). The file holds passwords, so it is written owner-only and its URLs never leave
- * the server: the browser gets `maskConnectionUrl` output and refers to entries by id.
+ * Saved connections live in `connections.json` in the state directory. The file holds passwords,
+ * so it is written owner-only and its URLs never leave the server: the browser gets
+ * `maskConnectionUrl` output and refers to entries by id.
  */
 const savedConnectionSchema = z.object({
 	id: z.string(),
