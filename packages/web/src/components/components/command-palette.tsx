@@ -34,6 +34,7 @@ import {
 	Sun,
 	Table2,
 	Upload,
+	Workflow,
 } from "lucide-react";
 import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
@@ -290,6 +291,29 @@ export function CommandPalette() {
 										<span>Go to Indexes</span>
 										<span className="text-xs text-muted-foreground">
 											{activeTable ? `View the indexes of ${activeTable}` : NO_TABLE_HINT}
+										</span>
+									</div>
+								</CommandItem>
+							)}
+							{hasSection("visualizer") && (
+								<CommandItem
+									onSelect={() => handleAction(() => navigate({ to: "/visualizer" }))}
+									keywords={[
+										"go",
+										"navigate",
+										"visualizer",
+										"er",
+										"erd",
+										"diagram",
+										"schema",
+										"graph",
+									]}
+								>
+									<Workflow className="mr-2 size-4" />
+									<div className="flex flex-col">
+										<span>Go to Schema Visualizer</span>
+										<span className="text-xs text-muted-foreground">
+											See tables and their foreign keys
 										</span>
 									</div>
 								</CommandItem>

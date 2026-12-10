@@ -3,7 +3,7 @@ import { VisualizerCanvas } from "@/features/visualizer/components/visualizer-ca
 import { useSchemaGraph } from "@/features/visualizer/hooks/use-schema-graph";
 
 export const VisualizerScreen = () => {
-	const { tables, edges, isLoading, error } = useSchemaGraph();
+	const { tables, edges, schemas, isLoading, error } = useSchemaGraph();
 
 	if (isLoading) {
 		return (
@@ -34,10 +34,11 @@ export const VisualizerScreen = () => {
 			<VisualizerCanvas
 				tables={tables}
 				edges={edges}
+				schemas={schemas}
 			/>
 			{edges.length === 0 && (
-				<p className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
-					This database has no foreign keys.
+				<p className="pointer-events-none absolute top-11 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+					No foreign keys between these tables.
 				</p>
 			)}
 		</div>
