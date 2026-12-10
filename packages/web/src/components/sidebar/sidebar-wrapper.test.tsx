@@ -35,6 +35,11 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@/components/components/nav-rail", () => ({ NavRail: () => null }));
 
+vi.mock("@/features/connections", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/features/connections")>()),
+	SampleDatabaseGuide: () => null,
+}));
+
 vi.mock("@/components/sidebar/sidebar", () => ({
 	Sidebar: () => (
 		<SidebarWrapper>
