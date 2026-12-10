@@ -34,6 +34,8 @@ export * from "./delete-record.types.js";
 
 export * from "./delete-table.types.js";
 
+export * from "./desktop-bridge.types.js";
+
 export * from "./execute-query.types.js";
 
 export * from "./export-table.types.js";

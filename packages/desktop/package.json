@@ -13,17 +13,16 @@
     "electron": "tsup && node scripts/ensure-electron.mjs && node scripts/launch-electron.mjs",
     "stage:server": "node scripts/stage-server.mjs",
     "package": "node scripts/package.mjs",
-    "typecheck": "bun check",
-    "test": "vitest run"
+    "typecheck": "bun check"
   },
   "devDependencies": {
+    "@db-studio/shared": "workspace:*",
     "@types/node": "^26.6.6",
     "electron": "45.2.1",
     "electron-builder": "26.18.0",
     "electron-updater": "^6.8.11",
     "esbuild": "0.28.2",
     "tsup": "^9.0.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "typescript": "^7.0.2"
   }
 }

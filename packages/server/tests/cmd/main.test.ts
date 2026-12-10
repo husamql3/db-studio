@@ -56,6 +56,7 @@ describe("main configuration resolution", () => {
 		listen.mockClear();
 		createServer.mockClear();
 		vi.mocked(log.warn).mockClear();
+		vi.mocked(log.success).mockClear();
 		dir = mkdtempSync(join(tmpdir(), "db-studio-main-"));
 		process.env = {
 			...initialEnv,
@@ -141,6 +142,18 @@ describe("main configuration resolution", () => {
 		const warning = String(vi.mocked(log.warn).mock.calls.at(-1)?.[0]);
 		expect(warning).toContain("Choose or fix a connection in the browser");
 		expect(warning).not.toContain("secret");
+	});
+
+	// The desktop app passes --no-database-url: a URL exported in the user's shell made its server
+	// exit when unreachable, so the app showed a fatal error instead of the Connect page.
+	it("opens no database from the environment or .env with --no-database-url", async () => {
+		process.env.DATABASE_URL = STALE_URL;
+
+		expect(await run(`DATABASE_URL=${STALE_URL}\n`, ["--no-database-url"])).toMatchObject({
+			port: DEFAULTS.PORT,
+		});
+		expect(log.success).not.toHaveBeenCalledWith(expect.stringContaining("Using"));
+		expect(log.warn).not.toHaveBeenCalled();
 	});
 
 	it("refuses to start when the --database-url is unreachable", async () => {

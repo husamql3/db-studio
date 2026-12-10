@@ -69,6 +69,8 @@ export const main = async () => {
 			const message = error instanceof Error ? error.message : String(error);
 			log.warn(`${sanitizeErrorMessage(message)}\nChoose or fix a connection in the browser.`);
 		}
+	} else if (flags.databaseUrl === false) {
+		log.info("Starting without a database. Choose one in the browser.");
 	} else {
 		log.info(
 			`No ${flags.varName || DEFAULTS.VAR_NAME} found. Choose a database in the browser.`,
