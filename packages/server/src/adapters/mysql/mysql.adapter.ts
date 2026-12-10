@@ -1,15 +1,16 @@
-import type {
-	AlterColumnParamsSchemaType,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteTableParams,
-	FieldDataType,
-	IndexInfoSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogLevel,
-	ServerLogsResult,
+import {
+	type AlterColumnParamsSchemaType,
+	type ColumnInfoSchemaType,
+	connectionInfoSchema,
+	type ConnectionInfoSchemaType,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DeleteTableParams,
+	type FieldDataType,
+	type IndexInfoSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogLevel,
+	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection } from "mysql2/promise";
@@ -226,38 +227,19 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("mysql").pool();
-
-		const [infoRows] = await pool.execute<RowDataPacket[]>(`
-			SELECT
-			  VERSION()        AS version,
-			  DATABASE()       AS database_name,
-			  CURRENT_USER()   AS user,
-			  @@hostname       AS host,
-			  @@port           AS port,
-			  @@max_connections AS max_connections
-		`);
-
-		const [connRows] = await pool.execute<RowDataPacket[]>(
-			"SELECT COUNT(*) AS cnt FROM information_schema.PROCESSLIST",
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					VERSION() AS version,
+					COALESCE(DATABASE(), '') AS \`database\`,
+					CURRENT_USER() AS user,
+					(SELECT COUNT(*) FROM information_schema.PROCESSLIST) AS active_connections,
+					@@max_connections AS max_connections`,
+			),
 		);
 
-		if (!infoRows[0])
-			throw new HTTPException(500, {
-				message: "No connection information returned from server",
-			});
-
-		const info = (infoRows as Array<Record<string, string | number>>)[0];
-
-		return {
-			host: String(info.host || server.host),
-			port: Number(info.port || server.port),
-			user: String(info.user),
-			database: String(info.database_name ?? ""),
-			version: String(info.version),
-			active_connections: Number((connRows as Array<{ cnt: number }>)[0]?.cnt ?? 0),
-			max_connections: Number(info.max_connections),
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {

@@ -262,35 +262,19 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("pg").pool();
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					version() AS version,
+					current_database() AS database,
+					current_user AS user,
+					(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()) AS active_connections,
+					(SELECT setting::int FROM pg_settings WHERE name = 'max_connections') AS max_connections`,
+			),
+		);
 
-		const { rows } = await pool.query(`
-			SELECT
-				version() as version,
-				current_database() as database,
-				current_user as user,
-				inet_server_addr() as host,
-				inet_server_port()::int4 as port,
-				(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()) as active_connections,
-				(SELECT setting::int FROM pg_settings WHERE name = 'max_connections') as max_connections;
-		`);
-
-		if (!rows[0])
-			throw new HTTPException(500, {
-				message: "No connection information returned from database",
-			});
-
-		const result = connectionInfoSchema.parse(rows[0]);
-
-		return {
-			host: result.host || server.host,
-			port: result.port || server.port,
-			user: result.user,
-			database: result.database,
-			version: result.version.toString(),
-			active_connections: result.active_connections,
-			max_connections: result.max_connections,
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {

@@ -1,6 +1,7 @@
 import {
 	type AlterColumnParamsSchemaType,
 	type ColumnInfoSchemaType,
+	connectionInfoSchema,
 	type ConnectionInfoSchemaType,
 	type CreateIndexParamsSchemaType,
 	DATABASE_ENGINES,
@@ -260,36 +261,19 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("mssql").pool();
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					@@VERSION AS version,
+					DB_NAME() AS [database],
+					SUSER_NAME() AS [user],
+					(SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS active_connections,
+					@@MAX_CONNECTIONS AS max_connections`,
+			),
+		);
 
-		const result = await pool.request().query(`
-			SELECT
-			  @@VERSION AS version,
-			  DB_NAME() AS database_name,
-			  SUSER_NAME() AS [user],
-			  @@SERVERNAME AS host,
-			  CONNECTIONPROPERTY('local_tcp_port') AS port,
-			  @@MAX_CONNECTIONS AS max_connections,
-			  (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS active_connections
-		`);
-
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, {
-				message: "No connection information returned from server",
-			});
-		}
-
-		const info = result.recordset[0] as Record<string, string | number>;
-
-		return {
-			host: String(info.host || server.host),
-			port: Number(info.port || server.port),
-			user: String(info.user),
-			database: String(info.database_name ?? ""),
-			version: String(info.version),
-			active_connections: Number(info.active_connections ?? 0),
-			max_connections: Number(info.max_connections),
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
