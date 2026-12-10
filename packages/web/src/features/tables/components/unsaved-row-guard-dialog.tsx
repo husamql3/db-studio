@@ -10,8 +10,8 @@ import {
 } from "@db-studio/ui/alert-dialog";
 import { useUnsavedRowGuard } from "../hooks/use-unsaved-row-guard";
 
-export const UnsavedRowGuardDialog = () => {
-	const { isBlocked, discardAndContinue, keepEditing } = useUnsavedRowGuard();
+export const UnsavedRowGuardDialog = ({ scopeId }: { scopeId: string }) => {
+	const { isBlocked, discardAndContinue, keepEditing } = useUnsavedRowGuard(scopeId);
 
 	return (
 		<AlertDialog
@@ -24,7 +24,7 @@ export const UnsavedRowGuardDialog = () => {
 				<AlertDialogHeader>
 					<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
 					<AlertDialogDescription>
-						This record has unsaved changes. Leaving discards them. Continue?
+						Your edits are not saved to the database yet. Leaving discards them.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>

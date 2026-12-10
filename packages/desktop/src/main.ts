@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog } from "electron";
+import { handleFileDialog } from "./file-dialog";
 import { createLogger } from "./log";
 import { startServer } from "./server";
 import { setupAutoUpdater } from "./updater";
@@ -25,11 +26,12 @@ if (!app.requestSingleInstanceLock()) {
 
 	app.whenReady().then(async () => {
 		const log = createLogger();
-		log.info("app", `db-studio ${app.getVersion()} starting`);
+		log.info("app", `${app.name} ${app.getVersion()} starting`);
+
 		const fail = (message: string) => {
 			if (quitting) return;
 			log.error("app", message);
-			dialog.showErrorBox("db-studio server failed", `${message}\n\nLog file: ${log.file}`);
+			dialog.showErrorBox(`${app.name} server failed`, `${message}\n\nLog file: ${log.file}`);
 			app.quit();
 		};
 
@@ -39,6 +41,7 @@ if (!app.requestSingleInstanceLock()) {
 				fail([`The server stopped unexpectedly (code ${code}).`, ...server.output].join("\n")),
 			);
 			url = server.url;
+			handleFileDialog(url);
 			openWindow();
 		} catch (error) {
 			fail(error instanceof Error ? error.message : String(error));
@@ -52,6 +55,7 @@ if (!app.requestSingleInstanceLock()) {
 	});
 	app.on("second-instance", () => {
 		if (!window) return openWindow();
+
 		if (window.isMinimized()) window.restore();
 		window.focus();
 	});

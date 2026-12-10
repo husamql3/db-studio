@@ -1,9 +1,10 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { toast } from "sonner";
+import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
-import type { TableRecord } from "@/types/table.type";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
@@ -11,11 +12,14 @@ import { diffTableRows } from "../utils/table-diff";
 
 const LIVE_POLL_INTERVAL_MS = 1000;
 
+/** Consecutive failed polls after which Live mode stops instead of polling a dead database. */
+export const LIVE_MAX_CONSECUTIVE_FAILURES = 3;
+
 interface UseLiveTableProps {
 	tableName: string;
 	tableCols?: ColumnInfoSchemaType[];
 	tableDataRows: TableRecord[];
-	refetchTableData: () => Promise<unknown>;
+	refetchTableData: () => Promise<{ isError: boolean }>;
 	isEditingCell?: boolean;
 }
 
@@ -30,17 +34,14 @@ export const useLiveTable = ({
 
 	const {
 		isLive,
-		status,
-		isPulsing,
-		setLive,
 		pauseLive,
+		stopLiveDisconnected,
 		setStatus,
 		triggerPulse,
 		setHighlights,
-		isRowHighlighted,
-		isCellHighlighted,
 		reset,
 	} = useLiveModeStore();
+
 	const { selectedDatabase } = useDatabaseStore();
 	const { updates } = useUpdateCellStore();
 	const { openOverlays } = useOverlayStore();
@@ -62,39 +63,58 @@ export const useLiveTable = ({
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
 	const pollInFlightRef = useRef(false);
+	const failedPollsRef = useRef(0);
 	const tableNameRef = useRef(tableName);
 	tableNameRef.current = tableName;
 	const selectedDatabaseRef = useRef(selectedDatabase);
 	selectedDatabaseRef.current = selectedDatabase;
 
-	// Pause Live mode when editing begins
 	useEffect(() => {
 		if (isLive && isEditing) {
 			pauseLive();
 		}
 	}, [isLive, isEditing, pauseLive]);
 
-	// Diff rows and trigger visual highlights when tableDataRows changes during Live mode
 	useEffect(() => {
 		if (isLive && prevRowsRef.current !== null) {
 			const diff = diffTableRows(prevRowsRef.current, tableDataRows, pkCols);
+
 			if (diff.hasVisibleChanges) {
 				triggerPulse();
 				setHighlights(diff.insertedRowIds, diff.changedCellKeys);
 			}
 		}
+
 		prevRowsRef.current = tableDataRows;
 	}, [tableDataRows, isLive, pkCols, triggerPulse, setHighlights]);
 
-	// Polling execution helper
+	const onPollFailed = useCallback(() => {
+		failedPollsRef.current += 1;
+
+		if (failedPollsRef.current < LIVE_MAX_CONSECUTIVE_FAILURES) {
+			setStatus("disconnected");
+
+			return;
+		}
+
+		stopLiveDisconnected();
+		toast.warning("Live mode stopped", {
+			id: "live-mode-disconnected",
+			description: "The database is not responding. Click Live to resume.",
+		});
+	}, [setStatus, stopLiveDisconnected]);
+
 	const executePoll = useCallback(async () => {
 		if (typeof document !== "undefined" && document.hidden) {
 			return;
 		}
+
 		if (isEditing) {
 			pauseLive();
+
 			return;
 		}
+
 		if (pollInFlightRef.current) return;
 
 		const currentGeneration = useLiveModeStore.getState().generation;
@@ -105,6 +125,7 @@ export const useLiveTable = ({
 		try {
 			const res = await refetchRef.current();
 			const liveState = useLiveModeStore.getState();
+
 			if (
 				liveState.generation !== currentGeneration ||
 				!liveState.isLive ||
@@ -114,13 +135,15 @@ export const useLiveTable = ({
 				return;
 			}
 
-			if (res && typeof res === "object" && "isError" in res && res.isError) {
-				setStatus("disconnected");
+			if (res.isError) {
+				onPollFailed();
 			} else {
+				failedPollsRef.current = 0;
 				setStatus("healthy");
 			}
 		} catch {
 			const liveState = useLiveModeStore.getState();
+
 			if (
 				liveState.generation !== currentGeneration ||
 				!liveState.isLive ||
@@ -130,19 +153,19 @@ export const useLiveTable = ({
 				return;
 			}
 
-			setStatus("disconnected");
+			onPollFailed();
 		} finally {
 			pollInFlightRef.current = false;
 		}
-	}, [isEditing, pauseLive, setStatus]);
+	}, [isEditing, pauseLive, onPollFailed, setStatus]);
 
-	// 1-second polling interval lifecycle
 	useEffect(() => {
 		if (!isLive || !canLiveMode) {
 			return;
 		}
 
-		// Execute immediate poll upon enabling Live mode
+		// Turning Live on (again) gives the database a fresh set of attempts.
+		failedPollsRef.current = 0;
 		executePoll();
 
 		const intervalId = setInterval(() => {
@@ -154,7 +177,6 @@ export const useLiveTable = ({
 		};
 	}, [isLive, canLiveMode, executePoll]);
 
-	// Stop polling when tab is hidden, poll immediately when tab becomes visible
 	useEffect(() => {
 		if (!isLive || !canLiveMode) return;
 
@@ -165,34 +187,15 @@ export const useLiveTable = ({
 		};
 
 		document.addEventListener("visibilitychange", handleVisibilityChange);
+
 		return () => {
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 		};
 	}, [isLive, canLiveMode, executePoll]);
 
-	// Cleanup on table, database, or route switch
 	useEffect(() => {
 		return () => {
 			reset();
 		};
 	}, [tableName, selectedDatabase, reset]);
-
-	const toggleLive = useCallback(() => {
-		if (!canLiveMode) return;
-		if (isLive) {
-			setLive(false);
-		} else {
-			setLive(true, tableName);
-		}
-	}, [canLiveMode, isLive, tableName, setLive]);
-
-	return {
-		canLiveMode,
-		isLive,
-		status,
-		isPulsing,
-		isRowHighlighted,
-		isCellHighlighted,
-		toggleLive,
-	};
 };

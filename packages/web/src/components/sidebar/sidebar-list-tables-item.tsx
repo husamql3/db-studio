@@ -4,6 +4,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Link, useLocation, useParams } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { tablePath } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";
 
 export const SidebarListTablesItem = ({
@@ -15,21 +16,16 @@ export const SidebarListTablesItem = ({
 }: TableInfoSchemaType & { showSchemaName: boolean }) => {
 	const params = useParams({ strict: false });
 	const { pathname } = useLocation();
-	const table = params.table as string | undefined;
+	const table = params.table;
 	// A link without a schema predates it and matches every same-named table.
 	const openSchema = useTableSchemaName();
+
 	const isActive =
 		table === tableName && (openSchema === undefined || openSchema === schemaName);
 
-	const basePath = pathname.startsWith("/schema")
-		? "/schema/$table"
-		: pathname.startsWith("/indexes")
-			? "/indexes/$table"
-			: "/table/$table";
-
 	const label = (
 		<span className="flex-1 truncate">
-			{showSchemaName && schemaName && schemaName !== "public" && (
+			{showSchemaName && schemaName && schemaName !== CONSTANTS.DEFAULT_SCHEMA && (
 				<span className="text-muted-foreground/60">{schemaName}.</span>
 			)}
 			{tableName}
@@ -44,11 +40,11 @@ export const SidebarListTablesItem = ({
 					"w-full flex gap-0.5 pl-4 pr-2 py-1.5 text-sm transition-colors text-left justify-start items-center focus:outline-none",
 					isActive
 						? "text-sidebar-accent-foreground bg-sidebar-accent font-medium"
-						: "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 focus:bg-sidebar-accent focus:text-sidebar-accent-foreground",
+						: "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 has-[a:focus-visible]:bg-sidebar-accent has-[a:focus-visible]:text-sidebar-accent-foreground",
 				)}
 			>
 				<Link
-					to={basePath}
+					to={tablePath(pathname)}
 					params={{
 						table: tableName,
 					}}

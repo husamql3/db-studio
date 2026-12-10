@@ -1,7 +1,7 @@
 import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TableRecord } from "@/types/table.type";
+import type { TableRecord } from "@/features/tables/table.type";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableJsonCell } from "./table-cell-variant";
 
@@ -17,14 +17,15 @@ vi.mock("./json-editor", () => ({
 
 const rowData = { id: 1, metadata: { status: 200 } };
 
-const renderJsonCell = () => {
+const renderJsonCell = (value: unknown = rowData.metadata) => {
 	const cell = {
 		id: "1_metadata",
-		getValue: () => rowData.metadata,
+		getValue: () => value,
 		row: { id: "1", original: rowData },
 		column: { id: "metadata" },
-	} as unknown as Cell<TableRecord, unknown>;
-	const table = { options: { meta: {} } } as unknown as Table<TableRecord>;
+	} as Cell<TableRecord, unknown>;
+
+	const table = { options: { meta: {} } } as Table<TableRecord>;
 
 	return render(
 		<TableJsonCell
@@ -49,7 +50,7 @@ describe("TableJsonCell", () => {
 	it("does not mark the cell dirty when saving an untouched value", () => {
 		renderJsonCell();
 
-		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 
 		expect(getUpdate()).toBeNull();
 	});
@@ -60,7 +61,7 @@ describe("TableJsonCell", () => {
 		fireEvent.change(await screen.findByLabelText("json editor"), {
 			target: { value: '{"status": 404}' },
 		});
-		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 
 		expect(getUpdate()?.newValue).toEqual({ status: 404 });
 	});
@@ -72,11 +73,20 @@ describe("TableJsonCell", () => {
 			target: { value: "{oops" },
 		});
 
-		const saveButton = screen.getByRole("button", { name: /save changes/i });
+		const saveButton = screen.getByRole("button", { name: /apply/i });
 		expect(saveButton).toBeDisabled();
 		expect(screen.getByText(/JSON/i)).toBeInTheDocument();
 
 		fireEvent.click(saveButton);
+		expect(getUpdate()).toBeNull();
+	});
+
+	it("keeps a stored text that is not JSON as that text instead of replacing it", async () => {
+		renderJsonCell("not json");
+
+		expect(await screen.findByLabelText("json editor")).toHaveValue('"not json"');
+
+		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 		expect(getUpdate()).toBeNull();
 	});
 });

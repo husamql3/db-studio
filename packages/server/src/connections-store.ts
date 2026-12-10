@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import {
 	connectionColorSchema,
 	type UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { z } from "zod";
+import { parseConnectionUrl } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 
 /**
@@ -23,6 +24,7 @@ const savedConnectionSchema = z.object({
 	readOnly: z.boolean().default(false),
 	lastUsedAt: z.number(),
 });
+
 export type SavedConnection = z.infer<typeof savedConnectionSchema>;
 
 const fileSchema = z.object({
@@ -30,11 +32,18 @@ const fileSchema = z.object({
 	connections: z.array(savedConnectionSchema),
 });
 
-const configDir = () => process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
+export const configDir = () =>
+	process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
+
 const connectionsFile = () => join(configDir(), "connections.json");
 
+/** The bundled sample database's file; `sample-database.ts` seeds it. */
+export const sampleDatabaseFile = () => join(configDir(), "sample.sqlite");
+
+export const isSampleDatabaseUrl = (url: string) =>
+	sameConnection(url, `sqlite://${sampleDatabaseFile()}`);
+
 const SECRET = "••••";
-const FILE_URL = /^(sqlite|duckdb):\/\/(.*)$/;
 
 const SECRET_PARAMS = new Set(["authtoken", "password", "token"]);
 
@@ -56,42 +65,37 @@ export const maskConnectionUrl = (url: string): string =>
 			SECRET_PARAMS.has(decodeParamName(name)) ? `${separator}${name}=${SECRET}` : param,
 		);
 
-/** Trims the URL and makes a relative SQLite or DuckDB path absolute against `cwd`. */
-export const normalizeConnectionUrl = (url: string, cwd = process.cwd()): string => {
-	const trimmed = url.trim();
-	const file = trimmed.match(FILE_URL);
-	if (!file) return trimmed;
-	const [, scheme, path = ""] = file;
-	if (path === ":memory:" || path.startsWith("/")) return trimmed;
-	return `${scheme}://${resolve(cwd, path)}`;
-};
-
 /** `host/database` for a server, the file name for a file. */
 export const defaultConnectionName = (url: string): string => {
-	const file = url.match(FILE_URL);
-	if (file) return basename(file[2] ?? "") || url;
 	try {
-		const parsed = new URL(url);
-		const database = decodeURIComponent(parsed.pathname.replace(/^\/+|\/+$/g, ""));
-		return database ? `${parsed.hostname}/${database}` : parsed.hostname;
+		const { file, host, database } = parseConnectionUrl(url);
+
+		if (file !== null) return basename(file) || url;
+
+		return database ? `${host}/${database}` : host;
 	} catch {
 		return maskConnectionUrl(url);
 	}
 };
 
-/** Two URLs name the same saved connection when they differ only in their secrets. */
-const identity = (url: string) => maskConnectionUrl(url);
+/** Two URLs name the same connection when they differ only in their secrets. */
+export const sameConnection = (a: string, b: string) =>
+	maskConnectionUrl(a) === maskConnectionUrl(b);
 
 const readAll = async (): Promise<SavedConnection[]> => {
 	let raw: string;
+
 	try {
 		raw = await readFile(connectionsFile(), "utf8");
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
 		throw error;
 	}
+
 	const parsed = fileSchema.safeParse(JSON.parse(raw));
+
 	if (!parsed.success) throw new Error(`${connectionsFile()} is not a valid connections file`);
+
 	return parsed.data.connections;
 };
 
@@ -114,9 +118,12 @@ const mutate = <T>(change: (connections: SavedConnection[]) => [SavedConnection[
 	const run = queue.then(async () => {
 		const [next, result] = change(await readAll());
 		await writeAll(next);
+
 		return result;
 	});
+
 	queue = run.catch(() => {});
+
 	return run;
 };
 
@@ -127,24 +134,35 @@ export const listSavedConnections = (): Promise<SavedConnection[]> =>
 
 export const findSavedConnection = async (id: string): Promise<SavedConnection> => {
 	const found = (await listSavedConnections()).find((c) => c.id === id);
+
 	if (!found) throw notFound();
+
 	return found;
 };
 
-/** Saves a connection that just succeeded, or refreshes the entry it matches. */
-export const recordConnection = (url: string): Promise<SavedConnection> =>
+/**
+ * Saves a connection that just succeeded, or refreshes the entry it matches. A connection opened
+ * read-only is saved read-only; an entry already read-only stays so. `name` names a new entry
+ * only, so a rename survives the next open.
+ */
+export const recordConnection = (
+	url: string,
+	{ readOnly = false, name }: { readOnly?: boolean; name?: string } = {},
+): Promise<SavedConnection> =>
 	mutate((connections) => {
-		const existing = connections.find((c) => identity(c.url) === identity(url));
+		const existing = connections.find((c) => sameConnection(c.url, url));
+
 		const saved: SavedConnection = existing
-			? { ...existing, url, lastUsedAt: Date.now() }
+			? { ...existing, url, readOnly: existing.readOnly || readOnly, lastUsedAt: Date.now() }
 			: {
 					id: randomUUID(),
-					name: defaultConnectionName(url),
+					name: name ?? defaultConnectionName(url),
 					url,
 					color: null,
-					readOnly: false,
+					readOnly,
 					lastUsedAt: Date.now(),
 				};
+
 		return [
 			existing
 				? connections.map((c) => (c.id === saved.id ? saved : c))
@@ -159,18 +177,22 @@ export const updateSavedConnection = (
 ): Promise<SavedConnection> =>
 	mutate((connections) => {
 		const existing = connections.find((c) => c.id === id);
+
 		if (!existing) throw notFound();
+
 		const updated: SavedConnection = {
 			...existing,
 			name: name ?? existing.name,
 			color: color === undefined ? existing.color : color,
 			readOnly: readOnly ?? existing.readOnly,
 		};
+
 		return [connections.map((c) => (c.id === id ? updated : c)), updated];
 	});
 
 export const deleteSavedConnection = (id: string): Promise<void> =>
 	mutate((connections) => {
 		if (!connections.some((c) => c.id === id)) throw notFound();
+
 		return [connections.filter((c) => c.id !== id), undefined];
 	});

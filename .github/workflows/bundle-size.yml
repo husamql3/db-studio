@@ -3,7 +3,6 @@ name: Bundle Size
 on:
   pull_request:
     branches:
-      - stage
       - main
     paths:
       - "packages/server/src/**"
@@ -16,6 +15,7 @@ concurrency:
 
 jobs:
   bundle-size:
+    if: github.head_ref == 'stage'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write

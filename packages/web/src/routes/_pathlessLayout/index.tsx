@@ -1,15 +1,6 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { createFileRoute } from "@tanstack/react-router";
+import { TablesHomeScreen } from "@/features/tables";
 
 export const Route = createFileRoute("/_pathlessLayout/")({
-	component: RouteComponent,
+	component: TablesHomeScreen,
 });
-
-function RouteComponent() {
-	if (useDatabaseEngine()?.dataModel === "key-value") return <Navigate to="/browser" />;
-	return (
-		<main className="flex-1 flex items-center justify-center">
-			Select a tab to get started
-		</main>
-	);
-}

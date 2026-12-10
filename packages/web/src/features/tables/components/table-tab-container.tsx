@@ -1,20 +1,26 @@
+import { cn } from "@db-studio/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { useTableCols } from "@/features/schema";
+import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useTableCols } from "@/hooks/use-table-cols";
+import { useTableData } from "@/hooks/use-table-data";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
-import type { TableRecord } from "@/types/table.type";
+import { useEditScope } from "../hooks/use-edit-scope";
+import { useGridPage } from "../hooks/use-grid-page";
 import { useLiveTable } from "../hooks/use-live-table";
-import { useTableData } from "../hooks/use-table-data";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
+import { TableContainer } from "./table-container";
 import { TableDocumentView } from "./table-document-view";
 import { TableEmptyState } from "./table-empty-state";
 import { TableErrorState } from "./table-error-state";
+import { TableFooter } from "./table-footer";
 import { TableGrid } from "./table-grid";
 import { TableLoadingState } from "./table-loading-state";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
@@ -24,12 +30,16 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 	const schemaName = useTableSchemaName();
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
+
 	const { tableData, pageKey, isLoadingTableData, errorTableData, refetchTableData } =
-		useTableData({ tableName, schemaName });
-	const { tableCols, isLoadingTableCols, errorTableCols } = useTableCols({
+		useTableData(useGridPage(tableName, schemaName));
+
+	const { tableCols, isLoadingTableCols, errorTableCols, refetchTableCols } = useTableCols({
 		tableName,
 		schemaName,
 	});
+
+	const editScope = useEditScope(tableName, tableCols);
 
 	const tableDataRows = useMemo<TableRecord[]>(() => tableData?.data || [], [tableData?.data]);
 
@@ -43,6 +53,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 	// table instance (setOptions per render), so the memo must key on the
 	// row-model output itself, not the table, or the sheet keeps stale rows.
 	const rowModel = table.getRowModel();
+
 	const visibleRows = useMemo(
 		() => rowModel.rows.map((gridRow) => gridRow.original),
 		[rowModel],
@@ -70,37 +81,62 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 				{ queryKey: tableKeys.list(selectedDatabase), exact: true },
 				{ cancelRefetch: false },
 			);
+
 			return refetchTableData();
 		},
 		isEditingCell,
 	});
 
-	if (isLoadingTableData || isLoadingTableCols) {
-		return <TableLoadingState />;
-	}
+	const isLoading = isLoadingTableData || isLoadingTableCols;
 
 	const hasInitialLoadError =
 		(!tableData && !!errorTableData) || (!tableCols && !!errorTableCols);
 
-	if (hasInitialLoadError) {
-		return (
-			<TableErrorState
-				tableName={tableName}
-				errorTableData={errorTableData}
-				errorTableCols={errorTableCols}
-			/>
-		);
-	}
+	// The toolbar stays mounted while a page loads, fails or comes back empty, so filters can
+	// still be changed or cleared. Remounting it on an error would add observers to the failed
+	// query, and React Query retries a failed query when an observer mounts.
+	if (isLoading || hasInitialLoadError || !tableData?.data.length) {
+		const isEmpty = !isLoading && !hasInitialLoadError;
+		// An empty page keeps its column headers, as the query runner does; a document
+		// collection can have no fields to show, so it keeps the bare empty state.
+		const showEmptyGrid = isEmpty && engine?.dataModel !== "document" && !!tableCols?.length;
 
-	const hasNoData = !tableData?.data || tableData.data.length === 0;
-
-	if (hasNoData) {
 		return (
-			<TableEmptyState
-				tableName={tableName}
-				selectedRows={selectedRows}
-				setRowSelection={setRowSelection}
-			/>
+			<div className={cn("size-full flex flex-col", showEmptyGrid && "overflow-hidden pb-9")}>
+				<TableHeader
+					selectedRows={selectedRows}
+					setRowSelection={setRowSelection}
+					tableName={tableName}
+				/>
+				{isLoading && <TableLoadingState />}
+				{!isLoading && hasInitialLoadError && (
+					<TableErrorState
+						tableName={tableName}
+						errorTableData={errorTableData}
+						errorTableCols={errorTableCols}
+						onRetry={() => {
+							void refetchTableData();
+							void refetchTableCols();
+						}}
+					/>
+				)}
+				{showEmptyGrid && (
+					<>
+						<TableContainer
+							table={table}
+							tableName={tableName}
+							pageKey={pageKey}
+						>
+							{/* Sticky, so it stays centred while wide headers scroll sideways. */}
+							<div className="sticky left-0 flex w-full h-[calc(100%-2.25rem)]">
+								<TableEmptyState tableName={tableName} />
+							</div>
+						</TableContainer>
+						<TableFooter tableName={tableName} />
+					</>
+				)}
+				{isEmpty && !showEmptyGrid && <TableEmptyState tableName={tableName} />}
+			</div>
 		);
 	}
 
@@ -109,6 +145,8 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 			<TableDocumentView
 				tableName={tableName}
 				rows={tableDataRows}
+				selectedRows={selectedRows}
+				setRowSelection={setRowSelection}
 			/>
 		);
 	}
@@ -126,7 +164,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 				tableName={tableName}
 				rows={visibleRows}
 			/>
-			<UnsavedRowGuardDialog />
+			<UnsavedRowGuardDialog scopeId={editScope.id} />
 		</>
 	);
 };

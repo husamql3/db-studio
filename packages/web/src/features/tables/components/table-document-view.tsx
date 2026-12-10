@@ -1,10 +1,14 @@
+import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import JsonView from "@uiw/react-json-view";
 import { ChevronDown } from "lucide-react";
 import type { CSSProperties } from "react";
-import { CellCopyButton } from "@/features/tables/components/cell-copy-button";
+import { CopyButton } from "@/components/copy-button";
 import { TableFooter } from "@/features/tables/components/table-footer";
+import type { TableRecord } from "@/features/tables/table.type";
 import { useTheme } from "@/hooks/use-theme";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
+import { formatCellValue } from "@/utils/format-cell-value";
+import { TableHeader } from "./header/table-header";
 
 /**
  * Colors from Monaco's built-in `vs-dark` / `vs` JSON token rules, which the db-studio Monaco
@@ -127,9 +131,9 @@ const DocumentCard = ({
 				>
 					{idLabel}
 				</span>
-				<CellCopyButton
+				<CopyButton
 					// The copy button hides empty values; copy null and "" as the header shows them.
-					value={doc._id === null || doc._id === "" ? idLabel : doc._id}
+					value={doc._id === null || doc._id === "" ? idLabel : formatCellValue(doc._id)}
 					className="static shrink-0 translate-y-0"
 				/>
 			</div>
@@ -156,9 +160,13 @@ const DocumentCard = ({
 export const TableDocumentView = ({
 	tableName,
 	rows,
+	selectedRows,
+	setRowSelection,
 }: {
 	tableName: string;
 	rows: Record<string, unknown>[];
+	selectedRows: Row<TableRecord>[];
+	setRowSelection: OnChangeFn<RowSelectionState>;
 }) => {
 	const { isDark } = useTheme();
 	const { editor } = usePersonalPreferencesStore();
@@ -167,6 +175,11 @@ export const TableDocumentView = ({
 
 	return (
 		<div className="flex-1 w-full flex flex-col overflow-hidden pb-9">
+			<TableHeader
+				selectedRows={selectedRows}
+				setRowSelection={setRowSelection}
+				tableName={tableName}
+			/>
 			<div className="flex-1 overflow-auto bg-background p-3">
 				<ul
 					aria-label={`${tableName} documents`}

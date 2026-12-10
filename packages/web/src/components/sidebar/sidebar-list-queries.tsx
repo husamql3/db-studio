@@ -2,6 +2,7 @@ import { Separator } from "@db-studio/ui/separator";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
 import { FolderToggleButton } from "@/components/sidebar/folder-toggle-button";
+import { SidebarListHistory } from "@/components/sidebar/sidebar-list-history";
 import { SidebarListQueryItem } from "@/components/sidebar/sidebar-list-query-item";
 import { useQueriesStore } from "@/stores/queries.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -10,6 +11,7 @@ export const SidebarListQueries = () => {
 	const [searchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
 		defaultValue: "",
 	});
+
 	const { folders, queries, getFavoriteQueries, getQueriesByFolder, toggleFolder } =
 		useQueriesStore();
 
@@ -45,7 +47,6 @@ export const SidebarListQueries = () => {
 
 	return (
 		<div className="flex-1 overflow-y-auto">
-			{/* Favorite button */}
 			<FolderToggleButton
 				name="Favorites"
 				isExpanded={favoritesExpanded}
@@ -53,7 +54,6 @@ export const SidebarListQueries = () => {
 				count={favoriteQueriesCount}
 			/>
 
-			{/* Favorite queries */}
 			{favoritesExpanded &&
 				favoriteQueries.map((query) => (
 					<SidebarListQueryItem
@@ -65,7 +65,6 @@ export const SidebarListQueries = () => {
 
 			<Separator className="bg-sidebar-border" />
 
-			{/* Queries */}
 			<FolderToggleButton
 				name="Queries"
 				isExpanded={queriesExpanded}
@@ -113,6 +112,10 @@ export const SidebarListQueries = () => {
 					))}
 				</>
 			)}
+
+			<Separator className="bg-sidebar-border" />
+
+			<SidebarListHistory />
 		</div>
 	);
 };

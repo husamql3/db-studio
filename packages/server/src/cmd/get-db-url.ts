@@ -1,10 +1,9 @@
-import type { DotenvParseOutput } from "dotenv";
-
 /**
- * Get the database URL from the .env file, then process.env. Without one, the server starts
- * unconnected and the browser opens on the Connect page.
+ * Get the database URL from process.env, then the .env files, so a variable set in the shell
+ * overrides both files. Without one, the server starts unconnected and the browser opens on the
+ * Connect page.
  */
 export const getDatabaseUrl = (
-	env?: DotenvParseOutput | null,
-	varName = "DATABASE_URL",
-): string | undefined => env?.[varName] || process.env[varName] || undefined;
+	env: Record<string, string> | undefined,
+	varName: string,
+): string | undefined => process.env[varName] || env?.[varName] || undefined;

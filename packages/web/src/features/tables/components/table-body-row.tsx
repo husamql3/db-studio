@@ -3,9 +3,10 @@ import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
-import type { TableRecord } from "@/types/table.type";
+import { CopyButton } from "@/components/copy-button";
+import type { TableRecord } from "@/features/tables/table.type";
+import { formatCellValue } from "@/utils/format-cell-value";
 import { useLiveModeStore } from "../stores/live-mode.store";
-import { CellCopyButton } from "./cell-copy-button";
 
 interface TableBodyRowProps {
 	row: Row<TableRecord>;
@@ -60,19 +61,22 @@ export const TableBodyRow = memo(function TableBodyRow({
 			) : null}
 			{virtualColumns.map((vc) => {
 				const cell = visibleCells[vc.index];
+
 				return (
 					<td
 						key={cell.id}
+						data-column-id={vc.index === 0 ? undefined : cell.column.id}
 						className="group relative flex border-r border-border h-8"
 						style={{
 							width: vc.index === 0 ? "64px" : cell.column.getSize(),
-							// height: "33px",
 						}}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
 						{vc.index === 0 ? (
 							<button
 								type="button"
+								// Space opens row details from the focused cell, so the button stays off the Tab order.
+								tabIndex={-1}
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"
 								onClick={() => tableMeta?.onRowDetailsOpen?.(virtualRow.index)}
 								aria-label="Open row details"
@@ -81,7 +85,11 @@ export const TableBodyRow = memo(function TableBodyRow({
 								<Maximize2 className="size-3.5!" />
 							</button>
 						) : (
-							<CellCopyButton value={cell.getValue()} />
+							// Shown on hover only; the keyboard copies the focused cell with Ctrl+C.
+							<CopyButton
+								value={formatCellValue(cell.getValue())}
+								tabIndex={-1}
+							/>
 						)}
 					</td>
 				);

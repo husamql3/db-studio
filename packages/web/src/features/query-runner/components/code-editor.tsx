@@ -1,5 +1,5 @@
 import * as monaco from "monaco-editor";
-import { useEffect, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { toast } from "sonner";
 import { useTheme } from "@/hooks/use-theme";
 import {
@@ -7,6 +7,7 @@ import {
 	MONACO_LIGHT_THEME,
 	registerMonacoThemes,
 } from "@/lib/monaco-theme";
+import type { SchemaGraphTable } from "@/shared/api";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import {
 	BUILTIN_FUNCTIONS,
@@ -16,34 +17,78 @@ import {
 	KEYWORDS,
 	OPERATORS,
 	SUGGESTIONS,
-} from "@/utils/constants/runner-editor";
+} from "../runner-editor";
+import { schemaCompletions } from "../schema-completions";
+
+export type CodeEditorHandle = {
+	format: () => void;
+	/** The highlighted text, or the whole editor when nothing but whitespace is highlighted. */
+	getExecutableQuery: () => string;
+};
 
 interface CodeEditorProps {
+	ref: Ref<CodeEditorHandle>;
 	initialQuery: string;
 	queryId?: string;
 	savedQuery: string;
 	language: "pgsql" | "json" | "plaintext";
+	/** Tables and columns the SQL completion suggests; read at suggestion time. */
+	schemaTables?: SchemaGraphTable[];
 	onQueryChange: (query: string) => void;
 	onUnsavedChanges: (hasChanges: boolean) => void;
 	onExecuteQuery: (query: string) => void;
-	onFormatQuery: () => void;
 	onSaveQuery: () => void;
+	/** Whether some non-whitespace text is highlighted, so Run runs only that. */
+	onSelectionChange: (hasSelection: boolean) => void;
 }
 
+const formatDocument = (editor: monaco.editor.IStandaloneCodeEditor) => {
+	editor.trigger("keyboard", "editor.action.formatDocument", {});
+	toast.success("Query formatted");
+};
+
+/** The highlighted text, or "" when the selection is empty or only whitespace. */
+const selectedText = (editor: monaco.editor.ICodeEditor) => {
+	const selection = editor.getSelection();
+
+	if (!selection || selection.isEmpty()) return "";
+	const text = editor.getModel()?.getValueInRange(selection) ?? "";
+
+	return text.trim() ? text : "";
+};
+
+const executableQuery = (editor: monaco.editor.ICodeEditor) =>
+	selectedText(editor) || editor.getValue();
+
 export const CodeEditor = ({
+	ref,
 	initialQuery,
 	queryId,
 	savedQuery,
 	language,
+	schemaTables,
 	onQueryChange,
 	onUnsavedChanges,
 	onExecuteQuery,
 	onSaveQuery,
+	onSelectionChange,
 }: CodeEditorProps) => {
 	const monacoEl = useRef<HTMLDivElement>(null);
 	const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
 	const { isDark } = useTheme();
 	const { editor: editorPreferences } = usePersonalPreferencesStore();
+
+	useImperativeHandle(
+		ref,
+		() => ({
+			format: () => {
+				if (editorRef.current) formatDocument(editorRef.current);
+			},
+			getExecutableQuery: () => (editorRef.current ? executableQuery(editorRef.current) : ""),
+		}),
+		[],
+	);
+
 	// The editor is created once per query; reading callbacks through a ref keeps a new
 	// callback identity from disposing it mid-typing.
 	const callbacksRef = useRef({
@@ -51,10 +96,21 @@ export const CodeEditor = ({
 		onUnsavedChanges,
 		onExecuteQuery,
 		onSaveQuery,
+		onSelectionChange,
 	});
 
+	// Same for the schema: tables loading or changing must not recreate the editor.
+	const schemaTablesRef = useRef(schemaTables);
+
 	useEffect(() => {
-		callbacksRef.current = { onQueryChange, onUnsavedChanges, onExecuteQuery, onSaveQuery };
+		callbacksRef.current = {
+			onQueryChange,
+			onUnsavedChanges,
+			onExecuteQuery,
+			onSaveQuery,
+			onSelectionChange,
+		};
+		schemaTablesRef.current = schemaTables;
 	});
 
 	useEffect(() => {
@@ -83,6 +139,7 @@ export const CodeEditor = ({
 				monaco.languages.registerDocumentFormattingEditProvider("pgsql", {
 					provideDocumentFormattingEdits: (model) => {
 						const text = model.getValue();
+
 						const formatted = text
 							.replace(/\s+/g, " ")
 							.replace(/\s*,\s*/g, ",\n\t")
@@ -95,6 +152,7 @@ export const CodeEditor = ({
 							.split("\n")
 							.map((line) => {
 								const trimmed = line.trim();
+
 								if (
 									trimmed.startsWith("AND") ||
 									trimmed.startsWith("OR") ||
@@ -102,6 +160,7 @@ export const CodeEditor = ({
 								) {
 									return `\t${trimmed}`;
 								}
+
 								return trimmed;
 							})
 							.join("\n");
@@ -191,8 +250,10 @@ export const CodeEditor = ({
 
 			languageDisposables.push(
 				monaco.languages.registerCompletionItemProvider("pgsql", {
+					triggerCharacters: ["."],
 					provideCompletionItems: (model, position) => {
 						const word = model.getWordUntilPosition(position);
+
 						const range = {
 							startLineNumber: position.lineNumber,
 							endLineNumber: position.lineNumber,
@@ -200,7 +261,27 @@ export const CodeEditor = ({
 							endColumn: word.endColumn,
 						};
 
+						const schema = schemaCompletions(
+							schemaTablesRef.current ?? [],
+							model.getValueInRange({ ...range, startColumn: 1 }),
+						);
+
+						const schemaSuggestions = schema.items.map((item) => ({
+							label: { label: item.label, description: item.detail },
+							kind:
+								item.kind === "table"
+									? monaco.languages.CompletionItemKind.Class
+									: monaco.languages.CompletionItemKind.Field,
+							insertText: item.label,
+							// Ahead of keywords that match as well.
+							sortText: `${item.kind === "table" ? 0 : 1}${item.label}`,
+							range,
+						}));
+
+						if (schema.afterDot) return { suggestions: schemaSuggestions };
+
 						const suggestions = [
+							...schemaSuggestions,
 							...SUGGESTIONS.map((kw) => ({
 								label: kw,
 								kind: monaco.languages.CompletionItemKind.Keyword,
@@ -276,8 +357,8 @@ export const CodeEditor = ({
 			roundedSelection: true,
 			scrollBeyondLastLine: true,
 			scrollbar: {
-				horizontal: "hidden",
-				vertical: "hidden",
+				horizontal: "auto",
+				vertical: "auto",
 				useShadows: false,
 				verticalHasArrows: false,
 				horizontalHasArrows: false,
@@ -304,21 +385,16 @@ export const CodeEditor = ({
 
 		editorRef.current = editorInstance;
 
-		editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-			const query = editorInstance.getValue();
-			if (!query.trim()) {
-				toast.error("Query is empty!");
-				return;
-			}
-			callbacksRef.current.onExecuteQuery(query);
+		editorInstance.addAction({
+			id: "runner.execute",
+			label: "Run Query",
+			keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+			run: () => callbacksRef.current.onExecuteQuery(executableQuery(editorInstance)),
 		});
 
 		editorInstance.addCommand(
 			monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF,
-			() => {
-				editorInstance.trigger("keyboard", "editor.action.formatDocument", {});
-				toast.success("Query formatted");
-			},
+			() => formatDocument(editorInstance),
 		);
 
 		editorInstance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
@@ -326,6 +402,7 @@ export const CodeEditor = ({
 		});
 
 		callbacksRef.current.onQueryChange(editorInstance.getValue());
+		callbacksRef.current.onSelectionChange(false);
 
 		if (queryId) {
 			const initialValue = editorInstance.getValue();
@@ -340,14 +417,21 @@ export const CodeEditor = ({
 
 			if (!queryId) {
 				callbacksRef.current.onUnsavedChanges(false);
+
 				return;
 			}
+
 			callbacksRef.current.onUnsavedChanges(currentValue !== savedQuery);
+		});
+
+		const selectionDisposable = editorInstance.onDidChangeCursorSelection(() => {
+			callbacksRef.current.onSelectionChange(selectedText(editorInstance) !== "");
 		});
 
 		return () => {
 			for (const d of languageDisposables) d.dispose();
 			disposable.dispose();
+			selectionDisposable.dispose();
 			editorInstance.dispose();
 		};
 	}, [initialQuery, queryId, savedQuery, language]);
@@ -355,7 +439,7 @@ export const CodeEditor = ({
 	return (
 		<div
 			ref={monacoEl}
-			className="flex-1 min-h-0 overflow-y-scroll"
+			className="flex-1 min-h-0"
 		/>
 	);
 };

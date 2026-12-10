@@ -7,9 +7,10 @@ import {
 	DropdownMenuTrigger,
 } from "@db-studio/ui/dropdown-menu";
 import { Link } from "@tanstack/react-router";
-import { Check, Lock, Settings2 } from "lucide-react";
-import { useDatabaseConnectionInfo } from "@/hooks/use-databases-list";
+import { Check, ExternalLink, Lock, Settings2 } from "lucide-react";
 import { useConnect, useConnections } from "../hooks/use-connections";
+import { useDatabaseConnectionInfo } from "../hooks/use-database-connection-info";
+import { duplicateNameHints, openConnectionInNewTab } from "../utils/connection-hints";
 import { formatLastUsed } from "../utils/format-last-used";
 import { ConnectionColorDot } from "./connection-color-dot";
 
@@ -17,13 +18,16 @@ const RECENT_COUNT = 5;
 
 /**
  * The open connection's name in the sidebar footer. It opens a menu with the connection's
- * details, the five most recent connections to switch to, and a link to the Connect page.
+ * details, the five most recent connections to switch to or open in a new tab, and a link to the
+ * Connect page. Connections that share a name show where each one points.
  */
 export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) => {
 	const { connections, active } = useConnections();
 	const { connectSaved } = useConnect();
 	const { connectionInfo } = useDatabaseConnectionInfo();
 	const current = connections.find((c) => c.id === active?.id);
+	const hints = duplicateNameHints(connections);
+
 	const name =
 		current?.name ?? (active ? DATABASE_ENGINES[active.dbType].label : "Not connected");
 
@@ -37,7 +41,7 @@ export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) =
 				>
 					<ConnectionColorDot color={current?.color ?? null} />
 					<span className="truncate text-xs font-medium">{name}</span>
-					{current?.readOnly && (
+					{active?.readOnly && (
 						<Lock
 							aria-label="Read-only"
 							className="size-3 shrink-0 text-muted-foreground"
@@ -81,21 +85,49 @@ export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) =
 					</p>
 					{connections.slice(0, RECENT_COUNT).map((connection) => {
 						const isActive = connection.id === active?.id;
+						const hint = hints.get(connection.id);
+
 						return (
 							<DropdownMenuItem
 								key={connection.id}
+								className="group/connection"
 								onSelect={() => {
 									if (!isActive) void connectSaved(connection);
 								}}
 							>
 								<ConnectionColorDot color={connection.color} />
-								<span className="flex-1 truncate">{connection.name}</span>
+								<span className="flex min-w-0 flex-1 flex-col">
+									<span className="truncate">{connection.name}</span>
+									{hint && (
+										<span
+											title={connection.maskedUrl}
+											className="truncate font-mono text-[10px] text-muted-foreground"
+										>
+											{hint}
+										</span>
+									)}
+								</span>
 								{isActive ? (
 									<Check className="size-3.5 text-emerald-500" />
 								) : (
-									<span className="text-[10px] text-muted-foreground">
-										{formatLastUsed(connection.lastUsedAt)}
-									</span>
+									<>
+										<span className="text-[10px] text-muted-foreground group-focus/connection:hidden group-hover/connection:hidden">
+											{formatLastUsed(connection.lastUsedAt)}
+										</span>
+										<button
+											type="button"
+											aria-label={`Open ${connection.name} in a new tab`}
+											title="Open in new tab"
+											onClick={(e) => {
+												// The row itself switches this tab's connection.
+												e.stopPropagation();
+												openConnectionInNewTab(connection.id);
+											}}
+											className="hidden rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground group-focus/connection:block group-hover/connection:block"
+										>
+											<ExternalLink className="size-3.5" />
+										</button>
+									</>
 								)}
 							</DropdownMenuItem>
 						);

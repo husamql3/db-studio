@@ -3,12 +3,13 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
 import { Lock, Search } from "lucide-react";
 import { useRef, useState } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { formatLastUsed } from "../utils/format-last-used";
 import { ConnectionActionsMenu } from "./connection-actions-menu";
 import { ConnectionColorDot } from "./connection-color-dot";
 import { ConnectionRenameInput } from "./connection-rename-input";
+import { TrySampleDatabaseButton } from "./try-sample-database-button";
 
 const GRID = "grid grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_6.5rem_4.5rem_1.75rem] gap-3";
 
@@ -21,6 +22,7 @@ const SavedConnectionRow = ({
 }) => {
 	const { connectSaved } = useConnect();
 	const [renaming, setRenaming] = useState(false);
+
 	const open = () => {
 		if (!renaming) void connectSaved(connection);
 	};
@@ -85,18 +87,23 @@ export const SavedConnectionsTable = () => {
 	const { connections, active } = useConnections();
 	const filterRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState("");
-	useHotkeys("/", () => filterRef.current?.focus(), { preventDefault: true });
+	useFocusOnSlash(filterRef);
 
 	const needle = query.trim().toLowerCase();
+
 	const visible = needle
 		? connections.filter((c) => `${c.name} ${c.maskedUrl}`.toLowerCase().includes(needle))
 		: connections;
 
 	if (connections.length === 0) {
 		return (
-			<p className="rounded-sm border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-				Connections you open are saved here.
-			</p>
+			<div className="flex flex-col items-center gap-3 rounded-sm border border-dashed px-3 py-6 text-xs text-muted-foreground">
+				<p>Connections you open are saved here.</p>
+				<div className="flex items-center gap-2">
+					<span>No database handy?</span>
+					<TrySampleDatabaseButton variant="outline" />
+				</div>
+			</div>
 		);
 	}
 

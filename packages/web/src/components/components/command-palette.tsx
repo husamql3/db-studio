@@ -1,5 +1,4 @@
-"use client";
-
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -14,12 +13,15 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { useNavigate } from "@tanstack/react-router";
 import {
 	Brain,
+	Cable,
+	Check,
 	ChevronLeft,
 	Code,
 	Columns2,
 	Copy,
 	Database,
 	Download,
+	ExternalLink,
 	GitBranch,
 	KeyRound,
 	ListTree,
@@ -31,25 +33,45 @@ import {
 	RotateCw,
 	Search,
 	Settings,
+	Settings2,
 	Sidebar,
 	Sparkles,
 	Sun,
 	Table2,
 	Upload,
+	Workflow,
 } from "lucide-react";
-import { useAssistantRequestStore } from "@/features/ai-assistant";
+import type { KeyboardEvent } from "react";
+import {
+	ASSISTANT_SHORTCUT_LABEL,
+	askAssistant,
+	draftQueryWithAssistant,
+} from "@/features/ai-assistant";
+import {
+	duplicateNameHints,
+	openConnectionInNewTab,
+	useConnect,
+	useConnections,
+} from "@/features/connections";
+import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
-import { useExportFile, useTablesList } from "@/features/tables";
-import { tableId } from "@/features/visualizer";
+import { useExportFile } from "@/features/tables";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useDatabasesList } from "@/hooks/use-databases-list";
+import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
+import { isMac } from "@/lib/platform";
 import { posthogAnalytics } from "@/lib/posthog";
+import { homePath } from "@/lib/sections";
+import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
+import { CommandPaletteTables, queryStartsTableWord } from "./command-palette-tables";
 import {
 	NO_TABLE_HINT,
-	SCHEMALESS_HINT,
 	useCommandPaletteCapabilities,
 } from "./use-command-palette-capabilities";
 import { useCommandPaletteState } from "./use-command-palette-state";
@@ -58,12 +80,24 @@ export function CommandPalette() {
 	const navigate = useNavigate();
 	const openSchema = useTableSchemaName();
 	const { openOverlay } = useOverlayStore();
-	const { toggleSidebarOpen, toggleSidebarPinned, sidebar } = usePersonalPreferencesStore();
+
+	const {
+		sidebar: { mode: savedSidebarMode },
+		setSidebarMode,
+	} = usePersonalPreferencesStore();
+
+	const { mode: sidebarMode, toggle: toggleSidebar } = useSidebar();
+
 	const { toggleTheme, isDark } = useTheme();
 	const { tablesList, isLoadingTablesList, errorTablesList } = useTablesList();
 	const { exportFile, isExportingFile } = useExportFile();
 	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
-	const { requestAssistant } = useAssistantRequestStore();
+	const { connections, active } = useConnections();
+	const { connectSaved } = useConnect();
+	const connectionHints = duplicateNameHints(connections);
+	const { databases } = useDatabasesList();
+	const { selectedDatabase, setSelectedDatabase } = useDatabaseStore();
+	const engine = useDatabaseEngine();
 
 	const {
 		open,
@@ -82,24 +116,20 @@ export function CommandPalette() {
 		pathname,
 		activeTable,
 		dbType,
-		isKeyValue,
-		isSchemaless,
 		canCreateTable,
 		canEditRecords,
 		recordsHint,
 		canEditSchema,
 		schemaHint,
-		hasIndexes,
+		hasSection,
 	} = useCommandPaletteCapabilities();
-
-	const isMac =
-		typeof navigator !== "undefined" && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform);
 
 	const handleNavigateToTable = (tableName: string, schemaName: string | undefined) => {
 		handleAction(() => {
 			if (dbType) {
 				posthogAnalytics.capture("table_viewed", { db_type: dbType });
 			}
+
 			// Reset search params: sort/filter/cursor keys from the previous
 			// table must not leak into the newly opened one.
 			navigate({
@@ -110,15 +140,44 @@ export function CommandPalette() {
 		});
 	};
 
-	const askAssistant = (prompt: string) => {
-		handleAction(() => {
-			requestAssistant(prompt);
-			openOverlay("chat.assistant");
-		});
+	const tables = tablesList ?? [];
+
+	const tablesFirst =
+		hasSection("table") && tables.some((table) => queryStartsTableWord(table, inputValue));
+
+	const tableItems = (
+		<CommandPaletteTables
+			tables={tables}
+			mode={mode}
+			search={inputValue}
+			onSelect={(table) => handleNavigateToTable(table.tableName, table.schemaName)}
+			onShowAll={switchToTablesMode}
+		/>
+	);
+
+	// Cmd/Ctrl+Enter on a saved connection opens it in a new tab; cmdk skips its own Enter then.
+	const handlePaletteKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+			const connectionId = e.currentTarget
+				.closest("[cmdk-root]")
+				?.querySelector<HTMLElement>('[cmdk-item][data-selected="true"]')
+				?.dataset.connectionId;
+
+			if (connectionId) {
+				e.preventDefault();
+				handleAction(() => openConnectionInNewTab(connectionId));
+
+				return;
+			}
+		}
+
+		handleKeyDown(e);
 	};
 
 	const placeholder =
-		mode === "all" ? "Search commands... (type > for tables)" : "Search tables...";
+		mode === "all"
+			? "Search commands and tables... (type > for tables only)"
+			: "Search tables...";
 
 	return (
 		<CommandDialog
@@ -126,9 +185,7 @@ export function CommandPalette() {
 			onOpenChange={handleOpenChange}
 			className="sm:max-w-lg"
 		>
-			{/* Custom input area with mode badge */}
 			<div className="flex items-center border-b border-input px-2 gap-2 w-full">
-				{/* Mode indicator badge */}
 				{mode === "tables" && (
 					<button
 						type="button"
@@ -146,7 +203,7 @@ export function CommandPalette() {
 					placeholder={placeholder}
 					value={inputValue}
 					onValueChange={handleInputChange}
-					onKeyDown={handleKeyDown}
+					onKeyDown={handlePaletteKeyDown}
 					className="border-0 px-0"
 				/>
 			</div>
@@ -155,33 +212,17 @@ export function CommandPalette() {
 					{mode === "tables" ? "No tables found." : "No results found."}
 				</CommandEmpty>
 
-				{/* Tables Mode - Only show tables */}
-				{mode === "tables" && !isLoadingTablesList && !errorTablesList && tablesList && (
-					<CommandGroup heading="Tables">
-						{tablesList.length === 0 ? (
-							<div className="py-6 text-center text-sm text-muted-foreground">
-								No tables in database
-							</div>
-						) : (
-							tablesList.map((table) => (
-								<CommandItem
-									key={tableId(table)}
-									value={tableId(table)}
-									onSelect={() => handleNavigateToTable(table.tableName, table.schemaName)}
-								>
-									<Database className="mr-2 size-4 text-primary" />
-									<div className="flex flex-1 items-center justify-between">
-										<span className="font-medium">{table.tableName}</span>
-										<span className="text-xs text-muted-foreground">
-											{table.rowCountEstimated && "~"}
-											{table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
-										</span>
-									</div>
-								</CommandItem>
-							))
-						)}
-					</CommandGroup>
-				)}
+				{mode === "tables" &&
+					!isLoadingTablesList &&
+					!errorTablesList &&
+					tablesList &&
+					(tablesList.length === 0 ? (
+						<div className="py-6 text-center text-sm text-muted-foreground">
+							No tables in database
+						</div>
+					) : (
+						tableItems
+					))}
 				{mode === "tables" && isLoadingTablesList && (
 					<div className="py-6 text-center text-sm text-muted-foreground">
 						Loading tables...
@@ -193,11 +234,11 @@ export function CommandPalette() {
 					</div>
 				)}
 
-				{/* All Mode - Show everything */}
 				{mode === "all" && (
 					<>
-						{/* Quick Access - Tables shortcut */}
-						{!isKeyValue && (
+						{tablesFirst && tableItems}
+
+						{hasSection("table") && (
 							<>
 								<CommandGroup heading="Quick Access">
 									<CommandItem
@@ -222,9 +263,8 @@ export function CommandPalette() {
 							</>
 						)}
 
-						{/* Navigation */}
 						<CommandGroup heading="Go to">
-							{!isKeyValue && (
+							{hasSection("table") && (
 								<CommandItem
 									onSelect={() => handleAction(() => navigate({ to: "/" }))}
 									keywords={["go", "navigate", "home", "tables"]}
@@ -250,11 +290,11 @@ export function CommandPalette() {
 									</span>
 								</div>
 							</CommandItem>
-							{!isKeyValue && (
+							{hasSection("schema") && (
 								<CommandItem
-									disabled={!activeTable || isSchemaless}
+									disabled={!activeTable}
 									onSelect={() => {
-										if (!activeTable || isSchemaless) return;
+										if (!activeTable) return;
 										const table = activeTable;
 										handleAction(() =>
 											navigate({
@@ -270,16 +310,12 @@ export function CommandPalette() {
 									<div className="flex flex-col">
 										<span>Go to Schema</span>
 										<span className="text-xs text-muted-foreground">
-											{isSchemaless
-												? SCHEMALESS_HINT
-												: activeTable
-													? `View the schema of ${activeTable}`
-													: NO_TABLE_HINT}
+											{activeTable ? `View the schema of ${activeTable}` : NO_TABLE_HINT}
 										</span>
 									</div>
 								</CommandItem>
 							)}
-							{hasIndexes && (
+							{hasSection("indexes") && (
 								<CommandItem
 									disabled={!activeTable}
 									onSelect={() => {
@@ -304,7 +340,30 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
-							{isKeyValue && (
+							{hasSection("visualizer") && (
+								<CommandItem
+									onSelect={() => handleAction(() => navigate({ to: "/visualizer" }))}
+									keywords={[
+										"go",
+										"navigate",
+										"visualizer",
+										"er",
+										"erd",
+										"diagram",
+										"schema",
+										"graph",
+									]}
+								>
+									<Workflow className="mr-2 size-4" />
+									<div className="flex flex-col">
+										<span>Go to Schema Visualizer</span>
+										<span className="text-xs text-muted-foreground">
+											See tables and their foreign keys
+										</span>
+									</div>
+								</CommandItem>
+							)}
+							{hasSection("browser") && (
 								<CommandItem
 									onSelect={() => handleAction(() => navigate({ to: "/browser" }))}
 									keywords={["go", "navigate", "redis", "browser", "keys"]}
@@ -322,7 +381,114 @@ export function CommandPalette() {
 
 						<CommandSeparator />
 
-						{/* AI Assistant Section */}
+						<CommandGroup heading="Connections & Databases">
+							<CommandItem
+								onSelect={() => handleAction(() => navigate({ to: "/connect" }))}
+								keywords={["connections", "connect", "saved", "manage", "new", "add"]}
+							>
+								<Settings2 className="mr-2 size-4" />
+								<div className="flex flex-col">
+									<span>Manage Connections</span>
+									<span className="text-xs text-muted-foreground">
+										Add, rename, or remove saved connections
+									</span>
+								</div>
+							</CommandItem>
+							{connections.map((connection) => {
+								const isActive = connection.id === active?.id;
+								const hint = connectionHints.get(connection.id);
+
+								return (
+									<CommandItem
+										key={connection.id}
+										value={`switch-connection ${connection.id}`}
+										data-connection-id={connection.id}
+										keywords={[
+											"switch",
+											"connection",
+											connection.name,
+											connection.maskedUrl,
+											DATABASE_ENGINES[connection.dbType].label,
+										]}
+										onSelect={() =>
+											handleAction(() => {
+												if (!isActive) void connectSaved(connection);
+											})
+										}
+										className="group/connection"
+									>
+										<Cable className="mr-2 size-4" />
+										<div className="flex min-w-0 flex-1 flex-col">
+											<span className="truncate">Switch to {connection.name}</span>
+											<span className="truncate text-xs text-muted-foreground">
+												{DATABASE_ENGINES[connection.dbType].label}
+												{hint && <span className="font-mono"> · {hint}</span>}
+											</span>
+										</div>
+										{isActive ? (
+											<span className="flex items-center gap-1 text-xs text-muted-foreground">
+												<Check className="size-3.5! text-emerald-500" />
+												Current
+											</span>
+										) : (
+											<button
+												type="button"
+												aria-label={`Open ${connection.name} in a new tab`}
+												title={`Open in new tab (${isMac ? "⌘" : "Ctrl"}↵)`}
+												onClick={(e) => {
+													// The item itself switches this tab's connection.
+													e.stopPropagation();
+													handleAction(() => openConnectionInNewTab(connection.id));
+												}}
+												className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-data-[selected=true]/connection:opacity-100 focus-visible:opacity-100"
+											>
+												<ExternalLink className="size-3.5!" />
+												New tab
+											</button>
+										)}
+									</CommandItem>
+								);
+							})}
+							{databases &&
+								databases.length > 1 &&
+								databases.map((database) => {
+									const isCurrent = database.name === selectedDatabase;
+
+									return (
+										<CommandItem
+											key={database.name}
+											value={`switch-database ${database.name}`}
+											keywords={["switch", "database", "db", database.name]}
+											onSelect={() =>
+												handleAction(() => {
+													if (isCurrent) return;
+													setSelectedDatabase(database.name);
+													navigate({ to: homePath(engine), search: {} });
+												})
+											}
+										>
+											<Database className="mr-2 size-4" />
+											<div className="flex min-w-0 flex-1 flex-col">
+												<span className="truncate">
+													Switch database: <span className="font-mono">{database.name}</span>
+												</span>
+												<span className="text-xs text-muted-foreground">
+													Browse another database on this connection
+												</span>
+											</div>
+											{isCurrent && (
+												<span className="flex items-center gap-1 text-xs text-muted-foreground">
+													<Check className="size-3.5! text-emerald-500" />
+													Current
+												</span>
+											)}
+										</CommandItem>
+									);
+								})}
+						</CommandGroup>
+
+						<CommandSeparator />
+
 						<CommandGroup heading="AI Assistant">
 							<CommandItem
 								onSelect={() => handleAction(() => openOverlay("chat.assistant"))}
@@ -335,13 +501,10 @@ export function CommandPalette() {
 										Ask questions about your database
 									</span>
 								</div>
+								<CommandShortcut>{ASSISTANT_SHORTCUT_LABEL}</CommandShortcut>
 							</CommandItem>
 							<CommandItem
-								onSelect={() =>
-									askAssistant(
-										"Generate a query for this database. Ask me for the goal if it is unclear.",
-									)
-								}
+								onSelect={() => handleAction(draftQueryWithAssistant)}
 								keywords={["ai", "generate", "sql", "query", "write"]}
 							>
 								<Sparkles className="mr-2 size-4" />
@@ -352,33 +515,35 @@ export function CommandPalette() {
 									</span>
 								</div>
 							</CommandItem>
-							<CommandItem
-								disabled={!activeTable || isSchemaless}
-								onSelect={() => {
-									if (!activeTable || isSchemaless) return;
-									askAssistant(
-										`Explain the schema of table "${activeTable}": what each column stores and how it relates to other tables.`,
-									);
-								}}
-								keywords={["ai", "explain", "schema", "table", "understand"]}
-							>
-								<Brain className="mr-2 size-4" />
-								<div className="flex flex-col">
-									<span>Explain Table Schema</span>
-									<span className="text-xs text-muted-foreground">
-										{isSchemaless
-											? SCHEMALESS_HINT
-											: activeTable
+							{hasSection("schema") && (
+								<CommandItem
+									disabled={!activeTable}
+									onSelect={() => {
+										if (!activeTable) return;
+										const table = activeTable;
+										handleAction(() =>
+											askAssistant(
+												`Explain the schema of table "${table}": what each column stores and how it relates to other tables.`,
+											),
+										);
+									}}
+									keywords={["ai", "explain", "schema", "table", "understand"]}
+								>
+									<Brain className="mr-2 size-4" />
+									<div className="flex flex-col">
+										<span>Explain Table Schema</span>
+										<span className="text-xs text-muted-foreground">
+											{activeTable
 												? `Understand the structure of ${activeTable} with AI`
 												: NO_TABLE_HINT}
-									</span>
-								</div>
-							</CommandItem>
+										</span>
+									</div>
+								</CommandItem>
+							)}
 						</CommandGroup>
 
 						<CommandSeparator />
 
-						{/* Database Actions */}
 						<CommandGroup heading="Database Actions">
 							{canCreateTable && (
 								<CommandItem
@@ -396,13 +561,14 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
-							{isKeyValue && (
+							{hasSection("browser") && (
 								<CommandItem
 									onSelect={() =>
 										handleAction(() => {
 											if (!pathname.startsWith("/browser")) {
 												navigate({ to: "/browser" });
 											}
+
 											openOverlay("redis-browser.create-key");
 										})
 									}
@@ -417,11 +583,11 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
-							{!isKeyValue && (
+							{hasSection("table") && (
 								<>
 									<CommandItem
 										disabled={!canEditRecords}
-										onSelect={() => handleAction(() => openOverlay("records.add-record"))}
+										onSelect={() => handleAction(() => openAddRecord())}
 										keywords={["add", "new", "row", "record", "insert"]}
 									>
 										<Plus className="mr-2 size-4" />
@@ -462,7 +628,7 @@ export function CommandPalette() {
 											</span>
 										</div>
 									</CommandItem>
-									{hasIndexes && (
+									{hasSection("indexes") && (
 										<CommandItem
 											disabled={!activeTable}
 											onSelect={() => {
@@ -476,6 +642,7 @@ export function CommandPalette() {
 															search: { [CONSTANTS.TABLE_SCHEMA]: openSchema },
 														});
 													}
+
 													openOverlay("indexes.create-index");
 												});
 											}}
@@ -496,11 +663,11 @@ export function CommandPalette() {
 											if (!activeTable) return;
 											const tableName = activeTable;
 											handleAction(() => {
-												void exportFile({
+												exportFile({
 													tableName,
 													schemaName: openSchema,
 													format: "csv",
-												}).catch(() => undefined);
+												});
 											});
 										}}
 										keywords={["export", "download", "csv"]}
@@ -519,11 +686,11 @@ export function CommandPalette() {
 											if (!activeTable) return;
 											const tableName = activeTable;
 											handleAction(() => {
-												void exportFile({
+												exportFile({
 													tableName,
 													schemaName: openSchema,
 													format: "json",
-												}).catch(() => undefined);
+												});
 											});
 										}}
 										keywords={["export", "download", "json"]}
@@ -539,12 +706,12 @@ export function CommandPalette() {
 										</div>
 									</CommandItem>
 									<CommandItem
-										disabled={!activeTable || isCopyingSchema || isSchemaless}
+										disabled={!activeTable || isCopyingSchema}
 										onSelect={() => {
-											if (!activeTable || isSchemaless) return;
+											if (!activeTable) return;
 											const tableName = activeTable;
 											handleAction(() => {
-												void copyTableSchema(tableName, openSchema).catch(() => undefined);
+												void copyTableSchema(tableName, openSchema);
 											});
 										}}
 										keywords={["copy", "schema", "ddl", "clipboard"]}
@@ -553,11 +720,9 @@ export function CommandPalette() {
 										<div className="flex flex-col">
 											<span>Copy Table Schema</span>
 											<span className="text-xs text-muted-foreground">
-												{isSchemaless
-													? SCHEMALESS_HINT
-													: activeTable
-														? `Copy the schema of ${activeTable} to the clipboard`
-														: NO_TABLE_HINT}
+												{activeTable
+													? `Copy the schema of ${activeTable} to the clipboard`
+													: NO_TABLE_HINT}
 											</span>
 										</div>
 									</CommandItem>
@@ -583,31 +748,35 @@ export function CommandPalette() {
 
 						<CommandSeparator />
 
-						{/* View & Settings */}
 						<CommandGroup heading="View & Settings">
 							<CommandItem
-								onSelect={() => handleAction(toggleSidebarOpen)}
+								onSelect={() => handleAction(toggleSidebar)}
 								keywords={["sidebar", "show", "hide", "toggle", "view"]}
 							>
 								<Sidebar className="mr-2 size-4" />
 								<div className="flex flex-col">
-									<span>{sidebar.isOpen ? "Hide" : "Show"} Sidebar</span>
+									<span>{sidebarMode === "hidden" ? "Show" : "Hide"} Sidebar</span>
 									<span className="text-xs text-muted-foreground">
 										Toggle sidebar visibility
 									</span>
 								</div>
+								<CommandShortcut>{SIDEBAR_SHORTCUT}</CommandShortcut>
 							</CommandItem>
 							<CommandItem
-								onSelect={() => handleAction(toggleSidebarPinned)}
+								onSelect={() =>
+									handleAction(() =>
+										setSidebarMode(savedSidebarMode === "pinned" ? "peek" : "pinned"),
+									)
+								}
 								keywords={["sidebar", "pin", "unpin"]}
 							>
-								{sidebar.isPinned ? (
+								{savedSidebarMode === "pinned" ? (
 									<PinOff className="mr-2 size-4" />
 								) : (
 									<Pin className="mr-2 size-4" />
 								)}
 								<div className="flex flex-col">
-									<span>{sidebar.isPinned ? "Unpin" : "Pin"} Sidebar</span>
+									<span>{savedSidebarMode === "pinned" ? "Unpin" : "Pin"} Sidebar</span>
 									<span className="text-xs text-muted-foreground">
 										Keep sidebar always visible
 									</span>
@@ -639,51 +808,12 @@ export function CommandPalette() {
 							</CommandItem>
 						</CommandGroup>
 
-						{/* Tables Navigation - Show top 5 tables in all mode */}
-						{!isKeyValue &&
-							!isLoadingTablesList &&
-							!errorTablesList &&
-							tablesList &&
-							tablesList.length > 0 && (
-								<>
-									<CommandSeparator />
-									<CommandGroup heading="Recent Tables">
-										{tablesList.slice(0, 5).map((table) => (
-											<CommandItem
-												key={tableId(table)}
-												value={tableId(table)}
-												keywords={["table", "recent", table.tableName]}
-												onSelect={() =>
-													handleNavigateToTable(table.tableName, table.schemaName)
-												}
-											>
-												<Database className="mr-2 size-4" />
-												<div className="flex flex-col">
-													<span>{table.tableName}</span>
-													<span className="text-xs text-muted-foreground">
-														{table.rowCountEstimated && "~"}
-														{table.rowCount} {table.rowCount === 1 ? "row" : "rows"}
-													</span>
-												</div>
-											</CommandItem>
-										))}
-										{tablesList.length > 5 && (
-											<CommandItem
-												onSelect={switchToTablesMode}
-												className="text-muted-foreground"
-											>
-												<span className="text-xs">
-													+{tablesList.length - 5} more tables — press{" "}
-													<Kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">
-														&gt;
-													</Kbd>{" "}
-													to see all
-												</span>
-											</CommandItem>
-										)}
-									</CommandGroup>
-								</>
-							)}
+						{hasSection("table") && !tablesFirst && tables.length > 0 && (
+							<>
+								<CommandSeparator />
+								{tableItems}
+							</>
+						)}
 					</>
 				)}
 			</CommandList>

@@ -1,7 +1,15 @@
 import { cn } from "@db-studio/ui/utils";
 import type { Cell, Table } from "@tanstack/react-table";
-import { type ComponentProps, type KeyboardEvent, type MouseEvent, useCallback } from "react";
-import type { NavigationDirection, TableRecord } from "@/types/table.type";
+import {
+	type ComponentProps,
+	type FocusEvent,
+	type KeyboardEvent,
+	type MouseEvent,
+	useCallback,
+	useEffect,
+	useRef,
+} from "react";
+import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 
@@ -22,7 +30,14 @@ interface TableCellWrapperProps<TData> extends ComponentProps<"div"> {
 	columnId: string;
 	isEditing: boolean;
 	isFocused: boolean;
+	/** The one cell in the grid's Tab order. */
+	isTabStop: boolean;
 	isSelected: boolean;
+	/**
+	 * Whether the cell's editor popover is open. Given, Escape and Tab end an edit whose editor
+	 * has not opened yet.
+	 */
+	editorOpen?: boolean;
 }
 
 export function TableCellWrapper<TData>({
@@ -32,7 +47,10 @@ export function TableCellWrapper<TData>({
 	columnId,
 	isEditing,
 	isFocused,
+	isTabStop,
 	isSelected,
+	editorOpen,
+	ref,
 	className,
 	onClick: onClickProp,
 	onKeyDown: onKeyDownProp,
@@ -42,7 +60,32 @@ export function TableCellWrapper<TData>({
 
 	const meta = table.options.meta;
 
-	// Check if this cell has a pending update
+	const elementRef = useRef<HTMLDivElement | null>(null);
+
+	const setRef = useCallback(
+		(node: HTMLDivElement | null) => {
+			elementRef.current = node;
+
+			if (typeof ref === "function") ref(node);
+			else if (ref) ref.current = node;
+		},
+		[ref],
+	);
+
+	useEffect(() => {
+		if (isFocused && !isEditing) elementRef.current?.focus();
+	}, [isFocused, isEditing]);
+
+	// Tab into a grid with nothing focused lands here; make it the focused cell.
+	const onFocus = useCallback(
+		(event: FocusEvent<HTMLDivElement>) => {
+			if (event.target === event.currentTarget && !meta?.focusedCell) {
+				meta?.onCellClick?.(rowIndex, columnId);
+			}
+		},
+		[meta, rowIndex, columnId],
+	);
+
 	const rowData = cell.row.original as Record<string, unknown>;
 	const hasUpdate = !!getUpdate(rowData, columnId, table.options.meta?.editScope);
 
@@ -63,9 +106,8 @@ export function TableCellWrapper<TData>({
 		(event: MouseEvent) => {
 			// The editor keeps the browser's menu for cut, copy and paste.
 			if (isEditing) event.stopPropagation();
-			else meta?.onCellContextMenu?.(rowIndex, columnId, event);
 		},
-		[meta, rowIndex, columnId, isEditing],
+		[isEditing],
 	);
 
 	const onMouseDown = useCallback(
@@ -86,12 +128,6 @@ export function TableCellWrapper<TData>({
 		[meta, rowIndex, columnId, isEditing],
 	);
 
-	const onMouseUp = useCallback(() => {
-		if (!isEditing) {
-			meta?.onCellMouseUp?.();
-		}
-	}, [meta, isEditing]);
-
 	const onDoubleClick = useCallback(
 		(event: MouseEvent) => {
 			if (!isEditing) {
@@ -104,6 +140,16 @@ export function TableCellWrapper<TData>({
 
 	const onKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLDivElement>) => {
+			if (isEditing && editorOpen === false) {
+				if (event.key === "Escape") {
+					event.preventDefault();
+					meta?.onCellEditingStop?.();
+				} else if (event.key === "Tab") {
+					event.preventDefault();
+					meta?.onCellEditingStop?.({ direction: event.shiftKey ? "left" : "right" });
+				}
+			}
+
 			onKeyDownProp?.(event);
 
 			if (event.defaultPrevented) return;
@@ -111,11 +157,14 @@ export function TableCellWrapper<TData>({
 			if (!isFocused || isEditing) return;
 
 			const direction = NAVIGATION_KEYS[event.key];
+
 			if (direction) {
 				const resolved = event.key === "Tab" && event.shiftKey ? "left" : direction;
 				const moved = meta?.onCellNavigate?.(rowIndex, columnId, resolved) ?? false;
+
 				// Tab at the grid's edge falls through so focus can leave the grid.
 				if (moved || event.key !== "Tab") event.preventDefault();
+
 				return;
 			}
 
@@ -123,6 +172,7 @@ export function TableCellWrapper<TData>({
 				event.preventDefault();
 				event.stopPropagation();
 				meta?.onCellEditingStart?.(rowIndex, columnId);
+
 				return;
 			}
 
@@ -130,29 +180,48 @@ export function TableCellWrapper<TData>({
 				event.preventDefault();
 				event.stopPropagation();
 				meta?.onRowDetailsOpen?.(rowIndex);
+
 				return;
 			}
 
-			if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+			// F filters by the cell's column instead of starting an edit with it.
+			if (
+				event.key.toLowerCase() === "f" &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				meta?.onColumnFilter
+			) {
+				event.preventDefault();
+				event.stopPropagation();
+				meta.onColumnFilter(columnId);
+
+				return;
+			}
+
+			// `/` falls through to the page's search shortcut instead of starting an edit.
+			if (event.key.length === 1 && event.key !== "/" && !event.ctrlKey && !event.metaKey) {
 				event.preventDefault();
 				event.stopPropagation();
 				meta?.onCellEditingStart?.(rowIndex, columnId);
 			}
 		},
-		[onKeyDownProp, isFocused, isEditing, meta, rowIndex, columnId],
+		[onKeyDownProp, isFocused, isEditing, editorOpen, meta, rowIndex, columnId],
 	);
+
 	const { highlightedCellKeys } = useLiveModeStore();
 	const isCellHighlighted = highlightedCellKeys.has(`${cell.row.id}:${columnId}`);
 
 	return (
 		<div
+			ref={setRef}
 			role="button"
 			data-slot="grid-cell-wrapper"
 			data-editing={isEditing ? "" : undefined}
 			data-focused={isFocused ? "" : undefined}
 			data-selected={isSelected ? "" : undefined}
 			data-has-update={hasUpdate ? "" : undefined}
-			tabIndex={isFocused && !isEditing ? 0 : -1}
+			tabIndex={isTabStop && !isEditing ? 0 : -1}
 			className={cn(
 				"size-full px-2 py-1.5 text-left text-sm outline-none has-data-[slot=checkbox]:pt-2.5",
 				"**:data-[slot=grid-cell-content]:line-clamp-1",
@@ -167,11 +236,11 @@ export function TableCellWrapper<TData>({
 				className,
 			)}
 			onClick={onClick}
+			onFocus={onFocus}
 			onContextMenu={onContextMenu}
 			onDoubleClick={onDoubleClick}
 			onMouseDown={onMouseDown}
 			onMouseEnter={onMouseEnter}
-			onMouseUp={onMouseUp}
 			onKeyDown={onKeyDown}
 			{...props}
 		/>

@@ -1,50 +1,64 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-
 import { parse as parseDotenv } from "dotenv";
 
-/**
- * Find .env path: try cwd, then walk up parent directories until root.
- */
-const findEnvPath = async (startDir: string): Promise<string | null> => {
-	let dir = resolve(startDir);
-	for (;;) {
-		const envPath = resolve(dir, ".env");
-		try {
-			await access(envPath);
-			return envPath;
-		} catch {
-			// ENOENT or other: try parent
-		}
-		const parent = dirname(dir);
-		if (parent === dir) return null;
-		dir = parent;
+/** Read in this order, so `.env.local` overrides `.env`, as in Next.js, Vite and TanStack. */
+const ENV_FILES = [".env", ".env.local"];
+
+/** Each value, and the path of the file it came from. */
+export type LoadedEnv = { values: Record<string, string>; sources: Record<string, string> };
+
+const readEnvFile = async (path: string) => {
+	try {
+		return parseDotenv(await readFile(path, "utf-8"));
+	} catch (err) {
+		if (err instanceof Error && "code" in err && err.code === "ENOENT") return null;
+		throw err;
 	}
 };
 
-/**
- * Load the environment variables from the file.
- * When no path is given: tries current directory, then parent directories until a .env is found.
- * When --env path is given: uses that path only (no walk).
- */
-export const loadEnv = async (env?: string) => {
-	let envPath: string | null;
+const merge = (files: [path: string, values: Record<string, string>][]): LoadedEnv => {
+	const loaded: LoadedEnv = { values: {}, sources: {} };
 
-	if (env) {
-		envPath = resolve(env);
-	} else {
-		envPath = await findEnvPath(process.cwd());
+	for (const [path, values] of files) {
+		for (const [key, value] of Object.entries(values)) {
+			loaded.values[key] = value;
+			loaded.sources[key] = path;
+		}
 	}
 
-	if (!envPath) return null;
+	return loaded;
+};
 
-	try {
-		const content = await readFile(envPath, "utf-8");
-		return parseDotenv(content);
-	} catch (err) {
-		if (err instanceof Error && err.message.includes("ENOENT")) {
-			return null;
+/**
+ * The named `env` file must exist. Without one, `.env` and `.env.local` are read from the
+ * nearest directory, walking up from `cwd`, that has either.
+ */
+export const loadEnv = async (
+	env?: string,
+	cwd = process.cwd(),
+): Promise<LoadedEnv | null> => {
+	if (env) {
+		const path = resolve(cwd, env);
+		const values = await readEnvFile(path);
+
+		if (!values) throw new Error(`No .env file at ${path}`);
+
+		return merge([[path, values]]);
+	}
+
+	for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+		const files: [string, Record<string, string>][] = [];
+
+		for (const name of ENV_FILES) {
+			const path = resolve(dir, name);
+			const values = await readEnvFile(path);
+
+			if (values) files.push([path, values]);
 		}
-		throw err;
+
+		if (files.length > 0) return merge(files);
+
+		if (dirname(dir) === dir) return null;
 	}
 };

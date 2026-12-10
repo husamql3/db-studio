@@ -16,13 +16,14 @@ import {
 import { RotateCcw } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { VisualizerLegend } from "@/features/visualizer/components/visualizer-legend";
+import { useHotkeys } from "react-hotkeys-hook";
 import {
 	HEADER_HEIGHT,
 	ROW_HEIGHT,
 	type VisualizerTableNode,
 	VisualizerTableNodeView,
 } from "@/features/visualizer/components/visualizer-table-node";
+import { VisualizerToolbar } from "@/features/visualizer/components/visualizer-toolbar";
 import {
 	type GraphEdge,
 	type GraphTable,
@@ -35,14 +36,18 @@ import { CONSTANTS } from "@/utils/constants";
 
 const nodeTypes = { table: VisualizerTableNodeView };
 
-type CanvasProps = { tables: GraphTable[]; edges: GraphEdge[] };
+// Keeps the outermost tables clear of the controls and minimap after a fit.
+const FIT_PADDING = 0.16;
 
-const layoutNodes = ({ tables, edges }: CanvasProps): VisualizerTableNode[] => {
+type CanvasProps = { tables: GraphTable[]; edges: GraphEdge[]; schemas: string[] };
+
+const layoutNodes = (tables: GraphTable[], edges: GraphEdge[]): VisualizerTableNode[] => {
 	const sized = tables.map((table) => ({
 		id: table.id,
 		width: tableWidth(table),
 		height: HEADER_HEIGHT + table.columns.length * ROW_HEIGHT + 2,
 	}));
+
 	const positions = layoutGraph(sized, edges);
 
 	return tables.map((table, i) => ({
@@ -72,7 +77,13 @@ const toFlowEdge = (edge: GraphEdge, highlighted: boolean, dimmed: boolean): Edg
 	},
 });
 
-const Canvas = ({ tables, edges }: CanvasProps) => {
+// The key belongs to a link, button, open select or menu, not to the focused table.
+const handledElsewhere = (event: KeyboardEvent) =>
+	event.defaultPrevented ||
+	(event.target instanceof Element &&
+		event.target.closest("a, button, [role=option], [role=menuitem]") !== null);
+
+const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 	const { isDark } = useTheme();
 	const navigate = useNavigate();
 	const { fitView } = useReactFlow();
@@ -80,7 +91,7 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 	const [focused, setFocused] = useQueryState(CONSTANTS.ACTIVE_TABLE, { defaultValue: "" });
 	const [hovered, setHovered] = useState<string | null>(null);
 
-	const initial = useMemo(() => layoutNodes({ tables, edges }), [tables, edges]);
+	const initial = useMemo(() => layoutNodes(tables, edges), [tables, edges]);
 	const [nodes, setNodes, onNodesChange] = useNodesState(initial);
 	const fitted = useRef(false);
 	useEffect(() => {
@@ -91,20 +102,54 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 	// Pan to a table picked in the URL, but not to one clicked on the canvas:
 	// the click is already where the user is looking.
 	const focusedFromCanvas = useRef(false);
+	const focusedTable = tables.find((table) => table.id === focused);
+	const focusedVisible = focusedTable !== undefined;
 	useEffect(() => {
 		if (!measured) return;
-		if (focused && !focusedFromCanvas.current) {
+
+		if (focusedVisible && !focusedFromCanvas.current) {
 			void fitView({ nodes: [{ id: focused }], duration: 400, maxZoom: 1.1 });
 		} else if (!fitted.current) {
-			void fitView();
+			void fitView({ padding: FIT_PADDING });
 		}
+
 		fitted.current = true;
 		focusedFromCanvas.current = false;
-	}, [focused, measured, fitView]);
+	}, [focused, focusedVisible, measured, fitView]);
+
 	const focusFromCanvas = (id: string) => {
+		if (id === focused) return;
 		focusedFromCanvas.current = true;
 		void setFocused(id || null);
 	};
+
+	// Pans even when the picked table is already focused, since the user may have panned away.
+	const jumpTo = (id: string) => {
+		focusFromCanvas(id);
+		void fitView({ nodes: [{ id }], duration: 400, maxZoom: 1.1 });
+	};
+
+	const openTable = (table: GraphTable) =>
+		void navigate({
+			to: "/table/$table",
+			params: { table: table.tableName },
+			search: { [CONSTANTS.TABLE_SCHEMA]: table.schemaName },
+		});
+
+	useHotkeys(
+		"enter",
+		(event) => {
+			if (!handledElsewhere(event) && focusedTable) openTable(focusedTable);
+		},
+		{ enabled: focusedVisible },
+	);
+	useHotkeys(
+		"escape",
+		(event) => {
+			if (!handledElsewhere(event)) focusFromCanvas("");
+		},
+		{ enabled: Boolean(focused) },
+	);
 
 	const activeId = hovered ?? (focused || null);
 	const near = activeId ? neighbourhood(edges, activeId) : null;
@@ -118,61 +163,65 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 			highlightedColumns: near?.columns ?? new Set<string>(),
 		},
 	}));
+
 	const displayEdges = edges.map((edge) => {
 		const highlighted = near?.edgeIds.has(edge.id) ?? false;
+
 		return toFlowEdge(edge, highlighted, near !== null && !highlighted);
 	});
 
 	return (
-		<ReactFlow
-			nodes={displayNodes}
-			edges={displayEdges}
-			nodeTypes={nodeTypes}
-			onNodesChange={onNodesChange}
-			onNodeMouseEnter={(_, node) => setHovered(node.id)}
-			onNodeMouseLeave={() => setHovered(null)}
-			onNodeClick={(_, node) => focusFromCanvas(node.id === focused ? "" : node.id)}
-			onNodeDoubleClick={(_, node) =>
-				void navigate({
-					to: "/table/$table",
-					params: { table: node.data.table.tableName },
-					search: { [CONSTANTS.TABLE_SCHEMA]: node.data.table.schemaName },
-				})
-			}
-			onPaneClick={() => focusFromCanvas("")}
-			nodesConnectable={false}
-			colorMode={isDark ? "dark" : "light"}
-			minZoom={0.1}
-			maxZoom={2}
-			proOptions={{ hideAttribution: true }}
-			className="bg-background!"
-		>
-			<Background
-				variant={BackgroundVariant.Dots}
-				gap={18}
-				size={1.5}
+		<div className="flex h-full flex-col">
+			<VisualizerToolbar
+				tables={tables}
+				schemas={schemas}
+				onPick={jumpTo}
 			/>
-			<Controls
-				position="top-right"
-				showInteractive={false}
-			>
-				<ControlButton
-					title="Reset layout"
-					aria-label="Reset layout"
-					onClick={() => {
-						setNodes(initial);
-						void fitView({ duration: 300 });
-					}}
+			<div className="relative min-h-0 flex-1">
+				<ReactFlow
+					nodes={displayNodes}
+					edges={displayEdges}
+					nodeTypes={nodeTypes}
+					onNodesChange={onNodesChange}
+					onNodeMouseEnter={(_, node) => setHovered(node.id)}
+					onNodeMouseLeave={() => setHovered(null)}
+					onNodeClick={(_, node) => focusFromCanvas(node.id === focused ? "" : node.id)}
+					onNodeDoubleClick={(_, node) => openTable(node.data.table)}
+					onPaneClick={() => focusFromCanvas("")}
+					nodesConnectable={false}
+					colorMode={isDark ? "dark" : "light"}
+					minZoom={0.1}
+					maxZoom={2}
+					proOptions={{ hideAttribution: true }}
+					className="bg-background!"
 				>
-					<RotateCcw />
-				</ControlButton>
-			</Controls>
-			<MiniMap
-				pannable
-				zoomable
-			/>
-			<VisualizerLegend />
-		</ReactFlow>
+					<Background
+						variant={BackgroundVariant.Dots}
+						gap={18}
+						size={1.5}
+					/>
+					<Controls
+						position="top-right"
+						showInteractive={false}
+					>
+						<ControlButton
+							title="Reset layout"
+							aria-label="Reset layout"
+							onClick={() => {
+								setNodes(initial);
+								void fitView({ duration: 300, padding: FIT_PADDING });
+							}}
+						>
+							<RotateCcw />
+						</ControlButton>
+					</Controls>
+					<MiniMap
+						pannable
+						zoomable
+					/>
+				</ReactFlow>
+			</div>
+		</div>
 	);
 };
 

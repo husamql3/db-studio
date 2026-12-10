@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { onConnectionReset } from "@/stores/connection-reset";
 
 type LiveModeStatus = "idle" | "healthy" | "disconnected" | "paused";
 
@@ -6,19 +7,18 @@ interface LiveModeStore {
 	isLive: boolean;
 	status: LiveModeStatus;
 	isPulsing: boolean;
-	activeTable: string | null;
 	generation: number;
 	highlightedRowIds: Set<string>;
 	highlightedCellKeys: Set<string>;
 
-	setLive: (isLive: boolean, tableName?: string) => void;
+	setLive: (isLive: boolean) => void;
 	pauseLive: () => void;
+	/** Stops polling a database that keeps failing; the user resumes with one click. */
+	stopLiveDisconnected: () => void;
 	setStatus: (status: LiveModeStatus) => void;
 	triggerPulse: () => void;
 	setHighlights: (rowIds: string[], cellKeys: string[], durationMs?: number) => void;
 	clearHighlights: () => void;
-	isRowHighlighted: (rowId: string) => boolean;
-	isCellHighlighted: (rowId: string, columnId: string) => boolean;
 	reset: () => void;
 }
 
@@ -29,12 +29,11 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 	isLive: false,
 	status: "idle",
 	isPulsing: false,
-	activeTable: null,
 	generation: 0,
 	highlightedRowIds: new Set(),
 	highlightedCellKeys: new Set(),
 
-	setLive: (isLive, tableName) => {
+	setLive: (isLive) => {
 		if (!isLive) {
 			set({
 				isLive: false,
@@ -46,7 +45,6 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 			set({
 				isLive: true,
 				status: "healthy",
-				activeTable: tableName ?? get().activeTable,
 				generation: get().generation + 1,
 			});
 		}
@@ -61,6 +59,15 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 		});
 	},
 
+	stopLiveDisconnected: () => {
+		set({
+			isLive: false,
+			status: "disconnected",
+			isPulsing: false,
+			generation: get().generation + 1,
+		});
+	},
+
 	setStatus: (status) => {
 		set({ status });
 	},
@@ -69,6 +76,7 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 		if (pulseTimer) {
 			clearTimeout(pulseTimer);
 		}
+
 		set({ isPulsing: true });
 		pulseTimer = setTimeout(() => {
 			set({ isPulsing: false });
@@ -79,6 +87,7 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 	setHighlights: (rowIds, cellKeys, durationMs = 1500) => {
 		if (rowIds.length === 0 && cellKeys.length === 0) {
 			get().clearHighlights();
+
 			return;
 		}
 
@@ -105,18 +114,11 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 			clearTimeout(highlightTimer);
 			highlightTimer = null;
 		}
+
 		set({
 			highlightedRowIds: new Set(),
 			highlightedCellKeys: new Set(),
 		});
-	},
-
-	isRowHighlighted: (rowId) => {
-		return get().highlightedRowIds.has(rowId);
-	},
-
-	isCellHighlighted: (rowId, columnId) => {
-		return get().highlightedCellKeys.has(`${rowId}:${columnId}`);
 	},
 
 	reset: () => {
@@ -124,18 +126,21 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 			clearTimeout(pulseTimer);
 			pulseTimer = null;
 		}
+
 		if (highlightTimer) {
 			clearTimeout(highlightTimer);
 			highlightTimer = null;
 		}
+
 		set({
 			isLive: false,
 			status: "idle",
 			isPulsing: false,
-			activeTable: null,
 			generation: get().generation + 1,
 			highlightedRowIds: new Set(),
 			highlightedCellKeys: new Set(),
 		});
 	},
 }));
+
+onConnectionReset(() => useLiveModeStore.getState().reset());
