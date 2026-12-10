@@ -53,7 +53,7 @@
     },
     "packages/server": {
       "name": "db-studio",
-      "version": "2.2.1",
+      "version": "2.3.0",
       "bin": {
         "db-studio": "./dist/index.js",
       },
