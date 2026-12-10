@@ -55,7 +55,7 @@ import {
 } from "./mongo.bson.js";
 import { buildMatchStage } from "./mongo.pipeline-builder.js";
 import { runQuery } from "./mongo.runner.js";
-import { coerceObjectId, withObjectIds } from "./object-id.js";
+import { withObjectIds } from "./object-id.js";
 
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
 const toInsertDoc = ({ _id, ...fields }: Record<string, unknown>): Record<string, unknown> =>
@@ -826,11 +826,9 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 
 			for (const update of rowUpdates) updateSet[update.columnName] = update.value;
 
-			const filter: Record<string, unknown> = {};
-			keyColumns.forEach((column, i) => {
-				const value = keyValues[i];
-				filter[column] = column === "_id" ? coerceObjectId(value) : value;
-			});
+			const filter = withObjectIds(
+				Object.fromEntries(keyColumns.map((column, i) => [column, keyValues[i]])),
+			);
 
 			const result = await collection.updateOne(filter, { $set: updateSet });
 
@@ -854,11 +852,9 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		const collection = (await connector("mongodb").db(db)).collection(tableName);
 		const pkColumn = primaryKeys[0]?.columnName ?? "_id";
 
-		const pkValues = primaryKeys.map((pk) =>
-			pkColumn === "_id" ? coerceObjectId(pk.value) : pk.value,
+		const { deletedCount } = await collection.deleteMany(
+			withObjectIds({ [pkColumn]: { $in: primaryKeys.map((pk) => pk.value) } }),
 		);
-
-		const { deletedCount } = await collection.deleteMany({ [pkColumn]: { $in: pkValues } });
 
 		return deletedCount;
 	}
