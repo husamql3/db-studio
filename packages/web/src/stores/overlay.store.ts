@@ -16,6 +16,7 @@ type OverlayId =
 	| "records.bulk-insert-excel"
 	| "records.bulk-insert-json"
 	| "records.record-reference"
+	| "tables.filter"
 	| "tables.row-details"
 	| "tables.row-discard-changes"
 	| "tables.row-change-primary-key"

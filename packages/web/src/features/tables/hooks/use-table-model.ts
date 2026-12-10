@@ -12,6 +12,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { CONSTANTS } from "@/utils/constants";
 import { TableCell } from "../components/table-cell";
 import { TableSelector } from "../components/table-selector";
+import { openGridFilter } from "../stores/grid-filter.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
 import { getRecordKey } from "../utils/table-diff";
@@ -31,7 +32,9 @@ export const useTableModel = ({
 	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
 	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
 	const { canMutateRows, rowMutationReason } = useRowMutation(tableCols);
-	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
+	const engine = useDatabaseEngine();
+	const cellDefault = engine?.cellDefault ?? false;
+	const onColumnFilter = engine?.filterSort === false ? undefined : openGridFilter;
 	const editScope = useEditScope(tableName, tableCols);
 
 	const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -235,6 +238,7 @@ export const useTableModel = ({
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
 			onRowDetailsOpen: handleRowDetailsOpen,
+			onColumnFilter,
 			getIsCellSelected,
 		}),
 		[
@@ -252,6 +256,7 @@ export const useTableModel = ({
 			handleCellEditingStop,
 			handleCellNavigate,
 			handleRowDetailsOpen,
+			onColumnFilter,
 			getIsCellSelected,
 		],
 	);

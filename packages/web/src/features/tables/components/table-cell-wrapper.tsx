@@ -170,6 +170,21 @@ export function TableCellWrapper<TData>({
 				return;
 			}
 
+			// F filters by the cell's column instead of starting an edit with it.
+			if (
+				event.key.toLowerCase() === "f" &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				meta?.onColumnFilter
+			) {
+				event.preventDefault();
+				event.stopPropagation();
+				meta.onColumnFilter(columnId);
+
+				return;
+			}
+
 			if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
 				event.preventDefault();
 				event.stopPropagation();
