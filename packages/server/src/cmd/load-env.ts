@@ -1,25 +1,15 @@
-import { access, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parse as parseDotenv } from "dotenv";
 
-const findEnvPath = async (startDir: string): Promise<string | null> => {
-	let dir = resolve(startDir);
-
-	for (;;) {
+const nearestEnvFile = (startDir: string): string | null => {
+	for (let dir = resolve(startDir); ; dir = dirname(dir)) {
 		const envPath = resolve(dir, ".env");
 
-		try {
-			await access(envPath);
+		if (existsSync(envPath)) return envPath;
 
-			return envPath;
-		} catch {
-			// ENOENT or other: try parent
-		}
-
-		const parent = dirname(dir);
-
-		if (parent === dir) return null;
-		dir = parent;
+		if (dirname(dir) === dir) return null;
 	}
 };
 
@@ -30,21 +20,15 @@ const findEnvPath = async (startDir: string): Promise<string | null> => {
 export const loadEnv = async (
 	env: string | false | undefined,
 ): Promise<{ path: string; vars: Record<string, string> }> => {
-	if (env === false) return { path: ".env", vars: {} };
+	if (env) {
+		const envPath = resolve(env);
 
-	const envPath = env ? resolve(env) : await findEnvPath(process.cwd());
+		if (!existsSync(envPath)) throw new Error(`No .env file at ${envPath}`);
 
-	if (!envPath) return { path: ".env", vars: {} };
-
-	try {
-		return { path: env || ".env", vars: parseDotenv(await readFile(envPath, "utf-8")) };
-	} catch (err) {
-		if (err instanceof Error && "code" in err && err.code === "ENOENT") {
-			if (env) throw new Error(`No .env file at ${envPath}`, { cause: err });
-
-			return { path: ".env", vars: {} };
-		}
-
-		throw err;
+		return { path: env, vars: parseDotenv(await readFile(envPath, "utf-8")) };
 	}
+
+	const found = env === false ? null : nearestEnvFile(process.cwd());
+
+	return { path: ".env", vars: found ? parseDotenv(await readFile(found, "utf-8")) : {} };
 };

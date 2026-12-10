@@ -6,6 +6,9 @@
 // 3. a CommonJS frame on Windows keeps the plain backslashed path;
 // 4. file URLs encode #, ?, and Unicode in account names;
 // 5. replacing a decoded home ending in % first leaves the encoded suffix (25) behind.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HTTPException } from "@/http-exception.js";
 import {
@@ -41,6 +44,29 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllEnvs());
+
+// telemetry.json moved into the state directory; an opt-out saved where it used to live must hold.
+describe("telemetry preference", () => {
+	it("keeps an opt-out saved at the old location", async () => {
+		const root = mkdtempSync(join(tmpdir(), "db-studio-telemetry-"));
+		vi.stubEnv("DB_STUDIO_CONFIG_DIR", join(root, "config"));
+		vi.stubEnv("DB_STUDIO_DATA_DIR", join(root, "legacy"));
+		mkdirSync(join(root, "legacy", "db-studio"), { recursive: true });
+		writeFileSync(
+			join(root, "legacy", "db-studio", "telemetry.json"),
+			JSON.stringify({ installationId: "saved-id", enabled: false }),
+		);
+		vi.resetModules();
+		const observability = await import("@/observability.js");
+		observability.initServerObservability({ enabled: true, posthogKey: "" });
+
+		expect(observability.getTelemetryConfig()).toMatchObject({
+			enabled: false,
+			installationId: "saved-id",
+		});
+		rmSync(root, { recursive: true, force: true });
+	});
+});
 
 describe("observability privacy boundary", () => {
 	it("classifies routes without retaining user-controlled path values", () => {
