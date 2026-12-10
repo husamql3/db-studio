@@ -48,6 +48,7 @@ export const RunnerScreen = ({
 	const [currentQuery, setCurrentQuery] = useState<string>("");
 	const [lastExecutedQuery, setLastExecutedQuery] = useState("");
 	const [isResultsOpen, setIsResultsOpen] = useState(false);
+	const [hasSelection, setHasSelection] = useState(false);
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
 	const isKeyValue = useIsKeyValue();
@@ -163,7 +164,10 @@ export const RunnerScreen = ({
 		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				isExecutingQuery={isExecutingQuery}
-				handleButtonClick={() => handleExecuteQuery(currentQuery)}
+				// Monaco keeps its selection when the button takes focus, so it is still readable here.
+				handleButtonClick={() =>
+					handleExecuteQuery(editorRef.current?.getExecutableQuery() ?? currentQuery)
+				}
 				handleFormatQuery={() => editorRef.current?.format()}
 				handleSaveQuery={handleSaveQuery}
 				handleFavorite={handleFavorite}
@@ -172,6 +176,7 @@ export const RunnerScreen = ({
 				hasUnsavedChanges={hasUnsavedChanges}
 				queryResult={queryResult?.data ?? null}
 				currentQuery={currentQuery}
+				hasSelection={hasSelection}
 				minimal={embedded}
 			/>
 
@@ -189,6 +194,7 @@ export const RunnerScreen = ({
 					ref={editorRef}
 					onExecuteQuery={handleExecuteQuery}
 					onSaveQuery={handleSaveQuery}
+					onSelectionChange={setHasSelection}
 				/>
 			</Suspense>
 
