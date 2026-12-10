@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { createClient } from "@libsql/client";
-import { configDir } from "@/connections-store.js";
+import { connect, queued } from "@/connection.js";
+import { configDir, isSampleDatabaseUrl, sampleDatabaseFile } from "@/connections-store.js";
+import { closeConnection, listOpenConnections } from "@/open-connections.js";
 
 /** The name the sample is saved under; the user can rename or remove it like any connection. */
 export const SAMPLE_DATABASE_NAME = "Sample Database";
@@ -120,10 +121,10 @@ let seeding: Promise<void> | undefined;
 
 /**
  * The sample SQLite file in the config directory (`DB_STUDIO_CONFIG_DIR` overrides it), seeded on
- * first use and reused after, edits included; delete the file to start over.
+ * first use and reused after, edits included; {@link resetSampleDatabase} starts it over.
  */
 export const sampleDatabaseUrl = async (): Promise<string> => {
-	const file = join(configDir(), "sample.sqlite");
+	const file = sampleDatabaseFile();
 
 	await access(file).catch(async () => {
 		// Two clicks at once seed once.
@@ -134,4 +135,28 @@ export const sampleDatabaseUrl = async (): Promise<string> => {
 	});
 
 	return `sqlite://${file}`;
+};
+
+/**
+ * Seeds the sample again over the user's edits, then opens it; resolves to its connection id.
+ * Every tab with the sample open is closed first, so no SQLite handle (or WAL) outlives the old
+ * file; those tabs are told the connection closed.
+ */
+export const resetSampleDatabase = async (): Promise<string> => {
+	const file = sampleDatabaseFile();
+	const url = `sqlite://${file}`;
+
+	await queued(async () => {
+		for (const [id, open] of listOpenConnections()) {
+			if (isSampleDatabaseUrl(open.url)) await closeConnection(id);
+		}
+
+		// The WAL of the old file would be replayed into the new one.
+		await Promise.all(
+			["-wal", "-shm", "-journal"].map((suffix) => rm(`${file}${suffix}`, { force: true })),
+		);
+		await seed(file);
+	});
+
+	return connect(url, { name: SAMPLE_DATABASE_NAME });
 };

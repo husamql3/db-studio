@@ -8,6 +8,7 @@ import {
 import { normalizeConnectionUrl, parseConnectionUrl, urlDbType } from "@/connection-url.js";
 import {
 	findSavedConnection,
+	isSampleDatabaseUrl,
 	listSavedConnections,
 	maskConnectionUrl,
 	recordConnection,
@@ -37,7 +38,7 @@ import { sanitizeErrorMessage } from "@/sanitize-error.js";
  */
 let opening: Promise<unknown> = Promise.resolve();
 
-const queued = <T>(run: () => Promise<T>): Promise<T> => {
+export const queued = <T>(run: () => Promise<T>): Promise<T> => {
 	const result = opening.then(run);
 	opening = result.catch(() => {});
 
@@ -159,6 +160,7 @@ const toSummary = (saved: SavedConnection): ConnectionSummarySchemaType | null =
 		lastUsedAt,
 		dbType,
 		maskedUrl: maskConnectionUrl(saved.url),
+		isSample: isSampleDatabaseUrl(saved.url),
 	};
 };
 

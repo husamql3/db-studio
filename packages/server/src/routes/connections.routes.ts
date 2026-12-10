@@ -2,7 +2,11 @@ import { connectUrlSchema, updateConnectionSchema } from "@db-studio/shared/type
 import { Elysia } from "elysia";
 import { connect, connectSaved, getConnectionsState, updateConnection } from "@/connection.js";
 import { deleteSavedConnection } from "@/connections-store.js";
-import { SAMPLE_DATABASE_NAME, sampleDatabaseUrl } from "@/sample-database.js";
+import {
+	resetSampleDatabase,
+	SAMPLE_DATABASE_NAME,
+	sampleDatabaseUrl,
+} from "@/sample-database.js";
 
 // Saved URLs never leave the server; the browser refers to them by id and sees masked URLs.
 export const connectionsRoutes = new Elysia({ prefix: "/connections" })
@@ -27,6 +31,11 @@ export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 
 		return { data: await getConnectionsState(id) };
 	})
+
+	// Seeds the sample again over the user's edits and opens it in a new connection.
+	.post("/sample/reset", async () => ({
+		data: await getConnectionsState(await resetSampleDatabase()),
+	}))
 
 	.post("/:id/connect", async ({ params }) => ({
 		data: await getConnectionsState(await connectSaved(params.id)),
