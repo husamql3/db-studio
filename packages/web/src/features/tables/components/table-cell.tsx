@@ -38,6 +38,9 @@ export const TableCell = ({
 	const isFocused =
 		meta?.focusedCell?.rowIndex === rowIndex && meta?.focusedCell?.columnId === columnId;
 
+	const isTabStop =
+		meta?.tabStopCell?.rowIndex === rowIndex && meta?.tabStopCell?.columnId === columnId;
+
 	const isEditing =
 		meta?.editingCell?.rowIndex === rowIndex && meta?.editingCell?.columnId === columnId;
 
@@ -58,6 +61,7 @@ export const TableCell = ({
 				columnId={columnId}
 				isEditing={false}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 				aria-readonly="true"
 				title={meta.rowMutationReason}
@@ -77,6 +81,7 @@ export const TableCell = ({
 				columnId={columnId}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 			/>
 		);
@@ -92,6 +97,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);
@@ -104,6 +110,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);
@@ -116,6 +123,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);
@@ -128,6 +136,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);
@@ -140,6 +149,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);
@@ -152,6 +162,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={isEditing}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 				/>
 			);

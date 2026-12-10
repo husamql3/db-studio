@@ -51,6 +51,8 @@ declare module "@tanstack/react-table" {
 		canMutateRows?: boolean;
 		rowMutationReason?: string;
 		focusedCell?: CellPosition | null;
+		/** The one cell in the Tab order: the focused cell, else the first data cell. */
+		tabStopCell?: CellPosition | null;
 		editingCell?: CellPosition | null;
 		selection?: CellRange | null;
 
