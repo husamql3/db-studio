@@ -5,16 +5,11 @@ import browserCollections from "fumadocs-mdx:collections/browser";
 import { Accordions } from "fumadocs-ui/components/accordion";
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
-import {
-	CodeBlockTab,
-	CodeBlockTabs,
-	CodeBlockTabsList,
-	CodeBlockTabsTrigger,
-} from "fumadocs-ui/components/codeblock";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import { Accordion } from "@/components/accordion";
+import { DOCS_COMPONENTS } from "@/components/docs-components";
 import { baseOptions } from "@/components/layout.shared";
 import { seoHead } from "@/lib/seo";
 import { source } from "@/lib/source";
@@ -69,10 +64,7 @@ const clientLoader = browserCollections.docs.createClientLoader<Record<string, n
 							Callout,
 							Accordions,
 							Accordion,
-							CodeBlockTabs,
-							CodeBlockTabsList,
-							CodeBlockTabsTrigger,
-							CodeBlockTab,
+							...DOCS_COMPONENTS,
 						}}
 					/>
 				</DocsBody>

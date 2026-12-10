@@ -4,6 +4,9 @@ description: "Answers about connection safety, anonymous usage data and how to o
 index: 3
 ---
 
+import { BYOK_LIMIT, DEFAULTS, LIMIT } from "@db-studio/shared/constants";
+import { AI_PROVIDER_LIST, HOSTED_AI_PROVIDER_NAME } from "@/lib/content/ai";
+
 <Accordions>
 
 <Accordion id="security" title="Is my database connection safe? Do you store or track it?">
@@ -77,7 +80,7 @@ npx db-studio --database-url postgresql://localhost:5432/devdb --port 3333
 
 <Accordion id="connection-issues" title="Connection not working?">
 
-First, check if your connection works:
+First, check that db-studio finds your database URL:
 
 ```bash
 npx db-studio --status
@@ -92,7 +95,7 @@ Common problems and fixes:
 
 </Accordion>
 
-<Accordion id="port-already-in-use" title="Port 3333 is already in use?">
+<Accordion id="port-already-in-use" title={`Port ${DEFAULTS.PORT} is already in use?`}>
 
 Use a different port:
 
@@ -140,8 +143,8 @@ You can, but we recommend using db-studio only for:
 The AI assistant answers questions about your data in plain English. In the query editor it can also generate a query, optimize one, or suggest a fix for a failed one.
 
 - It uses your table structure to understand your database. You can turn schema sharing off in Settings.
-- Without a key, it uses our hosted Gemini model, limited to 3 messages per day.
-- Add your own key for Gemini, OpenAI, Anthropic, Grok, or OpenRouter in Settings to raise the limit to 120 messages per day.
+- Without a key, it uses our hosted {HOSTED_AI_PROVIDER_NAME} model, limited to {LIMIT} messages per day.
+- Add your own key for {AI_PROVIDER_LIST} in Settings to raise the limit to {BYOK_LIMIT} messages per day.
 
 </Accordion>
 

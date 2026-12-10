@@ -3,39 +3,13 @@ title: Getting Started
 description: "Run db-studio with npx, connect it through DATABASE_URL in your .env file or --database-url, and use the CLI options for ports, env files, and package scripts."
 ---
 
+import { DEFAULTS } from "@db-studio/shared/constants";
+
 ## Quick Start
 
 No installation needed! Just run this command:
 
-<CodeBlockTabs defaultValue="npx">
-<CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="npx">npx</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="pnpm">pnpm</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="yarn">yarn</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="bun">bun</CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
-
-  <CodeBlockTab value="npx">
-    ```bash
-    npx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="pnpm">
-    ```bash
-    pnpm dlx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="yarn">
-    ```bash
-    yarn dlx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="bun">
-    ```bash
-    bunx db-studio
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+<InstallTabs />
 
 
 This runs the latest version of db-studio using your current folder as the project location.
@@ -77,8 +51,8 @@ npx db-studio
 
 db-studio will:
 1. Find and read your `.env` file
-2. Start a server on port `3333`
-3. Print the address, `http://localhost:3333`, for you to open in your browser
+2. Start a server on port <code>{DEFAULTS.PORT}</code>
+3. Print the address, <code>{`http://localhost:${DEFAULTS.PORT}`}</code>, for you to open in your browser
 
 Add `--open` to open it in your browser automatically.
 
@@ -90,11 +64,11 @@ You can customize how db-studio runs with these options:
 |--------|--------------|---------|
 | `-e, --env <path>` | Use a specific `.env` file | `npx db-studio --env .env.local` |
 | `-n, --var-name <name>` | Use a different variable name instead of `DATABASE_URL` | `npx db-studio --var-name MY_DB_URL` |
-| `-p, --port <number>` | Change the server port (default is 3333) | `npx db-studio --port 4000` |
+| `-p, --port <number>` | Change the server port (default is {DEFAULTS.PORT}) | `npx db-studio --port 4000` |
 | `-d, --database-url <url>` | Provide connection string directly without `.env` file | `npx db-studio -d "postgresql://user:pass@localhost:5432/mydb"` |
 | `--open` | Open db-studio in your browser once it starts | `npx db-studio --open` |
 | `--no-open` | Do not open the browser (the default) | `npx db-studio --no-open` |
-| `-s, --status` | Only check if connection works (doesn't open the UI) | `npx db-studio --status` |
+| `-s, --status` | Show whether a database URL is configured, without starting db-studio | `npx db-studio --status` |
 | `-v, --version` | Show the installed version | `npx db-studio --version` |
 | `-h, --help` | Show all available options | `npx db-studio --help` |
 
@@ -113,7 +87,7 @@ npx db-studio --database-url "postgresql://user:pass@host:5432/prod"
 # Use custom variable name with specific env file
 npx db-studio --env .env.staging --var-name STAGING_DB_URL
 
-# Just check if your connection works
+# Check that a database URL is configured
 npx db-studio --status
 ```
 

@@ -9,6 +9,7 @@ import { SectionHeader } from "@/components/section";
 import { SponsorsSection } from "@/components/sponsors";
 import { Button } from "@/components/ui/btn";
 import { changelog } from "@/lib/content/changelog";
+import { DESKTOP_DOWNLOADS, type DesktopDownload, downloadUrl } from "@/lib/content/desktop";
 import { ENGINE_LIST, PRODUCTS } from "@/lib/content/engines";
 import { seoHead } from "@/lib/seo";
 import { SITE } from "@/lib/site";
@@ -83,10 +84,6 @@ function DemoVideo() {
 	);
 }
 
-const RELEASES = `${SITE.releases}/latest`;
-
-type Download = { os: string; file: string };
-
 type HighEntropyNavigator = Navigator & {
 	userAgentData?: {
 		getHighEntropyValues: (hints: string[]) => Promise<{ architecture?: string }>;
@@ -94,7 +91,7 @@ type HighEntropyNavigator = Navigator & {
 };
 
 /** Picks the installer for this machine, or null when there is no desktop build for it. */
-async function detectDownload(): Promise<Download | null> {
+async function detectDownload(): Promise<DesktopDownload | null> {
 	const ua = navigator.userAgent;
 
 	// iPadOS reports itself as a Mac; touch points tell them apart.
@@ -105,20 +102,19 @@ async function detectDownload(): Promise<Download | null> {
 			.then((v) => v.architecture)
 			.catch(() => undefined);
 
-		return { os: "macOS", file: `db-studio-mac-${arch === "x86" ? "x64" : "arm64"}.dmg` };
+		return arch === "x86" ? DESKTOP_DOWNLOADS.macX64 : DESKTOP_DOWNLOADS.macArm64;
 	}
 
-	if (/Windows/.test(ua)) return { os: "Windows", file: "db-studio-win-x64.exe" };
+	if (/Windows/.test(ua)) return DESKTOP_DOWNLOADS.windows;
 
-	if (/Linux x86_64/.test(ua) && !/Android/.test(ua))
-		return { os: "Linux", file: "db-studio-linux-x86_64.AppImage" };
+	if (/Linux x86_64/.test(ua) && !/Android/.test(ua)) return DESKTOP_DOWNLOADS.appImage;
 
 	return null;
 }
 
 // Detects after hydration; the server render links to the releases page.
 function DownloadButton() {
-	const [download, setDownload] = useState<Download | null>(null);
+	const [download, setDownload] = useState<DesktopDownload | null>(null);
 
 	useEffect(() => {
 		detectDownload().then(setDownload);
@@ -126,7 +122,7 @@ function DownloadButton() {
 
 	return (
 		<Button asChild>
-			<a href={download ? `${RELEASES}/download/${download.file}` : RELEASES}>
+			<a href={download ? downloadUrl(download) : `${SITE.releases}/latest`}>
 				<DownloadIcon />
 				{download ? `Download for ${download.os}` : "Download"}
 			</a>

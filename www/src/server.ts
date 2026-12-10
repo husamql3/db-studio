@@ -1,7 +1,7 @@
 import handler from "@tanstack/react-start/server-entry";
+import { isMarkdownPreferred } from "fumadocs-core/negotiation";
 import { SITE } from "@/lib/site";
 import { getMarkdownForPath } from "./markdown/pages";
-import { prefersMarkdown } from "./markdown/prefers-markdown";
 
 const markdownResponse = (body: string | null, status: number): Response =>
 	new Response(body, {
@@ -48,7 +48,7 @@ export default {
 
 		// Content negotiation: agents asking for text/markdown get markdown
 		// (Start's SSR handler would otherwise 500 on non-HTML Accept headers).
-		if (isPageRequest && prefersMarkdown(request.headers.get("accept"))) {
+		if (isPageRequest && isMarkdownPreferred(request)) {
 			const markdown = await getMarkdownForPath(url.pathname);
 
 			if (markdown !== null) {

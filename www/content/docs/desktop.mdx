@@ -3,19 +3,15 @@ title: Desktop App
 description: "Install the db-studio desktop app on macOS, Windows or Linux. No Node, npx or terminal needed."
 ---
 
+import { DESKTOP_DOWNLOADS } from "@/lib/content/desktop";
+
 The desktop app is db-studio in its own window. It opens on the Connect page, and it shares
 saved connections with the CLI in `~/.dbstudio`, so a database you opened with `npx db-studio`
 is already in the list.
 
 ## Download
 
-| Platform | File |
-| --- | --- |
-| macOS (Apple silicon) | [db-studio-mac-arm64.dmg](https://github.com/husamql3/db-studio/releases/latest/download/db-studio-mac-arm64.dmg) |
-| macOS (Intel) | [db-studio-mac-x64.dmg](https://github.com/husamql3/db-studio/releases/latest/download/db-studio-mac-x64.dmg) |
-| Windows (x64) | [db-studio-win-x64.exe](https://github.com/husamql3/db-studio/releases/latest/download/db-studio-win-x64.exe) |
-| Debian, Ubuntu (x64) | [db-studio-linux-amd64.deb](https://github.com/husamql3/db-studio/releases/latest/download/db-studio-linux-amd64.deb) |
-| Other Linux (x64) | [db-studio-linux-x86_64.AppImage](https://github.com/husamql3/db-studio/releases/latest/download/db-studio-linux-x86_64.AppImage) |
+<DesktopDownloads />
 
 Older versions are on the [releases page](https://github.com/husamql3/db-studio/releases).
 
@@ -36,7 +32,7 @@ Not sure which Mac you have? Apple menu → **About This Mac**: a chip named **A
 
 ## Windows
 
-1. Run `db-studio-win-x64.exe` and follow the installer.
+1. Run <code>{DESKTOP_DOWNLOADS.windows.file}</code> and follow the installer.
 2. The installer is not signed yet, so SmartScreen shows "Windows protected your PC". Click
    **More info**, then **Run anyway**.
 

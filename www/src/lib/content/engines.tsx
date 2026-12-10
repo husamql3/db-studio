@@ -97,6 +97,9 @@ export const engineLimits = (engine: DatabaseTypeSchema): string[] => {
 	const traits = DATABASE_ENGINES[engine];
 	const { foreignKeys } = traits;
 
+	const onDelete = foreignKeys && either(foreignKeys.onDelete);
+	const onUpdate = foreignKeys && either(foreignKeys.onUpdate);
+
 	const restrictedActions =
 		foreignKeys &&
 		(foreignKeys.onDelete.length < FOREIGN_KEY_ACTIONS.length ||
@@ -108,7 +111,9 @@ export const engineLimits = (engine: DatabaseTypeSchema): string[] => {
 		...(foreignKeys ? [] : ["There are no foreign keys."]),
 		...(restrictedActions
 			? [
-					`Foreign keys can only use ${either(foreignKeys.onDelete)} on delete and ${either(foreignKeys.onUpdate)} on update.`,
+					onDelete === onUpdate
+						? `Foreign keys can only use ${onDelete} on delete and update.`
+						: `Foreign keys can only use ${onDelete} on delete and ${onUpdate} on update.`,
 				]
 			: []),
 		...(traits.liveMode ? [] : ["Live mode is not available."]),
@@ -139,3 +144,10 @@ export const ENGINE_PAGES = PRODUCTS.flatMap(({ page, name, slug, engine }) =>
 );
 
 export type EnginePageContent = (typeof ENGINE_PAGES)[number];
+
+/** The engines without an Indexes tab, as prose. */
+export const NO_INDEXES_LIST = new Intl.ListFormat("en").format(
+	DATABASE_TYPES.filter((type) => !DATABASE_ENGINES[type].indexes).map(
+		(type) => DATABASE_ENGINES[type].label,
+	),
+);

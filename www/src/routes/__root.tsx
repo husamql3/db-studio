@@ -3,6 +3,7 @@ import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 import { NotFound } from "@/components/not-found";
+import { DESKTOP_OS_LIST } from "@/lib/content/desktop";
 import { SITE } from "@/lib/site";
 import appCss from "@/styles.css?url";
 
@@ -64,7 +65,7 @@ const structuredData = JSON.stringify({
 			description: SITE.description,
 			url: SITE.url,
 			applicationCategory: "DeveloperApplication",
-			operatingSystem: "macOS, Windows, Linux",
+			operatingSystem: DESKTOP_OS_LIST,
 			offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 			softwareHelp: { "@type": "CreativeWork", url: `${SITE.url}/docs` },
 			publisher: { "@id": `${SITE.url}/#organization` },

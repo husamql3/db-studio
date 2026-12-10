@@ -1,6 +1,6 @@
 ---
 title: Supported Databases
-description: "Every database db-studio connects to, with the connection URL and limits for each: PostgreSQL, CockroachDB, MySQL, MariaDB, TiDB, SQL Server, MongoDB, SQLite, Turso, Cloudflare D1, Redis, DuckDB, Oracle, and ClickHouse."
+description: "Every database db-studio connects to, from PostgreSQL and MySQL to Cloudflare D1 and ClickHouse, with the connection URL and limits for each."
 ---
 
 db-studio picks the database from the scheme of your connection URL. Pass it with `--database-url`, or set `DATABASE_URL` in your `.env` file and run `npx db-studio`.
@@ -19,6 +19,8 @@ npx db-studio --database-url "postgresql://user:password@localhost:5432/mydb"
 
 Both `postgresql://` and `postgres://` work. You can switch between databases on the same server and between schemas.
 
+<EngineLimits engine="pg" />
+
 ## CockroachDB
 
 ```bash
@@ -34,6 +36,8 @@ npx db-studio --database-url "mysql://user:password@localhost:3306/mydb"
 ```
 
 You can switch between databases on the same server. For TLS (PlanetScale, Aiven, RDS with `require_secure_transport=ON`), add `?sslmode=require` to encrypt, or `?sslmode=verify-full` (also `?ssl=true`) to verify the server's certificate as well.
+
+<EngineLimits engine="mysql" />
 
 ## MariaDB
 
@@ -59,6 +63,8 @@ npx db-studio --database-url "mssql://sa:password@localhost:1433/mydb"
 
 Both `mssql://` and `sqlserver://` work. Only tables in the `dbo` schema are listed. For Azure SQL, add `?encrypt=true`; the certificate is then verified unless you also add `trustServerCertificate=true`.
 
+<EngineLimits engine="mssql" />
+
 ## MongoDB
 
 ```bash
@@ -71,7 +77,9 @@ Both `mongodb://` and `mongodb+srv://` work. Collections appear as tables and do
 { "collection": "users", "operation": "find", "filter": { "active": true } }
 ```
 
-Operations: `find`, `aggregate`, `insertOne`, `insertMany`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany`, and `count`. No foreign keys and no Live mode.
+Operations: `find`, `aggregate`, `insertOne`, `insertMany`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany`, and `count`.
+
+<EngineLimits engine="mongodb" />
 
 ## SQLite
 
@@ -80,6 +88,8 @@ npx db-studio --database-url "sqlite:///absolute/path/to/app.db"
 ```
 
 Use three slashes for an absolute path, or `sqlite://./app.db` for a path relative to where you run the command. Rows and foreign keys are kept when a column change rebuilds the table. The query editor runs one statement per request and rejects `BEGIN`, `COMMIT`, and `ROLLBACK`.
+
+<EngineLimits engine="sqlite" />
 
 ## Turso
 
@@ -109,7 +119,9 @@ npx db-studio --database-url "redis://localhost:6379/0"
 
 Use `rediss://` for TLS. Keys are grouped into six tables by type (strings, hashes, lists, sets, sorted sets, streams), one row per key, and logical databases (`0`, `1`, ...) appear as databases. Run commands the way you would in `redis-cli`.
 
-Paging is forward-only, with no sorting or filtering, because keys are read with `SCAN`. There is no schema to change, no Live mode, and Redis Cluster is not supported.
+Paging is forward-only, with no sorting or filtering, because keys are read with `SCAN`. Redis Cluster is not supported.
+
+<EngineLimits engine="redis" />
 
 ## DuckDB
 
@@ -122,7 +134,9 @@ Use `duckdb://./data.duckdb` for a relative path. NULLs sort last.
 - DuckDB allows one writing process per file; if another process has it open, db-studio cannot connect.
 - The query editor runs one statement per request and rejects `BEGIN`, `COMMIT`, and `ROLLBACK`.
 - Only the `main` schema is listed.
-- Deleting a record that other rows reference is refused rather than cascaded, and foreign keys with `CASCADE`, `SET NULL`, or `SET DEFAULT` cannot be created.
+- Deleting a record that other rows reference is refused rather than cascaded.
+
+<EngineLimits engine="duckdb" />
 
 ## Oracle
 
@@ -134,7 +148,9 @@ The URL path is the service name. The Thin driver is used, so you do not need Or
 
 - Only tables owned by the connected user are listed.
 - In the query editor, select `DATE` and `TIMESTAMP` columns with `TO_CHAR` and an explicit format; the driver would otherwise cut them to milliseconds.
-- Array columns, `ON UPDATE` actions, and `ON DELETE SET DEFAULT` are not supported.
+- Array columns are not supported.
+
+<EngineLimits engine="oracle" />
 
 ## ClickHouse
 
@@ -144,6 +160,6 @@ npx db-studio --database-url "clickhouse://user:password@localhost:8123/default"
 
 Use `clickhouses://` for TLS. Created tables use `MergeTree`, and 64-bit and wider integers and decimals keep their exact value.
 
-- Rows cannot be edited or deleted from the grid, because a sorting key does not identify one row. Use `ALTER TABLE ... UPDATE` or `DELETE` in the query editor.
-- Foreign keys and unique constraints do not exist in ClickHouse.
-- Live mode is not available.
+- Unique constraints do not exist in ClickHouse.
+
+<EngineLimits engine="clickhouse" />

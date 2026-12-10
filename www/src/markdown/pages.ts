@@ -1,4 +1,3 @@
-import rawDocs from "virtual:raw-docs";
 import { FEATURES } from "@/components/features";
 import { type ChangelogEntry, changelog } from "@/lib/content/changelog";
 import { ENGINE_PAGES, type EnginePageContent, PRODUCTS } from "@/lib/content/engines";
@@ -7,13 +6,7 @@ import { roadmapItems } from "@/lib/content/roadmap";
 import { SPONSOR_EMAIL, type Sponsor, sponsorTiers } from "@/lib/content/sponsors";
 import { SITE } from "@/lib/site";
 import { readSponsors } from "@/lib/sponsors-store";
-import { mdxToMarkdown } from "./mdx-to-markdown";
-
-const docsMarkdown = new Map<string, string>();
-
-for (const [slug, raw] of Object.entries(rawDocs)) {
-	docsMarkdown.set(slug === "index" ? "/docs" : `/docs/${slug}`, mdxToMarkdown(raw));
-}
+import { docsMarkdown } from "./docs";
 
 const changelogEntryLine = ({ text, username }: ChangelogEntry): string => {
 	const usernames = username ? (Array.isArray(username) ? username : [username]) : [];
@@ -150,5 +143,5 @@ export const getMarkdownForPath = async (pathname: string): Promise<string | nul
 
 	if (enginePage) return engineMarkdown(enginePage);
 
-	return docsMarkdown.get(path) ?? null;
+	return docsMarkdown(path);
 };
