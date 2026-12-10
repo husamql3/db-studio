@@ -16,6 +16,7 @@ import {
 	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Request } from "mssql";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import {
@@ -291,11 +292,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		};
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("mssql").pool(db);
 
 		const result = await pool.request().query<RoutineInfoSchemaType>(`
@@ -398,13 +395,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return `EXEC sp_rename ${mssqlString(this.tableRef(tableName))}, ${mssqlString(newTableName)}`;
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		const pool = await connector("mssql").pool(db);
 
 		await this.requireTable(pool, tableName);
@@ -485,13 +476,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return `CREATE TABLE ${quoteMssqlIdent(tableName)} (\n${columns.join(",\n")}\n)`;
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
 	}
 
@@ -653,7 +638,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return `EXEC sp_rename ${mssqlString(`${this.tableRef(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${mssqlString(newColumnName)}, 'COLUMN'`;
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("mssql").pool(db);
 
 		try {

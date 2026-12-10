@@ -16,6 +16,7 @@ import type {
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Connection, Metadata } from "oracledb";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
@@ -434,10 +435,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 	override async exportTableData({
 		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Row[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Row[] }> {
 		return this.withConnection(async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 
@@ -503,9 +501,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async getRoutines(_params: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
 		return this.withConnection(async (conn) => {
 			const rows = await this.rows<{
 				ROUTINE_NAME: string;

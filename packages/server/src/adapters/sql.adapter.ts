@@ -29,7 +29,12 @@ import {
 	type TableInfoSchemaType,
 	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type {
+	DbParams,
+	GetTableDataParams,
+	RecordWrite,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	answering,
 	assertForeignKeys,
@@ -504,10 +509,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	async createTable({
 		tableData,
 		db,
-	}: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
 		const { tableName, fields, foreignKeys = [] } = tableData;
 		assertForeignKeys(this.engine, foreignKeys);
 		const primaryKey = fields.filter((f) => f.isPrimaryKey).map((f) => f.columnName);
@@ -855,10 +857,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	async executeQuery({
 		query,
 		db,
-	}: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult> {
+	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
 		return this.connect(db, (conn) =>
 			this.runQuery(query, (statement) => this.runStatement(conn, statement)),
 		);
@@ -935,11 +934,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName,
 		schemaName,
 		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<IndexInfoSchemaType[]> {
+	}: TableParams): Promise<IndexInfoSchemaType[]> {
 		const indexes = await this.connect(db, (conn) =>
 			this.listIndexes(conn, tableName, schemaName),
 		);
@@ -1079,11 +1074,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 		schemaName,
 		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
 		const q = this.quoteIdentifier;
 		const keyColumns = this.resolveKeyColumns(params);
@@ -1175,11 +1166,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 		schemaName,
 		params: { tableName, data },
-	}: {
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
+	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
 		const insertedCount = await this.connect(db, async (conn) => {
 			const insert = await this.inserter(conn, db, tableName, schemaName);
 			const { sql, values } = await insert(data);
@@ -1353,11 +1340,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName,
 		schemaName,
 		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		return this.connect(db, async (conn) => {
 			const columns = await this.requireTable(conn, tableName, schemaName);
 

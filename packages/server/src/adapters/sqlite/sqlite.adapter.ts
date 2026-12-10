@@ -19,6 +19,7 @@ import {
 	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
+import type { RecordWrite, TableParams } from "@/adapters/adapter.interface.js";
 import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
@@ -296,12 +297,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		);
 	}
 
-	async getTableSchema({
-		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName }: TableParams): Promise<string> {
 		const [row] = await all<{ sql: string }>(
 			await connector("sqlite").client(),
 			`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
@@ -313,12 +309,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return row.sql;
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		const client = await connector("sqlite").client();
 
 		await this.requireTable(client, tableName);
@@ -466,10 +457,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	async updateRecords({
 		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
 
 		const keyColumns = this.resolveKeyColumns(params);

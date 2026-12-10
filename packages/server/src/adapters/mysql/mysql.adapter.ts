@@ -13,6 +13,7 @@ import type {
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection } from "mysql2/promise";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -259,11 +260,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		};
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("mysql").pool(db);
 
 		const [rows] = await pool.execute<RowDataPacket[]>(`
@@ -352,13 +349,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return `RENAME TABLE ${quoteMysqlIdent(tableName)} TO ${quoteMysqlIdent(newTableName)}`;
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		const pool = await connector("mysql").pool(db);
 
 		await this.requireTable(pool, tableName);
@@ -379,13 +370,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return createTableSql;
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
 	}
 
@@ -505,7 +490,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		);
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("mysql").pool(db);
 
 		try {

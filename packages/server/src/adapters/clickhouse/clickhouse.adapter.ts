@@ -23,7 +23,12 @@ import type {
 	TableInfoSchemaType,
 } from "@db-studio/shared/types";
 import { isAutoIncrement } from "@db-studio/shared/types";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type {
+	DbParams,
+	GetTableDataParams,
+	RecordWrite,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
 	BaseAdapter,
@@ -245,10 +250,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async exportTableData({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		await this.getTable(db, tableName);
 		const rows = await this.select(db, `SELECT * FROM ${q(tableName)}`);
 
@@ -339,10 +341,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async createTable({
 		tableData,
 		db,
-	}: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
 		const { tableName, fields, foreignKeys } = tableData;
 
 		assertForeignKeys("clickhouse", foreignKeys);
@@ -406,13 +405,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		await this.command(db, `RENAME TABLE ${q(tableName)} TO ${q(newTableName)}`);
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		await this.getTable(db, tableName);
 
 		const [row] = await this.select<{ statement: string }>(
@@ -423,13 +416,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		return row?.statement ?? "";
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		await this.getTable(db, tableName);
 		const columns = await this.getColumns(db, tableName);
 
@@ -524,10 +511,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async addRecord({
 		db,
 		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
+	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
 		if (!Object.keys(params.data).length) {
 			throw new HTTPException(400, { message: "No data provided for insert" });
 		}
@@ -550,10 +534,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async executeQuery({
 		query,
 		db,
-	}: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult> {
+	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
 		const client = await connector("clickhouse").client(db);
 
 		return this.runQuery(query, async (statement) => {
@@ -588,7 +569,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	 * and errors from system.text_log when the server config enables it. text_log lines from
 	 * the query handlers are left out: they repeat the query_log exceptions.
 	 */
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const client = await connector("clickhouse").client(db);
 
 		// log_queries = 0 keeps these reads out of the query_log they read.

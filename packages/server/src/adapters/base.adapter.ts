@@ -30,7 +30,13 @@ import {
 	type TableInfoSchemaType,
 	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { GetTableDataParams, IDbAdapter } from "@/adapters/adapter.interface.js";
+import type {
+	DbParams,
+	GetTableDataParams,
+	IDbAdapter,
+	RecordWrite,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 
@@ -344,46 +350,31 @@ export abstract class BaseAdapter implements IDbAdapter {
 
 	abstract getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType>;
 
-	abstract exportTableData(params: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }>;
+	abstract exportTableData(
+		params: TableParams,
+	): Promise<{ cols: string[]; rows: Record<string, unknown>[] }>;
 
 	abstract getDatabasesList(): Promise<DatabaseInfoSchemaType[]>;
 	abstract getCurrentDatabase(): Promise<DatabaseSchemaType>;
 	abstract getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType>;
 	abstract getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]>;
 
-	abstract getTableSchema(params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string>;
+	abstract getTableSchema(params: TableParams): Promise<string>;
 
-	abstract getTableColumns(params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]>;
+	abstract getTableColumns(params: TableParams): Promise<ColumnInfoSchemaType[]>;
 
-	abstract addRecord(params: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }>;
+	abstract addRecord(
+		params: RecordWrite<AddRecordSchemaType>,
+	): Promise<{ insertedCount: number }>;
 
 	abstract bulkInsertRecords(params: BulkInsertRecordsParams): Promise<BulkInsertResult>;
 
-	abstract executeQuery(params: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult>;
+	abstract executeQuery(params: DbParams & { query: string }): Promise<ExecuteQueryResult>;
 
 	// Unreachable defaults: the routes refuse these operations, by the engine's DATABASE_ENGINES
 	// traits, for the engines that do not implement them.
 
-	createTable(_params: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	createTable(_params: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
 		return notImplemented("createTable");
 	}
 	deleteTable(_params: DeleteTableParams): Promise<DeleteTableResult> {
@@ -404,10 +395,7 @@ export abstract class BaseAdapter implements IDbAdapter {
 	renameColumn(_params: RenameColumnParamsSchemaType): Promise<void> {
 		return notImplemented("renameColumn");
 	}
-	getTableIndexes(_params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<IndexInfoSchemaType[]> {
+	getTableIndexes(_params: TableParams): Promise<IndexInfoSchemaType[]> {
 		return notImplemented("index operations");
 	}
 	createIndex(_params: CreateIndexParamsSchemaType): Promise<void> {
@@ -416,16 +404,15 @@ export abstract class BaseAdapter implements IDbAdapter {
 	dropIndex(_params: DropIndexParamsSchemaType): Promise<void> {
 		return notImplemented("index operations");
 	}
-	getServerLogs(_params: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	getServerLogs(_params: DbParams): Promise<ServerLogsResult> {
 		return notImplemented("getServerLogs");
 	}
-	getRoutines(_params: { db: DatabaseSchemaType["db"] }): Promise<RoutineInfoSchemaType[]> {
+	getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
 		return notImplemented("getRoutines");
 	}
-	updateRecords(_params: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+	updateRecords(
+		_params: RecordWrite<UpdateRecordsSchemaType>,
+	): Promise<{ updatedCount: number }> {
 		return notImplemented("updateRecords");
 	}
 	deleteRecords(_params: DeleteRecordParams): Promise<DeleteRecordResult> {

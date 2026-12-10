@@ -14,6 +14,7 @@ import type {
 } from "@db-studio/shared/types";
 import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool } from "pg";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
@@ -292,11 +293,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		};
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("pg").pool(db);
 
 		const { rows } = await pool.query<RoutineInfoSchemaType>(`
@@ -406,15 +403,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return super.renameTable({ ...params, schemaName: row?.schema ?? undefined });
 	}
 
-	async getTableSchema({
-		tableName,
-		schemaName,
-		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, schemaName, db }: TableParams): Promise<string> {
 		const pool = await connector("pg").pool(db);
 		const schema = schemaOf("$1", "$2");
 		const values = [tableName, schemaName ?? null];
@@ -583,11 +572,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		tableName,
 		db,
 		schemaName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	}: TableParams): Promise<ColumnInfoSchemaType[]> {
 		const schema = schemaOf("$1", "$2");
 
 		const rows = await this.connect(db, (conn) =>
@@ -690,7 +675,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		});
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("pg").pool(db);
 
 		try {
