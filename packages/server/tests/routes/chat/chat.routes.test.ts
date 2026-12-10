@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleError } from "@/middlewares/error-handler.js";
 import { chatRoutes } from "@/routes/chat/chat.routes.js";
 
+// Stands in for the database read; the prompt built from it is what these tests check.
+vi.mock("@/routes/chat/table-details-schema.js", () => ({
+	getDetailedSchema: () => Promise.resolve({ dbType: "pg", tables: [], relationships: [] }),
+}));
+
 // includeSchema stays false: these tests cover what reaches the proxy, not the database.
 const requestBody = {
 	provider: "gemini",
@@ -120,4 +125,33 @@ describe("Chat routes", () => {
 		expect(response.status).toBe(429);
 		expect(await response.json()).toMatchObject({ error: expect.any(String) });
 	});
+
+	it.each([
+		[true, true],
+		[false, false],
+	])(
+		"with includeSchema %s, names the open table to the proxy: %s",
+		async (includeSchema, named) => {
+			await app.handle(
+				new Request(new URL("/api/pg/chat", "http://localhost"), {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						...requestBody,
+						data: {
+							db: "example",
+							includeSchema,
+							activeTable: "payroll",
+							activeSchema: "hr",
+							activeFilterColumns: ["salary"],
+						},
+					}),
+				}),
+			);
+
+			const { systemPrompt } = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+			expect(systemPrompt.includes("hr.payroll")).toBe(named);
+			expect(systemPrompt.includes("salary")).toBe(named);
+		},
+	);
 });

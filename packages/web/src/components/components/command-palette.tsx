@@ -35,7 +35,11 @@ import {
 	Table2,
 	Upload,
 } from "lucide-react";
-import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
+import {
+	ASSISTANT_SHORTCUT_LABEL,
+	askAssistant,
+	draftQueryWithAssistant,
+} from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
@@ -317,6 +321,7 @@ export function CommandPalette() {
 										Ask questions about your database
 									</span>
 								</div>
+								<CommandShortcut>{ASSISTANT_SHORTCUT_LABEL}</CommandShortcut>
 							</CommandItem>
 							<CommandItem
 								onSelect={() => handleAction(draftQueryWithAssistant)}

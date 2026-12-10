@@ -123,10 +123,10 @@ export const chatRoutes = new Elysia({ prefix: "/chat" })
 	.post(
 		"/",
 		async ({ body: { messages, data, provider, model }, headers, set }) => {
-			const { db, conversationId, includeSchema } = data;
+			const { db, conversationId, includeSchema, ...activeView } = data;
 
 			const schema = includeSchema ? await getDetailedSchema(db) : null;
-			const systemPrompt = generateSystemPrompt(schema);
+			const systemPrompt = generateSystemPrompt(schema, activeView);
 
 			const payload: ProxyChatRequestSchemaType = {
 				messages,
