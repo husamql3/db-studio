@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FaXTwitter } from "react-icons/fa6";
 import { IoLogoGithub } from "react-icons/io";
 import { IoMenuOutline } from "react-icons/io5";
+import { Footer } from "@/components/footer";
 import { Button } from "@/components/ui/btn";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
 import { NAV_LINKS, SITE } from "@/lib/site";
@@ -11,7 +12,20 @@ import { NAV_LINKS, SITE } from "@/lib/site";
 const NAV_LINK =
 	"flex h-8 items-center rounded-sm px-3 text-xs text-muted-foreground transition-colors duration-150 hover:text-foreground data-[status=active]:text-foreground";
 
-export const Header = () => {
+/** The logo and name, in the site header and the docs nav. */
+export const Wordmark = () => (
+	<span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+		<img
+			src="/logo.png"
+			alt=""
+			width={24}
+			height={24}
+		/>
+		{SITE.name}
+	</span>
+);
+
+const Header = () => {
 	const [open, setOpen] = useState(false);
 
 	return (
@@ -57,15 +71,9 @@ export const Header = () => {
 
 					<Link
 						to="/"
-						className="flex items-center gap-2 rounded-sm px-1 text-sm font-semibold tracking-tight"
+						className="flex rounded-sm px-1"
 					>
-						<img
-							src="/logo.png"
-							alt=""
-							width={24}
-							height={24}
-						/>
-						db-studio
+						<Wordmark />
 					</Link>
 				</div>
 
@@ -118,3 +126,12 @@ export const Header = () => {
 		</header>
 	);
 };
+
+/** The header and footer around every page outside the docs; a div, not <main>, since each page renders its own. */
+export const SiteShell = ({ children }: { children: ReactNode }) => (
+	<div className="relative flex min-h-dvh w-full flex-col">
+		<Header />
+		{children}
+		<Footer />
+	</div>
+);

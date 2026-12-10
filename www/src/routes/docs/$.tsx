@@ -8,10 +8,12 @@ import { Card, Cards } from "fumadocs-ui/components/card";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import defaultMdxComponents from "fumadocs-ui/mdx";
+import { FaXTwitter } from "react-icons/fa6";
 import { Accordion } from "@/components/accordion";
 import { DOCS_COMPONENTS } from "@/components/docs-components";
-import { baseOptions } from "@/components/layout.shared";
+import { Wordmark } from "@/components/header";
 import { seoHead } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 import { source } from "@/lib/source";
 
 export const Route = createFileRoute("/docs/$")({
@@ -76,7 +78,19 @@ function Page() {
 
 	return (
 		<DocsLayout
-			{...baseOptions()}
+			// Fumadocs wraps the title in its own link to `url`, so the title must not be a link.
+			nav={{ title: <Wordmark />, url: "/" }}
+			themeSwitch={{ enabled: false }}
+			links={[
+				{
+					type: "icon",
+					icon: <FaXTwitter className="size-4" />,
+					text: "X",
+					url: SITE.x,
+					external: true,
+				},
+			]}
+			githubUrl={SITE.github}
 			tree={pageTree}
 			containerProps={{ className: "[--fd-layout-width:100vw]" }}
 		>
