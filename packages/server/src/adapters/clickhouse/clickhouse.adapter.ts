@@ -22,7 +22,7 @@ import type {
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
+import { isAutoIncrement } from "@db-studio/shared/types";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
@@ -361,7 +361,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 		const supportsJson = await this.isAtLeast(db, 25, 3);
 
-		if (fields.some((f) => f.isIdentity || isSerialType(f.columnType))) {
+		if (fields.some(isAutoIncrement)) {
 			if (!(await this.isAtLeast(db, 24, 6))) {
 				throw new HTTPException(400, {
 					message: "Auto-generated ids need ClickHouse 24.6 or newer (generateSnowflakeID)",

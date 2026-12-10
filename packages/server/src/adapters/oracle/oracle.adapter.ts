@@ -15,7 +15,6 @@ import type {
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
 import type { Connection, Metadata } from "oracledb";
 import {
 	bulkInserted,
@@ -31,7 +30,6 @@ import {
 } from "@/adapters/server-logs.js";
 import { createBinds } from "@/adapters/sql-filters.js";
 import {
-	type InlineConstraints,
 	groupKeyColumns,
 	RELATED_SAMPLE,
 	type ReferencingKey,
@@ -895,26 +893,16 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		}
 	}
 
-	protected columnDefinition(
-		conn: Connection,
-		_tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	): string {
-		const native = supportsNativeTypes(conn);
-		let def = `${ident(field.columnName)} ${mapColumnTypeToOracle(field.columnType, field.isArray, native)}`;
+	protected columnType(conn: Connection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToOracle(columnType, isArray, supportsNativeTypes(conn));
+	}
 
-		if (field.isIdentity || isSerialType(field.columnType)) def += ` ${IDENTITY_CLAUSE}`;
-		else if (field.defaultValue?.trim())
-			def += ` DEFAULT ${formatOracleDefault(field.defaultValue, native)}`;
+	protected autoIncrementSql() {
+		return IDENTITY_CLAUSE;
+	}
 
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		return def;
+	protected override defaultSql(conn: Connection, value: string) {
+		return formatOracleDefault(value, supportsNativeTypes(conn));
 	}
 
 	private async containerName(conn: Connection): Promise<string> {

@@ -96,12 +96,7 @@ export function mapPostgresToDataType(pgType: string): DataTypes {
 		return DataTypes.json;
 	}
 
-	if (
-		normalized.startsWith("user-defined") ||
-		normalized === "enum" ||
-		normalized === "text" ||
-		normalized === "xml"
-	) {
+	if (normalized === "text" || normalized === "xml") {
 		return DataTypes.text;
 	}
 
@@ -289,15 +284,8 @@ export function standardizeDataTypeLabel(
 		return StandardizedDataType.polygon;
 	}
 
-	// todo: handle array types
-	if (normalized.startsWith("array") || normalized.includes("[]")) {
-		return StandardizedDataType.text;
-	}
-
-	// User-defined types (enums)
-	if (normalized.startsWith("user-defined") || normalized === "enum") {
-		return StandardizedDataType.enum;
-	}
+	// information_schema reports every array column as `ARRAY`
+	if (normalized === "array" || normalized.includes("[]")) return StandardizedDataType.array;
 
 	return StandardizedDataType.text;
 }

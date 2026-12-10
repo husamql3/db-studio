@@ -18,9 +18,9 @@ import type { Request } from "mssql";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import {
-	type InlineConstraints,
 	flagOrJsonTarget,
 	groupKeyColumns,
+	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
@@ -30,7 +30,8 @@ import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
-	buildMssqlColumnDefinition,
+	formatMssqlDefaultValue,
+	mapColumnTypeToMssql,
 	mssqlFilters,
 	mssqlPlaceholder,
 	quoteMssqlIdent,
@@ -328,13 +329,16 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return counts;
 	}
 
-	protected columnDefinition(
-		_conn: MssqlConn,
-		_tableName: string,
-		field: FieldDataType,
-		inline: InlineConstraints,
-	) {
-		return buildMssqlColumnDefinition(field, inline);
+	protected columnType(_conn: MssqlConn, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToMssql(columnType, isArray);
+	}
+
+	protected autoIncrementSql() {
+		return "IDENTITY(1,1)";
+	}
+
+	protected override defaultSql(_conn: MssqlConn, value: string, type: string) {
+		return formatMssqlDefaultValue(value, type);
 	}
 
 	protected override readonly keysAsTableConstraints = true;
@@ -554,22 +558,20 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				referencedTable: string | null;
 				referencedColumn: string | null;
 			}>
-		).map((r) => {
-			const enumValues = checkEnumMap.get(r.columnName) ?? null;
-
-			return {
-				columnName: r.columnName,
-				dataType: enumValues ? "enum" : mapMssqlToDataType(r.dataType),
-				dataTypeLabel: enumValues ? "enum" : standardizeMssqlDataTypeLabel(r.dataType),
-				isNullable: Boolean(r.isNullable),
-				columnDefault: r.columnDefault ?? null,
-				isPrimaryKey: Boolean(r.isPrimaryKey),
-				isForeignKey: Boolean(r.isForeignKey),
-				referencedTable: r.referencedTable ?? null,
-				referencedColumn: r.referencedColumn ?? null,
-				enumValues,
-			};
-		});
+		).map((r) => ({
+			columnName: r.columnName,
+			...listedOrTyped(
+				checkEnumMap.get(r.columnName) ?? null,
+				mapMssqlToDataType(r.dataType),
+				standardizeMssqlDataTypeLabel(r.dataType),
+			),
+			isNullable: Boolean(r.isNullable),
+			columnDefault: r.columnDefault ?? null,
+			isPrimaryKey: Boolean(r.isPrimaryKey),
+			isForeignKey: Boolean(r.isForeignKey),
+			referencedTable: r.referencedTable ?? null,
+			referencedColumn: r.referencedColumn ?? null,
+		}));
 	}
 
 	/**

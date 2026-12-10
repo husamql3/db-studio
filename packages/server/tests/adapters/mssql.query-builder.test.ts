@@ -1,7 +1,6 @@
 import type { FilterType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import {
-	buildMssqlColumnDefinition,
 	formatMssqlDefaultValue,
 	mapColumnTypeToMssql,
 	mssqlFilters,
@@ -52,8 +51,8 @@ describe("MSSQL query builder", () => {
 	});
 
 	it("maps portable column definitions to MSSQL syntax", () => {
-		expect(mapColumnTypeToMssql("serial", false)).toBe("INT IDENTITY(1,1)");
-		expect(mapColumnTypeToMssql("bigserial", false)).toBe("BIGINT IDENTITY(1,1)");
+		expect(mapColumnTypeToMssql("serial", false)).toBe("INT");
+		expect(mapColumnTypeToMssql("bigserial", false)).toBe("BIGINT");
 		expect(mapColumnTypeToMssql("int2", false)).toBe("SMALLINT");
 		expect(mapColumnTypeToMssql("double precision", false)).toBe("FLOAT");
 		expect(mapColumnTypeToMssql("boolean", false)).toBe("BIT");
@@ -70,28 +69,5 @@ describe("MSSQL query builder", () => {
 		expect(formatMssqlDefaultValue("null", "NVARCHAR(MAX)")).toBe("NULL");
 		expect(formatMssqlDefaultValue("true", "BIT")).toBe("1");
 		expect(formatMssqlDefaultValue("false", "BIT")).toBe("0");
-		expect(
-			buildMssqlColumnDefinition(
-				{
-					columnName: "email",
-					columnType: "varchar",
-					isNullable: false,
-					isUnique: true,
-					defaultValue: "'n/a'",
-				},
-				{ inlineKey: false, inlineUnique: true },
-			),
-		).toBe("[email] VARCHAR(255) NOT NULL DEFAULT 'n/a' UNIQUE");
-		expect(
-			buildMssqlColumnDefinition(
-				{
-					columnName: "id",
-					columnType: "int",
-					isPrimaryKey: true,
-					isIdentity: true,
-				},
-				{ inlineKey: true, inlineUnique: false },
-			),
-		).toBe("[id] INT IDENTITY(1,1) PRIMARY KEY");
 	});
 });

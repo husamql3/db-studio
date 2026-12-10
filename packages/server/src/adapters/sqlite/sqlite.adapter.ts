@@ -1,20 +1,22 @@
-import type {
-	AddColumnParamsSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
-	BulkInsertResult,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteRecordParams,
-	DropIndexParamsSchemaType,
-	FieldDataType,
-	IndexInfoSchemaType,
-	RenameColumnParamsSchemaType,
-	UpdateRecordsSchemaType,
+import {
+	type AddColumnParamsSchemaType,
+	type AlterColumnParamsSchemaType,
+	type BulkInsertRecordsParams,
+	type BulkInsertResult,
+	type ColumnInfoSchemaType,
+	type ConnectionInfoSchemaType,
+	type CreateIndexParamsSchemaType,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DeleteColumnParamsSchemaType,
+	type DeleteRecordParams,
+	type DropIndexParamsSchemaType,
+	type FieldDataType,
+	type IndexInfoSchemaType,
+	isAutoIncrement,
+	isSerialType,
+	type RenameColumnParamsSchemaType,
+	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
 import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
@@ -295,28 +297,27 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return counts.map((result) => Number(toRows<{ count: number }>(result)[0]?.count ?? 0));
 	}
 
-	protected columnDefinition(
-		_client: SqliteClient,
-		_tableName: string,
+	/** A serial type is no SQLite type name; INTEGER gives the column integer affinity. */
+	protected columnType(_client: SqliteClient, { columnType }: FieldDataType) {
+		return isSerialType(columnType) ? "INTEGER" : columnType;
+	}
+
+	/** Only a key can count up, below; another auto-increment column is a plain INTEGER. */
+	protected autoIncrementSql() {
+		return "";
+	}
+
+	protected override columnDefinition(
+		client: SqliteClient,
+		tableName: string,
 		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
+		inline: InlineConstraints,
 	) {
-		// SQLite AUTOINCREMENT requires "INTEGER PRIMARY KEY AUTOINCREMENT"
-		if (inlineKey && field.isIdentity)
+		// AUTOINCREMENT exists only as INTEGER PRIMARY KEY AUTOINCREMENT, the rowid's alias.
+		if (inline.inlineKey && isAutoIncrement(field))
 			return `${quoteSqliteIdent(field.columnName)} INTEGER PRIMARY KEY AUTOINCREMENT`;
 
-		let def = `${quoteSqliteIdent(field.columnName)} ${field.columnType}`;
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (field.defaultValue?.trim() && !field.isIdentity)
-			def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+		return super.columnDefinition(client, tableName, field, inline);
 	}
 
 	/** SQLite matches table names without case. */
@@ -389,11 +390,9 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
-		const { isPrimaryKey, isIdentity } = params;
-
-		if (isPrimaryKey || isIdentity)
+		if (params.isPrimaryKey || isAutoIncrement(params))
 			throw new HTTPException(400, {
-				message: `SQLite cannot add ${isPrimaryKey ? "a PRIMARY KEY" : "an identity"} column to an existing table. Add the column without it, or recreate the table.`,
+				message: `SQLite cannot add ${params.isPrimaryKey ? "a PRIMARY KEY" : "an auto-increment"} column to an existing table. Add the column without it, or recreate the table.`,
 			});
 
 		return this.serializeSchemaChange(() => super.addColumn(params));

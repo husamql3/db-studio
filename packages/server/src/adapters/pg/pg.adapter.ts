@@ -12,7 +12,7 @@ import type {
 	RoutineInfoSchemaType,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
-import { connectionInfoSchema } from "@db-studio/shared/types";
+import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool } from "pg";
 import {
 	type DriverErrorClass,
@@ -23,8 +23,8 @@ import {
 } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries, SERVER_LOGS_MARKER } from "@/adapters/server-logs.js";
 import {
-	type InlineConstraints,
 	fullForeignKeyName,
+	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
@@ -347,28 +347,13 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: PgQueryable,
-		_tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	) {
-		let def = `${quotePgIdent(field.columnName)} ${field.columnType}`;
+	protected columnType(_conn: PgQueryable, { columnType, isArray }: FieldDataType) {
+		return isArray ? `${columnType}[]` : columnType;
+	}
 
-		if (field.isArray) def += "[]";
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable) def += " NOT NULL";
-
-		if (field.isIdentity) def += " GENERATED ALWAYS AS IDENTITY";
-
-		if (field.defaultValue?.trim() && !field.isIdentity)
-			def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+	/** A serial type numbers its column itself. */
+	protected autoIncrementSql(_tableName: string, { columnType }: FieldDataType) {
+		return isSerialType(columnType) ? "" : "GENERATED ALWAYS AS IDENTITY";
 	}
 
 	protected override readonly foreignKeyName = fullForeignKeyName;
@@ -603,11 +588,23 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		db: DatabaseSchemaType["db"];
 		schemaName?: string;
 	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("pg").pool(db);
 		const schema = schemaOf("$1", "$2");
 
-		const { rows } = await pool.query(
-			`SELECT
+		const rows = await this.connect(db, (conn) =>
+			this.rows<{
+				columnName: string;
+				dataType: string;
+				isNullable: boolean;
+				columnDefault: string | null;
+				isPrimaryKey: boolean;
+				isForeignKey: boolean;
+				referencedSchema: string | null;
+				referencedTable: string | null;
+				referencedColumn: string | null;
+				enumValues: string[] | string | null;
+			}>(
+				conn,
+				`SELECT
 				c.column_name as "columnName", c.data_type as "dataType", c.udt_name as "udtName",
 				c.is_nullable = 'YES' as "isNullable", c.column_default as "columnDefault",
 				CASE WHEN pk.column_name IS NOT NULL THEN true ELSE false END as "isPrimaryKey",
@@ -631,10 +628,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
 			) fk ON c.column_name = fk.column_name
 			WHERE c.table_schema = ${schema} AND c.table_name = $1 ORDER BY c.ordinal_position;`,
-			[tableName, schemaName ?? null],
+				[tableName, schemaName ?? null],
+			),
 		);
 
-		if (!rows || rows.length === 0) throw this.tableMissing(tableName);
+		if (rows.length === 0) throw this.tableMissing(tableName);
 
 		return rows.map((r) => {
 			let parsedEnumValues: string[] | null = null;
@@ -649,8 +647,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 			return {
 				columnName: r.columnName,
-				dataType: mapPostgresToDataType(r.dataType),
-				dataTypeLabel: standardizeDataTypeLabel(r.dataType),
+				...listedOrTyped(
+					parsedEnumValues,
+					mapPostgresToDataType(r.dataType),
+					standardizeDataTypeLabel(r.dataType),
+				),
 				isNullable: r.isNullable,
 				columnDefault: r.columnDefault,
 				isPrimaryKey: r.isPrimaryKey,
@@ -658,7 +659,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				referencedTable: r.referencedTable,
 				...(r.referencedSchema && { referencedSchema: r.referencedSchema }),
 				referencedColumn: r.referencedColumn,
-				enumValues: parsedEnumValues,
 			};
 		});
 	}

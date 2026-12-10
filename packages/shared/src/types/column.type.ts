@@ -45,3 +45,7 @@ const SERIAL_TYPES = new Set([
 /** A PostgreSQL serial type from the column form, which other engines turn into an auto id. */
 export const isSerialType = (columnType: string) =>
 	SERIAL_TYPES.has(columnType.toLowerCase().trim());
+
+/** A column the database numbers itself: an identity, or one of a serial type. */
+export const isAutoIncrement = (field: { columnType: string; isIdentity?: boolean }) =>
+	field.isIdentity === true || isSerialType(field.columnType);

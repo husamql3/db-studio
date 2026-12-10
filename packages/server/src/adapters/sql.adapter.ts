@@ -9,6 +9,7 @@ import {
 	DATABASE_ENGINES,
 	type DatabaseSchemaType,
 	type DatabaseTypeSchema,
+	DataTypes,
 	type DeleteColumnParamsSchemaType,
 	type DeleteRecordParams,
 	type DeleteRecordResult,
@@ -19,9 +20,11 @@ import {
 	type FieldDataType,
 	type ForeignKeyDataType,
 	type IndexInfoSchemaType,
+	isAutoIncrement,
 	type RelatedRecord,
 	type RenameColumnParamsSchemaType,
 	type RenameTableParamsSchemaType,
+	StandardizedDataType,
 	type TableDataResultSchemaType,
 	type TableInfoSchemaType,
 	type UpdateRecordsSchemaType,
@@ -64,13 +67,26 @@ type Bind = (value: unknown) => string;
 export type BindValue = (column: string, value: unknown, bind: Bind) => string;
 
 /**
+ * A column limited to a list of values (a PostgreSQL enum, an MSSQL CHECK ... IN list) is an enum
+ * to the grid and to the schema view alike, whatever type stores it.
+ */
+export const listedOrTyped = (
+	enumValues: string[] | null,
+	dataType: DataTypes,
+	dataTypeLabel: StandardizedDataType,
+) =>
+	enumValues
+		? { dataType: DataTypes.enum, dataTypeLabel: StandardizedDataType.enum, enumValues }
+		: { dataType, dataTypeLabel, enumValues };
+
+/**
  * The key of a table and how its values bind, from its columns, for a driver that takes
  * neither objects nor the grid's "true"/"false" for a boolean column: JSON as text, and the
  * boolean as 1 or 0.
  */
 export const flagOrJsonTarget = (columns: ColumnInfoSchemaType[]) => {
 	const booleans = new Set(
-		columns.flatMap((c) => (c.dataTypeLabel === "boolean" ? [c.columnName] : [])),
+		columns.flatMap((c) => (c.dataType === DataTypes.boolean ? [c.columnName] : [])),
 	);
 
 	const bindValue: BindValue = (column, value, bind) => {
@@ -291,16 +307,49 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName?: string,
 	): Promise<ReferencingKey[]>;
 
+	/** The type of `field` as the engine writes it. */
+	protected abstract columnType(conn: Conn, field: FieldDataType): string;
+
+	/** What numbers an auto-increment column (see isAutoIncrement); "" where its type does. */
+	protected abstract autoIncrementSql(tableName: string, field: FieldDataType): string;
+
+	/** The DEFAULT expression for `value` in a column of `type`; null where there is none. */
+	protected defaultSql(_conn: Conn, value: string, _type: string): string | null {
+		return value;
+	}
+
 	/**
-	 * A column as CREATE TABLE and ADD COLUMN write it, with PRIMARY KEY and UNIQUE where
-	 * `inline` says (see `inlineConstraints`).
+	 * A column as CREATE TABLE and ADD COLUMN write it: its type, then what numbers it or its
+	 * DEFAULT, then NOT NULL, with PRIMARY KEY and UNIQUE where `inline` says (see
+	 * `inlineConstraints`).
 	 */
-	protected abstract columnDefinition(
+	protected columnDefinition(
 		conn: Conn,
 		tableName: string,
 		field: FieldDataType,
-		inline: InlineConstraints,
-	): string;
+		{ inlineKey, inlineUnique }: InlineConstraints,
+	): string {
+		const type = this.columnType(conn, field);
+
+		const valueSql = () => {
+			if (isAutoIncrement(field)) return this.autoIncrementSql(tableName, field);
+			const value = field.defaultValue?.trim();
+			const expression = value && this.defaultSql(conn, value, type);
+
+			return expression ? `DEFAULT ${expression}` : "";
+		};
+
+		return [
+			this.quoteIdentifier(field.columnName),
+			type,
+			valueSql(),
+			!field.isNullable && !field.isPrimaryKey ? "NOT NULL" : "",
+			inlineKey ? "PRIMARY KEY" : "",
+			inlineUnique ? "UNIQUE" : "",
+		]
+			.filter(Boolean)
+			.join(" ");
+	}
 
 	/** CREATE TABLE writes the key and UNIQUE as table constraints, after the columns. */
 	protected readonly keysAsTableConstraints: boolean = false;

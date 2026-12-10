@@ -13,7 +13,7 @@ import type {
 	DeleteTableParams,
 	IndexInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
+import { isAutoIncrement } from "@db-studio/shared/types";
 import type {
 	DuckDBConnection,
 	DuckDBPreparedStatement,
@@ -30,7 +30,6 @@ import {
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
 import {
-	type InlineConstraints,
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,
@@ -163,11 +162,9 @@ const limitationOf = (e: Error): DriverErrorClass | undefined => {
 	return limitation && { status: 400, message: `${limitation[1]} (${e.message})` };
 };
 
-/** The `<table>_<column>_seq` sequence an identity or serial column takes its default from. */
-const sequenceOf = (
-	tableName: string,
-	{ columnName, columnType, isIdentity }: FieldDataType,
-) => (isIdentity || isSerialType(columnType) ? `${tableName}_${columnName}_seq` : null);
+/** The sequence an auto-increment column (see isAutoIncrement) takes its default from. */
+const sequenceName = (tableName: string, columnName: string) =>
+	`${tableName}_${columnName}_seq`;
 
 export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	protected readonly quoteIdentifier = ident;
@@ -275,25 +272,13 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: DuckDBConnection,
-		tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	) {
-		const sequence = sequenceOf(tableName, field);
-		let def = `${ident(field.columnName)} ${mapColumnTypeToDuckdb(field.columnType, field.isArray)}`;
+	protected columnType(_conn: DuckDBConnection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToDuckdb(columnType, isArray);
+	}
 
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (sequence) def += ` DEFAULT nextval('${sequence.replaceAll("'", "''")}')`;
-		else if (field.defaultValue?.trim()) def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+	/** Its `<table>_<column>_seq` sequence, which runCreateTable creates with the table. */
+	protected autoIncrementSql(tableName: string, { columnName }: FieldDataType) {
+		return `DEFAULT nextval('${sequenceName(tableName, columnName).replaceAll("'", "''")}')`;
 	}
 
 	protected override runCreateTable(
@@ -302,11 +287,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		{ tableName, fields }: CreateTableSchemaType,
 	) {
 		return inTransaction(conn, async () => {
-			for (const field of fields) {
-				const sequence = sequenceOf(tableName, field);
-
-				if (sequence) await conn.run(`CREATE SEQUENCE ${ident(sequence)}`);
-			}
+			for (const field of fields.filter(isAutoIncrement))
+				await conn.run(`CREATE SEQUENCE ${ident(sequenceName(tableName, field.columnName))}`);
 
 			await conn.run(sql);
 		});
@@ -396,8 +378,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 				message: `DuckDB cannot add a ${isPrimaryKey ? "PRIMARY KEY" : "UNIQUE"} column to an existing table. Add the column without it, or recreate the table.`,
 			});
 
-		const sequence = sequenceOf(tableName, params);
-
 		await connector("duckdb").withConnection(async (conn) => {
 			this.assertColumnAbsent(await this.requireTable(conn, tableName), tableName, columnName);
 
@@ -410,7 +390,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 			);
 
 			await inTransaction(conn, async () => {
-				if (sequence) await conn.run(`CREATE SEQUENCE ${ident(sequence)}`);
+				if (isAutoIncrement(params))
+					await conn.run(`CREATE SEQUENCE ${ident(sequenceName(tableName, columnName))}`);
 				await conn.run(`ALTER TABLE ${ident(tableName)} ADD COLUMN ${definition}`);
 
 				if (!isNullable)

@@ -1,6 +1,5 @@
 import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
-import type { InlineConstraints } from "@/adapters/sql.adapter.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
 
@@ -19,10 +18,12 @@ export function mapColumnTypeToMssql(columnType: string, isArray: boolean): stri
 
 	const typeMap: Record<string, string | undefined> &
 		Record<FormColumnType, string | undefined> = {
-		serial: "INT IDENTITY(1,1)",
-		serial4: "INT IDENTITY(1,1)",
-		bigserial: "BIGINT IDENTITY(1,1)",
-		serial8: "BIGINT IDENTITY(1,1)",
+		serial: "INT",
+		serial4: "INT",
+		bigserial: "BIGINT",
+		serial8: "BIGINT",
+		smallserial: "SMALLINT",
+		serial2: "SMALLINT",
 		int: "INT",
 		int4: "INT",
 		integer: "INT",
@@ -97,43 +98,6 @@ export function formatMssqlDefaultValue(
 	if (trimmed === "true" || trimmed === "false") return trimmed === "true" ? "1" : "0";
 
 	return defaultValue.trim();
-}
-
-type MssqlColumnDefinitionInput = {
-	columnName: string;
-	columnType: string;
-	defaultValue?: string | null;
-	isPrimaryKey?: boolean;
-	isNullable?: boolean;
-	isUnique?: boolean;
-	isIdentity?: boolean;
-	isArray?: boolean;
-};
-
-export function buildMssqlColumnDefinition(
-	field: MssqlColumnDefinitionInput,
-	{ inlineKey, inlineUnique }: InlineConstraints,
-): string {
-	const mappedType = mapColumnTypeToMssql(field.columnType, field.isArray ?? false);
-	let def = `${quoteMssqlIdent(field.columnName)} ${mappedType}`;
-
-	if (field.isIdentity && !mappedType.includes("IDENTITY")) {
-		def += " IDENTITY(1,1)";
-	}
-
-	if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-	if (field.defaultValue?.trim() && !mappedType.includes("IDENTITY")) {
-		const dv = formatMssqlDefaultValue(field.defaultValue, mappedType);
-
-		if (dv !== null) def += ` DEFAULT ${dv}`;
-	}
-
-	if (inlineUnique) def += " UNIQUE";
-
-	if (inlineKey) def += " PRIMARY KEY";
-
-	return def;
 }
 
 /**

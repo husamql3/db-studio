@@ -1,6 +1,6 @@
 import {
 	DataTypes,
-	isSerialType,
+	isAutoIncrement,
 	StandardizedDataType,
 	type FormColumnType,
 } from "@db-studio/shared/types";
@@ -121,7 +121,7 @@ export function buildClickhouseColumnDefinition(
 ): string {
 	const name = q(field.columnName);
 
-	if (field.isIdentity || isSerialType(field.columnType)) {
+	if (isAutoIncrement(field)) {
 		return `${name} UInt64 DEFAULT generateSnowflakeID()`;
 	}
 

@@ -27,7 +27,6 @@ import {
 	SERVER_LOGS_MARKER,
 } from "@/adapters/server-logs.js";
 import {
-	type InlineConstraints,
 	fullForeignKeyName,
 	flagOrJsonTarget,
 	groupKeyColumns,
@@ -40,7 +39,8 @@ import type { ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
-	buildMysqlColumnDefinition,
+	formatMysqlDefaultValue,
+	mapColumnTypeToMysql,
 	mysqlFilters,
 	mysqlKeyset,
 	quoteMysqlIdent,
@@ -295,13 +295,16 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: Connection,
-		_tableName: string,
-		field: FieldDataType,
-		inline: InlineConstraints,
-	) {
-		return buildMysqlColumnDefinition(field, inline);
+	protected columnType(_conn: Connection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToMysql(columnType, isArray);
+	}
+
+	protected autoIncrementSql() {
+		return "AUTO_INCREMENT";
+	}
+
+	protected override defaultSql(_conn: Connection, value: string, type: string) {
+		return formatMysqlDefaultValue(value, type);
 	}
 
 	protected override readonly keysAsTableConstraints = true;
@@ -471,27 +474,34 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 		const pool = await connector("mysql").pool(db);
 
-		await this.requireTable(pool, tableName);
+		await this.requireColumn(pool, tableName, columnName);
 
-		const [colRows] = await pool.execute<RowDataPacket[]>(
-			`SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
+		// MODIFY COLUMN rewrites the whole definition, so an AUTO_INCREMENT the column has is kept.
+		const [column] = await this.rows<{ EXTRA: string | null }>(
+			pool,
+			"SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
 			[tableName, columnName],
 		);
 
-		const colRow = (colRows as Array<{ EXTRA?: string | null }>)[0];
-
-		if (!colRow) {
-			throw this.columnMissing(tableName, columnName);
-		}
-
-		const colDef = buildMysqlColumnDefinition(
-			{ columnName, columnType, defaultValue, isNullable },
+		const definition = this.columnDefinition(
+			pool,
+			tableName,
+			{
+				columnName,
+				columnType,
+				defaultValue: defaultValue ?? undefined,
+				isNullable,
+				isPrimaryKey: false,
+				isUnique: false,
+				isIdentity: column?.EXTRA?.toLowerCase().includes("auto_increment") === true,
+				isArray: false,
+			},
 			{ inlineKey: false, inlineUnique: false },
-			colRow.EXTRA?.toLowerCase().includes("auto_increment"),
 		);
 
-		await pool.execute<ResultSetHeader>(
-			`ALTER TABLE ${quoteMysqlIdent(tableName)} MODIFY COLUMN ${colDef}`,
+		await this.execute(
+			pool,
+			`ALTER TABLE ${quoteMysqlIdent(tableName)} MODIFY COLUMN ${definition}`,
 		);
 	}
 
