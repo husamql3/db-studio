@@ -262,7 +262,6 @@ export const startCli = async ({
 		cwd,
 		env: {
 			...process.env,
-			NODE_ENV: "production",
 			DB_STUDIO_TELEMETRY: "0",
 			HOST: "127.0.0.1",
 			...env,

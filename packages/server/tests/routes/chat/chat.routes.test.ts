@@ -16,7 +16,7 @@ const requestBody = {
 describe("Chat routes", () => {
 	const app = new Elysia({ prefix: "/api/pg" })
 		.onError(({ error, request }) => handleError(error, request))
-		.use(chatRoutes);
+		.use(chatRoutes("https://proxy.test"));
 
 	beforeEach(() => {
 		vi.stubGlobal(
@@ -45,7 +45,8 @@ describe("Chat routes", () => {
 		);
 
 		expect(response.status).toBe(200);
-		const [, init] = vi.mocked(fetch).mock.calls[0];
+		const [url, init] = vi.mocked(fetch).mock.calls[0];
+		expect(String(url)).toBe("https://proxy.test/chat");
 		expect(new Headers(init?.headers).get("x-byok-gemini")).toBe("personal-secret");
 		expect(String(init?.body)).not.toContain("personal-secret");
 	});
@@ -68,26 +69,6 @@ describe("Chat routes", () => {
 		// A fixed Gemini default here would be rejected by the proxy with a 400.
 		const openai = AI_PROVIDER_OPTIONS.find((option) => option.id === "openai");
 		expect(JSON.parse(String(init?.body)).model).toBe(openai?.models[0].id);
-	});
-
-	// The CLI loads .env after the server modules are imported, so a proxy URL read at import
-	// time ignored DB_STUDIO_PROXY_URL from .env.
-	it("sends chat to the DB_STUDIO_PROXY_URL set after the routes loaded", async () => {
-		vi.stubEnv("DB_STUDIO_PROXY_URL", "http://127.0.0.1:4998");
-
-		try {
-			await app.handle(
-				new Request(new URL("/api/pg/chat", "http://localhost"), {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(requestBody),
-				}),
-			);
-		} finally {
-			vi.unstubAllEnvs();
-		}
-
-		expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toBe("http://127.0.0.1:4998/chat");
 	});
 
 	it("reports hosted quota as unavailable when the proxy limit check fails", async () => {

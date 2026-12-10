@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "dev": "portless run",
-    "dev:app": "NODE_ENV=development tsx watch src/index.ts",
+    "dev:app": "sh -c 'DB_STUDIO_TELEMETRY=0 ALLOW_LOOPBACK_ORIGINS=1 DB_STUDIO_PROXY_URL=${DB_STUDIO_PROXY_URL:-https://proxy.db-studio.localhost} tsx watch src/index.ts'",
     "build": "tsup --minify",
     "prepack": "cd ../web && bun run build && cd ../server && bun run build",
     "start": "sh -c 'APP_PORT=${PORT:-3333}; portless proxy start >/dev/null && portless alias db-studio \"$APP_PORT\" --force >/dev/null && HOST=127.0.0.1 PORT=\"$APP_PORT\" DB_STUDIO_SERVER_URL=https://db-studio.localhost node dist/index.js'",

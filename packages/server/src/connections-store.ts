@@ -1,20 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import {
 	connectionColorSchema,
 	type UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { z } from "zod";
+import { stateDir } from "@/config.js";
 import { parseConnectionUrl } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 import { isSecretParam } from "@/sanitize-error.js";
 import { serialized } from "@/serialized.js";
 
 /**
- * Saved connections live in `~/.dbstudio/connections.json` (`DB_STUDIO_CONFIG_DIR` overrides the
- * directory). The file holds passwords, so it is written owner-only and its URLs never leave
+ * Saved connections live in `connections.json` in the state directory (`~/.dbstudio`). The file holds passwords, so it is written owner-only and its URLs never leave
  * the server: the browser gets `maskConnectionUrl` output and refers to entries by id.
  */
 const savedConnectionSchema = z.object({
@@ -34,10 +33,7 @@ const fileSchema = z.object({
 	connections: z.array(savedConnectionSchema),
 });
 
-export const configDir = () =>
-	process.env.DB_STUDIO_CONFIG_DIR ?? join(homedir(), ".dbstudio");
-
-const connectionsFile = () => join(configDir(), "connections.json");
+const connectionsFile = () => join(stateDir(), "connections.json");
 
 const SECRET = "••••";
 
@@ -85,7 +81,7 @@ const readAll = async (): Promise<SavedConnection[]> => {
 };
 
 const writeAll = async (connections: SavedConnection[]) => {
-	const dir = configDir();
+	const dir = stateDir();
 	await mkdir(dir, { recursive: true, mode: 0o700 });
 	await chmod(dir, 0o700);
 	// Write a sibling file and rename it over the old one, so a crash never leaves half a file.

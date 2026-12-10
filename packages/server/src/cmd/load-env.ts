@@ -23,19 +23,26 @@ const findEnvPath = async (startDir: string): Promise<string | null> => {
 	}
 };
 
-/** The named `env` file must exist; without one, the nearest `.env` is read when there is one. */
-export const loadEnv = async (env?: string) => {
+/**
+ * The variables of the `.env` file `env` names, which must exist; without a name, of the nearest
+ * `.env` from the working directory up, when there is one; none for `false` (`--no-env`).
+ */
+export const loadEnv = async (
+	env: string | false | undefined,
+): Promise<{ path: string; vars: Record<string, string> }> => {
+	if (env === false) return { path: ".env", vars: {} };
+
 	const envPath = env ? resolve(env) : await findEnvPath(process.cwd());
 
-	if (!envPath) return null;
+	if (!envPath) return { path: ".env", vars: {} };
 
 	try {
-		return parseDotenv(await readFile(envPath, "utf-8"));
+		return { path: env || ".env", vars: parseDotenv(await readFile(envPath, "utf-8")) };
 	} catch (err) {
 		if (err instanceof Error && "code" in err && err.code === "ENOENT") {
 			if (env) throw new Error(`No .env file at ${envPath}`, { cause: err });
 
-			return null;
+			return { path: ".env", vars: {} };
 		}
 
 		throw err;

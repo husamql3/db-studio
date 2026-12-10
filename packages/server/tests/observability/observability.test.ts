@@ -11,6 +11,7 @@ import { HTTPException } from "@/http-exception.js";
 import {
 	captureServerError,
 	databaseTypeForRequest,
+	initServerObservability,
 	operationForRequest,
 } from "@/observability.js";
 
@@ -33,8 +34,10 @@ vi.mock("@sentry/node", () => ({
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.stubEnv("NODE_ENV", "production");
-	vi.stubEnv("DB_STUDIO_DATA_DIR", `/tmp/db-studio-observability-${process.pid}`);
+	// Both state locations, so the developer's own telemetry preference never decides the run.
+	vi.stubEnv("DB_STUDIO_CONFIG_DIR", `/tmp/db-studio-observability-${process.pid}`);
+	vi.stubEnv("DB_STUDIO_DATA_DIR", `/tmp/db-studio-observability-${process.pid}-legacy`);
+	initServerObservability({ enabled: true, posthogKey: "" });
 });
 
 afterEach(() => vi.unstubAllEnvs());
