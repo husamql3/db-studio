@@ -546,8 +546,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		conn: DuckDBConnection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(conn, tableName);
-
 		const rows = await query<IndexRow>(
 			conn,
 			`SELECT index_name, is_unique, expressions::VARCHAR[] AS keys, sql FROM duckdb_indexes() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? ORDER BY index_name`,

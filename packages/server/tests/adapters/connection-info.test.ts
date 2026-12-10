@@ -7,7 +7,11 @@
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { createServer } from "@/app.js";
-import { closeAllConnections, createConnection, registerConnection } from "@/open-connections.js";
+import {
+	closeAllConnections,
+	createConnection,
+	registerConnection,
+} from "@/open-connections.js";
 
 // What the server says about itself when asked; none of it is the address the URL names.
 const serverView = {
@@ -29,7 +33,9 @@ describe("GET /databases/connection", () => {
 		["mysql", { execute: async () => [[serverView]] }],
 		[
 			"mssql",
-			{ request: () => ({ input: () => {}, query: async () => ({ recordset: [serverView] }) }) },
+			{
+				request: () => ({ input: () => {}, query: async () => ({ recordset: [serverView] }) }),
+			},
 		],
 	])("names the address a %s URL reaches", async (scheme, pool) => {
 		const url = `${scheme}://app:pw@db.example.com:6543/appdb`;

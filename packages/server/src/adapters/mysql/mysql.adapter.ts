@@ -620,8 +620,6 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		pool: Connection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(pool, tableName);
-
 		// SELECT *, because EXPRESSION (a functional key part) exists only on MySQL 8.0.13+ and TiDB.
 		const [rows] = await pool.execute<RowDataPacket[]>(
 			`SELECT * FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX`,

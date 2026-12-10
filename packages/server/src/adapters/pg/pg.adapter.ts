@@ -789,8 +789,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		tableName: string,
 		schemaName: string | undefined,
 	): Promise<Array<IndexInfoSchemaType & { schemaName: string }>> {
-		await this.requireTable(pool, tableName, schemaName);
-
 		const { rows } = await pool.query(
 			`SELECT
 				ic.relname AS "indexName",

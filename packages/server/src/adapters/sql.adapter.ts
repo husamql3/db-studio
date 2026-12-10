@@ -943,7 +943,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		if (columns.includes(columnName)) throw this.columnExists(tableName, columnName);
 	}
 
-	/** The indexes of `tableName`, its primary key first; 404 when there is no such table. */
+	/** The indexes of `tableName`, its primary key first; callers check that the table exists. */
 	protected abstract listIndexes(
 		conn: Conn,
 		tableName: string,
@@ -976,9 +976,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName,
 		db,
 	}: TableParams): Promise<IndexInfoSchemaType[]> {
-		const indexes = await this.connect(db, (conn) =>
-			this.listIndexes(conn, tableName, schemaName),
-		);
+		const indexes = await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName, schemaName);
+
+			return this.listIndexes(conn, tableName, schemaName);
+		});
 
 		return indexes.map(({ schemaName: _schemaName, ...index }) => index);
 	}
@@ -1003,6 +1005,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 	}: DropIndexParamsSchemaType): Promise<void> {
 		await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName, schemaName);
 			const index = (await this.listIndexes(conn, tableName, schemaName)).find(
 				(candidate) => candidate.indexName === indexName,
 			);

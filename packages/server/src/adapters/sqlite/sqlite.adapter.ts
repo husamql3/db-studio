@@ -620,8 +620,6 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		client: SqliteClient,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(client, tableName);
-
 		// A rowid table's INTEGER PRIMARY KEY is the rowid itself, so it has no index to list.
 		const rows = await all<IndexKeyRow>(
 			client,

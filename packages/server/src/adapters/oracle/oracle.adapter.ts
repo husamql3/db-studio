@@ -957,8 +957,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		conn: Connection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(conn, tableName);
-
 		// LOB indexes are the storage of a CLOB, BLOB or JSON column: Oracle creates them with
 		// the column and refuses to drop them, so they are not listed.
 		const rows = await this.rows<IndexKeyRow>(

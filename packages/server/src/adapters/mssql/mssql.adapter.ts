@@ -813,8 +813,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		pool: MssqlConn,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(pool, tableName);
-
 		// type 0 is the heap, which is the table itself rather than an index.
 		const result = await pool.request().input("tableName", tableName).query<IndexColumnRow>(`
 				SELECT
