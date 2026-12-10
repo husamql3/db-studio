@@ -80,3 +80,67 @@ describe("ConnectScreen sample database", () => {
 		expect(screen.getAllByRole("button", { name: "Try sample database" })).toHaveLength(1);
 	});
 });
+
+describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () => {
+	const appA: ConnectionSummarySchemaType = {
+		...sample,
+		id: "saved-app-a",
+		name: "dev.sqlite",
+		maskedUrl: "sqlite:///work/app-a/dev.sqlite",
+	};
+
+	const renderOpening = (openId: string) => {
+		const sent = fakeServer(
+			{
+				// A new tab first hears of the connection another tab opened last.
+				"GET /connections": {
+					data: {
+						data: {
+							connections: [sample, appA],
+							active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
+						},
+					},
+				},
+				"POST /connections/saved-app-a/connect": {
+					data: {
+						data: {
+							connections: [sample, appA],
+							active: { id: appA.id, dbType: "sqlite", connectionId: "tab-app-a" },
+						},
+					},
+				},
+			},
+			rootApi,
+		);
+
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+		});
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<ConnectScreen openId={openId} />
+			</QueryClientProvider>,
+		);
+
+		return sent;
+	};
+
+	it("connects this tab to that saved connection once, without a click", async () => {
+		const sent = renderOpening(appA.id);
+
+		await waitFor(() => expect(getConnectionId()).toBe("tab-app-a"));
+		expect(navigate).toHaveBeenCalledWith({ to: "/", search: {} });
+		expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
+			"/connections/saved-app-a/connect",
+		]);
+	});
+
+	it("connects nothing when the id names no saved connection", async () => {
+		const sent = renderOpening("deleted-id");
+
+		await screen.findByText("dev.sqlite");
+
+		expect(sent.some((r) => r.method === "POST")).toBe(false);
+	});
+});

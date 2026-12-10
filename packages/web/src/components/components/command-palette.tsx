@@ -1,3 +1,4 @@
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -12,12 +13,15 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { useNavigate } from "@tanstack/react-router";
 import {
 	Brain,
+	Cable,
+	Check,
 	ChevronLeft,
 	Code,
 	Columns2,
 	Copy,
 	Database,
 	Download,
+	ExternalLink,
 	GitBranch,
 	KeyRound,
 	ListTree,
@@ -29,6 +33,7 @@ import {
 	RotateCw,
 	Search,
 	Settings,
+	Settings2,
 	Sidebar,
 	Sparkles,
 	Sun,
@@ -36,16 +41,27 @@ import {
 	Upload,
 	Workflow,
 } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
+import {
+	duplicateNameHints,
+	openConnectionInNewTab,
+	useConnect,
+	useConnections,
+} from "@/features/connections";
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
 import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useDatabasesList } from "@/hooks/use-databases-list";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
 import { posthogAnalytics } from "@/lib/posthog";
+import { homePath } from "@/lib/sections";
+import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -72,6 +88,12 @@ export function CommandPalette() {
 	const { tablesList, isLoadingTablesList, errorTablesList } = useTablesList();
 	const { exportFile, isExportingFile } = useExportFile();
 	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
+	const { connections, active } = useConnections();
+	const { connectSaved } = useConnect();
+	const connectionHints = duplicateNameHints(connections);
+	const { databases } = useDatabasesList();
+	const { selectedDatabase, setSelectedDatabase } = useDatabaseStore();
+	const engine = useDatabaseEngine();
 
 	const {
 		open,
@@ -129,6 +151,25 @@ export function CommandPalette() {
 		/>
 	);
 
+	// Cmd/Ctrl+Enter on a saved connection opens it in a new tab; cmdk skips its own Enter then.
+	const handlePaletteKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+			const connectionId = e.currentTarget
+				.closest("[cmdk-root]")
+				?.querySelector<HTMLElement>('[cmdk-item][data-selected="true"]')
+				?.dataset.connectionId;
+
+			if (connectionId) {
+				e.preventDefault();
+				handleAction(() => openConnectionInNewTab(connectionId));
+
+				return;
+			}
+		}
+
+		handleKeyDown(e);
+	};
+
 	const placeholder =
 		mode === "all"
 			? "Search commands and tables... (type > for tables only)"
@@ -158,7 +199,7 @@ export function CommandPalette() {
 					placeholder={placeholder}
 					value={inputValue}
 					onValueChange={handleInputChange}
-					onKeyDown={handleKeyDown}
+					onKeyDown={handlePaletteKeyDown}
 					className="border-0 px-0"
 				/>
 			</div>
@@ -332,6 +373,114 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
+						</CommandGroup>
+
+						<CommandSeparator />
+
+						<CommandGroup heading="Connections & Databases">
+							<CommandItem
+								onSelect={() => handleAction(() => navigate({ to: "/connect" }))}
+								keywords={["connections", "connect", "saved", "manage", "new", "add"]}
+							>
+								<Settings2 className="mr-2 size-4" />
+								<div className="flex flex-col">
+									<span>Manage Connections</span>
+									<span className="text-xs text-muted-foreground">
+										Add, rename, or remove saved connections
+									</span>
+								</div>
+							</CommandItem>
+							{connections.map((connection) => {
+								const isActive = connection.id === active?.id;
+								const hint = connectionHints.get(connection.id);
+
+								return (
+									<CommandItem
+										key={connection.id}
+										value={`switch-connection ${connection.id}`}
+										data-connection-id={connection.id}
+										keywords={[
+											"switch",
+											"connection",
+											connection.name,
+											connection.maskedUrl,
+											DATABASE_ENGINES[connection.dbType].label,
+										]}
+										onSelect={() =>
+											handleAction(() => {
+												if (!isActive) void connectSaved(connection);
+											})
+										}
+										className="group/connection"
+									>
+										<Cable className="mr-2 size-4" />
+										<div className="flex min-w-0 flex-1 flex-col">
+											<span className="truncate">Switch to {connection.name}</span>
+											<span className="truncate text-xs text-muted-foreground">
+												{DATABASE_ENGINES[connection.dbType].label}
+												{hint && <span className="font-mono"> · {hint}</span>}
+											</span>
+										</div>
+										{isActive ? (
+											<span className="flex items-center gap-1 text-xs text-muted-foreground">
+												<Check className="size-3.5! text-emerald-500" />
+												Current
+											</span>
+										) : (
+											<button
+												type="button"
+												aria-label={`Open ${connection.name} in a new tab`}
+												title={`Open in new tab (${isMac ? "⌘" : "Ctrl"}↵)`}
+												onClick={(e) => {
+													// The item itself switches this tab's connection.
+													e.stopPropagation();
+													handleAction(() => openConnectionInNewTab(connection.id));
+												}}
+												className="flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-muted hover:text-foreground group-data-[selected=true]/connection:opacity-100 focus-visible:opacity-100"
+											>
+												<ExternalLink className="size-3.5!" />
+												New tab
+											</button>
+										)}
+									</CommandItem>
+								);
+							})}
+							{databases &&
+								databases.length > 1 &&
+								databases.map((database) => {
+									const isCurrent = database.name === selectedDatabase;
+
+									return (
+										<CommandItem
+											key={database.name}
+											value={`switch-database ${database.name}`}
+											keywords={["switch", "database", "db", database.name]}
+											onSelect={() =>
+												handleAction(() => {
+													if (isCurrent) return;
+													setSelectedDatabase(database.name);
+													navigate({ to: homePath(engine), search: {} });
+												})
+											}
+										>
+											<Database className="mr-2 size-4" />
+											<div className="flex min-w-0 flex-1 flex-col">
+												<span className="truncate">
+													Switch database: <span className="font-mono">{database.name}</span>
+												</span>
+												<span className="text-xs text-muted-foreground">
+													Browse another database on this connection
+												</span>
+											</div>
+											{isCurrent && (
+												<span className="flex items-center gap-1 text-xs text-muted-foreground">
+													<Check className="size-3.5! text-emerald-500" />
+													Current
+												</span>
+											)}
+										</CommandItem>
+									);
+								})}
 						</CommandGroup>
 
 						<CommandSeparator />
