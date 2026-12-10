@@ -12,35 +12,31 @@ describe("Mongo pipeline builder", () => {
 	// ObjectId coercion uses the driver a connection loads.
 	beforeAll(() => loadDriver("mongodb"));
 
-	it("builds $match conditions for comparison, regex, null, and ObjectId values", () => {
-		const result = buildMatchStage([
-			{ columnName: "age", operator: ">=", value: "18" },
-			{ columnName: "age", operator: "<", value: "65" },
-			{ columnName: "score", operator: "<=", value: "99" },
-			{ columnName: "active", operator: "!=", value: "false" },
-			{ columnName: "name", operator: "ilike", value: "A.B" },
-			{ columnName: "nick", operator: "like", value: "A*" },
-			{ columnName: "bot", operator: "not like", value: "B+" },
-			{ columnName: "hidden", operator: "not ilike", value: "C?" },
-			{ columnName: "deletedAt", operator: "is", value: "null" },
-			{ columnName: "archivedAt", operator: "is not", value: "null" },
-			{ columnName: "_id", operator: "=", value: "507f1f77bcf86cd799439011" },
-			{ columnName: "", operator: "=", value: "ignored" },
-		]);
+	it("maps each operator onto the filter text and every value it reads as", () => {
+		const id = "507f1f77bcf86cd799439011";
 
-		expect(result).toEqual({
+		expect(
+			buildMatchStage([
+				{ columnName: "age", operator: ">=", value: "18" },
+				{ columnName: "active", operator: "!=", value: "false" },
+				{ columnName: "deletedAt", operator: "is", value: "null" },
+				{ columnName: "_id", operator: "=", value: id },
+				{ columnName: "name", operator: "ilike", value: "A.B" },
+				{ columnName: "nick", operator: "like", value: "A*" },
+				{ columnName: "bot", operator: "not like", value: "B+" },
+				{ columnName: "hidden", operator: "not ilike", value: "C?" },
+				{ columnName: "", operator: "=", value: "ignored" },
+			]),
+		).toEqual({
 			$and: [
-				{ age: { $gte: 18 } },
-				{ age: { $lt: 65 } },
-				{ score: { $lte: 99 } },
-				{ active: { $ne: false } },
+				{ $or: [{ age: { $gte: "18" } }, { age: { $gte: 18 } }] },
+				{ active: { $nin: ["false", false] } },
+				{ deletedAt: { $in: ["null", null] } },
+				{ _id: { $in: [id, new ObjectId(id)] } },
 				{ name: { $regex: "A\\.B", $options: "i" } },
 				{ nick: { $regex: "A\\*", $options: "" } },
 				{ bot: { $not: { $regex: "B\\+", $options: "" } } },
 				{ hidden: { $not: { $regex: "C\\?", $options: "i" } } },
-				{ deletedAt: null },
-				{ archivedAt: { $ne: null } },
-				{ _id: new ObjectId("507f1f77bcf86cd799439011") },
 			],
 		});
 		expect(buildMatchStage([])).toEqual({});

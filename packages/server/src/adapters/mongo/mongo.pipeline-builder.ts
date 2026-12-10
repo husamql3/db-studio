@@ -1,25 +1,11 @@
 import type { FilterType, SortType } from "@db-studio/shared/types";
-import type { ObjectId } from "mongodb";
 import { z } from "zod";
 import { decodeCursor, encodeCursor } from "@/adapters/cursor.js";
-import { coerceObjectId } from "./object-id.js";
+import { readings } from "./mongo.bson.js";
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const parseFilterValue = (raw: string): string | number | boolean | ObjectId | null => {
-	const trimmed = raw.trim();
-
-	if (trimmed === "null") return null;
-
-	if (trimmed === "true") return true;
-
-	if (trimmed === "false") return false;
-	const asNumber = Number(trimmed);
-
-	if (!Number.isNaN(asNumber) && trimmed !== "") return asNumber;
-
-	return coerceObjectId(trimmed);
-};
+const COMPARISONS = { ">": "$gt", ">=": "$gte", "<": "$lt", "<=": "$lte" } as const;
 
 export function buildMatchStage(filters: FilterType[]): Record<string, unknown> {
 	if (!filters || filters.length === 0) return {};
@@ -27,49 +13,45 @@ export function buildMatchStage(filters: FilterType[]): Record<string, unknown> 
 
 	for (const filter of filters) {
 		const field = filter.columnName;
-		const value = parseFilterValue(filter.value);
+		const values = readings(filter.value);
+		const pattern = escapeRegex(filter.value);
 
 		if (!field) continue;
 
 		switch (filter.operator) {
 			case "=":
-				andConditions.push({ [field]: value });
+			case "is":
+				andConditions.push({ [field]: { $in: values } });
 				break;
 			case "!=":
-				andConditions.push({ [field]: { $ne: value } });
+			case "is not":
+				andConditions.push({ [field]: { $nin: values } });
 				break;
 			case ">":
-				andConditions.push({ [field]: { $gt: value } });
-				break;
 			case ">=":
-				andConditions.push({ [field]: { $gte: value } });
-				break;
 			case "<":
-				andConditions.push({ [field]: { $lt: value } });
+			case "<=": {
+				const comparison = COMPARISONS[filter.operator];
+				andConditions.push({
+					$or: values.map((value) => ({ [field]: { [comparison]: value } })),
+				});
 				break;
-			case "<=":
-				andConditions.push({ [field]: { $lte: value } });
-				break;
-			case "is":
-				andConditions.push({ [field]: value });
-				break;
-			case "is not":
-				andConditions.push({ [field]: { $ne: value } });
-				break;
+			}
+
 			case "like":
-				andConditions.push({ [field]: { $regex: escapeRegex(String(value)), $options: "" } });
+				andConditions.push({ [field]: { $regex: pattern, $options: "" } });
 				break;
 			case "not like":
 				andConditions.push({
-					[field]: { $not: { $regex: escapeRegex(String(value)), $options: "" } },
+					[field]: { $not: { $regex: pattern, $options: "" } },
 				});
 				break;
 			case "ilike":
-				andConditions.push({ [field]: { $regex: escapeRegex(String(value)), $options: "i" } });
+				andConditions.push({ [field]: { $regex: pattern, $options: "i" } });
 				break;
 			case "not ilike":
 				andConditions.push({
-					[field]: { $not: { $regex: escapeRegex(String(value)), $options: "i" } },
+					[field]: { $not: { $regex: pattern, $options: "i" } },
 				});
 				break;
 		}

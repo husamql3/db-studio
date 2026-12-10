@@ -339,6 +339,52 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		]);
 	});
 
+	it("stores a grid _id that names an ObjectId as that ObjectId, so the row stays editable", async () => {
+		const id = new ObjectId();
+
+		await adapter.addRecord({
+			db: DB,
+			params: { tableName: "things", data: { _id: id.toHexString(), name: "a" } },
+		});
+
+		expect(await raw.db(DB).collection("things").findOne({ _id: id })).toMatchObject({
+			name: "a",
+		});
+		await expect(
+			adapter.deleteRecords({
+				db: DB,
+				tableName: "things",
+				primaryKeys: [{ columnName: "_id", value: id.toHexString() }],
+			}),
+		).resolves.toMatchObject({ deletedCount: 1 });
+	});
+
+	it("matches a filter value as text and as each value it reads as", async () => {
+		const id = new ObjectId();
+
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany([
+				{ _id: 1 as never, code: "123", ref: id.toHexString() },
+				{ _id: 2 as never, code: 123, ref: id },
+				{ _id: 3 as never, code: "abc", ref: null },
+			]);
+
+		const matching = async (columnName: string, value: string) =>
+			(
+				await adapter.getTableData({
+					db: DB,
+					tableName: "things",
+					limit: 50,
+					filters: [{ columnName, operator: "=", value }],
+				})
+			).data.map((row) => row._id);
+
+		expect(await matching("code", "123")).toEqual([1, 2]);
+		expect(await matching("ref", id.toHexString())).toEqual([1, 2]);
+	});
+
 	it("writes a new field's default in the field's own type", async () => {
 		const add = (columnName: string, columnType: string, defaultValue: string) =>
 			adapter.addColumn({

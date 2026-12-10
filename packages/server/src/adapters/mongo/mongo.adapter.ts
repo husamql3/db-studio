@@ -54,19 +54,14 @@ import {
 	decodeMongoCursor,
 	encodeMongoCursor,
 } from "./mongo.pipeline-builder.js";
-import { coerceObjectId } from "./object-id.js";
+import { coerceObjectId, withObjectIds } from "./object-id.js";
 
 const normalizeDoc = (doc: unknown): Record<string, unknown> =>
 	toCell(doc) as Record<string, unknown>;
 
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
-const toInsertDoc = (record: Record<string, unknown>): Record<string, unknown> => {
-	const doc = normalizeDoc(record);
-
-	if (doc._id === "" || doc._id === null) delete doc._id;
-
-	return doc;
-};
+const toInsertDoc = ({ _id, ...fields }: Record<string, unknown>): Record<string, unknown> =>
+	_id === "" || _id === null || _id === undefined ? fields : withObjectIds({ _id, ...fields });
 
 const INDEX_DEFINITION_OPTIONS = [
 	"sparse",
@@ -234,38 +229,6 @@ const sampleFields = async (mongoDb: Db, tableName: string) => {
 			isNullable: bsonTypes.has("null") || present < docs.length,
 		})),
 	};
-};
-
-const normalizeIdFilter = (filter: Record<string, unknown>): Record<string, unknown> => {
-	if (filter._id && typeof filter._id === "string") {
-		return { ...filter, _id: coerceObjectId(filter._id) };
-	}
-
-	if (filter._id && typeof filter._id === "object") {
-		const obj = filter._id as Record<string, unknown>;
-
-		if (Array.isArray(obj.$in)) {
-			return {
-				...filter,
-				_id: {
-					...obj,
-					$in: obj.$in.map((v) => coerceObjectId(v)),
-				},
-			};
-		}
-
-		if (Array.isArray(obj.$nin)) {
-			return {
-				...filter,
-				_id: {
-					...obj,
-					$nin: obj.$nin.map((v) => coerceObjectId(v)),
-				},
-			};
-		}
-	}
-
-	return filter;
 };
 
 type MongoQueryPayload = {
@@ -1009,7 +972,7 @@ export class MongoAdapter extends BaseAdapter {
 
 		switch (payload.operation) {
 			case "find": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 				const cursor = collection.find(filter, payload.options ?? {});
 				cursor.sort(payload.sort ?? buildSortStage([]));
 
@@ -1033,7 +996,7 @@ export class MongoAdapter extends BaseAdapter {
 				const doc = payload.document as Record<string, unknown> | undefined;
 
 				if (!doc) throw new HTTPException(400, { message: "document is required" });
-				const result = await collection.insertOne(doc);
+				const result = await collection.insertOne(withObjectIds(doc));
 				rowCount = result.insertedId ? 1 : 0;
 				message = "OK";
 				break;
@@ -1044,14 +1007,14 @@ export class MongoAdapter extends BaseAdapter {
 
 				if (!Array.isArray(docs))
 					throw new HTTPException(400, { message: "document array is required" });
-				const result = await collection.insertMany(docs);
+				const result = await collection.insertMany(docs.map(withObjectIds));
 				rowCount = result.insertedCount;
 				message = "OK";
 				break;
 			}
 
 			case "updateOne": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 
 				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
 
@@ -1067,7 +1030,7 @@ export class MongoAdapter extends BaseAdapter {
 			}
 
 			case "updateMany": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 
 				if (!payload.update) throw new HTTPException(400, { message: "update is required" });
 
@@ -1083,7 +1046,7 @@ export class MongoAdapter extends BaseAdapter {
 			}
 
 			case "deleteOne": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 				const result = await collection.deleteOne(filter, payload.options ?? {});
 				rowCount = result.deletedCount;
 				message = "OK";
@@ -1091,7 +1054,7 @@ export class MongoAdapter extends BaseAdapter {
 			}
 
 			case "deleteMany": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 				const result = await collection.deleteMany(filter, payload.options ?? {});
 				rowCount = result.deletedCount;
 				message = "OK";
@@ -1099,7 +1062,7 @@ export class MongoAdapter extends BaseAdapter {
 			}
 
 			case "count": {
-				const filter = normalizeIdFilter(payload.filter ?? {});
+				const filter = withObjectIds(payload.filter ?? {});
 				rowCount = await collection.countDocuments(filter);
 				rows = [{ count: rowCount }];
 				message = "OK";

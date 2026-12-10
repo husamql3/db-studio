@@ -73,7 +73,7 @@ const parsed = (text: string): BsonValue | undefined => {
 const finite = (text: string) => {
 	const value = Number(text);
 
-	return Number.isFinite(value) ? value : undefined;
+	return text.trim() !== "" && Number.isFinite(value) ? value : undefined;
 };
 
 const int32 = (text: string) => {
@@ -263,6 +263,16 @@ export const fieldDefault = (
 
 	return value;
 };
+
+/** A filter's text, then each value of another type it reads as; a filter matches any of them. */
+export const readings = (text: string): BsonValue[] => [
+	text,
+	...(["null", "bool", "number", "objectId"] as const).flatMap((type) => {
+		const value = BSON_TYPES[type].read?.(text);
+
+		return value === undefined ? [] : [value];
+	}),
+];
 
 const wrapperText = (value: Wrapper): Cell => {
 	switch (value._bsontype) {
