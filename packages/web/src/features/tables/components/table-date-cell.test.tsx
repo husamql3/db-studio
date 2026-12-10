@@ -151,4 +151,129 @@ describe("TableDateCell", () => {
 
 		expect(staged(row)).toBeUndefined();
 	});
+
+	describe("typed ISO text", () => {
+		const typeText = (name: string, text: string, key: string) => {
+			const input = screen.getByRole("textbox", { name });
+			fireEvent.change(input, { target: { value: text } });
+			fireEvent.keyDown(input, { key });
+
+			return input;
+		};
+
+		it("focuses the text field holding the value when the editor opens", () => {
+			renderDateCell({ id: 1, day: "2026-11-01 09:30:15" }, "timestamp");
+
+			const input = screen.getByRole("textbox", { name: "Date and time" });
+
+			expect(input).toHaveFocus();
+			expect(input).toHaveValue("2026-11-01 09:30:15");
+		});
+
+		it("stages a typed DATE on Enter and stops editing", () => {
+			const row = { id: 1, day: "2026-11-01" };
+			renderDateCell(row, "date");
+
+			typeText("Date", "1995-06-15", "Enter");
+
+			expect(staged(row)).toBe("1995-06-15");
+			expect(onCellEditingStop).toHaveBeenCalled();
+		});
+
+		it("stages a typed timestamp as the wall-clock time it reads", () => {
+			const row = { id: 1, day: "2026-11-01 09:30:00" };
+			renderDateCell(row, "timestamp");
+
+			typeText("Date and time", "2026-03-01 14:30:00", "Enter");
+
+			expect(staged(row)).toBe("2026-03-01 14:30:00");
+		});
+
+		it("stages a pasted UTC instant on a timestamptz column as that instant", () => {
+			const row = { id: 1, day: "2026-11-01T09:30:00.000Z" };
+			renderDateCell(row, "timestamptz");
+
+			typeText("Date and time", "2026-03-01T14:30:00Z", "Enter");
+
+			expect(staged(row)).toBe("2026-03-01T14:30:00.000Z");
+		});
+
+		it("stages a pasted offset instant on a timestamptz column as that instant", () => {
+			const row = { id: 1, day: "2026-11-01T09:30:00.000Z" };
+			renderDateCell(row, "timestamptz");
+
+			typeText("Date and time", "2026-03-01 14:30:00+05:30", "Enter");
+
+			expect(staged(row)).toBe("2026-03-01T09:00:00.000Z");
+		});
+
+		it("keeps the text and editing open, and stages nothing, for a day that does not exist", () => {
+			const row = { id: 1, day: "2026-11-01" };
+			renderDateCell(row, "date");
+
+			const input = typeText("Date", "2026-02-30", "Enter");
+
+			expect(staged(row)).toBeUndefined();
+			expect(onCellEditingStop).not.toHaveBeenCalled();
+			expect(input).toHaveValue("2026-02-30");
+			expect(input).toHaveAttribute("aria-invalid", "true");
+			expect(screen.getByText(/Not a valid date/)).toBeInTheDocument();
+		});
+
+		it.each(["2026-03-01T14:30:00+05:90", "2026-03-01T14:30:00+99:99"])(
+			"keeps the text and stages nothing for an offset that does not exist: %s",
+			(text) => {
+				const row = { id: 1, day: "2026-11-01T09:30:00.000Z" };
+				renderDateCell(row, "timestamptz");
+
+				const input = typeText("Date and time", text, "Enter");
+
+				expect(staged(row)).toBeUndefined();
+				expect(input).toHaveValue(text);
+				expect(screen.getByText(/Not a valid date/)).toBeInTheDocument();
+			},
+		);
+
+		it("stays in the cell on Tab when the text is not a date", () => {
+			const row = { id: 1, day: "2026-11-01" };
+			renderDateCell(row, "date");
+
+			typeText("Date", "06/15/1995", "Tab");
+
+			expect(staged(row)).toBeUndefined();
+			expect(onCellEditingStop).not.toHaveBeenCalledWith({ direction: "right" });
+		});
+
+		it("stages typed text and moves to the previous cell on Shift+Tab", () => {
+			const row = { id: 1, day: "2026-11-01 09:30:00" };
+			renderDateCell(row, "timestamp");
+
+			const input = screen.getByRole("textbox", { name: "Date and time" });
+			fireEvent.change(input, { target: { value: "2026-03-01T14:30" } });
+			fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
+
+			expect(staged(row)).toBe("2026-03-01 14:30:00");
+			expect(onCellEditingStop).toHaveBeenLastCalledWith({ direction: "left" });
+		});
+
+		it("drops typed text on Escape", () => {
+			const row = { id: 1, day: "2026-11-01" };
+			renderDateCell(row, "date");
+
+			typeText("Date", "1995-06-15", "Escape");
+
+			expect(staged(row)).toBeUndefined();
+		});
+
+		it("shows a preset's value in the text field once picked", () => {
+			const row = { id: 1, day: "2026-11-01 09:30:00" };
+			renderDateCell(row, "timestamp");
+
+			const input = screen.getByRole("textbox", { name: "Date and time" });
+			fireEvent.change(input, { target: { value: "garbage" } });
+			fireEvent.click(screen.getByRole("button", { name: "TODAY" }));
+
+			expect(input).toHaveValue("2026-11-10 00:00:00");
+		});
+	});
 });

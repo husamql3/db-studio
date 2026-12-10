@@ -144,6 +144,7 @@ interface CellVariantProps<TData> {
 	columnId: string;
 	isEditing: boolean;
 	isFocused: boolean;
+	isTabStop: boolean;
 	isSelected: boolean;
 }
 
@@ -155,6 +156,7 @@ export const TableTextCell = memo(
 		columnId,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 		renderValue,
 	}: CellVariantProps<TableRecord> & {
@@ -298,6 +300,7 @@ export const TableTextCell = memo(
 						columnId={columnId}
 						isEditing={isEditing}
 						isFocused={isFocused}
+						isTabStop={isTabStop}
 						isSelected={isSelected}
 						editorOpen={open}
 					>
@@ -390,6 +393,7 @@ export const TableNumberCell = memo(
 		columnId,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 	}: CellVariantProps<TableRecord>) => {
 		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
@@ -504,6 +508,7 @@ export const TableNumberCell = memo(
 				columnId={columnId}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 			>
 				{open ? (
@@ -543,6 +548,7 @@ const TableSelectCell = memo(
 		columnId,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 		options,
 		toOption,
@@ -583,6 +589,7 @@ const TableSelectCell = memo(
 				columnId={columnId}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 				className="p-0!"
 			>
@@ -671,6 +678,7 @@ export const TableDateCell = memo(
 		columnId,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 	}: CellVariantProps<TableRecord>) => {
 		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
@@ -714,6 +722,7 @@ export const TableDateCell = memo(
 		}, [rowData, columnName, clearUpdate, meta]);
 
 		// Keys inside the picker reach the wrapper through the portal. Escape is the picker's.
+		// Enter and Tab in its text field commit the typed date first.
 		const onWrapperKeyDown = useCallback(
 			(event: KeyboardEvent<HTMLDivElement>) => {
 				if (!isEditing) return;
@@ -756,6 +765,7 @@ export const TableDateCell = memo(
 				columnId={columnId}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 				onKeyDown={onWrapperKeyDown}
 				className={isEditing ? "p-0!" : undefined}
@@ -798,6 +808,7 @@ export const TableJsonCell = memo(
 		columnId,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 	}: CellVariantProps<TableRecord>) => {
 		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
@@ -931,6 +942,7 @@ export const TableJsonCell = memo(
 						columnId={columnId}
 						isEditing={isEditing}
 						isFocused={isFocused}
+						isTabStop={isTabStop}
 						isSelected={isSelected}
 						editorOpen={open}
 					>

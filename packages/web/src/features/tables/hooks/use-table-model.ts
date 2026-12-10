@@ -12,12 +12,20 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { CONSTANTS } from "@/utils/constants";
 import { TableCell } from "../components/table-cell";
 import { TableSelector } from "../components/table-selector";
+import { openGridFilter } from "../stores/grid-filter.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
 import { getRecordKey } from "../utils/table-diff";
 import { useColumnPreferences } from "./use-column-preferences";
 import { useEditScope } from "./use-edit-scope";
 import { useRowMutation } from "./use-row-mutation";
+
+/**
+ * Where focus stays when a table opens: a text field, or an open dialog, menu or popover. Not
+ * any `role="dialog"`: the sidebar is an always-open sheet.
+ */
+const FOCUS_KEEPERS =
+	"input, textarea, select, [contenteditable='true'], [data-slot='dialog-content'], [role='alertdialog'], [role='menu'], [role='listbox'], [data-radix-popper-content-wrapper]";
 
 export const useTableModel = ({
 	tableName,
@@ -31,7 +39,9 @@ export const useTableModel = ({
 	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
 	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
 	const { canMutateRows, rowMutationReason } = useRowMutation(tableCols);
-	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
+	const engine = useDatabaseEngine();
+	const cellDefault = engine?.cellDefault ?? false;
+	const onColumnFilter = engine?.filterSort === false ? undefined : openGridFilter;
 	const editScope = useEditScope(tableName, tableCols);
 
 	const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -114,6 +124,32 @@ export const useTableModel = ({
 	);
 
 	const rowCount = tableDataRows.length;
+	const firstColumnId = columnIds[0];
+
+	// The one cell Tab reaches: the focused cell, else the first data cell.
+	const tabStopCell = useMemo(
+		() =>
+			focusedCell ??
+			(rowCount > 0 && firstColumnId ? { rowIndex: 0, columnId: firstColumnId } : null),
+		[focusedCell, rowCount, firstColumnId],
+	);
+
+	// Opening a table puts the keyboard on its first cell once its rows load, unless the user is
+	// typing or working in an overlay.
+	const autoFocusedScope = useRef<string | null>(null);
+
+	useEffect(() => {
+		if (rowCount === 0 || !firstColumnId || autoFocusedScope.current === editScope.id) return;
+		autoFocusedScope.current = editScope.id;
+
+		const active = document.activeElement;
+
+		// A closing overlay, like the command palette that opened this table, holds focus only
+		// until it unmounts.
+		if (!active?.closest(FOCUS_KEEPERS) || active.closest("[data-state='closed']")) {
+			setFocusedCell({ rowIndex: 0, columnId: firstColumnId });
+		}
+	}, [editScope.id, rowCount, firstColumnId]);
 
 	const handleCellNavigate = useCallback(
 		(rowIndex: number, columnId: string, direction: NavigationDirection) => {
@@ -225,6 +261,7 @@ export const useTableModel = ({
 			canMutateRows,
 			rowMutationReason,
 			focusedCell,
+			tabStopCell,
 			editingCell,
 			selection,
 			onCellClick: handleCellClick,
@@ -235,6 +272,7 @@ export const useTableModel = ({
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
 			onRowDetailsOpen: handleRowDetailsOpen,
+			onColumnFilter,
 			getIsCellSelected,
 		}),
 		[
@@ -242,6 +280,7 @@ export const useTableModel = ({
 			canMutateRows,
 			rowMutationReason,
 			focusedCell,
+			tabStopCell,
 			editingCell,
 			selection,
 			handleCellClick,
@@ -252,6 +291,7 @@ export const useTableModel = ({
 			handleCellEditingStop,
 			handleCellNavigate,
 			handleRowDetailsOpen,
+			onColumnFilter,
 			getIsCellSelected,
 		],
 	);

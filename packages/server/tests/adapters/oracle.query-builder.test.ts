@@ -172,3 +172,19 @@ describe("foreign-key metadata", () => {
 		]);
 	});
 });
+
+describe("Oracle filters", () => {
+	// Oracle refuses an escape character followed by anything but `%`, `_` or itself
+	// (ORA-01424), so contains escapes only those.
+	it("compares contains by UPPER on both sides with an ESCAPE clause", () => {
+		const { values, bind } = createBinds(oraclePlaceholder);
+		expect(
+			buildFilterConditions(
+				[{ columnName: "name", operator: "contains", value: "a[b]%" }],
+				bind,
+				oracleFilters(new Map([["name", "VARCHAR2(40)"]]), bind),
+			),
+		).toEqual([`UPPER("name") LIKE UPPER(:1) ESCAPE '!'`]);
+		expect(values).toEqual(["%a[b]!%%"]);
+	});
+});

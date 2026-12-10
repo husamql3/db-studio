@@ -9,7 +9,7 @@ export const showStatus = async (env?: string, databaseUrl?: string, varName?: s
 	intro(color.inverse(" db-studio "));
 
 	const envVarName = varName || DEFAULTS.VAR_NAME;
-	const foundUrl = databaseUrl || getDatabaseUrl(await loadEnv(env), envVarName);
+	const foundUrl = databaseUrl || getDatabaseUrl((await loadEnv(env))?.values, envVarName);
 
 	if (foundUrl) {
 		outro(color.green(`✓ Database connection configured (using ${envVarName})`));
@@ -32,7 +32,11 @@ export const showStatus = async (env?: string, databaseUrl?: string, varName?: s
 					.join(", ")}`,
 			),
 		);
-		console.log(color.dim(`  • Add ${envVarName} to your .env file or set it in process.env`));
+		console.log(
+			color.dim(
+				`  • Add ${envVarName} to your .env or .env.local file, or set it in process.env`,
+			),
+		);
 		console.log(color.dim("  • Use -d flag: db-studio -d <url>"));
 		console.log(color.dim("  • Use -e flag: db-studio -e <path-to-env>"));
 		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>\n"));

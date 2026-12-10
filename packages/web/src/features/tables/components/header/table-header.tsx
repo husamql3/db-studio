@@ -1,16 +1,15 @@
 import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
-import { FilterPopup } from "@/components/filter-popup";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { useTableFilters } from "../../hooks/use-grid-page";
 import { useRowMutation } from "../../hooks/use-row-mutation";
 import { AddRecordMenu } from "./add-record-menu";
 import { ClearBtn } from "./clear-btn";
 import { ColumnPreferencesMenu } from "./column-preferences-menu";
 import { DeleteBtn } from "./delete-btn";
+import { GridFilterPopup } from "./grid-filter-popup";
 import { LiveModeToggle } from "./live-mode-toggle";
 import { RefetchBtn } from "./refetch-btn";
 import { ReviewBtn } from "./review-btn";
@@ -31,22 +30,14 @@ export const TableHeader = ({
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { rowMutationReason } = useRowMutation(tableCols);
 
-	const { filters, applyFilters } = useTableFilters();
-
 	return (
 		<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center justify-between bg-background sticky top-0 left-0 right-0 z-0">
 			<div className="flex items-center ">
 				<RefetchBtn tableName={tableName} />
 				{canLiveMode && <LiveModeToggle />}
-				{engine?.filterSort !== false && (
-					<FilterPopup
-						tableName={tableName}
-						schemaName={schemaName}
-						filters={filters}
-						onApply={applyFilters}
-					/>
-				)}
-				<ColumnPreferencesMenu tableName={tableName} />
+				{engine?.filterSort !== false && <GridFilterPopup tableName={tableName} />}
+				{/* The document view shows whole documents, with no grid columns to hide or reorder. */}
+				{engine?.dataModel !== "document" && <ColumnPreferencesMenu tableName={tableName} />}
 				<AddRecordMenu />
 				<SaveBtn
 					tableName={tableName}

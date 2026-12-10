@@ -40,7 +40,7 @@ export const SidebarListTablesItem = ({
 					"w-full flex gap-0.5 pl-4 pr-2 py-1.5 text-sm transition-colors text-left justify-start items-center focus:outline-none",
 					isActive
 						? "text-sidebar-accent-foreground bg-sidebar-accent font-medium"
-						: "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 focus:bg-sidebar-accent focus:text-sidebar-accent-foreground",
+						: "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 has-[a:focus-visible]:bg-sidebar-accent has-[a:focus-visible]:text-sidebar-accent-foreground",
 				)}
 			>
 				<Link

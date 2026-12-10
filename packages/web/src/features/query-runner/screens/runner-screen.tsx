@@ -4,13 +4,16 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useIsKeyValue } from "@/hooks/use-is-key-value";
+import { useTablesList } from "@/hooks/use-tables-list";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
+import { useDatabaseStore } from "@/stores/database.store";
 import { useQueriesStore } from "@/stores/queries.store";
 import type { CodeEditorHandle } from "../components/code-editor";
 import { QueryResultContainer } from "../components/query-result-container";
 import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
-import { PLACEHOLDER_QUERIES } from "../placeholders";
+import { PLACEHOLDER_QUERIES, starterQuery } from "../placeholders";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
 import { type RunnerRequest, useRunnerRequestStore } from "../stores/runner-request.store";
 
@@ -46,6 +49,7 @@ export const RunnerScreen = ({
 	const [currentQuery, setCurrentQuery] = useState<string>("");
 	const [lastExecutedQuery, setLastExecutedQuery] = useState("");
 	const [isResultsOpen, setIsResultsOpen] = useState(false);
+	const [hasSelection, setHasSelection] = useState(false);
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
 	const isKeyValue = useIsKeyValue();
@@ -61,27 +65,39 @@ export const RunnerScreen = ({
 	// The bare `/runner` scratchpad survives leaving the runner; saved and handed-in queries do not.
 	const isScratchpad = !queryId && !initialQuery;
 	const { setDraft } = useRunnerDraftStore();
+	const { recordExecution } = useQueryHistoryStore();
 	// Read once: the editor is recreated whenever its initial query changes.
 	const [restoredDraft] = useState(() => useRunnerDraftStore.getState().draft);
+	const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
+	// The editor saves its opening text as the draft too, so the bare placeholder is no draft.
+	const draft = restoredDraft === placeholder ? null : restoredDraft;
+	const { dbType } = useDatabaseStore();
+	const { tablesList } = useTablesList();
+	const starter = dbType ? starterQuery(dbType, tablesList?.[0]) : placeholder;
+	// Pinned on the first edit, so tables loading or changing later cannot replace typed text.
+	const [editedStart, setEditedStart] = useState<string | null>(null);
+	const scratchpadQuery = editedStart ?? draft ?? starter;
 
 	const getInitialQuery = useCallback(() => {
 		if (insertedQuery) return insertedQuery.query;
 
 		if (initialQuery) return initialQuery;
-		const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
 
-		if (!query) return (isScratchpad && restoredDraft) || placeholder;
+		if (!query) return isScratchpad ? scratchpadQuery : placeholder;
 
 		return query?.query ?? placeholder;
-	}, [query, editorLanguage, initialQuery, insertedQuery, isScratchpad, restoredDraft]);
+	}, [query, initialQuery, insertedQuery, isScratchpad, scratchpadQuery, placeholder]);
 
 	const handleQueryChange = useCallback(
 		(text: string) => {
 			setCurrentQuery(text);
 
-			if (isScratchpad) setDraft(text);
+			if (!isScratchpad) return;
+			setDraft(text);
+
+			if (text !== scratchpadQuery) setEditedStart(scratchpadQuery);
 		},
-		[isScratchpad, setDraft],
+		[isScratchpad, setDraft, scratchpadQuery],
 	);
 
 	const handleExecuteQuery = useCallback(
@@ -107,10 +123,21 @@ export const RunnerScreen = ({
 
 			executeQuery(
 				{ query },
-				{ onSuccess: (data) => setQueryResult({ data, queryId: queryId ?? "" }) },
+				{
+					onSuccess: (data) => {
+						setQueryResult({ data, queryId: queryId ?? "" });
+						recordExecution({
+							query,
+							durationMs: data.duration,
+							rowCount: data.rowCount,
+							error: data.error,
+						});
+					},
+					onError: (error) => recordExecution({ query, error: error.message }),
+				},
 			);
 		},
-		[isKeyValue, executeQuery, queryId],
+		[isKeyValue, executeQuery, queryId, recordExecution],
 	);
 
 	useEffect(() => {
@@ -150,7 +177,10 @@ export const RunnerScreen = ({
 		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				isExecutingQuery={isExecutingQuery}
-				handleButtonClick={() => handleExecuteQuery(currentQuery)}
+				// Monaco keeps its selection when the button takes focus, so it is still readable here.
+				handleButtonClick={() =>
+					handleExecuteQuery(editorRef.current?.getExecutableQuery() ?? currentQuery)
+				}
 				handleFormatQuery={() => editorRef.current?.format()}
 				handleSaveQuery={handleSaveQuery}
 				handleFavorite={handleFavorite}
@@ -159,6 +189,7 @@ export const RunnerScreen = ({
 				hasUnsavedChanges={hasUnsavedChanges}
 				queryResult={queryResult?.data ?? null}
 				currentQuery={currentQuery}
+				hasSelection={hasSelection}
 				minimal={embedded}
 			/>
 
@@ -176,6 +207,7 @@ export const RunnerScreen = ({
 					ref={editorRef}
 					onExecuteQuery={handleExecuteQuery}
 					onSaveQuery={handleSaveQuery}
+					onSelectionChange={setHasSelection}
 				/>
 			</Suspense>
 

@@ -17,6 +17,10 @@ import {
 // - LIKE on a number column finds nothing
 // - an unknown operator filters out every row instead of being ignored
 // - a value containing a quote is spliced into the SQL instead of bound
+// - `is null` / `is not null` arrive with an empty value and are dropped or bind ""
+// - `contains` passes `%`, `_` or the escape character through as wildcards, so "50%"
+//   also matches "500", or a value ending in the escape character breaks the pattern
+// - `contains` is case-sensitive, or `not contains` loses its NOT
 const client = createClient({ url: ":memory:" });
 
 beforeAll(async () => {
@@ -24,6 +28,8 @@ beforeAll(async () => {
 		[
 			"CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT, age INTEGER, deleted_at TEXT)",
 			"INSERT INTO people VALUES (1, 'Ada', 18, NULL), (2, 'bob', 30, '2024-01-01'), (3, 'ADAM', 45, NULL), (4, 'O''Brien', 18, '2024-02-01')",
+			"CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
+			"INSERT INTO notes VALUES (1, '50% off'), (2, '500 off'), (3, 'a_b'), (4, 'axb'), (5, 'wow!'), (6, 'back\\slash'), (7, NULL)",
 		],
 		"write",
 	);
@@ -31,12 +37,12 @@ beforeAll(async () => {
 
 afterAll(() => client.close());
 
-const matching = async (filters: FilterType[]) => {
+const matching = async (filters: FilterType[], table = "people") => {
 	const { values, bind } = createBinds(() => "?");
 	const where = whereSql(buildFilterConditions(filters, bind, sqliteFilters));
 
 	const { rows } = await client.execute({
-		sql: `SELECT id FROM people ${where} ORDER BY id`,
+		sql: `SELECT id FROM ${table} ${where} ORDER BY id`,
 		args: values as string[],
 	});
 
@@ -81,6 +87,35 @@ describe("sqlite filters", () => {
 		expect(await matching([{ columnName: "name", operator: "is not", value: "bob" }])).toEqual(
 			[1, 3, 4],
 		);
+	});
+
+	it("tests NULL with the value-less is null / is not null", async () => {
+		expect(
+			await matching([{ columnName: "deleted_at", operator: "is null", value: "" }]),
+		).toEqual([1, 3]);
+		expect(
+			await matching([{ columnName: "deleted_at", operator: "is not null", value: "" }]),
+		).toEqual([2, 4]);
+	});
+
+	it("matches contains as a case-insensitive substring, and negates not contains", async () => {
+		expect(
+			await matching([{ columnName: "name", operator: "contains", value: "aD" }]),
+		).toEqual([1, 3]);
+		expect(
+			await matching([{ columnName: "name", operator: "not contains", value: "aD" }]),
+		).toEqual([2, 4]);
+	});
+
+	it.each([
+		["50%", [1]],
+		["a_b", [3]],
+		["!", [5]],
+		["\\", [6]],
+	] as const)("matches %s literally with contains", async (value, ids) => {
+		expect(
+			await matching([{ columnName: "body", operator: "contains", value }], "notes"),
+		).toEqual(ids);
 	});
 
 	// SQLite's LIKE already ignores ASCII case, so LIKE and ILIKE match the same rows.

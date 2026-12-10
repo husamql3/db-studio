@@ -22,6 +22,12 @@ interface DatabaseEngineBase {
 	readOnly: boolean;
 	/** How "Copy as SQL INSERT" writes literals; `null` hides it. */
 	sqlInsert: SqlInsertDialect | null;
+	/**
+	 * How a SELECT keeps only its first rows, as the runner's starter query writes it:
+	 * `LIMIT n`, `SELECT TOP n` (SQL Server) or `FETCH FIRST n ROWS ONLY` (Oracle). `null` for
+	 * engines without SQL.
+	 */
+	rowLimit: "limit" | "top" | "fetch-first" | null;
 }
 
 /** How a URL scheme names its database. */
@@ -93,6 +99,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: true,
 		filterSort: true,
 		readOnly: true,
+		rowLimit: "limit",
 		sqlInsert: {
 			quote: '"',
 			booleanKeywords: true,
@@ -124,6 +131,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: true,
+		rowLimit: "limit",
 		sqlInsert: {
 			quote: "`",
 			booleanKeywords: true,
@@ -147,6 +155,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: false,
+		rowLimit: "top",
 		sqlInsert: {
 			quote: "[",
 			booleanKeywords: false,
@@ -173,6 +182,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: false,
+		rowLimit: null,
 		sqlInsert: null,
 		rowMutation: true,
 		indexes: { methods: [], createNote: null },
@@ -191,6 +201,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: false,
+		rowLimit: "limit",
 		sqlInsert: {
 			quote: '"',
 			booleanKeywords: true,
@@ -214,6 +225,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: false,
 		readOnly: false,
+		rowLimit: null,
 		sqlInsert: null,
 		rowMutation: true,
 		indexes: false,
@@ -232,6 +244,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: true,
+		rowLimit: "limit",
 		sqlInsert: {
 			quote: '"',
 			booleanKeywords: true,
@@ -259,6 +272,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: false,
+		rowLimit: "fetch-first",
 		sqlInsert: {
 			quote: '"',
 			booleanKeywords: false,
@@ -285,6 +299,7 @@ export const DATABASE_ENGINES = {
 		dropColumnCascade: false,
 		filterSort: true,
 		readOnly: true,
+		rowLimit: "limit",
 		sqlInsert: {
 			quote: "`",
 			booleanKeywords: true,

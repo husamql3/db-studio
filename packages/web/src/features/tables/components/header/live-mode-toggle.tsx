@@ -19,6 +19,8 @@ export const LiveModeToggle = () => {
 		tooltipText = "Live mode: Active";
 	} else if (isLive && status === "disconnected") {
 		tooltipText = "Live mode: Disconnected. Attempting to reconnect...";
+	} else if (status === "disconnected") {
+		tooltipText = "Live mode stopped: the database is not responding. Click to resume.";
 	}
 
 	return (
@@ -50,13 +52,18 @@ export const LiveModeToggle = () => {
 								"bg-emerald-500": isLive && status === "healthy",
 								"bg-amber-500": isLive && status === "disconnected",
 								"bg-amber-400": !isLive && status === "paused",
-								"bg-muted-foreground/40": !isLive && status !== "paused",
+								"bg-destructive": !isLive && status === "disconnected",
+								"bg-muted-foreground/40":
+									!isLive && status !== "paused" && status !== "disconnected",
 							})}
 						/>
 					</span>
 					<span>Live</span>
 					{status === "paused" && (
 						<span className="text-[10px] text-amber-500 font-normal">(Paused)</span>
+					)}
+					{!isLive && status === "disconnected" && (
+						<span className="text-[10px] text-destructive font-normal">(Stopped)</span>
 					)}
 				</Button>
 			</TooltipTrigger>

@@ -13,6 +13,8 @@ interface LiveModeStore {
 
 	setLive: (isLive: boolean) => void;
 	pauseLive: () => void;
+	/** Stops polling a database that keeps failing; the user resumes with one click. */
+	stopLiveDisconnected: () => void;
 	setStatus: (status: LiveModeStatus) => void;
 	triggerPulse: () => void;
 	setHighlights: (rowIds: string[], cellKeys: string[], durationMs?: number) => void;
@@ -52,6 +54,15 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 		set({
 			isLive: false,
 			status: "paused",
+			isPulsing: false,
+			generation: get().generation + 1,
+		});
+	},
+
+	stopLiveDisconnected: () => {
+		set({
+			isLive: false,
+			status: "disconnected",
 			isPulsing: false,
 			generation: get().generation + 1,
 		});

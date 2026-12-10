@@ -16,6 +16,7 @@ type OverlayId =
 	| "records.bulk-insert-excel"
 	| "records.bulk-insert-json"
 	| "records.record-reference"
+	| "tables.filter"
 	| "tables.row-details"
 	| "tables.row-discard-changes"
 	| "tables.row-change-primary-key"
@@ -25,6 +26,7 @@ type OverlayId =
 	| `tables.rename-table.${string}`
 	| `tables.delete-table.${string}`
 	| `tables.force-delete-table.${string}`
+	| "connections.reset-sample"
 	| "command-palette.root"
 	| "redis-browser.create-key"
 	| "settings.app"

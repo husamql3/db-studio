@@ -1,11 +1,12 @@
 import { TooltipProvider } from "@db-studio/ui/tooltip";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunnerHeader } from "@/features/query-runner/components/runner-header";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { renderAtPath } from "../../../../tests/router";
 import { useAssistantRequestStore } from "../stores/assistant-request.store";
 import { ChatSidebar } from "./chat-sidebar";
 
@@ -47,8 +48,8 @@ const Wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 const renderRunnerWithAssistant = (currentQuery = "") =>
-	render(
-		<>
+	renderAtPath(
+		<Wrapper>
 			<RunnerHeader
 				isExecutingQuery={false}
 				handleButtonClick={vi.fn()}
@@ -60,10 +61,11 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 				hasUnsavedChanges={false}
 				queryResult={null}
 				currentQuery={currentQuery}
+				hasSelection={false}
 			/>
 			<ChatSidebar />
-		</>,
-		{ wrapper: Wrapper },
+		</Wrapper>,
+		"/runner",
 	);
 
 beforeEach(() => {
@@ -80,8 +82,9 @@ describe("Generate with AI", () => {
 	it("opens the assistant with its input focused and sends nothing", async () => {
 		renderRunnerWithAssistant();
 
+		const button = await screen.findByRole("button", { name: "Generate a query with AI" });
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Generate a query with AI" }));
+			fireEvent.click(button);
 		});
 
 		const input = await screen.findByPlaceholderText(/Describe the query you need/);
@@ -92,8 +95,9 @@ describe("Generate with AI", () => {
 	it("still sends Optimize with AI right away, since it carries the query", async () => {
 		renderRunnerWithAssistant("SELECT * FROM satellites");
 
+		const button = await screen.findByRole("button", { name: "Optimize the query with AI" });
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Optimize the query with AI" }));
+			fireEvent.click(button);
 		});
 
 		expect(sendMessage).toHaveBeenCalledWith(
@@ -105,6 +109,7 @@ describe("Generate with AI", () => {
 describe("starter suggestions", () => {
 	it("offers prompts about the connected database's own tables", async () => {
 		renderRunnerWithAssistant();
+		await screen.findByRole("button", { name: "Generate a query with AI" });
 
 		await act(async () => {
 			useOverlayStore.getState().openOverlay("chat.assistant");

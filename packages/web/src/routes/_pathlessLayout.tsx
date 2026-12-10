@@ -1,9 +1,10 @@
 import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/react-router";
 import { NavRail } from "@/components/components/nav-rail";
 import { Sidebar } from "@/components/sidebar/sidebar";
+import { SampleDatabaseGuide } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSidebar } from "@/hooks/use-sidebar";
 import { homePath, sectionOf } from "@/lib/sections";
-import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 
 export const Route = createFileRoute("/_pathlessLayout")({
 	component: RouteComponent,
@@ -14,9 +15,7 @@ function RouteComponent() {
 	const { pathname } = useLocation();
 	const section = sectionOf(pathname);
 
-	const {
-		sidebar: { mode, width },
-	} = usePersonalPreferencesStore();
+	const { mode, width } = useSidebar();
 
 	if (engine && section && !section.appliesTo(engine)) {
 		return <Navigate to={homePath(engine)} />;
@@ -35,6 +34,7 @@ function RouteComponent() {
 					marginLeft: hasSidebar && mode === "pinned" ? `${width}px` : "0",
 				}}
 			>
+				<SampleDatabaseGuide />
 				<Outlet />
 			</div>
 		</div>

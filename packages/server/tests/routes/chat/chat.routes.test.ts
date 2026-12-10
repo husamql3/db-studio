@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleError } from "@/middlewares/error-handler.js";
 import { chatRoutes } from "@/routes/chat/chat.routes.js";
 
+// Stands in for the database read; the prompt built from it is what these tests check.
+vi.mock("@/routes/chat/table-details-schema.js", () => ({
+	getDetailedSchema: () => Promise.resolve({ dbType: "pg", tables: [], relationships: [] }),
+}));
+
 // includeSchema stays false: these tests cover what reaches the proxy, not the database.
 const requestBody = {
 	provider: "gemini",
@@ -90,15 +95,26 @@ describe("Chat routes", () => {
 		expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toBe("http://127.0.0.1:4998/chat");
 	});
 
-	it("reports hosted quota as unavailable when the proxy limit check fails", async () => {
-		vi.mocked(fetch).mockRejectedValueOnce(new Error("proxy unavailable"));
+	// An unreachable proxy was answered as `used === limit`, so the web app told users who had
+	// sent nothing that their hosted quota was exhausted.
+	it.each([
+		["is unreachable", () => Promise.reject(new Error("proxy unavailable"))],
+		["answers 503", () => Promise.resolve(new Response("{}", { status: 503 }))],
+	])("marks the quota unavailable, not used up, when the proxy %s", async (_, proxy) => {
+		vi.mocked(fetch).mockImplementationOnce(proxy);
 
 		const response = await app.handle(
 			new Request(new URL("/api/pg/chat/limit", "http://localhost")),
 		);
 
+		// 200, not 5xx: an offline proxy is expected and must not reach Sentry as a server error.
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ limit: LIMIT, used: LIMIT, remaining: 0 });
+		expect(await response.json()).toEqual({
+			limit: LIMIT,
+			used: 0,
+			remaining: 0,
+			unavailable: true,
+		});
 	});
 
 	// The proxy's rate limiter answered 429 in plain text, and reading it as JSON turned the
@@ -120,4 +136,33 @@ describe("Chat routes", () => {
 		expect(response.status).toBe(429);
 		expect(await response.json()).toMatchObject({ error: expect.any(String) });
 	});
+
+	it.each([
+		[true, true],
+		[false, false],
+	])(
+		"with includeSchema %s, names the open table to the proxy: %s",
+		async (includeSchema, named) => {
+			await app.handle(
+				new Request(new URL("/api/pg/chat", "http://localhost"), {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						...requestBody,
+						data: {
+							db: "example",
+							includeSchema,
+							activeTable: "payroll",
+							activeSchema: "hr",
+							activeFilterColumns: ["salary"],
+						},
+					}),
+				}),
+			);
+
+			const { systemPrompt } = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+			expect(systemPrompt.includes("hr.payroll")).toBe(named);
+			expect(systemPrompt.includes("salary")).toBe(named);
+		},
+	);
 });

@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Plus, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef } from "react";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useQueriesStore } from "@/stores/queries.store";
 import { CONSTANTS } from "@/utils/constants";
 
@@ -12,6 +13,7 @@ export const SidebarSearchQueriesList = () => {
 	const { addQuery, addFolder } = useQueriesStore();
 	const navigate = useNavigate();
 	const inputRef = useRef<HTMLInputElement>(null);
+	useFocusOnSlash(inputRef);
 
 	const [searchTerm, setSearchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
 		defaultValue: "",

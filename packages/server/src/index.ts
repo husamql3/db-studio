@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import { intro, log, outro, spinner } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import openUrl from "open";
@@ -27,9 +28,9 @@ export const main = async () => {
 
 	const ENV = await loadEnv(env);
 
-	// Populate other env variables from .env if not already set in process.env
+	// Populate other env variables from .env and .env.local if not already set in process.env
 	if (ENV) {
-		for (const [key, value] of Object.entries(ENV)) {
+		for (const [key, value] of Object.entries(ENV.values)) {
 			if (process.env[key] === undefined) {
 				process.env[key] = value;
 			}
@@ -50,7 +51,7 @@ export const main = async () => {
 	}
 
 	const VAR_NAME = varName || DEFAULTS.VAR_NAME;
-	const DATABASE_URL = databaseUrl || getDatabaseUrl(ENV, VAR_NAME);
+	const DATABASE_URL = databaseUrl || getDatabaseUrl(ENV?.values, VAR_NAME);
 
 	const { flushServerObservability, initServerObservability } =
 		await import("@/observability.js");
@@ -61,8 +62,8 @@ export const main = async () => {
 		log.success(
 			databaseUrl
 				? "Using database URL from --database-url"
-				: ENV?.[VAR_NAME]
-					? `Found ${VAR_NAME} in ${env ?? ".env"}`
+				: ENV && ENV.values[VAR_NAME] === DATABASE_URL
+					? `Found ${VAR_NAME} in ${env ?? relative(process.cwd(), ENV.sources[VAR_NAME])}`
 					: `Found ${VAR_NAME} in environment`,
 		);
 		// Imported after the .env file is loaded: the database layer reads driver settings from it.

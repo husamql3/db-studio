@@ -1,5 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { toast } from "sonner";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -10,6 +11,9 @@ import { useUpdateCellStore } from "../stores/update-cell.store";
 import { diffTableRows } from "../utils/table-diff";
 
 const LIVE_POLL_INTERVAL_MS = 1000;
+
+/** Consecutive failed polls after which Live mode stops instead of polling a dead database. */
+export const LIVE_MAX_CONSECUTIVE_FAILURES = 3;
 
 interface UseLiveTableProps {
 	tableName: string;
@@ -28,8 +32,15 @@ export const useLiveTable = ({
 }: UseLiveTableProps) => {
 	const canLiveMode = useDatabaseEngine()?.liveMode ?? false;
 
-	const { isLive, pauseLive, setStatus, triggerPulse, setHighlights, reset } =
-		useLiveModeStore();
+	const {
+		isLive,
+		pauseLive,
+		stopLiveDisconnected,
+		setStatus,
+		triggerPulse,
+		setHighlights,
+		reset,
+	} = useLiveModeStore();
 
 	const { selectedDatabase } = useDatabaseStore();
 	const { updates } = useUpdateCellStore();
@@ -52,6 +63,7 @@ export const useLiveTable = ({
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
 	const pollInFlightRef = useRef(false);
+	const failedPollsRef = useRef(0);
 	const tableNameRef = useRef(tableName);
 	tableNameRef.current = tableName;
 	const selectedDatabaseRef = useRef(selectedDatabase);
@@ -75,6 +87,22 @@ export const useLiveTable = ({
 
 		prevRowsRef.current = tableDataRows;
 	}, [tableDataRows, isLive, pkCols, triggerPulse, setHighlights]);
+
+	const onPollFailed = useCallback(() => {
+		failedPollsRef.current += 1;
+
+		if (failedPollsRef.current < LIVE_MAX_CONSECUTIVE_FAILURES) {
+			setStatus("disconnected");
+
+			return;
+		}
+
+		stopLiveDisconnected();
+		toast.warning("Live mode stopped", {
+			id: "live-mode-disconnected",
+			description: "The database is not responding. Click Live to resume.",
+		});
+	}, [setStatus, stopLiveDisconnected]);
 
 	const executePoll = useCallback(async () => {
 		if (typeof document !== "undefined" && document.hidden) {
@@ -108,8 +136,9 @@ export const useLiveTable = ({
 			}
 
 			if (res.isError) {
-				setStatus("disconnected");
+				onPollFailed();
 			} else {
+				failedPollsRef.current = 0;
 				setStatus("healthy");
 			}
 		} catch {
@@ -124,17 +153,19 @@ export const useLiveTable = ({
 				return;
 			}
 
-			setStatus("disconnected");
+			onPollFailed();
 		} finally {
 			pollInFlightRef.current = false;
 		}
-	}, [isEditing, pauseLive, setStatus]);
+	}, [isEditing, pauseLive, onPollFailed, setStatus]);
 
 	useEffect(() => {
 		if (!isLive || !canLiveMode) {
 			return;
 		}
 
+		// Turning Live on (again) gives the database a fresh set of attempts.
+		failedPollsRef.current = 0;
 		executePoll();
 
 		const intervalId = setInterval(() => {

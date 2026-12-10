@@ -1,3 +1,4 @@
+import { cn } from "@db-studio/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
@@ -15,9 +16,11 @@ import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
+import { TableContainer } from "./table-container";
 import { TableDocumentView } from "./table-document-view";
 import { TableEmptyState } from "./table-empty-state";
 import { TableErrorState } from "./table-error-state";
+import { TableFooter } from "./table-footer";
 import { TableGrid } from "./table-grid";
 import { TableLoadingState } from "./table-loading-state";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
@@ -93,8 +96,13 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 	// still be changed or cleared. Remounting it on an error would add observers to the failed
 	// query, and React Query retries a failed query when an observer mounts.
 	if (isLoading || hasInitialLoadError || !tableData?.data.length) {
+		const isEmpty = !isLoading && !hasInitialLoadError;
+		// An empty page keeps its column headers, as the query runner does; a document
+		// collection can have no fields to show, so it keeps the bare empty state.
+		const showEmptyGrid = isEmpty && engine?.dataModel !== "document" && !!tableCols?.length;
+
 		return (
-			<div className="size-full flex flex-col">
+			<div className={cn("size-full flex flex-col", showEmptyGrid && "overflow-hidden pb-9")}>
 				<TableHeader
 					selectedRows={selectedRows}
 					setRowSelection={setRowSelection}
@@ -112,7 +120,22 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 						}}
 					/>
 				)}
-				{!isLoading && !hasInitialLoadError && <TableEmptyState tableName={tableName} />}
+				{showEmptyGrid && (
+					<>
+						<TableContainer
+							table={table}
+							tableName={tableName}
+							pageKey={pageKey}
+						>
+							{/* Sticky, so it stays centred while wide headers scroll sideways. */}
+							<div className="sticky left-0 flex w-full h-[calc(100%-2.25rem)]">
+								<TableEmptyState tableName={tableName} />
+							</div>
+						</TableContainer>
+						<TableFooter tableName={tableName} />
+					</>
+				)}
+				{isEmpty && !showEmptyGrid && <TableEmptyState tableName={tableName} />}
 			</div>
 		);
 	}
@@ -122,6 +145,8 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 			<TableDocumentView
 				tableName={tableName}
 				rows={tableDataRows}
+				selectedRows={selectedRows}
+				setRowSelection={setRowSelection}
 			/>
 		);
 	}

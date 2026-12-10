@@ -4,9 +4,10 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { Plus, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { SIDEBAR_TABLES_LIST_ID } from "@/components/sidebar/sidebar-list-tables";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { CONSTANTS } from "@/utils/constants";
 
@@ -21,20 +22,27 @@ export const SidebarSearchTables = () => {
 	const engine = useDatabaseEngine();
 	const readOnly = useIsReadOnlyConnection();
 
-	// todo: fix this shit
-	useHotkeys(
-		"/",
-		(event) => {
-			event.preventDefault();
+	useFocusOnSlash(inputRef);
 
-			if (inputRef.current) {
-				inputRef.current.focus();
-			}
-		},
-		{
-			preventDefault: true,
-		},
-	);
+	// Enter opens the first match, ArrowDown moves into the list, Escape clears and leaves.
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+		const firstTable = document
+			.getElementById(SIDEBAR_TABLES_LIST_ID)
+			?.querySelector<HTMLAnchorElement>("a");
+
+		if (event.key === "Enter") {
+			firstTable?.click();
+		} else if (event.key === "ArrowDown") {
+			firstTable?.focus();
+		} else if (event.key === "Escape") {
+			void setSearchTerm(null);
+			event.currentTarget.blur();
+		} else {
+			return;
+		}
+
+		event.preventDefault();
+	};
 
 	return (
 		<div className="px-3 pb-3 pt-2 space-y-2">
@@ -47,6 +55,8 @@ export const SidebarSearchTables = () => {
 						placeholder="Search tables"
 						value={searchTerm ?? ""}
 						onChange={(e) => setSearchTerm(e.target.value.trim())}
+						onKeyDown={handleKeyDown}
+						aria-controls={SIDEBAR_TABLES_LIST_ID}
 						className="rounded-sm h-8 pl-8 pr-8"
 					/>
 					<Kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-xs">/</Kbd>
