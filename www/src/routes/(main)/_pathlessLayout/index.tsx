@@ -49,6 +49,8 @@ function DemoVideo() {
 		if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) setLoaded(true);
 
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+		// The browser may refuse to autoplay (Low Power Mode, data saver); the first frame then stays.
 		video.play().catch(() => {});
 	}, []);
 

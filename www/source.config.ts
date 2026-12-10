@@ -7,7 +7,11 @@ type MarkdownFile = Parameters<typeof replaceSource>[0];
 
 type MarkdownNode = Parameters<typeof replaceSource>[1];
 
-/** Pages quote values from code as `{expressions}`; print their values in each page's Markdown, not their source. */
+/**
+ * Pages quote values from code as `{expressions}`; print their values in each page's Markdown, not
+ * their source. Inline code that quotes a value is written as <code> (backticks would print the
+ * expression), so it becomes backticks again here.
+ */
 const remarkMarkdownValues = () => (tree: MarkdownNode, file: MarkdownFile) => {
 	const visit = (node: MarkdownNode) => {
 		if (node.type === "mdxTextExpression" || node.type === "mdxFlowExpression") {
