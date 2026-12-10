@@ -6,6 +6,9 @@ export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}
 
 export const mssqlFilters: FilterDialect = { quote: quoteMssqlIdent, ilike: "like" };
 
+/** A Unicode string literal; T-SQL escapes a quote only by doubling it. */
+export const mssqlString = (value: string) => `N'${value.replaceAll("'", "''")}'`;
+
 /** `mssql` binds each value by name: `@p0`, `@p1`, … */
 export const mssqlPlaceholder = (position: number) => `@p${position - 1}`;
 

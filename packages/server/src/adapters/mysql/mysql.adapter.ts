@@ -12,7 +12,7 @@ import type {
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
-import type { Connection, Pool as MysqlPool } from "mysql2/promise";
+import type { Connection } from "mysql2/promise";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -32,11 +32,11 @@ import {
 	flagOrJsonTarget,
 	groupKeyColumns,
 	SqlAdapter,
-	type TableEstimate,
 	type TransactionControl,
 	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
+import type { ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
@@ -96,10 +96,11 @@ const MYSQL_LOG_LEVELS: Record<string, ServerLogLevel> = {
 };
 
 export class MySqlAdapter extends SqlAdapter<Connection> {
-	private isMariaDb = probeOnce(async (pool: MysqlPool) => {
-		const [rows] = await pool.query<RowDataPacket[]>(
-			"SELECT VERSION() LIKE '%MariaDB%' AS mariadb",
-		);
+	/** Asked once per open connection: every database of a server runs the same software. */
+	private isMariaDb = probeOnce(async (server: ConnectorFor<"mysql">) => {
+		const [rows] = await (
+			await server.pool()
+		).query<RowDataPacket[]>("SELECT VERSION() LIKE '%MariaDB%' AS mariadb");
 
 		return Number(rows[0]?.mariadb) === 1;
 	});
@@ -187,8 +188,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return (e as { errno?: number }).errno === MYSQL_FK_VIOLATION;
 	}
 
-	protected override async writeTarget(_conn: Connection, db: string, tableName: string) {
-		return flagOrJsonTarget(await this.getTableColumns({ tableName, db }));
+	protected override async writeTarget(conn: Connection, tableName: string) {
+		return flagOrJsonTarget(await this.columnInfo(conn, tableName));
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
@@ -382,10 +383,15 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		tableName: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("mysql").pool(db);
+		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
+	}
 
+	private async columnInfo(
+		conn: Connection,
+		tableName: string,
+	): Promise<ColumnInfoSchemaType[]> {
 		// MariaDB stores JSON as LONGTEXT guarded by a json_valid() column check.
-		const isJsonCheckedText = (await this.isMariaDb(pool))
+		const isJsonCheckedText = (await this.isMariaDb(connector("mysql")))
 			? `EXISTS (
 			    SELECT 1 FROM information_schema.CHECK_CONSTRAINTS cc
 			    WHERE cc.CONSTRAINT_SCHEMA = c.TABLE_SCHEMA
@@ -394,7 +400,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			  )`
 			: "FALSE";
 
-		const [rows] = await pool.execute<RowDataPacket[]>(
+		const [rows] = await conn.execute<RowDataPacket[]>(
 			`SELECT
 			  c.COLUMN_NAME            AS columnName,
 			  c.DATA_TYPE              AS dataType,
@@ -555,38 +561,23 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 
 	/**
 	 * InnoDB's row estimate for each base table of the database (or only `tableName`), in name
-	 * order. MySQL 8 serves these from a cache refreshed once a day, so a table emptied this
-	 * morning would still report its old size; the session reads them fresh instead. MariaDB and
-	 * TiDB keep no such cache and reject the variable, which is harmless.
+	 * order. The connector has each session read them fresh rather than from MySQL 8's cache.
 	 */
-	protected async tableEstimates(
-		_conn: Connection,
-		db: string,
-		tableName?: string,
-	): Promise<TableEstimate[]> {
-		const connection = await (await connector("mysql").pool(db)).getConnection();
+	protected async tableEstimates(conn: Connection, tableName?: string) {
+		const rows = await this.rows<{ tableName: string; estimate: number | null }>(
+			conn,
+			`SELECT table_name AS tableName, table_rows AS estimate
+			FROM information_schema.tables
+			WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
+				${tableName === undefined ? "" : "AND table_name = ?"}
+			ORDER BY table_name`,
+			tableName === undefined ? [] : [tableName],
+		);
 
-		try {
-			await connection
-				.query("SET SESSION information_schema_stats_expiry = 0")
-				.catch(() => {});
-
-			const [rows] = await connection.query<RowDataPacket[]>(
-				`SELECT table_name AS tableName, table_rows AS estimate
-				FROM information_schema.tables
-				WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-					${tableName === undefined ? "" : "AND table_name = ?"}
-				ORDER BY table_name`,
-				tableName === undefined ? [] : [tableName],
-			);
-
-			return (rows as Array<{ tableName: string; estimate: number | null }>).map((row) => ({
-				tableName: row.tableName,
-				estimate: Number(row.estimate ?? 0),
-			}));
-		} finally {
-			connection.release();
-		}
+		return rows.map((row) => ({
+			tableName: row.tableName,
+			estimate: Number(row.estimate ?? 0),
+		}));
 	}
 
 	protected async primaryKey(pool: Connection, tableName: string): Promise<string[]> {

@@ -389,7 +389,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	/** Values bind by their column's type, so a date or timestamp gets an explicit format. */
-	protected override async writeTarget(conn: Connection, _db: string, tableName: string) {
+	protected override async writeTarget(conn: Connection, tableName: string) {
 		const types = await this.columnTypes(conn, tableName);
 
 		return {
@@ -562,7 +562,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * USER_TABLES.NUM_ROWS is an estimate as of the last statistics gathering, and NULL for a
 	 * table never analyzed, which is then counted.
 	 */
-	protected tableEstimates(conn: Connection, _db: string, tableName?: string) {
+	protected tableEstimates(conn: Connection, tableName?: string) {
 		return this.rows<TableEstimate>(
 			conn,
 			`SELECT table_name AS "tableName", num_rows AS "estimate" FROM user_tables

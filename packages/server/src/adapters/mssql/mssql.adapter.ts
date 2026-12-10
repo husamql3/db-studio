@@ -36,6 +36,7 @@ import {
 	quoteMssqlIdent,
 	mapMssqlToDataType,
 	standardizeMssqlDataTypeLabel,
+	mssqlString,
 } from "./mssql.query-builder.js";
 
 const MSSQL_FK_VIOLATION = 547;
@@ -193,8 +194,8 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return (e as { number?: number }).number === MSSQL_FK_VIOLATION;
 	}
 
-	protected override async writeTarget(_conn: MssqlConn, db: string, tableName: string) {
-		return flagOrJsonTarget(await this.getTableColumns({ tableName, db }));
+	protected override async writeTarget(conn: MssqlConn, tableName: string) {
+		return flagOrJsonTarget(await this.columnInfo(conn, tableName));
 	}
 
 	/** SQL Server refuses an explicit value for an identity column, so an INSERT skips it. */
@@ -348,7 +349,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		} catch (e) {
 			if (!isSelectDenied(e)) throw e;
 
-			return (await this.tableEstimates(conn, "", tableName))[0]?.estimate ?? 0;
+			return (await this.tableEstimates(conn, tableName))[0]?.estimate ?? 0;
 		}
 	}
 
@@ -377,13 +378,8 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	// sp_rename parses the old name, so it is quoted; the new name is taken as written.
-	protected override renameTableSql(
-		tableName: string,
-		newTableName: string,
-		_schemaName: string | undefined,
-		bind: (value: unknown) => string,
-	) {
-		return `EXEC sp_rename ${bind(quoteMssqlIdent(tableName))}, ${bind(newTableName)}`;
+	protected override renameTableSql(tableName: string, newTableName: string) {
+		return `EXEC sp_rename ${mssqlString(quoteMssqlIdent(tableName))}, ${mssqlString(newTableName)}`;
 	}
 
 	async getTableSchema({
@@ -480,9 +476,14 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		tableName: string;
 		db: DatabaseSchemaType["db"];
 	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("mssql").pool(db);
+		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
+	}
 
-		const result = await pool.request().input("tableName", tableName).query(`
+	private async columnInfo(
+		conn: MssqlConn,
+		tableName: string,
+	): Promise<ColumnInfoSchemaType[]> {
+		const result = await conn.request().input("tableName", tableName).query(`
 				SELECT
 				  c.COLUMN_NAME AS columnName,
 				  c.DATA_TYPE AS dataType,
@@ -526,7 +527,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			throw this.tableMissing(tableName);
 		}
 
-		const checkResult = await pool.request().input("tableName", tableName).query(`
+		const checkResult = await conn.request().input("tableName", tableName).query(`
 				SELECT cc.COLUMN_NAME AS columnName, chk.CHECK_CLAUSE AS checkClause
 				FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS chk
 				JOIN INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE cc
@@ -595,7 +596,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	override async deleteColumn({
 		tableName,
 		columnName,
-		cascade,
 		db,
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		await this.transaction(db, async (conn) => {
@@ -603,7 +603,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			await this.dropDefaultConstraint(conn, tableName, columnName);
 			await this.execute(
 				conn,
-				`ALTER TABLE ${quoteMssqlIdent(tableName)} ${this.dropColumnSql(columnName, cascade)}`,
+				`ALTER TABLE ${quoteMssqlIdent(tableName)} DROP COLUMN ${quoteMssqlIdent(columnName)}`,
 			);
 		});
 	}
@@ -635,10 +635,8 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		tableName: string,
 		columnName: string,
 		newColumnName: string,
-		_schemaName: string | undefined,
-		bind: (value: unknown) => string,
 	) {
-		return `EXEC sp_rename ${bind(`${quoteMssqlIdent(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${bind(newColumnName)}, 'COLUMN'`;
+		return `EXEC sp_rename ${mssqlString(`${quoteMssqlIdent(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${mssqlString(newColumnName)}, 'COLUMN'`;
 	}
 
 	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
@@ -748,7 +746,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	 */
 	protected async tableEstimates(
 		conn: MssqlConn,
-		_db: string,
 		tableName?: string,
 	): Promise<TableEstimate[]> {
 		const request = conn.request();

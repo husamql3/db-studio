@@ -275,7 +275,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected async writeTarget(
 		conn: Conn,
-		_db: string,
 		tableName: string,
 		schemaName: string | undefined,
 	): Promise<{ primaryKey: string[]; bindValue: BindValue }> {
@@ -356,7 +355,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName: string,
 		newTableName: string,
 		schemaName: string | undefined,
-		_bind: Bind,
 	): string {
 		return `ALTER TABLE ${this.tableRef(tableName, schemaName)} RENAME TO ${this.quoteIdentifier(newTableName)}`;
 	}
@@ -366,7 +364,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		columnName: string,
 		newColumnName: string,
 		schemaName: string | undefined,
-		_bind: Bind,
 	): string {
 		const q = this.quoteIdentifier;
 
@@ -376,10 +373,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	/** The ALTER TABLE clause that adds a column with `definition`. */
 	protected addColumnSql(definition: string): string {
 		return `ADD COLUMN ${definition}`;
-	}
-
-	protected dropColumnSql(columnName: string, _cascade: boolean | undefined): string {
-		return `DROP COLUMN ${this.quoteIdentifier(columnName)}`;
 	}
 
 	/** 404 for a missing table, 409 when the column exists. */
@@ -409,9 +402,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		await this.connect(db, async (conn) => {
 			await this.requireColumn(conn, tableName, columnName, schemaName);
+			const dropsDependents = cascade && DATABASE_ENGINES[this.engine].dropColumnCascade;
+
 			await this.execute(
 				conn,
-				`ALTER TABLE ${this.tableRef(tableName, schemaName)} ${this.dropColumnSql(columnName, cascade)}`,
+				`ALTER TABLE ${this.tableRef(tableName, schemaName)} DROP COLUMN ${this.quoteIdentifier(columnName)}${dropsDependents ? " CASCADE" : ""}`,
 			);
 		});
 	}
@@ -431,13 +426,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			if (await this.columnNames(conn, newTableName, schemaName))
 				throw this.tableExists(newTableName);
 
-			const { values, bind } = createBinds(this.placeholder);
-
-			await this.execute(
-				conn,
-				this.renameTableSql(tableName, newTableName, schemaName, bind),
-				values,
-			);
+			await this.execute(conn, this.renameTableSql(tableName, newTableName, schemaName));
 		});
 	}
 
@@ -455,12 +444,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 				tableName,
 				newColumnName,
 			);
-			const { values, bind } = createBinds(this.placeholder);
-
 			await this.execute(
 				conn,
-				this.renameColumnSql(tableName, columnName, newColumnName, schemaName, bind),
-				values,
+				this.renameColumnSql(tableName, columnName, newColumnName, schemaName),
 			);
 		});
 	}
@@ -513,7 +499,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected abstract tableEstimates(
 		conn: Conn,
-		db: string,
 		tableName?: string,
 		schemaName?: string,
 	): Promise<TableEstimate[]>;
@@ -558,7 +543,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	async getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]> {
 		return this.connect(db, async (conn) => {
-			const tables = await this.tableEstimates(conn, db);
+			const tables = await this.tableEstimates(conn);
 
 			const counted = tables.filter(
 				({ estimate }) => estimate === undefined || estimate < EXACT_COUNT_LIMIT,
@@ -585,14 +570,13 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected async pageTotal(
 		conn: Conn,
-		db: string,
 		tableName: string,
 		schemaName: string | undefined,
 		filterWhere: string,
 		filterValues: unknown[],
 	): Promise<{ total: number; estimated: boolean }> {
 		if (!filterWhere) {
-			const [table] = await this.tableEstimates(conn, db, tableName, schemaName);
+			const [table] = await this.tableEstimates(conn, tableName, schemaName);
 			const estimate = table?.estimate;
 
 			if (estimate !== undefined && estimate >= EXACT_COUNT_LIMIT)
@@ -727,7 +711,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			};
 
 			const [{ total, estimated }, { rows, ...page }] = await Promise.all([
-				this.pageTotal(conn, db, tableName, schemaName, filterWhere, filterValues),
+				this.pageTotal(conn, tableName, schemaName, filterWhere, filterValues),
 				read(),
 			]);
 
@@ -1061,12 +1045,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
 
 		const updatedCount = await this.transaction(db, async (conn) => {
-			const { primaryKey, bindValue } = await this.writeTarget(
-				conn,
-				db,
-				tableName,
-				schemaName,
-			);
+			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
 
 			this.assertWholeKey(primaryKey, keyColumns);
 			let total = 0;
@@ -1123,7 +1102,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName: string | undefined,
 	) {
 		const q = this.quoteIdentifier;
-		const { bindValue } = await this.writeTarget(conn, db, tableName, schemaName);
+		const { bindValue } = await this.writeTarget(conn, tableName, schemaName);
 		const skipped = await this.skippedInsertColumns(conn, tableName);
 		const table = this.tableRef(tableName, schemaName);
 
@@ -1214,12 +1193,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const column = this.quoteIdentifier(columnName);
 
 		return this.connect(db, async (conn) => {
-			const { primaryKey, bindValue } = await this.writeTarget(
-				conn,
-				db,
-				tableName,
-				schemaName,
-			);
+			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
 
 			this.assertDeletableKey(primaryKey);
 			const { values, bind } = createBinds(this.placeholder);

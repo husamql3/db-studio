@@ -274,7 +274,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	/** SQLite keeps no row estimates, so every table is counted, and one table has none to read. */
-	protected async tableEstimates(client: SqliteClient, _db: string, tableName?: string) {
+	protected async tableEstimates(client: SqliteClient, tableName?: string) {
 		if (tableName !== undefined) return [];
 
 		return all<TableEstimate>(

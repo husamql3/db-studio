@@ -124,7 +124,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	 */
 	protected override async writeTarget(
 		conn: PgQueryable,
-		_db: string,
 		tableName: string,
 		schemaName: string | undefined,
 	) {
@@ -151,10 +150,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 						: value,
 				),
 		};
-	}
-
-	protected override dropColumnSql(columnName: string, cascade: boolean | undefined) {
-		return `DROP COLUMN ${quotePgIdent(columnName)} ${cascade ? "CASCADE" : "RESTRICT"}`;
 	}
 
 	protected override tableRef(tableName: string, schemaName?: string) {
@@ -208,14 +203,13 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	/** Unfiltered, the planner's estimate and the count are one query. */
 	protected override async pageTotal(
 		conn: PgQueryable,
-		db: string,
 		tableName: string,
 		schemaName: string | undefined,
 		filterWhere: string,
 		filterValues: unknown[],
 	) {
 		if (filterWhere)
-			return super.pageTotal(conn, db, tableName, schemaName, filterWhere, filterValues);
+			return super.pageTotal(conn, tableName, schemaName, filterWhere, filterValues);
 
 		const table = qualifiedTable(tableName, schemaName);
 
@@ -337,12 +331,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	 * before PostgreSQL 14) for a table never analyzed. Without `schemaName`, `tableName`
 	 * resolves through search_path.
 	 */
-	protected tableEstimates(
-		conn: PgQueryable,
-		_db: string,
-		tableName?: string,
-		schemaName?: string,
-	) {
+	protected tableEstimates(conn: PgQueryable, tableName?: string, schemaName?: string) {
 		return this.rows<TableEstimate>(
 			conn,
 			`SELECT t.table_schema as "schemaName", t.table_name as "tableName", c.reltuples as "estimate"

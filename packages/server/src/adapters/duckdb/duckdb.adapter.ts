@@ -266,7 +266,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	protected readonly countStatements = 1;
 
 	/** DuckDB keeps no row estimates, so every table is counted, and one table has none to read. */
-	protected async tableEstimates(conn: DuckDBConnection, _db: string, tableName?: string) {
+	protected async tableEstimates(conn: DuckDBConnection, tableName?: string) {
 		if (tableName !== undefined) return [];
 
 		return this.rows<TableEstimate>(
