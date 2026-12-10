@@ -290,7 +290,8 @@ export const createServer = ({
 					HEADERS.GPC,
 					...BYOK_HEADERS,
 				],
-				exposeHeaders: [HEADERS.REQUEST_ID],
+				// The web app names a table export's download from Content-Disposition.
+				exposeHeaders: [HEADERS.REQUEST_ID, "Content-Disposition"],
 				credentials: false,
 				maxAge: 600,
 			}),

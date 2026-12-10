@@ -136,6 +136,19 @@ describe("createServer", () => {
 
 			expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://admin.dbstudio.sh");
 		});
+
+		// The web app names a table export's download from it.
+		it("should let an allowed origin read Content-Disposition", async () => {
+			const res = await appWith({ ALLOWED_ORIGINS: "https://custom.dbstudio.sh" }).handle(
+				new Request(new URL("/api/databases", "http://localhost"), {
+					headers: { Origin: "https://custom.dbstudio.sh" },
+				}),
+			);
+
+			expect(res.headers.get("Access-Control-Expose-Headers")?.toLowerCase()).toContain(
+				"content-disposition",
+			);
+		});
 	});
 	describe("Host check middleware", () => {
 		const statusFor = async (host: string, env: Record<string, string> = {}) => {

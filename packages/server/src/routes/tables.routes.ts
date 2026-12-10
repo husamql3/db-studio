@@ -8,7 +8,6 @@ import {
 	deleteColumnQuerySchema,
 	deleteTableQuerySchema,
 	dropIndexParamSchema,
-	exportFileName,
 	exportTableSchema,
 	renameColumnSchema,
 	renameTableSchema,
@@ -243,7 +242,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 			return new Response(await getExportFile({ cols, rows, format, tableName }), {
 				headers: {
 					"Content-Type": EXPORT_CONTENT_TYPES[format],
-					"Content-Disposition": attachment(exportFileName(tableName, format)),
+					"Content-Disposition": attachment(`${tableName}_export.${format}`),
 				},
 			});
 		},

@@ -1,4 +1,4 @@
-import { exportFileName, type FormatType } from "@db-studio/shared/types";
+import type { FormatType } from "@db-studio/shared/types";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -29,6 +29,11 @@ export const useExportFile = () => {
 
 			const contentTypeHeader = response.headers["content-type"];
 
+			// The server names the file: `attachment; filename="…"; filename*=UTF-8''<encoded>`.
+			const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(
+				String(response.headers["content-disposition"]),
+			)?.[1];
+
 			const contentType =
 				typeof contentTypeHeader === "string" ? contentTypeHeader : "application/octet-stream";
 
@@ -39,7 +44,7 @@ export const useExportFile = () => {
 			const url = window.URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
-			link.download = exportFileName(tableName, format);
+			link.download = encodedName ? decodeURIComponent(encodedName) : "";
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
