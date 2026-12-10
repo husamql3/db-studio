@@ -37,20 +37,25 @@ export const TableBody = ({
 
 	const virtualRows = rowVirtualizer.getVirtualItems();
 	const virtualColumns = columnVirtualizer.getVirtualItems();
-	const [menuRowIndex, setMenuRowIndex] = useState<number>();
+	// The row and data column under the pointer when the menu opened.
+	const [menuCell, setMenuCell] = useState<{ rowIndex: number; columnId?: string }>();
+	const menuRowIndex = menuCell?.rowIndex;
 
 	return (
 		<TableRowMenu
 			tableName={tableName}
 			row={menuRowIndex === undefined ? undefined : rows[menuRowIndex]?.original}
+			columnId={menuCell?.columnId}
 			onOpenChange={(open) => {
-				if (!open) setMenuRowIndex(undefined);
+				if (!open) setMenuCell(undefined);
 			}}
 		>
 			<tbody
 				onContextMenu={(event) => {
-					const index = (event.target as HTMLElement).closest("tr")?.dataset.index;
-					setMenuRowIndex(index === undefined ? undefined : Number(index));
+					const target = event.target as HTMLElement;
+					const index = target.closest("tr")?.dataset.index;
+					const columnId = target.closest<HTMLElement>("td")?.dataset.columnId;
+					setMenuCell(index === undefined ? undefined : { rowIndex: Number(index), columnId });
 				}}
 				style={{
 					display: "grid",

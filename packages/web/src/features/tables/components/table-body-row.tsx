@@ -65,6 +65,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 				return (
 					<td
 						key={cell.id}
+						data-column-id={vc.index === 0 ? undefined : cell.column.id}
 						className="group relative flex border-r border-border h-8"
 						style={{
 							width: vc.index === 0 ? "64px" : cell.column.getSize(),
