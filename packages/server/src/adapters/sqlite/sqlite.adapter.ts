@@ -364,11 +364,14 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
 		);
 
-		const fkMap = new Map<string, FkRow>();
+		const fkMap = new Map<string, { table: string; column: string | null }>();
 
-		for (const fk of fks) {
-			fkMap.set(fk.from, fk);
-		}
+		// A key that names no columns references the parent's primary key, column for column.
+		for (const fk of fks)
+			fkMap.set(fk.from, {
+				table: fk.table,
+				column: fk.to ?? (await this.primaryKey(client, fk.table))[fk.seq] ?? null,
+			});
 
 		return columns.map((col) => {
 			const fk = fkMap.get(col.name);
@@ -383,7 +386,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				isPrimaryKey: col.pk > 0,
 				isForeignKey: fkMap.has(col.name),
 				referencedTable: fk?.table ?? null,
-				referencedColumn: fk?.to ?? null,
+				referencedColumn: fk?.column ?? null,
 				enumValues: null,
 			};
 		});

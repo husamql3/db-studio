@@ -7,7 +7,8 @@
  *   or a missing table answers 500 instead of 404
  * - deleteTable drops a table that other tables reference instead of reporting fkViolation
  * - deleteRecords on a referenced row surfaces a 500 instead of fkViolation with the child rows
- * - getTableColumns loses the FK target or the PK flag (live mode and the FK picker need both)
+ * - getTableColumns loses the FK target or the PK flag (live mode and the FK picker need both),
+ *   or reports no target column for a key that references the parent's primary key implicitly
  * - renameTable breaks on a table name containing a double quote
  * - alterColumn's table rebuild drops UNIQUE, CHECK, COLLATE, AUTOINCREMENT or a generated
  *   column, on the edited column or any other
@@ -121,6 +122,25 @@ describe("SqliteAdapter", () => {
 			referencedTable: "users",
 			referencedColumn: "id",
 		});
+	});
+
+	it("names the parent's primary key as the target of a key that names no column", async () => {
+		await exec(
+			"CREATE TABLE regions (code TEXT, zone INTEGER, PRIMARY KEY (code, zone))",
+			"CREATE TABLE shops (id INTEGER PRIMARY KEY, owner INTEGER REFERENCES users, region TEXT, zone INTEGER, FOREIGN KEY (region, zone) REFERENCES regions)",
+		);
+
+		const cols = await adapter.getTableColumns({ db: "main", tableName: "shops" });
+
+		expect(
+			cols
+				.filter((c) => c.isForeignKey)
+				.map((c) => [c.columnName, c.referencedTable, c.referencedColumn]),
+		).toEqual([
+			["owner", "users", "id"],
+			["region", "regions", "code"],
+			["zone", "regions", "zone"],
+		]);
 	});
 
 	it("renames a table whose name contains a double quote", async () => {
