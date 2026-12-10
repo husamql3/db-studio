@@ -1,3 +1,4 @@
+import { HEADERS } from "@db-studio/shared/constants";
 import { Elysia } from "elysia";
 import { z } from "zod";
 import {
@@ -11,7 +12,7 @@ const preferenceSchema = z.object({ enabled: z.boolean() }).strict();
 
 export const telemetryRoutes = new Elysia({ prefix: "/telemetry" })
 	.get("/config", ({ headers }) => {
-		if (headers["x-db-studio-gpc"] === "1" || headers["sec-gpc"] === "1") {
+		if (headers[HEADERS.GPC] === "1" || headers["sec-gpc"] === "1") {
 			setTelemetryEnabled(false);
 		}
 

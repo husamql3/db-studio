@@ -1,6 +1,6 @@
 import { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, apiOperationForRequest } from "./client";
+import { api } from "./client";
 
 const sentry = vi.hoisted(() => ({
 	addBreadcrumb: vi.fn(),
@@ -51,9 +51,6 @@ describe("API error reporting", () => {
 
 		await api.get("/pg/tables/customer_secrets?db=private_database");
 
-		expect(
-			apiOperationForRequest("GET", "/pg/tables/customer_secrets?db=private_database"),
-		).toBe("get_tables");
 		expect(sentry.addBreadcrumb).toHaveBeenCalledWith({
 			category: "db_studio.http",
 			data: { operation: "get_tables", method: "GET", request_id: expect.any(String) },

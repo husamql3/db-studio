@@ -1,4 +1,4 @@
-import { LIMIT } from "@db-studio/shared/constants";
+import { HEADERS, LIMIT } from "@db-studio/shared/constants";
 import {
 	AI_PROVIDER_OPTIONS,
 	type AiModel,
@@ -30,8 +30,8 @@ app.use(
 	cors({
 		origin: "*",
 		allowMethods: ["POST", "GET", "OPTIONS"],
-		allowHeaders: ["Content-Type", "x-request-id", ...BYOK_HEADERS],
-		exposeHeaders: ["x-request-id"],
+		allowHeaders: ["Content-Type", HEADERS.REQUEST_ID, ...BYOK_HEADERS],
+		exposeHeaders: [HEADERS.REQUEST_ID],
 	}),
 );
 

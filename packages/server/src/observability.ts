@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { API_DB_RESOURCES, API_ROOT_RESOURCES, DEFAULTS } from "@db-studio/shared/constants";
+import { DEFAULTS, operationName } from "@db-studio/shared/constants";
 import { DATABASE_TYPES, type DatabaseTypeSchema } from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
@@ -145,18 +145,11 @@ const DB_TYPE_PATH = new RegExp(
 	`^${DEFAULTS.API_PREFIX}/(${DATABASE_TYPES.join("|")})(?=/|$)`,
 );
 
-/** Any other path reports as "other", so operation names stay a fixed set. */
-const API_RESOURCE = new RegExp(
-	`^${DEFAULTS.API_PREFIX}/(${[...API_ROOT_RESOURCES, ...API_DB_RESOURCES].join("|")})(?=/|$)`,
-);
-
-export const operationForRequest = (method: string, pathname: string): string => {
-	const pathWithoutType = pathname.replace(DB_TYPE_PATH, DEFAULTS.API_PREFIX);
-
-	const resource = pathWithoutType.match(API_RESOURCE)?.[1] ?? "other";
-
-	return `${method.toLowerCase()}_${resource}`;
-};
+/** Paths outside the API report as "other". */
+export const operationForRequest = (method: string, pathname: string): string =>
+	pathname.startsWith(`${DEFAULTS.API_PREFIX}/`)
+		? operationName(method, pathname.slice(DEFAULTS.API_PREFIX.length))
+		: operationName(method, undefined);
 
 export const databaseTypeForRequest = (pathname: string): DatabaseTypeSchema | undefined =>
 	pathname.match(DB_TYPE_PATH)?.[1] as DatabaseTypeSchema | undefined;

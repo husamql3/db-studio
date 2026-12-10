@@ -1,4 +1,4 @@
-import { REQUEST_ID_PATTERN } from "@db-studio/shared/constants";
+import { HEADERS, REQUEST_ID_PATTERN } from "@db-studio/shared/constants";
 import type { Context, MiddlewareHandler } from "hono";
 
 export type ProxyEnv = {
@@ -11,7 +11,7 @@ export type ProxyEnv = {
  * logs; a direct caller falls back to Cloudflare's own ray ID.
  */
 export const requestId: MiddlewareHandler<ProxyEnv> = async (c, next) => {
-	const incoming = c.req.header("x-request-id");
+	const incoming = c.req.header(HEADERS.REQUEST_ID);
 
 	const id =
 		incoming && REQUEST_ID_PATTERN.test(incoming)
@@ -20,7 +20,7 @@ export const requestId: MiddlewareHandler<ProxyEnv> = async (c, next) => {
 
 	c.set("requestId", id);
 	await next();
-	c.header("x-request-id", id);
+	c.header(HEADERS.REQUEST_ID, id);
 };
 
 export const errorType = (error: unknown): string =>

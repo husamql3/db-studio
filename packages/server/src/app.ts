@@ -3,7 +3,12 @@ import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API_DB_RESOURCES, API_ROOT_RESOURCES, DEFAULTS } from "@db-studio/shared/constants";
+import {
+	API_DB_RESOURCES,
+	API_ROOT_RESOURCES,
+	DEFAULTS,
+	HEADERS,
+} from "@db-studio/shared/constants";
 import { BYOK_HEADERS } from "@db-studio/shared/types";
 import { cors } from "@elysiajs/cors";
 import { node } from "@elysiajs/node";
@@ -214,11 +219,12 @@ const trackRequest = (
 	const dbType = databaseTypeForRequest(pathname);
 
 	const context = {
-		requestId: resolveRequestId(request.headers.get("x-request-id") ?? undefined),
+		requestId: resolveRequestId(request.headers.get(HEADERS.REQUEST_ID) ?? undefined),
 		operation,
 		dbType,
 		// Resolved now: a connection another tab opens mid-request must not take over this one.
-		connectionId: request.headers.get("x-connection-id") ?? latestConnectionId() ?? undefined,
+		connectionId:
+			request.headers.get(HEADERS.CONNECTION_ID) ?? latestConnectionId() ?? undefined,
 	};
 
 	return runWithRequestContext(context, async () => {
@@ -260,7 +266,7 @@ export const createServer = () => {
 					),
 		)
 		.onRequest(({ request, set }) => {
-			set.headers["x-request-id"] = currentRequestId();
+			set.headers[HEADERS.REQUEST_ID] = currentRequestId();
 
 			if (!isAllowedHost(request.headers.get("host") ?? new URL(request.url).host)) {
 				throw new HTTPException(403, { message: "Host not allowed" });
@@ -292,12 +298,12 @@ export const createServer = () => {
 					"Content-Type",
 					"Authorization",
 					"X-Run-Id",
-					"X-Request-Id",
-					"X-Connection-Id",
-					"X-DB-Studio-GPC",
+					HEADERS.REQUEST_ID,
+					HEADERS.CONNECTION_ID,
+					HEADERS.GPC,
 					...BYOK_HEADERS,
 				],
-				exposeHeaders: ["X-Request-Id"],
+				exposeHeaders: [HEADERS.REQUEST_ID],
 				credentials: false,
 				maxAge: 600,
 			}),

@@ -1,4 +1,4 @@
-import { LIMIT } from "@db-studio/shared/constants";
+import { HEADERS, LIMIT } from "@db-studio/shared/constants";
 import {
 	BYOK_HEADERS,
 	chatSchema,
@@ -75,7 +75,7 @@ const proxyHeaders = (
 
 	const requestId = currentRequestId();
 
-	if (requestId) sent["x-request-id"] = requestId;
+	if (requestId) sent[HEADERS.REQUEST_ID] = requestId;
 
 	return sent;
 };

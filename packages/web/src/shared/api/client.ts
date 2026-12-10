@@ -1,4 +1,4 @@
-import { API_DB_RESOURCES, API_ROOT_RESOURCES, DEFAULTS } from "@db-studio/shared/constants";
+import { DEFAULTS, HEADERS, operationName } from "@db-studio/shared/constants";
 import type { ApiError as ApiErrorBody, DatabaseTypeSchema } from "@db-studio/shared/types";
 import axios, { type AxiosError, type AxiosInstance } from "axios";
 import { logger } from "@/lib/logger";
@@ -27,11 +27,9 @@ let connectionId = sessionStorage.getItem(CONNECTION_ID_KEY);
  * name the same request, and answers from the named connection.
  */
 export const requestHeaders = () => {
-	const headers: { "X-Request-Id": string; "X-Connection-Id"?: string } = {
-		"X-Request-Id": newRequestId(),
-	};
+	const headers: Record<string, string> = { [HEADERS.REQUEST_ID]: newRequestId() };
 
-	if (connectionId) headers["X-Connection-Id"] = connectionId;
+	if (connectionId) headers[HEADERS.CONNECTION_ID] = connectionId;
 
 	return headers;
 };
@@ -62,16 +60,15 @@ const setupInterceptors = (instance: AxiosInstance) => {
 	instance.interceptors.request.use(
 		(config) => {
 			const headers = requestHeaders();
-			const requestId = headers["X-Request-Id"];
 			config.headers.set(headers);
 			config.metadata = { startTime: performance.now() };
 			logger.request(config);
 			sentry?.addBreadcrumb({
 				category: "db_studio.http",
 				data: {
-					operation: apiOperationForRequest(config.method, config.url),
+					operation: operationName(config.method, config.url),
 					method: config.method?.toUpperCase(),
-					request_id: requestId,
+					request_id: headers[HEADERS.REQUEST_ID],
 				},
 				level: "info",
 			});
@@ -104,7 +101,7 @@ const setupInterceptors = (instance: AxiosInstance) => {
 			const details = data?.details;
 
 			const requestId: string | undefined = error.config?.headers
-				.get("X-Request-Id")
+				.get(HEADERS.REQUEST_ID)
 				?.toString();
 
 			const apiError: ApiError = Object.assign(new Error(message), {
@@ -114,7 +111,7 @@ const setupInterceptors = (instance: AxiosInstance) => {
 			});
 
 			if (!error.response) {
-				const operation = apiOperationForRequest(error.config?.method, error.config?.url);
+				const operation = operationName(error.config?.method, error.config?.url);
 
 				const errorCode =
 					typeof error.code === "string" && /^[A-Z0-9_]{2,32}$/.test(error.code)
@@ -166,16 +163,6 @@ const errorBody = async (
 };
 
 const isStackFrame = (line: string): boolean => /^\s*at\s/.test(line);
-
-const API_RESOURCE = new RegExp(
-	`/(${[...API_ROOT_RESOURCES, ...API_DB_RESOURCES].join("|")})(?:/|$)`,
-);
-
-export const apiOperationForRequest = (method?: string, url?: string): string => {
-	const resource = url?.replace(/[?#].*$/, "").match(API_RESOURCE)?.[1];
-
-	return `${method?.toLowerCase() ?? "unknown"}_${resource ?? "other"}`;
-};
 
 export const getBaseUrl = (): string => {
 	if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;

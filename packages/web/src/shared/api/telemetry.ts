@@ -1,3 +1,4 @@
+import { HEADERS } from "@db-studio/shared/constants";
 import { rootApi } from "./client";
 
 export type TelemetryConfig = {
@@ -9,5 +10,5 @@ export type TelemetryConfig = {
 /** `globalPrivacyControl` makes the server turn telemetry off before it answers. */
 export const fetchTelemetryConfig = (globalPrivacyControl: boolean) =>
 	rootApi.get<{ data?: TelemetryConfig }>("/telemetry/config", {
-		headers: globalPrivacyControl ? { "x-db-studio-gpc": "1" } : undefined,
+		headers: globalPrivacyControl ? { [HEADERS.GPC]: "1" } : undefined,
 	});
