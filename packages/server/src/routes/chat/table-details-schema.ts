@@ -3,11 +3,10 @@ import type {
 	ColumnInfoSchemaType,
 	DatabaseSchema,
 	DatabaseSchemaType,
+	DatabaseTypeSchema,
 	Relationship,
 	Table,
 } from "@db-studio/shared/types";
-import { ADAPTERS } from "@/adapters/adapter.registry.js";
-import { requestConnection } from "@/open-connections.js";
 import { tablesWithColumns } from "@/routes/tables-with-columns.js";
 
 /** A table as the prompt names it: schema-qualified where the engine has schemas. */
@@ -37,19 +36,23 @@ function convertColumnInfo(col: ColumnInfoSchemaType): Column {
 	return column;
 }
 
+/** The tables of `db` with their columns and foreign keys, read through the connection's adapter. */
 export async function getDetailedSchema(
+	{
+		connection: { dbType },
+		adapter,
+	}: {
+		connection: { dbType: DatabaseTypeSchema };
+		adapter: Parameters<typeof tablesWithColumns>[0];
+	},
 	db: DatabaseSchemaType["db"],
 ): Promise<DatabaseSchema> {
-	const { dbType } = requestConnection();
 	const tables: Table[] = [];
 	const relationships: Relationship[] = [];
 
 	// Structure only: the prompt goes to an external AI provider, and the setting promises table
 	// and column metadata, never row values.
-	for (const { schemaName, tableName, columns } of await tablesWithColumns(
-		ADAPTERS[dbType],
-		db,
-	)) {
+	for (const { schemaName, tableName, columns } of await tablesWithColumns(adapter, db)) {
 		const name = qualifiedName(schemaName, tableName);
 		tables.push({ name, columns: columns.map(convertColumnInfo) });
 

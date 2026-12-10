@@ -6,13 +6,10 @@ const mocks = vi.hoisted(() => ({
 	getTableData: vi.fn(),
 }));
 
-vi.mock("@/adapters/adapter.registry.js", () => ({ ADAPTERS: { pg: mocks } }));
+import { getDetailedSchema as detailedSchema } from "@/routes/chat/table-details-schema.js";
 
-vi.mock("@/open-connections.js", () => ({
-	requestConnection: vi.fn(() => ({ dbType: "pg" })),
-}));
-
-import { getDetailedSchema } from "@/routes/chat/table-details-schema.js";
+const getDetailedSchema = (db: string) =>
+	detailedSchema({ connection: { dbType: "pg" }, adapter: mocks }, db);
 
 describe("getDetailedSchema", () => {
 	beforeEach(() => {

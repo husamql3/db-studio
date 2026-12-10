@@ -24,7 +24,7 @@ import {
 	outcomeForStatus,
 	startServerSpan,
 } from "@/observability.js";
-import { latestConnectionId } from "@/open-connections.js";
+import { arrivingConnectionId } from "@/open-connections.js";
 import {
 	currentRequestId,
 	resolveRequestId,
@@ -232,9 +232,7 @@ const trackRequest = (
 		requestId: resolveRequestId(request.headers.get(HEADERS.REQUEST_ID) ?? undefined),
 		operation,
 		dbType,
-		// Resolved now: a connection another tab opens mid-request must not take over this one.
-		connectionId:
-			request.headers.get(HEADERS.CONNECTION_ID) ?? latestConnectionId() ?? undefined,
+		connectionId: arrivingConnectionId(request.headers.get(HEADERS.CONNECTION_ID)),
 	};
 
 	return runWithRequestContext(context, async () => {

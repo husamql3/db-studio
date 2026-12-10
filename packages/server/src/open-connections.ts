@@ -2,7 +2,12 @@ import { DATABASE_ENGINES, type DatabaseTypeSchema } from "@db-studio/shared/typ
 import { type ConnectionUrl, parseConnectionUrl } from "@/connection-url.js";
 import { CONNECTORS, type ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
-import { currentConnectionId, errorFields, writeOperationalLog } from "@/operational-log.js";
+import {
+	currentConnectionId,
+	currentRequestContext,
+	errorFields,
+	writeOperationalLog,
+} from "@/operational-log.js";
 
 export type OpenConnection = {
 	[T in DatabaseTypeSchema]: {
@@ -102,8 +107,16 @@ export const getOpenConnection = (id: string) => connections.get(id);
 
 export const listOpenConnections = () => [...connections];
 
-/** Read once when a request arrives that names no connection; it keeps that one throughout. */
-export const latestConnectionId = (): string | null => latestId;
+/**
+ * The connection a request arriving now reaches: the one it names, else the latest. Fixed on
+ * arrival, so a connection another tab opens mid-request never takes this request over.
+ */
+export const arrivingConnectionId = (sent: string | null): string | undefined =>
+	sent ?? latestId ?? undefined;
+
+/** Inside a request, the connection fixed on its arrival; outside one (CLI startup, scripts), the latest. */
+const scopedConnectionId = (): string | null | undefined =>
+	currentRequestContext() ? currentConnectionId() : latestId;
 
 /**
  * The connection the requesting tab shows on `/connections` and adopts: the one it names while it
@@ -119,12 +132,11 @@ export const requestConnectionId = (): string | null => {
 };
 
 /**
- * The connection this request reaches: the one it named, or the latest when it arrived. Outside a
- * request (CLI startup, scripts), the latest. None when that connection is gone: a request is
- * never handed another tab's database.
+ * The connection this request reaches (see {@link arrivingConnectionId}). None when that
+ * connection is gone: a request is never handed another tab's database.
  */
 export const findRequestConnection = (): OpenConnection | undefined =>
-	connections.get(currentConnectionId() ?? latestId ?? "");
+	connections.get(scopedConnectionId() ?? "");
 
 /** {@link findRequestConnection}, answering 409 when there is none. */
 export const requestConnection = (): OpenConnection => {

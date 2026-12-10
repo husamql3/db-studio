@@ -6,6 +6,7 @@ import {
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
 import { z } from "zod";
+import { requestAdapter } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
 import { isLoopbackHostname } from "@/loopback.js";
 import { currentRequestId, writeOperationalLog } from "@/operational-log.js";
@@ -125,7 +126,7 @@ export const chatRoutes = new Elysia({ prefix: "/chat" })
 		async ({ body: { messages, data, provider, model }, headers, set }) => {
 			const { db, conversationId, includeSchema } = data;
 
-			const schema = includeSchema ? await getDetailedSchema(db) : null;
+			const schema = includeSchema ? await getDetailedSchema(requestAdapter(), db) : null;
 			const systemPrompt = generateSystemPrompt(schema);
 
 			const payload: ProxyChatRequestSchemaType = {
