@@ -15,7 +15,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Link, useSearch } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
@@ -47,7 +47,7 @@ const RoutinesList = () => {
 	const selected = useSearch({ from: "/_pathlessLayout/routines" });
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
 
-	useHotkeys("/", () => inputRef.current?.focus(), { preventDefault: true });
+	useFocusOnSlash(inputRef);
 
 	const schemas = useMemo(
 		() =>

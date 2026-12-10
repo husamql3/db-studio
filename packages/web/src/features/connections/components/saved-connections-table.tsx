@@ -3,7 +3,7 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
 import { Lock, Search } from "lucide-react";
 import { useRef, useState } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { formatLastUsed } from "../utils/format-last-used";
 import { ConnectionActionsMenu } from "./connection-actions-menu";
@@ -87,7 +87,7 @@ export const SavedConnectionsTable = () => {
 	const { connections, active } = useConnections();
 	const filterRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState("");
-	useHotkeys("/", () => filterRef.current?.focus(), { preventDefault: true });
+	useFocusOnSlash(filterRef);
 
 	const needle = query.trim().toLowerCase();
 

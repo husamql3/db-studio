@@ -8,6 +8,29 @@ import { useTablesList } from "@/hooks/use-tables-list";
 import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
+export const SIDEBAR_TABLES_LIST_ID = "sidebar-tables-list";
+
+// ArrowUp/ArrowDown step through the table links; ArrowUp on the first returns to the search.
+const handleListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+	const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>("a"));
+	const index = links.findIndex((link) => link === document.activeElement);
+
+	if (index === -1) return;
+
+	event.preventDefault();
+	const next = links[index + (event.key === "ArrowDown" ? 1 : -1)];
+
+	if (next) {
+		next.focus();
+	} else if (event.key === "ArrowUp") {
+		document
+			.querySelector<HTMLInputElement>(`[aria-controls="${SIDEBAR_TABLES_LIST_ID}"]`)
+			?.focus();
+	}
+};
+
 export const SidebarListTables = () => {
 	const [searchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
 		defaultValue: "",
@@ -81,7 +104,10 @@ export const SidebarListTables = () => {
 		<>
 			<div className="flex-1 overflow-y-auto pb-3">
 				{filteredTables && filteredTables.length > 0 ? (
-					<ul>
+					<ul
+						id={SIDEBAR_TABLES_LIST_ID}
+						onKeyDown={handleListKeyDown}
+					>
 						{filteredTables?.map((table) => (
 							<SidebarListTablesItem
 								key={tableId(table)}
