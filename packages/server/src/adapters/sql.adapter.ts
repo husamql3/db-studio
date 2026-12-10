@@ -390,7 +390,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const q = this.quoteIdentifier;
 		const name = this.foreignKeyName?.(tableName, fk);
 
-		return `${name ? `CONSTRAINT ${q(name)} ` : ""}FOREIGN KEY (${q(fk.columnName)}) REFERENCES ${q(fk.referencedTable)} (${q(fk.referencedColumn)}) ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete}`;
+		return `${name ? `CONSTRAINT ${q(name)} ` : ""}FOREIGN KEY (${q(fk.columnName)}) REFERENCES ${this.tableRef(fk.referencedTable)} (${q(fk.referencedColumn)}) ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete}`;
 	}
 
 	/** What follows the column list, such as MySQL's storage engine. */
@@ -530,7 +530,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 			await this.runCreateTable(
 				conn,
-				`CREATE TABLE ${this.quoteIdentifier(tableName)} (${definitions.join(", ")})${this.tableOptions}`,
+				`CREATE TABLE ${this.tableRef(tableName)} (${definitions.join(", ")})${this.tableOptions}`,
 				tableData,
 			);
 		});

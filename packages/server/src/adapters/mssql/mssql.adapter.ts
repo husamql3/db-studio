@@ -1,18 +1,19 @@
-import type {
-	AlterColumnParamsSchemaType,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteTableParams,
-	FieldDataType,
-	ForeignKeyDataType,
-	IndexInfoSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogEntrySchemaType,
-	ServerLogsResult,
+import {
+	type AlterColumnParamsSchemaType,
+	type ColumnInfoSchemaType,
+	type ConnectionInfoSchemaType,
+	type CreateIndexParamsSchemaType,
+	DATABASE_ENGINES,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DeleteColumnParamsSchemaType,
+	type DeleteTableParams,
+	type FieldDataType,
+	type ForeignKeyDataType,
+	type IndexInfoSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogEntrySchemaType,
+	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Request } from "mssql";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
@@ -99,11 +100,17 @@ interface IndexColumnRow {
 }
 
 /**
- * The object id of the dbo table whose name `param` binds. Each part is quoted, so a name with a
- * dot is not read as `schema.table`.
+ * The schema of the tables db-studio lists and edits. Every statement names it, as a login whose
+ * default schema is another would otherwise resolve a bare name there first.
  */
-const dboObjectId = (param: string) =>
-	`OBJECT_ID(QUOTENAME('dbo') + '.' + QUOTENAME(${param}))`;
+const SCHEMA = DATABASE_ENGINES.mssql.defaultSchema;
+
+/**
+ * The object id of the SCHEMA table whose name `param` binds. Each part is quoted, so a name with
+ * a dot is not read as `schema.table`.
+ */
+const objectIdOf = (param: string) =>
+	`OBJECT_ID(QUOTENAME('${SCHEMA}') + '.' + QUOTENAME(${param}))`;
 
 /** A pool, or a transaction: either hands out requests. */
 type MssqlConn = { request(): Request };
@@ -145,6 +152,11 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected readonly filterDialect = mssqlFilters;
 	// ORDER BY has no NULLS LAST, which a keyset predicate relies on.
 	protected readonly paging = "offset";
+
+	/** In SCHEMA unless another is named, as a referencing table's foreign key may be. */
+	protected override tableRef(tableName: string, schemaName = SCHEMA) {
+		return `${quoteMssqlIdent(schemaName)}.${quoteMssqlIdent(tableName)}`;
+	}
 
 	// OFFSET needs an ORDER BY.
 	protected override limitSql(orderBy: string, take: number, offset: number) {
@@ -203,7 +215,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected override async skippedInsertColumns(conn: MssqlConn, tableName: string) {
 		const identity = await this.rows<{ name: string }>(
 			conn,
-			`SELECT name FROM sys.columns WHERE object_id = ${dboObjectId("@p0")} AND is_identity = 1`,
+			`SELECT name FROM sys.columns WHERE object_id = ${objectIdOf("@p0")} AND is_identity = 1`,
 			[tableName],
 		);
 
@@ -370,10 +382,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			for (const fk of referencing)
 				await this.execute(
 					tx,
-					`ALTER TABLE ${quoteMssqlIdent(fk.table)} DROP CONSTRAINT ${quoteMssqlIdent(fk.constraintName)}`,
+					`ALTER TABLE ${this.tableRef(fk.table, fk.schema)} DROP CONSTRAINT ${quoteMssqlIdent(fk.constraintName)}`,
 				);
 
-			await this.execute(tx, `DROP TABLE ${quoteMssqlIdent(tableName)}`);
+			await this.execute(tx, `DROP TABLE ${this.tableRef(tableName)}`);
 		});
 	}
 
@@ -383,7 +395,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 
 	// sp_rename parses the old name, so it is quoted; the new name is taken as written.
 	protected override renameTableSql(tableName: string, newTableName: string) {
-		return `EXEC sp_rename ${mssqlString(quoteMssqlIdent(tableName))}, ${mssqlString(newTableName)}`;
+		return `EXEC sp_rename ${mssqlString(this.tableRef(tableName))}, ${mssqlString(newTableName)}`;
 	}
 
 	async getTableSchema({
@@ -431,7 +443,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
 				  AND c.TABLE_NAME = @tableName
-				  AND c.TABLE_SCHEMA = 'dbo'
+				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
 			`);
 
@@ -523,7 +535,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
 				  AND c.TABLE_NAME = @tableName
-				  AND c.TABLE_SCHEMA = 'dbo'
+				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
 			`);
 
@@ -535,7 +547,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				SELECT cc.COLUMN_NAME AS columnName, chk.CHECK_CLAUSE AS checkClause
 				FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS chk
 				JOIN INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE cc
-				  ON chk.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND cc.TABLE_SCHEMA = 'dbo'
+				  ON chk.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND cc.TABLE_SCHEMA = '${SCHEMA}'
 				WHERE cc.TABLE_NAME = @tableName AND cc.TABLE_CATALOG = DB_NAME()
 			`);
 
@@ -583,14 +595,14 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			conn,
 			`SELECT dc.name FROM sys.default_constraints dc
 			 JOIN sys.columns c ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
-			 WHERE dc.parent_object_id = ${dboObjectId("@p0")} AND c.name = @p1`,
+			 WHERE dc.parent_object_id = ${objectIdOf("@p0")} AND c.name = @p1`,
 			[tableName, columnName],
 		);
 
 		if (constraint)
 			await this.execute(
 				conn,
-				`ALTER TABLE ${quoteMssqlIdent(tableName)} DROP CONSTRAINT ${quoteMssqlIdent(constraint.name)}`,
+				`ALTER TABLE ${this.tableRef(tableName)} DROP CONSTRAINT ${quoteMssqlIdent(constraint.name)}`,
 			);
 	}
 
@@ -605,7 +617,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			await this.dropDefaultConstraint(conn, tableName, columnName);
 			await this.execute(
 				conn,
-				`ALTER TABLE ${quoteMssqlIdent(tableName)} DROP COLUMN ${quoteMssqlIdent(columnName)}`,
+				`ALTER TABLE ${this.tableRef(tableName)} DROP COLUMN ${quoteMssqlIdent(columnName)}`,
 			);
 		});
 	}
@@ -613,7 +625,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	/** The DEFAULT is dropped and re-added in the ALTER's transaction, so a failed ALTER keeps it. */
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
-		const table = quoteMssqlIdent(tableName);
+		const table = this.tableRef(tableName);
 		const column = quoteMssqlIdent(columnName);
 
 		await this.transaction(db, async (conn) => {
@@ -638,7 +650,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		columnName: string,
 		newColumnName: string,
 	) {
-		return `EXEC sp_rename ${mssqlString(`${quoteMssqlIdent(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${mssqlString(newColumnName)}, 'COLUMN'`;
+		return `EXEC sp_rename ${mssqlString(`${this.tableRef(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${mssqlString(newColumnName)}, 'COLUMN'`;
 	}
 
 	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
@@ -722,6 +734,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected async referencingKeys(conn: MssqlConn, tableName: string) {
 		const rows = await this.rows<{
 			constraintName: string;
+			schema: string;
 			table: string;
 			column: string;
 			referencedColumn: string;
@@ -729,12 +742,13 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			conn,
 			`SELECT
 				fk.name AS constraintName,
+				OBJECT_SCHEMA_NAME(fk.parent_object_id) AS [schema],
 				OBJECT_NAME(fk.parent_object_id) AS [table],
 				COL_NAME(fkc.parent_object_id, fkc.parent_column_id) AS [column],
 				COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id) AS referencedColumn
 			FROM sys.foreign_keys fk
 			JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
-			WHERE fk.referenced_object_id = ${dboObjectId("@p0")}
+			WHERE fk.referenced_object_id = ${objectIdOf("@p0")}
 			ORDER BY [table], fk.name, fkc.constraint_column_id`,
 			[tableName],
 		);
@@ -743,7 +757,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	/**
-	 * The row count SQL Server keeps for each dbo table (or only `tableName`), in name order. It
+	 * The row count SQL Server keeps for each SCHEMA table (or only `tableName`), in name order. It
 	 * is maintained with every write but documented as approximate.
 	 */
 	protected async tableEstimates(
@@ -758,7 +772,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			SELECT t.name AS tableName, SUM(p.rows) AS estimate
 			FROM sys.tables t
 			JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
-			WHERE t.schema_id = SCHEMA_ID('dbo')
+			WHERE t.schema_id = SCHEMA_ID('${SCHEMA}')
 				${tableName === undefined ? "" : "AND t.name = @tableName"}
 			GROUP BY t.name
 			ORDER BY t.name
@@ -780,7 +794,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND tc.TABLE_NAME = ku.TABLE_NAME
 				WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
 				  AND tc.TABLE_NAME = @tableName
-				  AND tc.TABLE_SCHEMA = 'dbo'
+				  AND tc.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY ku.ORDINAL_POSITION
 			`);
 
@@ -791,7 +805,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		const rows = await this.rows<{ name: string }>(
 			conn,
 			`SELECT COLUMN_NAME AS name FROM INFORMATION_SCHEMA.COLUMNS
-			WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = 'dbo'
+			WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = '${SCHEMA}'
 			ORDER BY ORDINAL_POSITION`,
 			[tableName],
 		);
@@ -805,11 +819,11 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		columns,
 		isUnique,
 	}: CreateIndexParamsSchemaType) {
-		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON [dbo].${quoteMssqlIdent(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
+		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON ${this.tableRef(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
 	}
 
 	protected override dropIndexSql(index: IndexInfoSchemaType, tableName: string) {
-		return `DROP INDEX ${quoteMssqlIdent(index.indexName)} ON [dbo].${quoteMssqlIdent(tableName)}`;
+		return `DROP INDEX ${quoteMssqlIdent(index.indexName)} ON ${this.tableRef(tableName)}`;
 	}
 
 	protected override indexError(e: Error) {
@@ -847,7 +861,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				FROM sys.indexes i
 				LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 				LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-				WHERE i.object_id = ${dboObjectId("@tableName")}
+				WHERE i.object_id = ${objectIdOf("@tableName")}
 				  AND i.type > 0 AND i.is_hypothetical = 0
 				ORDER BY i.is_primary_key DESC, i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id
 			`);
@@ -897,7 +911,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			definition:
 				row.filterDefinition === null
 					? null
-					: `CREATE ${row.isUnique ? "UNIQUE " : ""}${row.typeDesc} INDEX ${quoteMssqlIdent(row.indexName)} ON ${quoteMssqlIdent(tableName)} (${keys.join(", ")})${included.length ? ` INCLUDE (${included.join(", ")})` : ""} WHERE ${row.filterDefinition}`,
+					: `CREATE ${row.isUnique ? "UNIQUE " : ""}${row.typeDesc} INDEX ${quoteMssqlIdent(row.indexName)} ON ${this.tableRef(tableName)} (${keys.join(", ")})${included.length ? ` INCLUDE (${included.join(", ")})` : ""} WHERE ${row.filterDefinition}`,
 		}));
 	}
 
