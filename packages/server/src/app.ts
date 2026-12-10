@@ -307,7 +307,6 @@ export const createServer = () => {
 				allowedHeaders: [
 					"Content-Type",
 					"Authorization",
-					"X-Run-Id",
 					HEADERS.REQUEST_ID,
 					HEADERS.CONNECTION_ID,
 					HEADERS.GPC,

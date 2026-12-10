@@ -88,14 +88,13 @@ describe("createServer", () => {
 					headers: {
 						Origin: "https://web.db-studio.localhost",
 						"Access-Control-Request-Method": "POST",
-						"Access-Control-Request-Headers": "content-type,x-run-id,x-byok-anthropic",
+						"Access-Control-Request-Headers": "content-type,x-byok-anthropic",
 					},
 				}),
 			);
 
 			const headers = res.headers.get("Access-Control-Allow-Headers");
 			expect(headers).toContain("Content-Type");
-			expect(headers?.toLowerCase()).toContain("x-run-id");
 			expect(headers?.toLowerCase()).toContain("x-byok-anthropic");
 		});
 

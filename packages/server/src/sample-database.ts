@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { createClient } from "@libsql/client";
 import { configDir } from "@/connections-store.js";
+import { loadDriver } from "@/drivers.js";
 
 /** The name the sample is saved under; the user can rename or remove it like any connection. */
 export const SAMPLE_DATABASE_NAME = "Sample Database";
@@ -103,6 +103,7 @@ const seed = async (file: string) => {
 	await mkdir(configDir(), { recursive: true, mode: 0o700 });
 	// Seeded beside the target and renamed over it, so a failed seed never leaves half a database.
 	const temp = `${file}.${randomUUID()}.tmp`;
+	const { createClient } = await loadDriver("sqlite");
 	const client = createClient({ url: `file:${temp}` });
 
 	try {
