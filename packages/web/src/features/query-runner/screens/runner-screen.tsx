@@ -4,13 +4,15 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useIsKeyValue } from "@/hooks/use-is-key-value";
+import { useTablesList } from "@/hooks/use-tables-list";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
+import { useDatabaseStore } from "@/stores/database.store";
 import { useQueriesStore } from "@/stores/queries.store";
 import type { CodeEditorHandle } from "../components/code-editor";
 import { QueryResultContainer } from "../components/query-result-container";
 import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
-import { PLACEHOLDER_QUERIES } from "../placeholders";
+import { PLACEHOLDER_QUERIES, starterQuery } from "../placeholders";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
 import { type RunnerRequest, useRunnerRequestStore } from "../stores/runner-request.store";
 
@@ -63,25 +65,36 @@ export const RunnerScreen = ({
 	const { setDraft } = useRunnerDraftStore();
 	// Read once: the editor is recreated whenever its initial query changes.
 	const [restoredDraft] = useState(() => useRunnerDraftStore.getState().draft);
+	const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
+	// The editor saves its opening text as the draft too, so the bare placeholder is no draft.
+	const draft = restoredDraft === placeholder ? null : restoredDraft;
+	const { dbType } = useDatabaseStore();
+	const { tablesList } = useTablesList();
+	const starter = dbType ? starterQuery(dbType, tablesList?.[0]) : placeholder;
+	// Pinned on the first edit, so tables loading or changing later cannot replace typed text.
+	const [editedStart, setEditedStart] = useState<string | null>(null);
+	const scratchpadQuery = editedStart ?? draft ?? starter;
 
 	const getInitialQuery = useCallback(() => {
 		if (insertedQuery) return insertedQuery.query;
 
 		if (initialQuery) return initialQuery;
-		const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
 
-		if (!query) return (isScratchpad && restoredDraft) || placeholder;
+		if (!query) return isScratchpad ? scratchpadQuery : placeholder;
 
 		return query?.query ?? placeholder;
-	}, [query, editorLanguage, initialQuery, insertedQuery, isScratchpad, restoredDraft]);
+	}, [query, initialQuery, insertedQuery, isScratchpad, scratchpadQuery, placeholder]);
 
 	const handleQueryChange = useCallback(
 		(text: string) => {
 			setCurrentQuery(text);
 
-			if (isScratchpad) setDraft(text);
+			if (!isScratchpad) return;
+			setDraft(text);
+
+			if (text !== scratchpadQuery) setEditedStart(scratchpadQuery);
 		},
-		[isScratchpad, setDraft],
+		[isScratchpad, setDraft, scratchpadQuery],
 	);
 
 	const handleExecuteQuery = useCallback(
