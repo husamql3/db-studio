@@ -56,9 +56,9 @@ import {
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
-import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabasesList } from "@/hooks/use-databases-list";
+import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";

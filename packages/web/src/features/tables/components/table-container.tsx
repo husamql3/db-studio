@@ -1,6 +1,6 @@
 import type { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useGridClipboard } from "../hooks/use-grid-clipboard";
 import { PastePreviewDialog } from "./paste-preview-dialog";
