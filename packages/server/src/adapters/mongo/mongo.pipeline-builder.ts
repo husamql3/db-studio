@@ -1,6 +1,4 @@
-import type { FilterType, SortType } from "@db-studio/shared/types";
-import { z } from "zod";
-import { decodeCursor, encodeCursor } from "@/adapters/cursor.js";
+import type { FilterType } from "@db-studio/shared/types";
 import { readings } from "./mongo.bson.js";
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -59,16 +57,3 @@ export function buildMatchStage(filters: FilterType[]): Record<string, unknown> 
 
 	return andConditions.length ? { $and: andConditions } : {};
 }
-
-export function buildSortStage(sort: SortType[]): Record<string, 1 | -1> {
-	if (sort.length === 0) return { _id: 1 };
-
-	return Object.fromEntries(sort.map((s) => [s.columnName, s.direction === "desc" ? -1 : 1]));
-}
-
-const offsetCursorSchema = z.object({ offset: z.number() });
-
-export const encodeMongoCursor = (offset: number): string => encodeCursor({ offset });
-
-export const decodeMongoCursor = (cursor?: string): number =>
-	(cursor ? decodeCursor(cursor, offsetCursorSchema)?.offset : undefined) ?? 0;

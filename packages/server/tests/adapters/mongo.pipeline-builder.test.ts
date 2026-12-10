@@ -1,11 +1,6 @@
 import { ObjectId } from "mongodb";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-	buildMatchStage,
-	buildSortStage,
-	decodeMongoCursor,
-	encodeMongoCursor,
-} from "@/adapters/mongo/mongo.pipeline-builder.js";
+import { buildMatchStage } from "@/adapters/mongo/mongo.pipeline-builder.js";
 import { loadDriver } from "@/drivers.js";
 
 describe("Mongo pipeline builder", () => {
@@ -40,25 +35,5 @@ describe("Mongo pipeline builder", () => {
 			],
 		});
 		expect(buildMatchStage([])).toEqual({});
-	});
-
-	it("builds sort stages and defaults to _id ascending", () => {
-		expect(buildSortStage([])).toEqual({ _id: 1 });
-		expect(buildSortStage([{ columnName: "createdAt", direction: "desc" }])).toEqual({
-			createdAt: -1,
-		});
-		expect(
-			buildSortStage([
-				{ columnName: "score", direction: "desc" },
-				{ columnName: "name", direction: "asc" },
-			]),
-		).toEqual({ score: -1, name: 1 });
-	});
-
-	it("encodes and decodes skip offsets", () => {
-		const cursor = encodeMongoCursor(150);
-		expect(decodeMongoCursor(cursor)).toBe(150);
-		expect(decodeMongoCursor("not-json")).toBe(0);
-		expect(decodeMongoCursor()).toBe(0);
 	});
 });

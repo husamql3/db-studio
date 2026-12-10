@@ -412,6 +412,67 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		).toEqual({ code: "123", score: 7 });
 	});
 
+	it("orders pages by _id in the requested order when nothing is sorted", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany([1, 2, 3, 4, 5].map((n) => ({ _id: n as never })));
+
+		const { data } = await adapter.getTableData({
+			db: DB,
+			tableName: "things",
+			limit: 2,
+			order: "desc",
+		});
+
+		expect(data.map((row) => row._id)).toEqual([5, 4]);
+	});
+
+	it("pages a sort with ties showing every document exactly once", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 45 }, (_, n) => ({ _id: n as never, group: n % 2 })));
+
+		const seen: unknown[] = [];
+		let cursor: string | undefined;
+
+		do {
+			const { data, meta } = await adapter.getTableData({
+				db: DB,
+				tableName: "things",
+				limit: 10,
+				cursor,
+				sort: [{ columnName: "group", direction: "asc" }],
+			});
+
+			seen.push(...data.map((row) => row._id));
+			cursor = meta.nextCursor ?? undefined;
+		} while (cursor);
+
+		expect(seen).toHaveLength(45);
+		expect(new Set(seen).size).toBe(45);
+	});
+
+	it("reports the estimate as the count of a collection past the exact-count limit", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany(Array.from({ length: 50_000 }, (_, n) => ({ n })));
+
+		const tables = await adapter.getTablesList(DB);
+		const { meta } = await adapter.getTableData({ db: DB, tableName: "things", limit: 1 });
+
+		expect(tables.find((table) => table.tableName === "things")).toMatchObject({
+			rowCount: 50_000,
+			rowCountEstimated: true,
+		});
+		expect(meta).toMatchObject({ total: 50_000, totalEstimated: true });
+		expect(tables.find((table) => table.tableName === COLLECTION)).not.toHaveProperty(
+			"rowCountEstimated",
+		);
+	});
+
 	it("creates a collection whose fields are all nullable", async () => {
 		await adapter.createTable({
 			db: DB,

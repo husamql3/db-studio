@@ -27,15 +27,17 @@ import type {
 	TableInfoSchemaType,
 	UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { CollectionInfo, Db, IndexDescriptionInfo } from "mongodb";
+import type { Collection, CollectionInfo, Db, Document, IndexDescriptionInfo } from "mongodb";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
 	BaseAdapter,
+	EXACT_COUNT_LIMIT,
 	type DriverErrorClass,
 } from "@/adapters/base.adapter.js";
 import { visibleMongoDatabases } from "@/adapters/mongo/mongo-database-visibility.js";
 import { logDetail, logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
+import { offsetOf, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
@@ -48,12 +50,7 @@ import {
 	toBsonType,
 	toCell,
 } from "./mongo.bson.js";
-import {
-	buildMatchStage,
-	buildSortStage,
-	decodeMongoCursor,
-	encodeMongoCursor,
-} from "./mongo.pipeline-builder.js";
+import { buildMatchStage } from "./mongo.pipeline-builder.js";
 import { coerceObjectId, withObjectIds } from "./object-id.js";
 
 const normalizeDoc = (doc: unknown): Record<string, unknown> =>
@@ -62,6 +59,20 @@ const normalizeDoc = (doc: unknown): Record<string, unknown> =>
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
 const toInsertDoc = ({ _id, ...fields }: Record<string, unknown>): Record<string, unknown> =>
 	_id === "" || _id === null || _id === undefined ? fields : withObjectIds({ _id, ...fields });
+
+/**
+ * The documents `filter` matches. Counting reads every one, so an unfiltered collection whose
+ * estimate is EXACT_COUNT_LIMIT or more reports that estimate.
+ */
+const countOf = async (collection: Collection, filter: Document) => {
+	if (Object.keys(filter).length === 0) {
+		const estimate = await collection.estimatedDocumentCount();
+
+		if (estimate >= EXACT_COUNT_LIMIT) return { count: estimate, estimated: true };
+	}
+
+	return { count: await collection.countDocuments(filter), estimated: false };
+};
 
 const INDEX_DEFINITION_OPTIONS = [
 	"sparse",
@@ -331,38 +342,39 @@ export class MongoAdapter extends BaseAdapter {
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, db, cursor, limit, direction = "asc", sort = [], filters } = params;
+		const {
+			tableName,
+			db,
+			cursor,
+			limit = 50,
+			order = "asc",
+			sort = [],
+			filters = [],
+		} = params;
 
-		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-		const filterObj = buildMatchStage(filters ?? []);
-		const sortObj = buildSortStage(sort);
+		const collection = (await connector("mongodb").db(db)).collection(tableName);
+		const match = buildMatchStage(filters);
+		const offset = offsetOf(cursor);
 
-		const safeLimit = limit && limit > 0 ? limit : 50;
-		const decodedOffset = decodeMongoCursor(cursor);
-		const offset = Number.isFinite(decodedOffset) && decodedOffset >= 0 ? decodedOffset : 0;
-		// A cursor is the offset of a page boundary: `asc` reads the page starting there,
-		// `desc` the page ending just before it.
-		const skip = direction === "desc" ? Math.max(offset - safeLimit, 0) : offset;
+		const ordered = orderTerms(sort, order, ["_id"]).map(
+			({ column, direction }): [string, 1 | -1] => [column, direction === "desc" ? -1 : 1],
+		);
 
-		const [total, rows] = await Promise.all([
-			collection.countDocuments(filterObj),
-			collection.find(filterObj).sort(sortObj).skip(skip).limit(safeLimit).toArray(),
+		const [{ count, estimated }, fetched] = await Promise.all([
+			countOf(collection, match),
+			collection
+				.find(match)
+				.sort(ordered)
+				.skip(offset)
+				.limit(limit + 1)
+				.toArray(),
 		]);
 
-		const normalizedRows = rows.map((row) => normalizeDoc(row));
-		const nextOffset = skip + safeLimit;
+		const { rows, ...page } = offsetPage(fetched, offset, limit);
 
 		return {
-			data: normalizedRows,
-			meta: {
-				limit: safeLimit,
-				total,
-				hasNextPage: nextOffset < total,
-				hasPreviousPage: skip > 0,
-				nextCursor: nextOffset < total ? encodeMongoCursor(nextOffset) : null,
-				prevCursor: skip > 0 ? encodeMongoCursor(skip) : null,
-			},
+			data: rows.map((row) => normalizeDoc(row)),
+			meta: { limit, total: count, ...(estimated && { totalEstimated: true }), ...page },
 		};
 	}
 
@@ -444,8 +456,12 @@ export class MongoAdapter extends BaseAdapter {
 			// MongoDB reserves `system.*` for internal collections. A database with a view
 			// holds `system.views`, which no role may count, so listing it failed every request.
 			if (col.name.startsWith("system.")) continue;
-			const rowCount = await mongoDb.collection(col.name).estimatedDocumentCount();
-			results.push({ tableName: col.name, rowCount });
+			const { count, estimated } = await countOf(mongoDb.collection(col.name), {});
+			results.push({
+				tableName: col.name,
+				rowCount: count,
+				...(estimated && { rowCountEstimated: true }),
+			});
 		}
 
 		return results;
@@ -974,7 +990,7 @@ export class MongoAdapter extends BaseAdapter {
 			case "find": {
 				const filter = withObjectIds(payload.filter ?? {});
 				const cursor = collection.find(filter, payload.options ?? {});
-				cursor.sort(payload.sort ?? buildSortStage([]));
+				cursor.sort(payload.sort ?? { _id: 1 });
 
 				if (payload.skip) cursor.skip(payload.skip);
 
