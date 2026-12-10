@@ -714,6 +714,7 @@ export const TableDateCell = memo(
 		}, [rowData, columnName, clearUpdate, meta]);
 
 		// Keys inside the picker reach the wrapper through the portal. Escape is the picker's.
+		// Enter and Tab in its text field commit the typed date first.
 		const onWrapperKeyDown = useCallback(
 			(event: KeyboardEvent<HTMLDivElement>) => {
 				if (!isEditing) return;
