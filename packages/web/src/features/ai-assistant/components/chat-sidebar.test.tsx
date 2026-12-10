@@ -60,6 +60,7 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 				hasUnsavedChanges={false}
 				queryResult={null}
 				currentQuery={currentQuery}
+				hasSelection={false}
 			/>
 			<ChatSidebar />
 		</>,
