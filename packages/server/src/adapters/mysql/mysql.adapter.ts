@@ -33,6 +33,8 @@ import {
 	groupKeyColumns,
 	SqlAdapter,
 	type TableEstimate,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
@@ -155,18 +157,17 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return result.affectedRows;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: Connection) => Promise<T>) {
+	protected override async session<T>(
+		db: string,
+		work: (conn: Connection, control: TransactionControl) => Promise<T>,
+	) {
 		const connection = await (await connector("mysql").pool(db)).getConnection();
 
 		try {
-			await connection.beginTransaction();
-			const result = await work(connection);
-			await connection.commit();
-
-			return result;
-		} catch (error) {
-			await connection.rollback().catch(() => {});
-			throw error;
+			return await work(
+				connection,
+				transactionStatements((sql) => connection.query(sql)),
+			);
 		} finally {
 			connection.release();
 		}

@@ -1,6 +1,5 @@
 import type {
 	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
 	AlterColumnParamsSchemaType,
 	BulkInsertRecordsParams,
 	BulkInsertResult,
@@ -501,21 +500,6 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	// Serialized with column changes: alterColumn rebuilds the table from the columns it read.
 	override renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
 		return this.serializeSchemaChange(() => super.renameColumn(params));
-	}
-
-	/** Overrides the shared insert, which runs in a transaction SQLite does not offer. */
-	override async addRecord({ params: { tableName, data } }: { params: AddRecordSchemaType }) {
-		const client = await connector("sqlite").client();
-		const insert = await this.inserter(client, "", tableName, undefined);
-		const { sql, values } = await insert(data);
-		const insertedCount = await this.execute(client, sql, values);
-
-		if (insertedCount === 0)
-			throw new HTTPException(500, {
-				message: `Failed to insert record into "${tableName}"`,
-			});
-
-		return { insertedCount };
 	}
 
 	async updateRecords({

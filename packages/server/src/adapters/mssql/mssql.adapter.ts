@@ -29,6 +29,7 @@ import {
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
+	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
@@ -154,19 +155,20 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return (await this.request(conn, values).query(sql)).rowsAffected[0] ?? 0;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: MssqlConn) => Promise<T>) {
+	/** The driver's transaction holds its connection from begin() to commit() or rollback(). */
+	protected override async session<T>(
+		db: string,
+		work: (conn: MssqlConn, control: TransactionControl) => Promise<T>,
+	) {
 		const transaction = (await connector("mssql").pool(db)).transaction();
-		await transaction.begin();
 
-		try {
-			const result = await work(transaction);
-			await transaction.commit();
-
-			return result;
-		} catch (error) {
-			await transaction.rollback().catch(() => {});
-			throw error;
-		}
+		return work(transaction, {
+			begin: async () => {
+				await transaction.begin();
+			},
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		});
 	}
 
 	protected isFkViolation(e: unknown) {

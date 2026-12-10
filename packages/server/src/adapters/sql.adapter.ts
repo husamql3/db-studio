@@ -160,6 +160,45 @@ export type StatementResult =
 /** An index as an engine lists it; PostgreSQL adds the schema it lives in. */
 type ListedIndex = IndexInfoSchemaType & { schemaName?: string };
 
+/** How a connection held for a transaction begins, commits and rolls it back. */
+export interface TransactionControl {
+	begin(): Promise<void>;
+	commit(): Promise<void>;
+	rollback(): Promise<void>;
+}
+
+/** BEGIN, COMMIT and ROLLBACK as statements that `run` sends. */
+export const transactionStatements = <R>(
+	run: (sql: string) => Promise<R>,
+): TransactionControl => {
+	const send = (sql: string) => async () => {
+		await run(sql);
+	};
+
+	return { begin: send("BEGIN"), commit: send("COMMIT"), rollback: send("ROLLBACK") };
+};
+
+/**
+ * `work` between BEGIN and COMMIT. A failure rolls back and is rethrown as it was: a rollback
+ * that fails too, as on a connection already lost, does not take its place.
+ */
+export const runInTransaction = async <T>(
+	{ begin, commit, rollback }: TransactionControl,
+	work: () => Promise<T>,
+): Promise<T> => {
+	await begin();
+
+	try {
+		const result = await work();
+		await commit();
+
+		return result;
+	} catch (error) {
+		await rollback().catch(() => {});
+		throw error;
+	}
+};
+
 /**
  * A relational engine. Each one supplies its connection, quoting and catalog hooks; the
  * operations every engine does the same way are written once here.
@@ -185,13 +224,21 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract execute(conn: Conn, sql: string, values?: unknown[]): Promise<number>;
 
 	/**
-	 * Runs `work` on one connection inside a transaction, committed when it resolves.
-	 * SQLite has none to offer (D1 has no interactive transactions; a write batch is its only
-	 * one), so it overrides every template that calls this: addRecord, updateRecords,
-	 * forceDeleteRecords and bulkInsertRecords. A new template that calls it needs a SQLite override too.
+	 * One connection held for `work` and let go after, with its transaction control. SQLite has
+	 * none to offer (D1 has no interactive transactions; a write batch is its only one), so it
+	 * overrides every template that calls `transaction`: updateRecords, forceDeleteRecords and
+	 * bulkInsertRecords. A new template that calls it needs a SQLite override too.
 	 */
-	protected transaction<T>(_db: string, _work: (conn: Conn) => Promise<T>): Promise<T> {
+	protected session<T>(
+		_db: string,
+		_work: (conn: Conn, control: TransactionControl) => Promise<T>,
+	): Promise<T> {
 		return notImplemented("transactions");
+	}
+
+	/** Runs `work` on one connection inside a transaction, committed when it resolves. */
+	protected transaction<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T> {
+		return this.session(db, (conn, control) => runInTransaction(control, () => work(conn)));
 	}
 
 	/** The primary key columns of `tableName`, in key order. */
@@ -1100,7 +1147,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName?: string;
 		params: AddRecordSchemaType;
 	}): Promise<{ insertedCount: number }> {
-		const insertedCount = await this.transaction(db, async (conn) => {
+		const insertedCount = await this.connect(db, async (conn) => {
 			const insert = await this.inserter(conn, db, tableName, schemaName);
 			const { sql, values } = await insert(data);
 
@@ -1154,12 +1201,20 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		primaryKeys,
 		db,
 	}: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const column = this.quoteIdentifier(primaryKeys[0].columnName);
+		const { columnName } = primaryKeys[0];
+		const column = this.quoteIdentifier(columnName);
 
 		return this.connect(db, async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName, schemaName));
+			const { primaryKey, bindValue } = await this.writeTarget(
+				conn,
+				db,
+				tableName,
+				schemaName,
+			);
+
+			this.assertDeletableKey(primaryKey);
 			const { values, bind } = createBinds(this.placeholder);
-			const list = primaryKeys.map((pk) => bind(pk.value)).join(", ");
+			const list = primaryKeys.map((pk) => bindValue(columnName, pk.value, bind)).join(", ");
 
 			try {
 				const deletedCount = await this.execute(

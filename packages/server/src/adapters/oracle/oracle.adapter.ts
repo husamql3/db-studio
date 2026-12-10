@@ -9,7 +9,6 @@ import type {
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
 	DeleteRecordParams,
-	DeleteRecordResult,
 	DeleteTableParams,
 	IndexInfoSchemaType,
 	RoutineInfoSchemaType,
@@ -39,6 +38,7 @@ import {
 	safeNumber,
 	type StatementResult,
 	type TableEstimate,
+	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { loadedDriver } from "@/drivers.js";
@@ -335,16 +335,25 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		}
 	}
 
-	protected transaction<T>(_db: string, fn: (conn: Connection) => Promise<T>): Promise<T> {
-		return this.withConnection(async (conn) => {
-			try {
-				const result = await fn(conn);
-				await conn.commit();
+	/** Connections inside a transaction; every other statement commits on its own. */
+	private transacting = new WeakSet<Connection>();
 
-				return result;
-			} catch (e) {
-				await conn.rollback().catch(() => {});
-				throw e;
+	/** Oracle begins a transaction with the first write; `execute` stops committing each one. */
+	protected override session<T>(
+		_db: string,
+		work: (conn: Connection, control: TransactionControl) => Promise<T>,
+	) {
+		return this.withConnection(async (conn) => {
+			this.transacting.add(conn);
+
+			try {
+				return await work(conn, {
+					begin: async () => {},
+					commit: () => conn.commit(),
+					rollback: () => conn.rollback(),
+				});
+			} finally {
+				this.transacting.delete(conn);
 			}
 		});
 	}
@@ -386,7 +395,9 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	protected async execute(conn: Connection, sql: string, values: unknown[] = []) {
-		return (await conn.execute(sql, values)).rowsAffected ?? 0;
+		const autoCommit = !this.transacting.has(conn);
+
+		return (await conn.execute(sql, values, { autoCommit })).rowsAffected ?? 0;
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
@@ -738,55 +749,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	/** Overrides the shared delete: key values bind by their column's type. */
-	override async deleteRecords({
-		tableName,
-		primaryKeys,
-	}: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const selection: RowSelection = {
-			columns: [primaryKeys[0].columnName],
-			keys: primaryKeys.map((key) => [key.value]),
-		};
-
-		return this.withConnection(async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName));
-			const types = await this.columnTypes(conn, tableName);
-
-			try {
-				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, undefined, typedBind(types, bind));
-
-				const deletedCount = await this.execute(
-					conn,
-					`DELETE FROM ${ident(tableName)} WHERE ${where}`,
-					values,
-				);
-
-				await conn.commit();
-
-				return { deletedCount, fkViolation: false, relatedRecords: [] };
-			} catch (e) {
-				await conn.rollback().catch(() => {});
-
-				if (!this.isFkViolation(e)) throw e;
-				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, "p", typedBind(types, bind));
-
-				const relatedRecords = await this.rowsReferencingRows(
-					conn,
-					tableName,
-					undefined,
-					where,
-					values,
-				);
-
-				return { deletedCount: 0, fkViolation: true, relatedRecords };
-			}
-		});
-	}
-
 	/** Deletes referencing rows children-first, then the rows themselves, in one transaction. */
 	override async forceDeleteRecords({
 		tableName,
@@ -806,16 +768,17 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 					message: `Cannot force delete: the foreign keys ${[...path, table].map((t) => `"${t}"`).join(" -> ")} form a cycle.`,
 				});
 			const types = await this.columnTypes(conn, table);
+
+			const keyBind = (bind: (value: unknown) => string) => (value: unknown, column: string) =>
+				column === "ROWID"
+					? `CHARTOROWID(${bind(value)})`
+					: typedBind(types, bind)(value, column);
+
 			let deleted = 0;
 
 			for (const fk of await this.foreignKeys(conn, "referenced", table)) {
 				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, "p", (value, column) =>
-					column === "ROWID"
-						? `CHARTOROWID(${bind(value)})`
-						: typedBind(types, bind)(value, column),
-				);
+				const where = matchesAny(selection, "p", keyBind(bind));
 
 				const referenced = await this.rows<{ __rowid: string }>(
 					conn,
@@ -832,12 +795,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 			}
 
 			const { values, bind } = createBinds(oraclePlaceholder);
-
-			const where = matchesAny(selection, undefined, (value, column) =>
-				column === "ROWID"
-					? `CHARTOROWID(${bind(value)})`
-					: typedBind(types, bind)(value, column),
-			);
+			const where = matchesAny(selection, undefined, keyBind(bind));
 
 			return (
 				deleted +

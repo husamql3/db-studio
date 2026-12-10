@@ -34,8 +34,11 @@ import {
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,
 	safeNumber,
+	runInTransaction,
 	type StatementResult,
 	type TableEstimate,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import { DuckdbFileLocked } from "@/connectors/duckdb.js";
 import { loadedDriver } from "@/drivers.js";
@@ -126,19 +129,11 @@ const query = async <T extends Row = Row>(
 	values: unknown[] = [],
 ): Promise<T[]> => toRows(await conn.runAndReadAll(sql, values.map(toDuckdbValue))) as T[];
 
-const inTransaction = async <T>(conn: DuckDBConnection, fn: () => Promise<T>): Promise<T> => {
-	await conn.run("BEGIN TRANSACTION");
+const controlOf = (conn: DuckDBConnection) => transactionStatements((sql) => conn.run(sql));
 
-	try {
-		const result = await fn();
-		await conn.run("COMMIT");
-
-		return result;
-	} catch (e) {
-		await conn.run("ROLLBACK").catch(() => {});
-		throw e;
-	}
-};
+/** `work` in a transaction on a connection already held: DDL that must apply together. */
+const inTransaction = <T>(conn: DuckDBConnection, work: () => Promise<T>) =>
+	runInTransaction(controlOf(conn), work);
 
 const sequenceNamesIn = (columns: ColumnRow[]) =>
 	columns.flatMap((c) =>
@@ -184,8 +179,11 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		return (await conn.runAndReadAll(sql, values.map(toDuckdbValue))).rowsChanged;
 	}
 
-	protected transaction<T>(db: string, work: (conn: DuckDBConnection) => Promise<T>) {
-		return this.connect(db, (conn) => inTransaction(conn, () => work(conn)));
+	protected override session<T>(
+		db: string,
+		work: (conn: DuckDBConnection, control: TransactionControl) => Promise<T>,
+	) {
+		return this.connect(db, (conn) => work(conn, controlOf(conn)));
 	}
 
 	protected isFkViolation(e: unknown) {
@@ -470,33 +468,30 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	async bulkInsertRecords({
 		tableName,
 		records,
+		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const successCount = await connector("duckdb").withConnection((conn) =>
-			inTransaction(conn, async () => {
-				const insert = await this.inserter(conn, "", tableName, undefined);
-				// One prepared statement per INSERT the records need: each names only its own
-				// columns.
-				const statements = new Map<string, DuckDBPreparedStatement>();
+		await this.transaction(db, async (conn) => {
+			const insert = await this.inserter(conn, db, tableName, undefined);
+			// One prepared statement per INSERT the records need: each names only its own
+			// columns.
+			const statements = new Map<string, DuckDBPreparedStatement>();
 
-				for (const [i, record] of records.entries()) {
-					const { sql, values } = await insert(record);
-					const statement = statements.get(sql) ?? (await conn.prepare(sql));
+			for (const [i, record] of records.entries()) {
+				const { sql, values } = await insert(record);
+				const statement = statements.get(sql) ?? (await conn.prepare(sql));
 
-					statements.set(sql, statement);
-					statement.bind(values.map(toDuckdbValue));
+				statements.set(sql, statement);
+				statement.bind(values.map(toDuckdbValue));
 
-					try {
-						await statement.run();
-					} catch (error) {
-						throw this.recordInsertFailure(error, i);
-					}
+				try {
+					await statement.run();
+				} catch (error) {
+					throw this.recordInsertFailure(error, i);
 				}
+			}
+		});
 
-				return records.length;
-			}),
-		);
-
-		return bulkInserted(successCount);
+		return bulkInserted(records.length);
 	}
 
 	protected async runStatement(conn: DuckDBConnection, sql: string): Promise<StatementResult> {

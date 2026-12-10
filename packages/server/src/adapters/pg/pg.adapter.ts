@@ -13,7 +13,7 @@ import type {
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import { connectionInfoSchema } from "@db-studio/shared/types";
-import type { DatabaseError, Pool as PgPool, PoolClient } from "pg";
+import type { DatabaseError, Pool as PgPool } from "pg";
 import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
@@ -29,6 +29,8 @@ import {
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { loadedDriver } from "@/drivers.js";
@@ -49,27 +51,6 @@ import {
 
 /** A pool, or one connection checked out of it for a transaction. */
 type PgQueryable = Pick<PgPool, "query">;
-
-/**
- * Runs `work` inside BEGIN/COMMIT on one checked-out connection. `pool.query` may hand each
- * statement a different connection, so BEGIN, the writes and ROLLBACK could land apart.
- */
-const inTransaction = async <T>(pool: PgPool, work: (client: PoolClient) => Promise<T>) => {
-	const client = await pool.connect();
-
-	try {
-		await client.query("BEGIN");
-		const result = await work(client);
-		await client.query("COMMIT");
-
-		return result;
-	} catch (error) {
-		await client.query("ROLLBACK");
-		throw error;
-	} finally {
-		client.release();
-	}
-};
 
 /** A PostgreSQL server error; it carries the SQLSTATE `code`. */
 const isPgError = (error: unknown): error is DatabaseError =>
@@ -120,8 +101,24 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return (await conn.query(sql, values)).rowCount ?? 0;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: PgQueryable) => Promise<T>) {
-		return inTransaction(await connector("pg").pool(db), work);
+	/**
+	 * One connection checked out of the pool: `pool.query` may hand each statement a different
+	 * one, so BEGIN, the writes and ROLLBACK could land apart.
+	 */
+	protected override async session<T>(
+		db: string,
+		work: (conn: PgQueryable, control: TransactionControl) => Promise<T>,
+	) {
+		const client = await (await connector("pg").pool(db)).connect();
+
+		try {
+			return await work(
+				client,
+				transactionStatements((sql) => client.query(sql)),
+			);
+		} finally {
+			client.release();
+		}
 	}
 
 	protected isFkViolation(e: unknown) {
@@ -689,12 +686,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		const { tableName, schemaName, columnName, columnType, isNullable, defaultValue, db } =
 			params;
 
-		const pool = await connector("pg").pool(db);
-
-		await this.requireColumn(pool, tableName, columnName, schemaName);
 		const table = qualifiedTable(tableName, schemaName);
 
-		await inTransaction(pool, async (client) => {
+		await this.transaction(db, async (client) => {
+			await this.requireColumn(client, tableName, columnName, schemaName);
 			await client.query(
 				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} TYPE ${columnType}`,
 			);
