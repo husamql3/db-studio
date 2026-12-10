@@ -1,4 +1,3 @@
-import { HEADER_LINKS, META } from "@db-studio/shared/constants";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { FaXTwitter } from "react-icons/fa6";
@@ -6,6 +5,7 @@ import { IoLogoGithub } from "react-icons/io";
 import { IoMenuOutline } from "react-icons/io5";
 import { Button } from "@/components/ui/btn";
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
+import { NAV_LINKS, SITE } from "@/lib/site";
 
 // TanStack marks the current route's link with data-status="active".
 const NAV_LINK =
@@ -41,15 +41,14 @@ export const Header = () => {
 							onOpenAutoFocus={(e) => e.preventDefault()}
 						>
 							<SheetHeader className="flex flex-col gap-0.5">
-								{HEADER_LINKS.map((link) => (
+								{NAV_LINKS.map(({ label, ...link }) => (
 									<Link
-										to={link.href}
-										key={link.href}
-										activeOptions={{ exact: link.href === "/" }}
+										{...link}
+										key={link.to}
 										onClick={() => setOpen(false)}
 										className={NAV_LINK}
 									>
-										{link.label}
+										{label}
 									</Link>
 								))}
 							</SheetHeader>
@@ -71,14 +70,13 @@ export const Header = () => {
 				</div>
 
 				<nav className="flex items-center gap-0.5">
-					{HEADER_LINKS.map((link) => (
+					{NAV_LINKS.map(({ label, ...link }) => (
 						<Link
-							to={link.href}
-							key={link.href}
-							activeOptions={{ exact: link.href === "/" }}
+							{...link}
+							key={link.to}
 							className={`${NAV_LINK} hidden md:flex`}
 						>
-							{link.label}
+							{label}
 						</Link>
 					))}
 
@@ -93,7 +91,7 @@ export const Header = () => {
 						size="icon-sm"
 					>
 						<a
-							href={META.SITE_GITHUB_LINK}
+							href={SITE.github}
 							target="_blank"
 							rel="noopener noreferrer"
 							aria-label="GitHub"
@@ -107,7 +105,7 @@ export const Header = () => {
 						size="icon-sm"
 					>
 						<a
-							href={META.SITE_X_LINK}
+							href={SITE.x}
 							target="_blank"
 							rel="noopener noreferrer"
 							aria-label="X"

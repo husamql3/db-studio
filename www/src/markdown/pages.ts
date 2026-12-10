@@ -1,4 +1,3 @@
-import { META } from "@db-studio/shared/constants";
 import rawDocs from "virtual:raw-docs";
 import { type ChangelogEntry, changelog } from "@/lib/content/changelog";
 import { supportedDatabases } from "@/lib/content/databases";
@@ -6,6 +5,7 @@ import { type EnginePage, enginePages } from "@/lib/content/engine-pages";
 import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
 import { roadmapItems } from "@/lib/content/roadmap";
 import { SPONSOR_EMAIL, type Sponsor, sponsorTiers } from "@/lib/content/sponsors";
+import { SITE } from "@/lib/site";
 import { readSponsors } from "@/lib/sponsors-store";
 import { mdxToMarkdown } from "./mdx-to-markdown";
 
@@ -28,7 +28,7 @@ const changelogMarkdown = (): string => {
 
 		if (item.tags?.length) lines.push(`Tags: ${item.tags.join(", ")}`);
 
-		if (item.image) lines.push(`![v${item.version}](${META.SITE_URL}${item.image})`);
+		if (item.image) lines.push(`![v${item.version}](${SITE.url}${item.image})`);
 
 		if (item.features?.length)
 			lines.push("### Features", item.features.map(changelogEntryLine).join("\n"));
@@ -81,7 +81,7 @@ ${INSTALL_COMMANDS.npx}    # or: ${INSTALL_COMMANDS.yarn} / ${INSTALL_COMMANDS.p
 ${supportedDatabases
 	.map(
 		({ name, slug, scheme }) =>
-			`- [${name}](${META.SITE_URL}/docs/databases#${slug}) — \`${scheme}\``,
+			`- [${name}](${SITE.url}/docs/databases#${slug}) — \`${scheme}\``,
 	)
 	.join("\n")}
 
@@ -96,13 +96,13 @@ ${supportedDatabases
 
 ## Links
 
-- [Documentation](${META.SITE_URL}/docs)
-- [Getting Started](${META.SITE_URL}/docs/getting-started)
-- [Desktop App](${META.SITE_URL}/docs/desktop)
-- [FAQ](${META.SITE_URL}/docs/faq)
-- [Roadmap](${META.SITE_URL}/roadmap)
-- [Changelog](${META.SITE_URL}/changelog)
-- [GitHub](${META.SITE_GITHUB_LINK})
+- [Documentation](${SITE.url}/docs)
+- [Getting Started](${SITE.url}/docs/getting-started)
+- [Desktop App](${SITE.url}/docs/desktop)
+- [FAQ](${SITE.url}/docs/faq)
+- [Roadmap](${SITE.url}/roadmap)
+- [Changelog](${SITE.url}/changelog)
+- [GitHub](${SITE.github})
 
 ## Sponsors
 
@@ -133,7 +133,7 @@ ${page.highlights.map(({ title, text }) => `- **${title}** — ${text}`).join("\
 
 ${page.limits.map((limit) => `- ${limit}`).join("\n")}
 
-Full details: [${page.name} docs](${META.SITE_URL}/docs/databases#${page.slug})
+Full details: [${page.name} docs](${SITE.url}/docs/databases#${page.slug})
 
 ## FAQ
 

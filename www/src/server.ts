@@ -1,9 +1,7 @@
-import { META } from "@db-studio/shared/constants";
 import handler from "@tanstack/react-start/server-entry";
+import { SITE } from "@/lib/site";
 import { getMarkdownForPath } from "./markdown/pages";
 import { prefersMarkdown } from "./markdown/prefers-markdown";
-
-const CANONICAL_HOST = new URL(META.SITE_URL).hostname;
 
 const markdownResponse = (body: string | null, status: number): Response =>
 	new Response(body, {
@@ -37,8 +35,8 @@ export default {
 		const url = new URL(request.url);
 
 		// 301 www (and any other non-canonical host alias) to the apex domain
-		if (url.hostname !== CANONICAL_HOST && url.hostname.endsWith(`.${CANONICAL_HOST}`)) {
-			url.hostname = CANONICAL_HOST;
+		if (url.hostname !== SITE.host && url.hostname.endsWith(`.${SITE.host}`)) {
+			url.hostname = SITE.host;
 
 			return Response.redirect(url.toString(), 301);
 		}

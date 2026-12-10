@@ -1,4 +1,4 @@
-import { META } from "@db-studio/shared/constants";
+import { SITE } from "@/lib/site";
 
 /**
  * Per-route head tags: unique title/description, canonical URL, and
@@ -14,7 +14,7 @@ export const seoHead = ({
 	description?: string;
 	path: string;
 }) => {
-	const url = path === "/" ? `${META.SITE_URL}/` : `${META.SITE_URL}${path}`;
+	const url = new URL(path, SITE.url).href;
 
 	return {
 		meta: [

@@ -1,15 +1,13 @@
-import { META } from "@db-studio/shared/constants";
 import { ArrowUpRightIcon, GitForkIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
 import { IoLogoGithub } from "react-icons/io";
 import { IoLogoNpm } from "react-icons/io5";
 import { changelog } from "@/lib/content/changelog";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { getHomeStats, Week } from "@/utils/get-home-stats";
 
 type HomeStatsData = Awaited<ReturnType<typeof getHomeStats>>;
-
-const BRAND = "oklch(0.488 0.243 264.376)";
 
 const fmtDay = (day: string, opts: Intl.DateTimeFormatOptions) =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en", { ...opts, timeZone: "UTC" });
@@ -58,13 +56,13 @@ function DownloadsChart({ weeks }: { weeks: Week[] }) {
 					>
 						<stop
 							offset="0%"
-							stopColor={BRAND}
 							stopOpacity="0.3"
+							className="[stop-color:var(--color-brand)]"
 						/>
 						<stop
 							offset="100%"
-							stopColor={BRAND}
 							stopOpacity="0"
+							className="[stop-color:var(--color-brand)]"
 						/>
 					</linearGradient>
 				</defs>
@@ -75,7 +73,7 @@ function DownloadsChart({ weeks }: { weeks: Week[] }) {
 				<path
 					d={line}
 					fill="none"
-					stroke={BRAND}
+					className="stroke-brand"
 					strokeWidth="1.5"
 					vectorEffect="non-scaling-stroke"
 				/>
@@ -96,11 +94,10 @@ function DownloadsChart({ weeks }: { weeks: Week[] }) {
 			{h && (
 				<>
 					<span
-						className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
+						className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand ring-2 ring-background"
 						style={{
 							left: `${(x(hover ?? 0) / W) * 100}%`,
 							top: `${(y(h.count) / H) * 100}%`,
-							background: BRAND,
 						}}
 					/>
 					<div
@@ -177,7 +174,7 @@ export function BuiltInPublic({ stats }: { stats: HomeStatsData }) {
 					</div>
 					<div className="flex flex-wrap gap-2">
 						<LinkBadge
-							href={META.SITE_GITHUB_LINK}
+							href={SITE.github}
 							label={
 								stats.github
 									? `${stats.github.stars} GitHub stars, ${stats.github.forks} forks`
@@ -198,7 +195,7 @@ export function BuiltInPublic({ stats }: { stats: HomeStatsData }) {
 							)}
 						</LinkBadge>
 						<LinkBadge
-							href={META.SITE_NPM_LINK}
+							href={SITE.npm}
 							label={`db-studio v${changelog[0].version} on npm`}
 							icon={<IoLogoNpm className="size-5" />}
 							iconClassName="bg-[#CB3837] text-white"

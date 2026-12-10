@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { SITE } from "@/lib/site";
 
 export type Week = { start: string; count: number };
 
@@ -52,7 +53,11 @@ const getNpmTotal = async () => {
 
 	const counts = await Promise.all(
 		periods.map((period) =>
-			fetchStat(`https://api.npmjs.org/downloads/point/${period}/db-studio`, npmPoint, 3600),
+			fetchStat(
+				`https://api.npmjs.org/downloads/point/${period}/${SITE.npmPackage}`,
+				npmPoint,
+				3600,
+			),
 		),
 	);
 
@@ -63,8 +68,12 @@ const getNpmTotal = async () => {
 
 export const getHomeStats = createServerFn().handler(async () => {
 	const [github, npm, npmTotal] = await Promise.all([
-		fetchStat("https://api.github.com/repos/husamql3/db-studio", githubRepo, 86_400),
-		fetchStat("https://api.npmjs.org/downloads/range/last-year/db-studio", npmRange, 3600),
+		fetchStat(`https://api.github.com/repos/${SITE.githubRepo}`, githubRepo, 86_400),
+		fetchStat(
+			`https://api.npmjs.org/downloads/range/last-year/${SITE.npmPackage}`,
+			npmRange,
+			3600,
+		),
 		getNpmTotal(),
 	]);
 

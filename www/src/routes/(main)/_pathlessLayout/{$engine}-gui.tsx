@@ -1,10 +1,10 @@
-import { META } from "@db-studio/shared/constants";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 import { SectionHeader } from "@/components/section";
 import { Button } from "@/components/ui/btn";
 import { enginePages } from "@/lib/content/engine-pages";
 import { seoHead } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/{$engine}-gui")({
 	component: RouteComponent,
@@ -75,7 +75,7 @@ function RouteComponent() {
 						asChild
 						variant="outline"
 					>
-						<a href={`${META.SITE_GITHUB_LINK}/releases/latest`}>Download the desktop app</a>
+						<a href={`${SITE.releases}/latest`}>Download the desktop app</a>
 					</Button>
 				</div>
 			</div>

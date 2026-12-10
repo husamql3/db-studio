@@ -27,7 +27,7 @@ body {
 }
 
 ::selection {
-  background: oklch(0.488 0.243 264.376 / 0.45);
+  background: --alpha(var(--color-brand) / 45%);
 }
 
 @theme inline {

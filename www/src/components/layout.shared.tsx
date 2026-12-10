@@ -1,6 +1,6 @@
-import { META } from "@db-studio/shared/constants";
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { FaXTwitter } from "react-icons/fa6";
+import { SITE } from "@/lib/site";
 
 export function baseOptions(): BaseLayoutProps {
 	return {
@@ -28,11 +28,11 @@ export function baseOptions(): BaseLayoutProps {
 				type: "icon",
 				icon: <FaXTwitter className="size-4" />,
 				text: "X",
-				url: META.SITE_X_LINK,
+				url: SITE.x,
 				external: true,
 			},
 		],
-		githubUrl: META.SITE_GITHUB_LINK,
+		githubUrl: SITE.github,
 		searchToggle: {
 			enabled: true,
 		},

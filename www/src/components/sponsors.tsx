@@ -8,6 +8,7 @@ import {
 	sponsorLogoUrl,
 	sponsorTiers,
 } from "@/lib/content/sponsors";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const CELL_HEIGHTS: Record<SponsorTierId, string> = {
@@ -47,7 +48,7 @@ function OpenSpot({ tier }: { tier: SponsorTierId }) {
 					{copied ? "Copied" : "Copy email"}
 				</button>
 				<a
-					href="https://x.com/husamql3"
+					href={SITE.author.x}
 					target="_blank"
 					rel="noopener noreferrer"
 					className={ACTION}
@@ -117,7 +118,7 @@ export function SponsorsSection({ sponsors }: { sponsors: Sponsor[] }) {
 											"flex items-center justify-center font-semibold tracking-tight transition-colors duration-200",
 											"hover:bg-white/[0.02]",
 											tier.id === "mythic"
-												? "text-2xl bg-[radial-gradient(60%_90%_at_50%_0%,oklch(0.488_0.243_264.376/.15),transparent)]"
+												? "text-2xl bg-[radial-gradient(60%_90%_at_50%_0%,--theme(--color-brand/.15),transparent)]"
 												: "text-sm dark:bg-[radial-gradient(50%_80%_at_50%_0%,--theme(--color-foreground/.05),transparent)]",
 											CELL_HEIGHTS[tier.id],
 										)}

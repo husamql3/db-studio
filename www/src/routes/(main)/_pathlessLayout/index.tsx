@@ -1,4 +1,3 @@
-import { META } from "@db-studio/shared/constants";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRightIcon, DownloadIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +23,7 @@ import { TursoWordmarkDark } from "@/components/ui/svgs/tursoWordmarkDark";
 import { changelog } from "@/lib/content/changelog";
 import { enginePages } from "@/lib/content/engine-pages";
 import { seoHead } from "@/lib/seo";
+import { SITE } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { getHomeStats } from "@/utils/get-home-stats";
 import { getSponsors } from "@/utils/get-sponsors";
@@ -127,7 +127,7 @@ function DemoVideo() {
 	);
 }
 
-const RELEASES = `${META.SITE_GITHUB_LINK}/releases/latest`;
+const RELEASES = `${SITE.releases}/latest`;
 
 type Download = { os: string; file: string };
 
@@ -227,7 +227,7 @@ function Hero({ stars }: { stars: number | undefined }) {
 						variant="outline"
 					>
 						<a
-							href={META.SITE_GITHUB_LINK}
+							href={SITE.github}
 							target="_blank"
 							rel="noopener noreferrer"
 						>
