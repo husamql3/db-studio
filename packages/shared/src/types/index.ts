@@ -26,8 +26,6 @@ export * from "./database-engines.types.js";
 
 export * from "./database-list.types.js";
 
-export * from "./database-schema.type.js";
-
 export * from "./delete-column.types.js";
 
 export * from "./delete-record.types.js";

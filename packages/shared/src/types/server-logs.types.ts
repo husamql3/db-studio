@@ -1,31 +1,25 @@
-import { z } from "zod";
-
 export const SERVER_LOG_LEVELS = ["fatal", "error", "warning", "info", "debug"] as const;
 
-export const serverLogLevelSchema = z.enum(SERVER_LOG_LEVELS);
+export type ServerLogLevel = (typeof SERVER_LOG_LEVELS)[number];
 
-export type ServerLogLevel = z.infer<typeof serverLogLevelSchema>;
-
-export const serverLogEntrySchema = z.object({
+export type ServerLogEntrySchemaType = {
 	/** ISO 8601 in UTC. */
-	ts: z.string(),
-	level: serverLogLevelSchema,
+	ts: string;
+	level: ServerLogLevel;
 	/** The engine's own severity label: LOG, Note, W, Information, 16… */
-	rawLevel: z.string(),
+	rawLevel: string;
 	/** Backend type, subsystem, component or logger name. */
-	source: z.string().optional(),
+	source?: string;
 	/** SQLSTATE, error number, ORA- code… */
-	code: z.string().optional(),
+	code?: string;
 	/** For a query line, the query itself. */
-	message: z.string(),
-	durationMs: z.number().optional(),
+	message: string;
+	durationMs?: number;
 	/** The statement behind an error line. */
-	statement: z.string().optional(),
+	statement?: string;
 	/** Everything else the engine reported, keyed by its own field names. */
-	detail: z.record(z.string(), z.string()),
-});
-
-export type ServerLogEntrySchemaType = z.infer<typeof serverLogEntrySchema>;
+	detail: Record<string, string>;
+};
 
 /**
  * A server that keeps its log out of reach is an expected state, not a failure: the Logs tab

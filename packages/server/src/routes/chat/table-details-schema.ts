@@ -1,12 +1,14 @@
 import type {
-	Column,
 	ColumnInfoSchemaType,
-	DatabaseSchema,
 	DatabaseSchemaType,
 	DatabaseTypeSchema,
+} from "@db-studio/shared/types";
+import type {
+	Column,
+	DatabaseSchema,
 	Relationship,
 	Table,
-} from "@db-studio/shared/types";
+} from "@/routes/chat/database-schema.js";
 import { tablesWithColumns } from "@/routes/tables-with-columns.js";
 
 /** A table as the prompt names it: schema-qualified where the engine has schemas. */
@@ -29,7 +31,6 @@ function convertColumnInfo(col: ColumnInfoSchemaType): Column {
 	}
 
 	if (col.enumValues && col.enumValues.length > 0) {
-		column.enumValues = col.enumValues;
 		column.description = `Enum values: ${col.enumValues.join(", ")}`;
 	}
 

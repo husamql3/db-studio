@@ -1,21 +1,10 @@
 import { z } from "zod";
-import { tableQuerySchema } from "./database.types.js";
-
-export const deleteColumnQuerySchema = tableQuerySchema.extend({
-	cascade: z
-		.string()
-		.optional()
-		.transform((val) => val === "true"),
-});
+import type { tableQuerySchema } from "./database.types.js";
 
 export const deleteColumnParamSchema = z.object({
 	tableName: z.string("Table name is required"),
 	columnName: z.string("Column name is required"),
 });
 
-export const deleteColumnParamsSchema = deleteColumnParamSchema.extend({
-	...tableQuerySchema.shape,
-	cascade: z.boolean().optional(),
-});
-
-export type DeleteColumnParamsSchemaType = z.infer<typeof deleteColumnParamsSchema>;
+export type DeleteColumnParamsSchemaType = z.infer<typeof deleteColumnParamSchema> &
+	z.infer<typeof tableQuerySchema> & { cascade?: boolean };

@@ -1,11 +1,11 @@
 import {
 	DATABASE_ENGINES,
-	type DatabaseSchema,
 	type DatabaseTypeSchema,
 	RUNNABLE_FENCES,
 } from "@db-studio/shared/types";
 import { mongoChatPrompt } from "@/adapters/mongo/mongo.chat-prompt.js";
 import { redisChatPrompt } from "@/adapters/redis/redis.chat-prompt.js";
+import type { DatabaseSchema } from "@/routes/chat/database-schema.js";
 
 export type PromptParts = {
 	/** The schema, as formatSchemaForPrompt() writes it. */
@@ -106,10 +106,6 @@ function formatSchemaForPrompt(schema: DatabaseSchema): string {
 
 	for (const table of schema.tables) {
 		output += `\n### ${table.name}\n`;
-
-		if (table.description) {
-			output += `Description: ${table.description}\n`;
-		}
 
 		output += "Columns:\n";
 

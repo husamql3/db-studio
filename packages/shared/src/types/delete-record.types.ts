@@ -13,13 +13,12 @@ export const deleteRecordSchema = z.object({
 		.min(1, "At least one primary key is required"),
 });
 
-export type DeleteRecordSchemaType = z.infer<typeof deleteRecordSchema>;
-
-export type DeleteRecordParams = DeleteRecordSchemaType & {
+export type DeleteRecordParams = z.infer<typeof deleteRecordSchema> & {
 	schemaName?: string;
 	db: DatabaseSchemaType["db"];
 };
 
+/** What deleting rows or dropping a table removed, or the rows that refer to them. */
 export type DeleteRecordResult = {
 	deletedCount: number;
 	fkViolation: boolean;

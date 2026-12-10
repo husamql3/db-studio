@@ -5,8 +5,7 @@ import {
 	createTableSchema,
 	databaseSchema,
 	deleteColumnParamSchema,
-	deleteColumnQuerySchema,
-	deleteTableQuerySchema,
+	dropQuerySchema,
 	dropIndexParamSchema,
 	exportTableSchema,
 	renameColumnSchema,
@@ -75,7 +74,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 
 			return { data: await adapter.deleteTable({ tableName, schemaName, db, cascade }) };
 		},
-		{ query: deleteTableQuerySchema, params: tableNameSchema },
+		{ query: dropQuerySchema, params: tableNameSchema },
 	)
 
 	.patch(
@@ -111,7 +110,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 				data: `Column "${columnName}" deleted successfully from table "${tableName}"`,
 			};
 		},
-		{ query: deleteColumnQuerySchema, params: deleteColumnParamSchema },
+		{ query: dropQuerySchema, params: deleteColumnParamSchema },
 	)
 
 	.post(
