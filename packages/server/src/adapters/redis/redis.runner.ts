@@ -1,22 +1,17 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
+import { infoEntries } from "@/connectors/redis.js";
+import { HTTPException } from "@/http-exception.js";
+import { pairs } from "./redis.key-types.js";
+import { writeTo } from "./redis.keyspace.js";
 
 type ShapeFn = (reply: unknown) => Pick<ExecuteQueryResult, "columns" | "rows" | "rowCount">;
 
 const isStringArray = (v: unknown): v is string[] =>
 	Array.isArray(v) && v.every((x) => typeof x === "string" || x === null);
 
-/** `[a, b, c, d]` as `[[a, b], [c, d]]`: the field/value and member/score replies Redis flattens. */
-export const pairs = <T>(flat: readonly T[]): Array<[T, T]> => {
-	const out: Array<[T, T]> = [];
-
-	for (let i = 0; i < flat.length; i += 2) out.push([flat[i], flat[i + 1]]);
-
-	return out;
-};
-
 /**
  * The field/value or member/score pairs of a reply, or null when it has none: RESP2 flattens
- * them (`[a, b, c, d]`), RESP3 (ioredis's default protocol) nests them (`[[a, b], [c, d]]`).
+ * them (`[a, b, c, d]`), RESP3 nests them (`[[a, b], [c, d]]`).
  */
 const replyPairs = (reply: unknown): Array<[unknown, unknown]> | null => {
 	if (!Array.isArray(reply)) return null;
@@ -31,78 +26,59 @@ const replyPairs = (reply: unknown): Array<[unknown, unknown]> | null => {
 };
 
 /**
- * Tokenize a redis-cli style command line into an argv array.
- * Supports single and double quotes; backslash-escapes inside double quotes.
+ * The commands of redis-cli style input, each as its argv: one command per line, arguments
+ * split on spaces and tabs, quoted with '…' or "…" (a backslash in double quotes takes the next
+ * character as is). A line break inside quotes belongs to the argument.
  *
- * Examples:
- *   "GET foo"                         -> ["GET", "foo"]
- *   'SET foo "hello world"'           -> ["SET", "foo", "hello world"]
- *   "HSET k field 'value with space'" -> ["HSET", "k", "field", "value with space"]
+ *   'SET greeting "hello world"\nGET greeting' -> [["SET", "greeting", "hello world"], ["GET", "greeting"]]
  */
-export function tokenizeCommand(input: string): string[] {
-	const out: string[] = [];
-	let cur = "";
-	let i = 0;
-	let inSingle = false;
-	let inDouble = false;
+export function tokenizeCommands(input: string): string[][] {
+	const commands: string[][] = [];
+	let argv: string[] = [];
+	let cur: string | null = null;
+	let quote: "'" | '"' | null = null;
 
-	while (i < input.length) {
-		const ch = input[i];
+	const endArg = () => {
+		if (cur !== null) argv.push(cur);
+		cur = null;
+	};
 
-		if (inSingle) {
-			if (ch === "'") inSingle = false;
-			else cur += ch;
-			i++;
-			continue;
+	for (let i = 0; i < input.length; i++) {
+		const ch = input[i] ?? "";
+
+		if (quote) {
+			if (ch === quote) quote = null;
+			else if (quote === '"' && ch === "\\" && i + 1 < input.length)
+				cur = (cur ?? "") + (input[++i] ?? "");
+			else cur = (cur ?? "") + ch;
+		} else if (ch === "'" || ch === '"') {
+			quote = ch;
+			cur ??= "";
+		} else if (ch === "\n") {
+			endArg();
+
+			if (argv.length > 0) commands.push(argv);
+			argv = [];
+		} else if (/\s/.test(ch)) {
+			endArg();
+		} else {
+			cur = (cur ?? "") + ch;
 		}
-
-		if (inDouble) {
-			if (ch === "\\" && i + 1 < input.length) {
-				cur += input[i + 1];
-				i += 2;
-				continue;
-			}
-
-			if (ch === '"') inDouble = false;
-			else cur += ch;
-			i++;
-			continue;
-		}
-
-		if (ch === "'") {
-			inSingle = true;
-			i++;
-			continue;
-		}
-
-		if (ch === '"') {
-			inDouble = true;
-			i++;
-			continue;
-		}
-
-		if (ch === " " || ch === "\t" || ch === "\n") {
-			if (cur.length > 0) {
-				out.push(cur);
-				cur = "";
-			}
-
-			i++;
-			continue;
-		}
-
-		cur += ch;
-		i++;
 	}
 
-	if (inSingle || inDouble) {
-		throw new Error("Unterminated quoted string in command");
-	}
+	if (quote)
+		throw new HTTPException(400, { message: "Unterminated quoted string in command" });
 
-	if (cur.length > 0) out.push(cur);
+	endArg();
 
-	return out;
+	if (argv.length > 0) commands.push(argv);
+
+	return commands;
 }
+
+/** Quotes an argument the way `tokenizeCommands` reads it back. */
+export const quoteArg = (arg: string) =>
+	/[\s"'\\]/.test(arg) || arg === "" ? `"${arg.replaceAll(/[\\"]/g, "\\$&")}"` : arg;
 
 const singleCellFallback: ShapeFn = (reply) => ({
 	columns: ["result"],
@@ -162,22 +138,7 @@ const zrangeWithScoresShape: ShapeFn = (reply) => {
 
 const infoShape: ShapeFn = (reply) => {
 	if (typeof reply !== "string") return singleCellFallback(reply);
-	const rows: Record<string, unknown>[] = [];
-	let section = "";
-
-	for (const line of reply.split(/\r?\n/)) {
-		if (!line.trim()) continue;
-
-		if (line.startsWith("#")) {
-			section = line.replace(/^#\s*/, "").trim();
-			continue;
-		}
-
-		const idx = line.indexOf(":");
-
-		if (idx < 0) continue;
-		rows.push({ section, key: line.slice(0, idx), value: line.slice(idx + 1) });
-	}
+	const rows = infoEntries(reply);
 
 	return { columns: ["section", "key", "value"], rows, rowCount: rows.length };
 };
@@ -237,11 +198,8 @@ const COMMAND_SHAPES: Record<string, ShapeFn> = {
 	XREVRANGE: xrangeShape,
 };
 
-/**
- * Shape a Redis reply into ExecuteQueryResult-compatible columns/rows/rowCount.
- * Pass `argv` (already tokenized) so we can detect modifiers like `WITHSCORES`.
- */
-export function shapeReply(
+/** A reply as rows, by the command `argv` that got it, which may carry a `WITHSCORES`. */
+function shapeReply(
 	argv: string[],
 	reply: unknown,
 ): Pick<ExecuteQueryResult, "columns" | "rows" | "rowCount"> {
@@ -278,3 +236,27 @@ export function shapeReply(
 
 	return singleCellFallback(reply);
 }
+
+/**
+ * Runs one command of the query runner. Its client is a connection of its own, so a command
+ * that changes connection state, such as SELECT or SUBSCRIBE, ends with it.
+ */
+export const runCommand = async (db: string, query: string): Promise<ExecuteQueryResult> => {
+	const commands = tokenizeCommands(query);
+	const [argv] = commands;
+	const [name, ...args] = argv ?? [];
+
+	if (commands.length !== 1 || !name)
+		throw new HTTPException(400, {
+			message: `The runner runs one command at a time; this input holds ${commands.length}, one per line.`,
+		});
+
+	const startTime = performance.now();
+	const reply = await writeTo(db, (client) => client.call(name, ...args));
+
+	return {
+		...shapeReply([name, ...args], reply),
+		duration: performance.now() - startTime,
+		message: typeof reply === "string" ? reply : undefined,
+	};
+};

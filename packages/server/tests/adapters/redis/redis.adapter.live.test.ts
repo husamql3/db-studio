@@ -24,7 +24,8 @@
 import type { AddRecordSchemaType } from "@db-studio/shared/types";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { REDIS_TABLES, RedisAdapter } from "@/adapters/redis/redis.adapter.js";
+import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
+import { REDIS_TABLES } from "@/adapters/redis/redis.key-types.js";
 import {
 	closeAllConnections,
 	createConnection,
@@ -63,9 +64,10 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		await closeAllConnections();
 	});
 
+	// Through the adapter, so the type counts it keeps for 30s are dropped too.
 	beforeEach(async () => {
-		await raw.flushdb();
 		adapter = new RedisAdapter();
+		await adapter.executeQuery({ db: DB, query: "FLUSHDB" });
 	});
 
 	describe("grid records", () => {
@@ -238,6 +240,75 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await expect(
 				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor }),
 			).rejects.toMatchObject({ status: 400 });
+		});
+
+		it("totals a type-table page by its own keys only", async () => {
+			await raw.set("s1", "1");
+			await raw.set("s2", "2");
+			await raw.hset("h1", "f", "v");
+
+			const { meta } = await adapter.getTableData({ db: DB, tableName: "strings", limit: 50 });
+
+			expect(meta.total).toBe(2);
+		});
+
+		it("keeps the key when its update is refused", async () => {
+			await raw.hset("h", "name", "alice");
+
+			await expect(
+				adapter.updateRecords({
+					db: DB,
+					params: {
+						tableName: "hashes",
+						primaryKey: "key",
+						updates: [
+							{
+								rowData: { key: "h", value: { name: "alice" } },
+								columnName: "value",
+								value: "not a JSON object",
+							},
+						],
+					},
+				}),
+			).rejects.toMatchObject({ status: 400 });
+			expect(await raw.hgetall("h")).toEqual({ name: "alice" });
+		});
+
+		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
+			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
+
+			const [row] = (await adapter.getTableData({ db: DB, tableName: "zsets", limit: 50 }))
+				.data;
+
+			expect(row?.value).toEqual([
+				{ member: "bottom", score: "-inf" },
+				{ member: "one", score: 1 },
+				{ member: "top", score: "inf" },
+			]);
+
+			await adapter.updateRecords({
+				db: DB,
+				params: {
+					tableName: "zsets",
+					primaryKey: "key",
+					updates: [
+						{
+							rowData: { key: "z", value: row?.value },
+							columnName: "value",
+							value: row?.value,
+						},
+					],
+				},
+			});
+
+			expect(await raw.zrange("z", "0", "-1", "WITHSCORES")).toEqual([
+				"bottom",
+				"-inf",
+				"one",
+				"1",
+				"top",
+				"inf",
+			]);
 		});
 
 		it("lists the six type-tables and recounts after a grid insert", async () => {
@@ -586,13 +657,46 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(JSON.stringify(JSON.parse(String(result.rows[0]?.result)))).toContain('"get"');
 		});
 
-		it("answers a Redis reply error as an error row", async () => {
+		it("answers a Redis reply error as a 400 with the reply", async () => {
 			await raw.set("plain", "x");
 
-			const result = await run("LRANGE plain 0 -1");
+			const error = await run("LRANGE plain 0 -1").catch((e: unknown) => e);
 
-			expect(result.columns).toEqual(["error"]);
-			expect(result.error).toContain("WRONGTYPE");
+			expect(adapter.classifyError(error)).toMatchObject({
+				status: 400,
+				message: expect.stringContaining("WRONGTYPE"),
+			});
+		});
+
+		it("refuses several commands, one per line, and runs none of them", async () => {
+			await raw.mset("a", "1", "b", "2", "DEL", "3");
+
+			await expect(run("DEL a\nDEL b")).rejects.toMatchObject({ status: 400 });
+			expect(await raw.exists("a", "b", "DEL")).toBe(3);
+		});
+
+		it("recounts the type-tables after a command", async () => {
+			expect(
+				(await adapter.getTablesList(DB)).find((t) => t.tableName === "strings"),
+			).toMatchObject({
+				rowCount: 0,
+			});
+
+			await run("SET fresh 1");
+
+			expect(
+				(await adapter.getTablesList(DB)).find((t) => t.tableName === "strings"),
+			).toMatchObject({
+				rowCount: 1,
+			});
+		});
+
+		it("stays on the requested database after a SELECT command", async () => {
+			await raw.set("here", "1");
+
+			await run("SELECT 14");
+
+			expect((await run("EXISTS here")).rows).toEqual([{ value: 1 }]);
 		});
 	});
 

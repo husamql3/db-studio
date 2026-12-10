@@ -1,36 +1,45 @@
+import { ReplyError } from "ioredis";
 import { describe, expect, it } from "vitest";
+import { READ_ONLY_MESSAGE } from "@/adapters/base.adapter.js";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
-import { UNSUPPORTED_SERVER_MODE } from "@/connectors/redis.js";
+import { UnsupportedRedisServer } from "@/connectors/redis.js";
 import { HTTPException } from "@/http-exception.js";
-
-const wrap = (adapter: RedisAdapter, error: unknown): HTTPException =>
-	adapter.classifyError(error);
 
 describe("RedisAdapter — error mapping (classifyError)", () => {
 	const adapter = new RedisAdapter();
 
-	const cases: { name: string; message: string }[] = [
-		{ name: "NOAUTH", message: "NOAUTH Authentication required." },
-		{ name: "WRONGPASS", message: "WRONGPASS invalid username-password pair" },
-		{ name: "LOADING", message: "LOADING Redis is loading the dataset in memory" },
-		{ name: "BUSY", message: "BUSY Redis is busy running a script" },
-		{
-			name: "READONLY",
-			message: "READONLY You can't write against a read only replica.",
-		},
-		{ name: "CLUSTERDOWN", message: "CLUSTERDOWN The cluster is down" },
-	];
-
-	for (const { name, message } of cases) {
-		it(`maps ${name} to 503`, () => {
-			const wrapped = wrap(adapter, new Error(message));
-			expect(wrapped.status).toBe(503);
+	for (const message of [
+		"NOAUTH Authentication required.",
+		"WRONGPASS invalid username-password pair",
+		"LOADING Redis is loading the dataset in memory",
+		"BUSY Redis is busy running a script",
+		"CLUSTERDOWN The cluster is down",
+	]) {
+		it(`maps ${message.split(" ")[0]} to 503`, () => {
+			expect(adapter.classifyError(new ReplyError(message)).status).toBe(503);
 		});
 	}
 
-	it("maps cluster-not-supported rejection to 503", () => {
-		const wrapped = wrap(adapter, new Error(UNSUPPORTED_SERVER_MODE));
-		expect(wrapped.status).toBe(503);
+	it("maps a write refused by a read-only replica to 403", () => {
+		const wrapped = adapter.classifyError(
+			new ReplyError("READONLY You can't write against a read only replica."),
+		);
+
+		expect(wrapped).toMatchObject({ status: 403, message: READ_ONLY_MESSAGE });
+	});
+
+	it("maps a command the user may not run to 403", () => {
+		const wrapped = adapter.classifyError(
+			new ReplyError("NOPERM User default has no permissions to run the 'flushall' command"),
+		);
+
+		expect(wrapped.status).toBe(403);
+	});
+
+	it("maps an unsupported server to 400", () => {
+		const wrapped = adapter.classifyError(new UnsupportedRedisServer("cluster mode"));
+
+		expect(wrapped.status).toBe(400);
 	});
 
 	it("maps ECONNREFUSED to 503", () => {
@@ -38,16 +47,26 @@ describe("RedisAdapter — error mapping (classifyError)", () => {
 			code: "ECONNREFUSED",
 		});
 
-		expect(wrap(adapter, error).status).toBe(503);
+		expect(adapter.classifyError(error).status).toBe(503);
 	});
 
 	it("preserves HTTPExceptions verbatim", () => {
 		const http = new HTTPException(409, { message: "exists" });
-		expect(wrap(adapter, http)).toBe(http);
+		expect(adapter.classifyError(http)).toBe(http);
 	});
 
-	it("maps unknown Redis reply errors to 500", () => {
-		const wrapped = wrap(adapter, new Error("WRONGTYPE Operation against a key…"));
-		expect(wrapped.status).toBe(500);
+	it("maps any other Redis reply error to 400 with its reply", () => {
+		const wrapped = adapter.classifyError(
+			new ReplyError("WRONGTYPE Operation against a key holding the wrong kind of value"),
+		);
+
+		expect(wrapped).toMatchObject({
+			status: 400,
+			message: expect.stringContaining("WRONGTYPE"),
+		});
+	});
+
+	it("maps an error that is no Redis reply to 500", () => {
+		expect(adapter.classifyError(new Error("something broke")).status).toBe(500);
 	});
 });
