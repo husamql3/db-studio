@@ -1,6 +1,6 @@
 import type { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useGridClipboard } from "../hooks/use-grid-clipboard";
 import { PastePreviewDialog } from "./paste-preview-dialog";
@@ -11,10 +11,13 @@ export const TableContainer = ({
 	table,
 	tableName,
 	pageKey,
+	children,
 }: {
 	table: Table<TableRecord>;
 	tableName: string;
 	pageKey: string;
+	/** Shown under the header row, e.g. the empty state of a page with no rows. */
+	children?: ReactNode;
 }) => {
 	const visibleColumns = table.getVisibleLeafColumns();
 
@@ -80,6 +83,7 @@ export const TableContainer = ({
 					virtualPaddingRight={virtualPaddingRight}
 				/>
 			</table>
+			{children}
 			<PastePreviewDialog
 				preview={preview}
 				onStage={stagePreview}
