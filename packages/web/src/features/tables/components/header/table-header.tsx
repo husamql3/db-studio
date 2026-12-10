@@ -36,7 +36,8 @@ export const TableHeader = ({
 				<RefetchBtn tableName={tableName} />
 				{canLiveMode && <LiveModeToggle />}
 				{engine?.filterSort !== false && <GridFilterPopup tableName={tableName} />}
-				<ColumnPreferencesMenu tableName={tableName} />
+				{/* The document view shows whole documents, with no grid columns to hide or reorder. */}
+				{engine?.dataModel !== "document" && <ColumnPreferencesMenu tableName={tableName} />}
 				<AddRecordMenu />
 				<SaveBtn
 					tableName={tableName}

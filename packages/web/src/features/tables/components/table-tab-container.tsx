@@ -145,6 +145,8 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 			<TableDocumentView
 				tableName={tableName}
 				rows={tableDataRows}
+				selectedRows={selectedRows}
+				setRowSelection={setRowSelection}
 			/>
 		);
 	}
