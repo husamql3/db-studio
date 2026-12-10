@@ -10,7 +10,6 @@ import type {
 	CreateTableSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DataTypes,
 	DeleteColumnParamsSchemaType,
 	DeleteRecordParams,
 	DeleteRecordResult,
@@ -24,7 +23,6 @@ import type {
 	ServerLogEntrySchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
-	StandardizedDataType,
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 	UpdateRecordsSchemaType,
@@ -43,6 +41,14 @@ import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import {
+	type BsonTypeName,
+	bsonTypeOf,
+	columnOf,
+	fieldDefault,
+	toBsonType,
+	toCell,
+} from "./mongo.bson.js";
+import {
 	buildMatchStage,
 	buildSortStage,
 	decodeMongoCursor,
@@ -50,34 +56,8 @@ import {
 } from "./mongo.pipeline-builder.js";
 import { coerceObjectId } from "./object-id.js";
 
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- walks arbitrary BSON documents; anything it does not convert passes through
-const normalizeValue = (value: unknown): unknown => {
-	if (value instanceof Date) return value.toISOString();
-
-	if (typeof value === "bigint") return value.toString();
-
-	if (value && typeof value === "object") {
-		if (
-			"_bsontype" in value &&
-			value._bsontype === "ObjectId" &&
-			"toHexString" in value &&
-			typeof value.toHexString === "function"
-		) {
-			return value.toHexString();
-		}
-
-		if (Array.isArray(value)) return value.map((item) => normalizeValue(item));
-
-		return Object.fromEntries(
-			Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, normalizeValue(v)]),
-		);
-	}
-
-	return value;
-};
-
 const normalizeDoc = (doc: unknown): Record<string, unknown> =>
-	normalizeValue(doc) as Record<string, unknown>;
+	toCell(doc) as Record<string, unknown>;
 
 /** A record from the grid as a document to insert: an empty `_id` lets MongoDB assign one. */
 const toInsertDoc = (record: Record<string, unknown>): Record<string, unknown> => {
@@ -116,7 +96,7 @@ const toIndexInfo = (index: IndexDescriptionInfo): IndexInfoSchemaType => {
 		const value = index[option];
 
 		if (value !== undefined && value !== null && value !== false)
-			options[option] = normalizeValue(value);
+			options[option] = toCell(value);
 	}
 
 	const isPlain = keyValues.every((value) => value === 1) && Object.keys(options).length === 0;
@@ -158,165 +138,6 @@ const formatBytes = (bytes: number): string => {
 	}
 
 	return `${v.toFixed(1)} ${units[i]}`;
-};
-
-const MONGO_BSON_TYPES = new Set([
-	"double",
-	"string",
-	"object",
-	"array",
-	"binData",
-	"undefined",
-	"objectId",
-	"bool",
-	"date",
-	"null",
-	"regex",
-	"dbPointer",
-	"javascript",
-	"symbol",
-	"javascriptWithScope",
-	"int",
-	"timestamp",
-	"long",
-	"decimal",
-	"minKey",
-	"maxKey",
-	// $jsonSchema's alias for int, long, double and decimal.
-	"number",
-]);
-
-/**
- * The cell type and type label `getTableColumns` gives a field of each BSON type a sampled value
- * can have. A type with no closer label is labeled with its BSON type, which `toBsonType` takes
- * back, so saving an edit form unchanged keeps the field's type.
- */
-const BSON_COLUMN_TYPES = {
-	string: { dataType: "text", label: "text" },
-	int: { dataType: "number", label: "numeric" },
-	long: { dataType: "number", label: "numeric" },
-	double: { dataType: "number", label: "numeric" },
-	decimal: { dataType: "text", label: "decimal" },
-	object: { dataType: "json", label: "json" },
-	array: { dataType: "array", label: "array" },
-	// A BSON Date is a UTC instant, labeled like PostgreSQL's timestamptz.
-	date: { dataType: "date", label: "timestamptz" },
-	bool: { dataType: "boolean", label: "boolean" },
-	objectId: { dataType: "text", label: "objectId" },
-	binData: { dataType: "text", label: "binData" },
-	timestamp: { dataType: "text", label: "timestamp" },
-	regex: { dataType: "text", label: "regex" },
-	javascript: { dataType: "text", label: "javascript" },
-	symbol: { dataType: "text", label: "symbol" },
-	minKey: { dataType: "text", label: "minKey" },
-	maxKey: { dataType: "text", label: "maxKey" },
-} as const satisfies Record<string, { dataType: DataTypes; label: StandardizedDataType }>;
-
-type SampledBsonType = keyof typeof BSON_COLUMN_TYPES | "null";
-
-/** The BSON type each label stands for; "numeric" is $jsonSchema's "number", any number type. */
-const LABEL_BSON_TYPES = new Map<string, string>(
-	Object.entries(BSON_COLUMN_TYPES).map(([bsonType, { label }]) => [
-		label,
-		label === "numeric" ? "number" : bsonType,
-	]),
-);
-
-/** The BSON type a column type names, as a BSON type or a `getTableColumns` label; 400 otherwise. */
-const toBsonType = (columnType: string, columnName: string): string => {
-	const bsonType = LABEL_BSON_TYPES.get(columnType) ?? columnType;
-
-	if (!MONGO_BSON_TYPES.has(bsonType)) {
-		throw new HTTPException(400, {
-			message: `Unsupported MongoDB BSON type "${columnType}" for field "${columnName}"`,
-		});
-	}
-
-	return bsonType;
-};
-
-/** The BSON type of each `_bsontype` the driver's wrapper classes carry. */
-const WRAPPER_BSON_TYPES = new Map<string, SampledBsonType>([
-	["ObjectId", "objectId"],
-	["Decimal128", "decimal"],
-	["Binary", "binData"],
-	["Timestamp", "timestamp"],
-	["BSONRegExp", "regex"],
-	["Code", "javascript"],
-	["BSONSymbol", "symbol"],
-	["MinKey", "minKey"],
-	["MaxKey", "maxKey"],
-	["Long", "long"],
-	["Int32", "int"],
-	["Double", "double"],
-]);
-
-const inferBsonType = (value: unknown): SampledBsonType => {
-	if (value === null || value === undefined) return "null";
-
-	if (value instanceof Date) return "date";
-
-	if (value instanceof RegExp) return "regex";
-
-	if (typeof value === "boolean") return "bool";
-
-	if (typeof value === "number") return Number.isInteger(value) ? "int" : "double";
-
-	if (typeof value === "bigint") return "long";
-
-	if (Array.isArray(value)) return "array";
-
-	if (typeof value === "object") {
-		const bson = (value as { _bsontype?: string })._bsontype;
-
-		// A DBRef is a document holding $ref and $id.
-		return WRAPPER_BSON_TYPES.get(bson ?? "") ?? "object";
-	}
-
-	return "string";
-};
-
-type FieldDefault =
-	| string
-	| number
-	| boolean
-	| Date
-	| null
-	| FieldDefault[]
-	| { [key: string]: FieldDefault };
-
-const resolveFieldDefault = (
-	defaultValue: string | null | undefined,
-	columnType: string,
-): FieldDefault => {
-	if (defaultValue !== undefined && defaultValue !== null && defaultValue.trim() !== "") {
-		try {
-			return JSON.parse(defaultValue);
-		} catch {
-			return defaultValue;
-		}
-	}
-
-	switch (columnType) {
-		case "string":
-			return "";
-		case "number":
-		case "int":
-		case "long":
-		case "double":
-		case "decimal":
-			return 0;
-		case "bool":
-			return false;
-		case "array":
-			return [];
-		case "object":
-			return {};
-		case "date":
-			return new Date();
-		default:
-			return null;
-	}
 };
 
 /** The collection's `listCollections` entry; 404 when there is none. */
@@ -394,12 +215,12 @@ const editFieldValidator = async (
 const sampleFields = async (mongoDb: Db, tableName: string) => {
 	const docs = await mongoDb.collection(tableName).find({}).limit(200).toArray();
 
-	const fields = new Map<string, { bsonTypes: Set<SampledBsonType>; present: number }>();
+	const fields = new Map<string, { bsonTypes: Set<BsonTypeName>; present: number }>();
 
 	for (const doc of docs) {
 		for (const [key, value] of Object.entries(doc)) {
 			const field = fields.get(key) ?? { bsonTypes: new Set(), present: 0 };
-			field.bsonTypes.add(inferBsonType(value));
+			field.bsonTypes.add(bsonTypeOf(value));
 			field.present += 1;
 			fields.set(key, field);
 		}
@@ -803,9 +624,7 @@ export class MongoAdapter extends BaseAdapter {
 			fields.push({ name: "_id", bsonTypes: new Set(), isNullable: false });
 
 		return fields.map(({ name: columnName, bsonTypes, isNullable }) => {
-			// A field reports the type of its first non-null sampled value; one only seen null is text.
-			const bsonType = [...bsonTypes].find((type) => type !== "null") ?? "string";
-			const { dataType, label } = BSON_COLUMN_TYPES[bsonType];
+			const { dataType, label } = columnOf(bsonTypes);
 
 			return {
 				columnName,
@@ -838,10 +657,9 @@ export class MongoAdapter extends BaseAdapter {
 			});
 		}
 
-		const resolvedDefault = resolveFieldDefault(defaultValue, bsonType);
 		await mongoDb
 			.collection(tableName)
-			.updateMany({}, { $set: { [columnName]: resolvedDefault } });
+			.updateMany({}, { $set: { [columnName]: fieldDefault(bsonType, defaultValue) } });
 
 		await editFieldValidator(mongoDb, tableName, info, columnName, {
 			name: columnName,

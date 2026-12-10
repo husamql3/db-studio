@@ -22,7 +22,16 @@
  * the `bun run init-db:mongo` container) and drops it after each test. When no MongoDB answers
  * there, the suite is skipped.
  */
-import { type CollectionInfo, Decimal128, MongoClient, ObjectId } from "mongodb";
+import {
+	Binary,
+	Code,
+	type CollectionInfo,
+	Decimal128,
+	Long,
+	MongoClient,
+	ObjectId,
+	Timestamp,
+} from "mongodb";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MongoAdapter } from "@/adapters/mongo/mongo.adapter.js";
 import {
@@ -299,6 +308,62 @@ describe.skipIf(!available)("MongoAdapter field changes against a real MongoDB",
 		await expect(
 			adapter.deleteColumn({ db: DB, tableName: "missing", columnName: "age" }),
 		).rejects.toMatchObject({ status: 404 });
+	});
+
+	it("shows BSON wrapper values as their text in the grid", async () => {
+		await raw
+			.db(DB)
+			.collection("values")
+			.insertOne({
+				_id: 1 as never,
+				price: Decimal128.fromString("9.99"),
+				pattern: /ab+c/i,
+				blob: new Binary(Buffer.from("hi")),
+				stamp: new Timestamp({ t: 1700000000, i: 1 }),
+				big: Long.fromString("9007199254740993"),
+				code: new Code("x => x"),
+			});
+
+		const { data } = await adapter.getTableData({ db: DB, tableName: "values", limit: 50 });
+
+		expect(data).toEqual([
+			{
+				_id: 1,
+				price: "9.99",
+				pattern: "/ab+c/i",
+				blob: "aGk=",
+				stamp: "Timestamp({ t: 1700000000, i: 1 })",
+				big: "9007199254740993",
+				code: "x => x",
+			},
+		]);
+	});
+
+	it("writes a new field's default in the field's own type", async () => {
+		const add = (columnName: string, columnType: string, defaultValue: string) =>
+			adapter.addColumn({
+				db: DB,
+				tableName: COLLECTION,
+				columnName,
+				columnType,
+				defaultValue,
+				isPrimaryKey: false,
+				isNullable: true,
+				isUnique: false,
+				isIdentity: false,
+				isArray: false,
+			});
+
+		await add("code", "string", "123");
+		await add("score", "int", "7");
+		await expect(add("level", "int", "high")).rejects.toMatchObject({ status: 400 });
+
+		expect(
+			await raw
+				.db(DB)
+				.collection(COLLECTION)
+				.findOne({}, { projection: { _id: 0, code: 1, score: 1, level: 1 } }),
+		).toEqual({ code: "123", score: 7 });
 	});
 
 	it("creates a collection whose fields are all nullable", async () => {
