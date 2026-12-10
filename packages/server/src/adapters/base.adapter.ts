@@ -5,7 +5,6 @@ import {
 	type AlterColumnParamsSchemaType,
 	type BulkInsertRecordsParams,
 	type BulkInsertResult,
-	type CellValue,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
 	type CreateIndexParamsSchemaType,
@@ -40,37 +39,17 @@ import type {
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 
-/**
- * Tables the database estimates at this many rows or more report their estimate instead of an
- * exact count, in the table list and as an unfiltered page total: counting reads the whole table.
- */
-export const EXACT_COUNT_LIMIT = 50_000;
-
 /** One record's pending updates, addressed by every one of its key columns. */
 export interface RecordUpdateGroup {
 	keyValues: unknown[];
 	rowUpdates: Array<{ columnName: string; value: unknown; useDefault?: boolean }>;
 }
 
-export type NormalizedRow = Record<string, CellValue>;
-
 /** The answer to a driver error: its status, and a message to send instead of the driver's. */
 export interface DriverErrorClass {
 	status: number;
 	message?: string;
 }
-
-/** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */
-const STATUS_BY_SQLSTATE_CLASS = new Map([
-	["08", 503], // connection exception
-	["22", 400], // data exception: invalid date, text in a number column, value too long
-	["23", 409], // integrity constraint violation: foreign key, unique, not null, check
-	["2B", 409], // dependent objects still exist: a view or constraint uses what a DROP removes
-]);
-
-/** The status a driver error's SQLSTATE class answers with, on the engines that report one. */
-export const sqlStateStatus = (sqlState: string | undefined) =>
-	STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
 
 /** What one statement of the query runner gave: rows, or how many rows it changed. */
 export type StatementResult =
@@ -176,18 +155,6 @@ export function notImplemented(method: string): never {
 
 export abstract class BaseAdapter implements IDbAdapter {
 	/**
-	 * Delete requests carry one key column per row, so on a composite key they would match
-	 * every row sharing that column's value. Refuse until the request addresses whole keys.
-	 */
-	protected assertDeletableKey(pkColumns: string[]): void {
-		if (pkColumns.length > 1)
-			throw new HTTPException(400, {
-				message:
-					"Deleting rows from tables with a composite primary key is not supported yet.",
-			});
-	}
-
-	/**
 	 * The status and message the API answers a failure with. Adapters recognise their own
 	 * driver's errors in `classifyDriverError`; this adds what every driver shares.
 	 */
@@ -263,19 +230,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 	 */
 	protected resolveKeyColumns(params: UpdateRecordsSchemaType): string[] {
 		return params.primaryKeys?.length ? params.primaryKeys : [params.primaryKey];
-	}
-
-	/**
-	 * An update matched on part of a primary key would write every row sharing those
-	 * values, so the request must name every key column of the table.
-	 */
-	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
-		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
-
-		if (missing.length > 0)
-			throw new HTTPException(400, {
-				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
-			});
 	}
 
 	/**

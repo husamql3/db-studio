@@ -18,7 +18,6 @@ import {
 	type DriverErrorClass,
 	probeOnce,
 	READ_ONLY_MESSAGE,
-	sqlStateStatus,
 } from "@/adapters/base.adapter.js";
 import {
 	logDetail,
@@ -32,6 +31,7 @@ import {
 	flagOrJsonTarget,
 	groupKeyColumns,
 	SqlAdapter,
+	sqlStateStatus,
 	type TransactionControl,
 	transactionStatements,
 } from "@/adapters/sql.adapter.js";

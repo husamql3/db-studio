@@ -2,6 +2,7 @@ import {
 	type AddColumnParamsSchemaType,
 	type AddRecordSchemaType,
 	type BulkInsertRecordsParams,
+	type CellValue,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type CreateIndexParamsSchemaType,
@@ -41,8 +42,6 @@ import {
 	BaseAdapter,
 	bulkInserted,
 	type DriverErrorClass,
-	EXACT_COUNT_LIMIT,
-	type NormalizedRow,
 	notImplemented,
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
@@ -64,6 +63,26 @@ import {
 	orderTerms,
 } from "@/adapters/sql-pagination.js";
 import { HTTPException } from "@/http-exception.js";
+
+/**
+ * Tables the database estimates at this many rows or more report their estimate instead of an
+ * exact count, in the table list and as an unfiltered page total: counting reads the whole table.
+ */
+export const EXACT_COUNT_LIMIT = 50_000;
+
+export type NormalizedRow = Record<string, CellValue>;
+
+/** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */
+const STATUS_BY_SQLSTATE_CLASS = new Map([
+	["08", 503], // connection exception
+	["22", 400], // data exception: invalid date, text in a number column, value too long
+	["23", 409], // integrity constraint violation: foreign key, unique, not null, check
+	["2B", 409], // dependent objects still exist: a view or constraint uses what a DROP removes
+]);
+
+/** The status a driver error's SQLSTATE class answers with, on the engines that report one. */
+export const sqlStateStatus = (sqlState: string | undefined) =>
+	STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
 
 type Bind = (value: unknown) => string;
 
@@ -249,6 +268,31 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract readonly filterDialect: FilterDialect;
 	/** How a page continues from the one before: after its cursor row, or by OFFSET. */
 	protected abstract readonly paging: KeysetDialect | "offset";
+
+	/**
+	 * Delete requests carry one key column per row, so on a composite key they would match
+	 * every row sharing that column's value. Refuse until the request addresses whole keys.
+	 */
+	protected assertDeletableKey(pkColumns: string[]): void {
+		if (pkColumns.length > 1)
+			throw new HTTPException(400, {
+				message:
+					"Deleting rows from tables with a composite primary key is not supported yet.",
+			});
+	}
+
+	/**
+	 * An update matched on part of a primary key would write every row sharing those
+	 * values, so the request must name every key column of the table.
+	 */
+	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
+		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
+
+		if (missing.length > 0)
+			throw new HTTPException(400, {
+				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
+			});
+	}
 
 	protected abstract connect<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T>;
 
