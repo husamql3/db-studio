@@ -948,17 +948,13 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	async createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
-		const { tableName, schemaName, columns, method, db } = params;
-		const { indexes } = DATABASE_ENGINES[this.engine];
+		const { tableName, schemaName, columns, db } = params;
 
 		await this.connect(db, async (conn) => {
 			const existing = await this.requireTable(conn, tableName, schemaName);
 			const missing = columns.find((column) => !existing.includes(column));
 
 			if (missing !== undefined) throw this.columnMissing(tableName, missing, 400);
-
-			if (method !== undefined && !indexes.methods.some((offered) => offered === method))
-				throw new HTTPException(400, { message: `Unsupported index method "${method}"` });
 
 			await this.runIndexDdl(conn, this.createIndexSql(params));
 		});

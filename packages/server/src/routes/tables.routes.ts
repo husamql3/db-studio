@@ -1,4 +1,5 @@
 import {
+	DATABASE_ENGINES,
 	fieldDataSchema,
 	alterColumnSchema,
 	createIndexSchema,
@@ -16,6 +17,7 @@ import {
 	tableQuerySchema,
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
+import { HTTPException } from "@/http-exception.js";
 import { adapterPlugin, requireCapability } from "@/routes/adapter.plugin.js";
 import { getExportFile } from "@/routes/get-export-file.js";
 import { tablesWithColumns } from "@/routes/tables-with-columns.js";
@@ -187,6 +189,14 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 		"/:tableName/indexes",
 		async ({ adapter, dbType, query: { db, schemaName }, params: { tableName }, body }) => {
 			requireCapability(dbType, "indexes");
+			const { indexes } = DATABASE_ENGINES[dbType];
+
+			if (
+				body.method !== undefined &&
+				!(indexes && indexes.methods.some((offered) => offered === body.method))
+			)
+				throw new HTTPException(400, { message: `Unsupported index method "${body.method}"` });
+
 			await adapter.createIndex({ tableName, schemaName, db, ...body });
 
 			return {

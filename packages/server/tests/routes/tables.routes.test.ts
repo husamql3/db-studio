@@ -60,6 +60,30 @@ describe("Tables Routes", () => {
 		});
 	});
 
+	describe("POST /:dbType/tables/:tableName/indexes", () => {
+		const indexNames = async () => {
+			const res = await sqlite.request("/sqlite/tables/users/indexes?db=main");
+
+			return ((await res.json()).data as { indexName: string }[]).map((i) => i.indexName);
+		};
+
+		it("refuses an index method the engine does not offer, and creates no index", async () => {
+			const res = await sqlite.request("/sqlite/tables/users/indexes?db=main", {
+				method: "POST",
+				body: {
+					indexName: "users_name_gin",
+					columns: ["name"],
+					isUnique: false,
+					method: "gin",
+				},
+			});
+
+			expect(res.status).toBe(400);
+			expect((await res.json()).error).toBe('Unsupported index method "gin"');
+			expect(await indexNames()).not.toContain("users_name_gin");
+		});
+	});
+
 	describe("GET /:dbType/tables/:tableName/data", () => {
 		it.each([
 			[
