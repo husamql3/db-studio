@@ -2,9 +2,11 @@ import { FEATURES } from "@/components/features";
 import { type ChangelogEntry, changelog } from "@/lib/content/changelog";
 import { ENGINE_PAGES, type EnginePageContent, PRODUCTS } from "@/lib/content/engines";
 import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
+import { LANDING } from "@/lib/content/landing";
 import { roadmapItems } from "@/lib/content/roadmap";
 import { SPONSOR_EMAIL, type Sponsor, sponsorTiers } from "@/lib/content/sponsors";
 import { SITE } from "@/lib/site";
+import { PAGES, SITE_PAGES } from "@/lib/site-pages";
 import { readSponsors } from "@/lib/sponsors-store";
 import { docsMarkdown } from "./docs";
 
@@ -35,7 +37,7 @@ const changelogMarkdown = (): string => {
 		return lines.join("\n\n");
 	});
 
-	return `# Changelog\n\nRelease history for db-studio.\n\n${sections.join("\n\n")}\n`;
+	return `# Changelog\n\n${PAGES.changelog.description}\n\n${sections.join("\n\n")}\n`;
 };
 
 const roadmapMarkdown = (): string => {
@@ -52,14 +54,14 @@ const roadmapMarkdown = (): string => {
 		return `## ${section.title} (${section.status})\n\n${tasks}`;
 	});
 
-	return `# Roadmap\n\nWhat's done, in progress, and planned for db-studio.\n\n${sections.join("\n\n")}\n`;
+	return `# Roadmap\n\n${PAGES.roadmap.description}\n\n${sections.join("\n\n")}\n`;
 };
 
-const landingMarkdown = (sponsors: Sponsor[]): string => `# db-studio
+const landingMarkdown = (sponsors: Sponsor[]): string => `# ${SITE.name}
 
-Every database. One studio
+${SITE.slogan}
 
-Browse tables, edit records, design schemas, and run queries in a free, open-source database GUI that runs locally.
+${LANDING.intro}
 
 ## Getting Started
 
@@ -69,28 +71,29 @@ Launch instantly from your terminal, no installation needed:
 ${INSTALL_COMMANDS.npx}    # or: ${INSTALL_COMMANDS.yarn} / ${INSTALL_COMMANDS.pnpm} / ${INSTALL_COMMANDS.bun}
 \`\`\`
 
-## Works with your stack
+## ${LANDING.engines.title}
+
+${LANDING.engines.description}
 
 ${PRODUCTS.map(
 	({ name, slug, scheme }) =>
 		`- [${name}](${SITE.url}/docs/databases#${slug}) — \`${scheme}://\``,
 ).join("\n")}
 
-## Everything you need to manage your database
+## ${LANDING.features.title}
 
 ${FEATURES.map(({ title, description }) => `- **${title}** — ${description}`).join("\n")}
 
 ## Links
 
-- [Documentation](${SITE.url}/docs)
-- [Getting Started](${SITE.url}/docs/getting-started)
-- [Desktop App](${SITE.url}/docs/desktop)
-- [FAQ](${SITE.url}/docs/faq)
-- [Roadmap](${SITE.url}/roadmap)
-- [Changelog](${SITE.url}/changelog)
+${SITE_PAGES.filter(({ path }) => path !== PAGES.home.path)
+	.map(({ path, title }) => `- [${title}](${SITE.url}${path})`)
+	.join("\n")}
 - [GitHub](${SITE.github})
 
-## Sponsors
+## ${LANDING.sponsors.title}
+
+${LANDING.sponsors.description}
 
 ${sponsorTiers
 	.map(({ id, label, price, spots }) => {
@@ -133,13 +136,13 @@ ${page.faq.map(({ question, answer }) => `### ${question}\n\n${answer}`).join("\
 export const getMarkdownForPath = async (pathname: string): Promise<string | null> => {
 	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
-	if (path === "/") return landingMarkdown(await readSponsors());
+	if (path === PAGES.home.path) return landingMarkdown(await readSponsors());
 
-	if (path === "/changelog") return changelogMarkdown();
+	if (path === PAGES.changelog.path) return changelogMarkdown();
 
-	if (path === "/roadmap") return roadmapMarkdown();
+	if (path === PAGES.roadmap.path) return roadmapMarkdown();
 
-	const enginePage = ENGINE_PAGES.find(({ slug }) => path === `/${slug}-gui`);
+	const enginePage = ENGINE_PAGES.find((page) => page.path === path);
 
 	if (enginePage) return engineMarkdown(enginePage);
 

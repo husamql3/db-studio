@@ -33,7 +33,7 @@ type Logo =
 type Display = Logo & {
 	/** Also the heading of its section on /docs/databases. */
 	name: string;
-	/** A landing page at `/<slug>-gui`. */
+	/** A landing page, at its ENGINE_PAGES path. */
 	page?: EnginePage;
 };
 
@@ -125,7 +125,7 @@ const LIVE_MODE = {
 	text: "Live mode refreshes the grid every second and highlights changed rows and cells.",
 };
 
-/** The products with a page at `/<slug>-gui`, its copy completed from the engine's traits. */
+/** The products with a landing page, its copy completed from the engine's traits. */
 export const ENGINE_PAGES = PRODUCTS.flatMap(({ page, name, slug, engine }) =>
 	page
 		? [
@@ -133,6 +133,7 @@ export const ENGINE_PAGES = PRODUCTS.flatMap(({ page, name, slug, engine }) =>
 					...page,
 					name,
 					slug,
+					path: `/${slug}-gui`,
 					highlights: [
 						...page.highlights,
 						...(DATABASE_ENGINES[engine].liveMode ? [LIVE_MODE] : []),

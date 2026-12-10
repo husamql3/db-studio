@@ -3,6 +3,7 @@ import { Image } from "fumadocs-core/framework";
 import { SectionHeader } from "@/components/section";
 import { type ChangelogItem, changelog } from "@/lib/content/changelog";
 import { seoHead } from "@/lib/seo";
+import { PAGES } from "@/lib/site-pages";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/(main)/_pathlessLayout/changelog")({
@@ -10,8 +11,8 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/changelog")({
 	head: () =>
 		seoHead({
 			title: "Changelog – dbstudio",
-			description: "Release notes for dbstudio: new features, improvements, and bug fixes.",
-			path: "/changelog",
+			description: PAGES.changelog.description,
+			path: PAGES.changelog.path,
 		}),
 });
 

@@ -1,25 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { changelog } from "@/lib/content/changelog";
-import { ENGINE_PAGES } from "@/lib/content/engines";
 import { SITE } from "@/lib/site";
-
-/** `lastmod` is the date the page's content last changed; bump it with substantive edits. */
-const PAGES: { path: string; lastmod: string }[] = [
-	{ path: "/", lastmod: "2026-10-08" },
-	{ path: "/roadmap", lastmod: "2026-10-11" },
-	{ path: "/changelog", lastmod: changelog[0].date },
-	{ path: "/docs", lastmod: "2026-10-18" },
-	{ path: "/docs/getting-started", lastmod: "2026-10-18" },
-	{ path: "/docs/desktop", lastmod: "2026-10-29" },
-	{ path: "/docs/faq", lastmod: "2026-10-18" },
-	{ path: "/docs/databases", lastmod: "2026-10-18" },
-	{ path: "/docs/indexes", lastmod: "2026-10-11" },
-	...ENGINE_PAGES.map(({ slug }) => ({ path: `/${slug}-gui`, lastmod: "2026-11-06" })),
-];
+import { SITE_PAGES } from "@/lib/site-pages";
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map(({ path, lastmod }) => `  <url>\n    <loc>${SITE.url}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`).join("\n")}
+${SITE_PAGES.map(({ path, lastmod }) => `  <url>\n    <loc>${SITE.url}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`).join("\n")}
 </urlset>
 `;
 

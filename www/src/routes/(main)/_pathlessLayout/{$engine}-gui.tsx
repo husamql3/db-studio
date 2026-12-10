@@ -15,13 +15,13 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/{$engine}-gui")({
 
 		return page;
 	},
-	head: ({ loaderData, params }) =>
+	head: ({ loaderData }) =>
 		loaderData
 			? {
 					...seoHead({
 						title: loaderData.title,
 						description: loaderData.description,
-						path: `/${params.engine}-gui`,
+						path: loaderData.path,
 					}),
 					scripts: [
 						{

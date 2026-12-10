@@ -10,9 +10,11 @@ import { SponsorsSection } from "@/components/sponsors";
 import { Button } from "@/components/ui/btn";
 import { changelog } from "@/lib/content/changelog";
 import { DESKTOP_DOWNLOADS, type DesktopDownload, downloadUrl } from "@/lib/content/desktop";
-import { ENGINE_LIST, PRODUCTS } from "@/lib/content/engines";
+import { PRODUCTS } from "@/lib/content/engines";
+import { LANDING } from "@/lib/content/landing";
 import { seoHead } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { PAGES } from "@/lib/site-pages";
 import { cn } from "@/lib/utils";
 import { getHomeStats } from "@/utils/get-home-stats";
 import { getSponsors } from "@/utils/get-sponsors";
@@ -26,9 +28,9 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/")({
 	},
 	head: () =>
 		seoHead({
-			title: "db-studio | Every database. One studio",
-			description: `db-studio is a modern database client for ${ENGINE_LIST}. Browse tables, edit records, and run queries from one UI.`,
-			path: "/",
+			title: `${SITE.name} | ${SITE.slogan}`,
+			description: PAGES.home.description,
+			path: PAGES.home.path,
 		}),
 });
 
@@ -130,6 +132,8 @@ function DownloadButton() {
 	);
 }
 
+const [sloganLead, sloganRest] = SITE.slogan.split(". ");
+
 function Hero({ stars }: { stars: number | undefined }) {
 	const latest = changelog[0];
 
@@ -161,12 +165,11 @@ function Hero({ stars }: { stars: number | undefined }) {
 				</Link>
 
 				<h1 className="max-w-3xl text-3xl leading-[1.1] font-semibold tracking-tight text-balance md:text-[2.625rem]">
-					Every database. <span className="text-muted-foreground">One studio</span>
+					{sloganLead}. <span className="text-muted-foreground">{sloganRest}</span>
 				</h1>
 
 				<p className="max-w-xl text-sm leading-relaxed text-muted-foreground text-pretty">
-					Browse tables, edit records, and run queries on {ENGINE_LIST} from one UI. One
-					command, nothing to install.
+					{LANDING.intro}
 				</p>
 
 				<InstallCommand />
@@ -209,11 +212,7 @@ function App() {
 			</div>
 
 			<section className="border-t">
-				<SectionHeader
-					eyebrow="Engines"
-					title="Works with your stack"
-					description="Every engine db-studio speaks, plus the databases built on their protocols. Pick one to see how to connect."
-				/>
+				<SectionHeader {...LANDING.engines} />
 				<ul className="grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-3 md:grid-cols-4">
 					{PRODUCTS.map((product) => {
 						// brightness-0 + invert flattens the brand colors to white on the dark-only site.
@@ -267,10 +266,7 @@ function App() {
 			</section>
 
 			<section className="border-t">
-				<SectionHeader
-					eyebrow="Features"
-					title="Everything you need to manage your database"
-				/>
+				<SectionHeader {...LANDING.features} />
 				<FeaturesGrid />
 			</section>
 
@@ -279,11 +275,7 @@ function App() {
 			</section>
 
 			<section className="border-t">
-				<SectionHeader
-					eyebrow="Sponsors"
-					title="Open for sponsorship"
-					description="db-studio is free and open source. Sponsors keep it that way."
-				/>
+				<SectionHeader {...LANDING.sponsors} />
 				<SponsorsSection sponsors={sponsors} />
 			</section>
 		</main>

@@ -3,6 +3,8 @@ import { DATABASE_ENGINES } from "@db-studio/shared/types";
 /** The copy of a product's GUI landing page; the engine's traits add the rest. */
 export type EnginePage = {
 	title: string;
+	/** The date the page's copy last changed, for the sitemap; bump it with substantive edits. */
+	lastmod: string;
 	description: string;
 	headline: string;
 	intro: string;
@@ -17,6 +19,7 @@ const { clickhouse, clickhouses } = DATABASE_ENGINES.clickhouse.protocols;
 /** Landing copy for "DuckDB GUI" searches. Keep claims in sync with content/docs/databases.mdx. */
 export const DUCKDB_PAGE: EnginePage = {
 	title: "DuckDB GUI: browse, edit and query .duckdb files | db-studio",
+	lastmod: "2026-11-06",
 	description:
 		"A free, open-source DuckDB GUI. Open a .duckdb file with one command, then browse tables, edit rows, run SQL, and export tables.",
 	headline: "A DuckDB GUI that opens with one command",
@@ -73,6 +76,7 @@ export const DUCKDB_PAGE: EnginePage = {
 /** Landing copy for "ClickHouse GUI" searches. Keep claims in sync with content/docs/databases.mdx. */
 export const CLICKHOUSE_PAGE: EnginePage = {
 	title: "ClickHouse GUI: browse tables and run SQL | db-studio",
+	lastmod: "2026-11-06",
 	description:
 		"A free, open-source ClickHouse GUI. Connect with one command, see row counts without scanning, browse and export tables, run SQL, and read the server log.",
 	headline: "A ClickHouse GUI built for big tables",

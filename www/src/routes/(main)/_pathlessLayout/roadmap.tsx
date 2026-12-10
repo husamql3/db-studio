@@ -10,6 +10,7 @@ import {
 } from "@/lib/content/roadmap";
 import { ROADMAP_STATUS } from "@/lib/roadmap-helpers";
 import { seoHead } from "@/lib/seo";
+import { PAGES } from "@/lib/site-pages";
 import { cn } from "@/lib/utils";
 
 // Static icons: a spinner says "loading", not "being built".
@@ -29,9 +30,8 @@ export const Route = createFileRoute("/(main)/_pathlessLayout/roadmap")({
 	head: () =>
 		seoHead({
 			title: "Roadmap – dbstudio",
-			description:
-				"What's shipped, in progress, and planned for dbstudio: database support, table editing, query tools, and more.",
-			path: "/roadmap",
+			description: PAGES.roadmap.description,
+			path: PAGES.roadmap.path,
 		}),
 });
 
