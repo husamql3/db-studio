@@ -5,12 +5,34 @@ type ForeignKeyAction = (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export type DataModel = "relational" | "document" | "key-value";
 
+type EditorLanguage = "pgsql" | "json" | "plaintext";
+
+/**
+ * The code fence tags whose blocks the runner of each editor language runs. The chat assistant is
+ * asked for the first.
+ */
+export const RUNNABLE_FENCES: Record<EditorLanguage, readonly [string, ...string[]]> = {
+	pgsql: [
+		"sql",
+		"pgsql",
+		"postgres",
+		"postgresql",
+		"mysql",
+		"tsql",
+		"sqlite",
+		"plsql",
+		"clickhouse",
+	],
+	json: ["json"],
+	plaintext: ["redis"],
+};
+
 interface DatabaseEngineBase {
 	label: string;
 	/** URL schemes; the first is canonical. */
 	protocols: Readonly<Record<string, ProtocolTraits>>;
 	dataModel: DataModel;
-	editorLanguage: "pgsql" | "json" | "plaintext";
+	editorLanguage: EditorLanguage;
 	liveMode: boolean;
 	schemaSelector: boolean;
 	/** Grid edits can set a cell to its column default (`UPDATE … SET c = DEFAULT`). */

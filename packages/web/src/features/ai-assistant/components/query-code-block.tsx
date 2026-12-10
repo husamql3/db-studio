@@ -1,4 +1,4 @@
-import type { DatabaseEngine } from "@db-studio/shared/types";
+import { RUNNABLE_FENCES } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check, Copy, Play, SquareTerminal } from "lucide-react";
@@ -6,23 +6,6 @@ import { useEffect, useState } from "react";
 import { CodeBlock, type CustomRenderer, type CustomRendererProps } from "streamdown";
 import { sendToRunner } from "@/features/query-runner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-
-/** The code fence languages the runner of each editor language accepts. */
-const RUNNABLE_LANGUAGES: Record<DatabaseEngine["editorLanguage"], string[]> = {
-	pgsql: [
-		"sql",
-		"pgsql",
-		"postgres",
-		"postgresql",
-		"mysql",
-		"tsql",
-		"sqlite",
-		"plsql",
-		"clickhouse",
-	],
-	json: ["json"],
-	plaintext: ["redis"],
-};
 
 const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) => {
 	const navigate = useNavigate();
@@ -32,7 +15,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 	});
 
 	const engine = useDatabaseEngine();
-	const runnable = !!engine && RUNNABLE_LANGUAGES[engine.editorLanguage].includes(language);
+	const runnable = !!engine && RUNNABLE_FENCES[engine.editorLanguage].includes(language);
 	const [copied, setCopied] = useState(false);
 	const query = code.trimEnd();
 
@@ -95,5 +78,5 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 };
 
 export const queryCodeRenderers: CustomRenderer[] = [
-	{ language: Object.values(RUNNABLE_LANGUAGES).flat(), component: QueryCodeBlock },
+	{ language: Object.values(RUNNABLE_FENCES).flat(), component: QueryCodeBlock },
 ];
