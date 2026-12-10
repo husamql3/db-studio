@@ -1,8 +1,7 @@
 import type { Pool } from "mysql2/promise";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
-import { writeOperationalLog } from "@/operational-log.js";
-import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
+import { CONNECT_TIMEOUT_MS, POOL_IDLE_MS, POOL_MAX } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 // mysql2 cannot fall back to plaintext, so "preferred" keeps its default: no TLS.
@@ -47,8 +46,8 @@ export const mysqlConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			password: url.password,
 			database: database || url.database || undefined,
 			waitForConnections: true,
-			connectionLimit: 10,
-			idleTimeout: 30000,
+			connectionLimit: POOL_MAX,
+			idleTimeout: POOL_IDLE_MS,
 			connectTimeout: CONNECT_TIMEOUT_MS,
 			multipleStatements: false,
 			ssl: mysqlSsl(url),
@@ -74,12 +73,7 @@ export const mysqlConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			await (await pools.get("")).query("SELECT 1");
 		},
 		close: async () => {
-			const closing = (await pools.drain()).map(async (pool) => {
-				await pool.end();
-				writeOperationalLog("info", "db_pool_closed", { db_type: "mysql" });
-			});
-
-			await Promise.all(closing);
+			await Promise.all((await pools.drain()).map((pool) => pool.end()));
 		},
 	};
 };

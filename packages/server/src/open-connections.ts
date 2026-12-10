@@ -2,7 +2,7 @@ import { DATABASE_ENGINES, type DatabaseTypeSchema } from "@db-studio/shared/typ
 import { type ConnectionUrl, parseConnectionUrl } from "@/connection-url.js";
 import { CONNECTORS, type ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
-import { currentConnectionId } from "@/operational-log.js";
+import { currentConnectionId, errorFields, writeOperationalLog } from "@/operational-log.js";
 
 export type OpenConnection = {
 	[T in DatabaseTypeSchema]: {
@@ -70,6 +70,19 @@ export const registerConnection = (id: string, connection: OpenConnection): void
 	latestId = id;
 };
 
+/** Closes the clients of `connection`. Nothing waits on a failed close, so it is logged. */
+export const closeClients = async ({ dbType, connector }: OpenConnection): Promise<void> => {
+	try {
+		await connector.close();
+		writeOperationalLog("info", "db_pool_closed", { db_type: dbType });
+	} catch (error) {
+		writeOperationalLog("warn", "db_pool_close_failed", {
+			db_type: dbType,
+			...errorFields(error),
+		});
+	}
+};
+
 /** Close connection `id`; requests that name it get 409 from then on. */
 export const closeConnection = async (id: string): Promise<void> => {
 	const connection = connections.get(id);
@@ -77,11 +90,12 @@ export const closeConnection = async (id: string): Promise<void> => {
 	closedIds.add(id);
 
 	if (latestId === id) latestId = null;
-	await connection?.connector.close();
+
+	if (connection) await closeClients(connection);
 };
 
 export const closeAllConnections = async (): Promise<void> => {
-	await Promise.all([...connections.values()].map(({ connector }) => connector.close()));
+	await Promise.all([...connections.values()].map(closeClients));
 };
 
 export const getOpenConnection = (id: string) => connections.get(id);

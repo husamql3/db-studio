@@ -4,3 +4,7 @@
  * several seconds to accept one; at 2 s those users saw every request fail with a connect timeout.
  */
 export const CONNECT_TIMEOUT_MS = 10_000;
+
+/** Connections one pool holds at most, and how long an idle one stays open. */
+export const POOL_MAX = 10;
+export const POOL_IDLE_MS = 30_000;
