@@ -133,6 +133,15 @@ describe("createServer", () => {
 
 				expect(res3.headers.get("Access-Control-Allow-Origin")).toBe("http://127.0.0.1:5173");
 
+				// The IPv6 loopback was refused, so a dev web app opened at [::1] could not reach the API.
+				const res4 = await server.app.handle(
+					new Request(new URL("/api/databases", "http://localhost"), {
+						headers: { Origin: "http://[::1]:5173" },
+					}),
+				);
+
+				expect(res4.headers.get("Access-Control-Allow-Origin")).toBe("http://[::1]:5173");
+
 				const resEvil = await server.app.handle(
 					new Request(new URL("/api/databases", "http://localhost"), {
 						headers: { Origin: "https://evil.example" },

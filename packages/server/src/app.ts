@@ -143,11 +143,7 @@ const isAllowedOrigin = (origin: string | null): boolean => {
 	if (process.env.NODE_ENV !== "development") return false;
 
 	try {
-		const { hostname } = new URL(origin);
-
-		return (
-			hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1"
-		);
+		return isLoopbackHostname(new URL(origin).hostname);
 	} catch {
 		return false;
 	}
