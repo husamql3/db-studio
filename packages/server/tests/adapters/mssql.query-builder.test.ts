@@ -59,6 +59,17 @@ describe("MSSQL query builder", () => {
 		expect(buildWhereClause([], 2)).toEqual({ clause: "", values: [], nextIdx: 2 });
 	});
 
+	// SQL Server's LIKE also reads `[...]` as a character class, so `[` must be escaped too.
+	it("escapes brackets and wildcards in contains", () => {
+		expect(
+			buildWhereClause([{ columnName: "code", operator: "contains", value: "[A]%_" }], 0),
+		).toEqual({
+			clause: "WHERE [code] LIKE @p0 ESCAPE '!'",
+			values: ["%![A]!%!_%"],
+			nextIdx: 1,
+		});
+	});
+
 	it("maps portable column definitions to MSSQL syntax", () => {
 		expect(mapColumnTypeToMssql("serial", false)).toBe("INT IDENTITY(1,1)");
 		expect(mapColumnTypeToMssql("bigserial", false)).toBe("BIGINT IDENTITY(1,1)");

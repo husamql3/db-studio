@@ -16,6 +16,28 @@ import { Filter, X } from "lucide-react";
 import { useState } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
 
+const OPERATORS = [
+	"=",
+	"!=",
+	">",
+	">=",
+	"<",
+	"<=",
+	"contains",
+	"not contains",
+	"is null",
+	"is not null",
+	"like",
+	"not like",
+	"ilike",
+	"not ilike",
+];
+
+/** Operators that take no value. */
+const VALUELESS = new Set(["is null", "is not null"]);
+
+const LIKE = new Set(["like", "not like", "ilike", "not ilike"]);
+
 /**
  * Edits a copy of `filters` and hands the result to `onApply`, so callers keep the state.
  * Give `open` and `onOpenChange` to open it from elsewhere; `focusColumn` then starts a new row
@@ -162,12 +184,20 @@ const FilterForm = ({
 
 	const handleFilterOperatorChange = (index: number, operator: string) => {
 		setLocalFilters(
-			localFilters.map((filter, i) => (i === index ? { ...filter, operator } : filter)),
+			localFilters.map((filter, i) =>
+				i === index
+					? { ...filter, operator, value: VALUELESS.has(operator) ? "" : filter.value }
+					: filter,
+			),
 		);
 	};
 
 	const applyFilters = () => {
-		onApply(localFilters.filter((f) => f.columnName && f.operator && f.value !== ""));
+		onApply(
+			localFilters.filter(
+				(f) => f.columnName && f.operator && (f.value !== "" || VALUELESS.has(f.operator)),
+			),
+		);
 	};
 
 	return (
@@ -206,7 +236,10 @@ const FilterForm = ({
 								value={filter.columnName}
 								onValueChange={(value) => handleFilterColumnChange(index, value)}
 							>
-								<SelectTrigger className="w-full flex-1">
+								<SelectTrigger
+									className="w-full flex-1"
+									aria-label="Filter column"
+								>
 									<SelectValue placeholder="Select column" />
 								</SelectTrigger>
 								<SelectContent>
@@ -225,34 +258,36 @@ const FilterForm = ({
 								value={filter.operator}
 								onValueChange={(value) => handleFilterOperatorChange(index, value)}
 							>
-								<SelectTrigger>
+								<SelectTrigger aria-label="Filter operator">
 									<SelectValue placeholder="Op" />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="=">=</SelectItem>
-									<SelectItem value="!=">!=</SelectItem>
-									<SelectItem value=">">&gt;</SelectItem>
-									<SelectItem value=">=">&gt;=</SelectItem>
-									<SelectItem value="<">&lt;</SelectItem>
-									<SelectItem value="<=">&lt;=</SelectItem>
-									<SelectItem value="is">is</SelectItem>
-									<SelectItem value="is not">is not</SelectItem>
-									<SelectItem value="like">like</SelectItem>
-									<SelectItem value="not like">not like</SelectItem>
-									<SelectItem value="ilike">ilike</SelectItem>
-									<SelectItem value="not ilike">not ilike</SelectItem>
+									{/* A saved or shared filter may use an operator the menu no longer lists, such as `is`. */}
+									{(OPERATORS.includes(filter.operator)
+										? OPERATORS
+										: [...OPERATORS, filter.operator]
+									).map((operator) => (
+										<SelectItem
+											key={operator}
+											value={operator}
+										>
+											{operator}
+										</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
 
-							<Input
-								// Opened for a column, the popup waits for that row's value.
-								autoFocus={!!focusColumn && index === localFilters.length - 1}
-								type="text"
-								placeholder="Value"
-								aria-label="Filter value"
-								value={filter.value as string}
-								onChange={(e) => handleFilterValueChange(index, e.target.value)}
-							/>
+							{!VALUELESS.has(filter.operator) && (
+								<Input
+									// Opened for a column, the popup waits for that row's value.
+									autoFocus={!!focusColumn && index === localFilters.length - 1}
+									type="text"
+									placeholder={LIKE.has(filter.operator) ? "%pattern%" : "Value"}
+									aria-label="Filter value"
+									value={filter.value}
+									onChange={(e) => handleFilterValueChange(index, e.target.value)}
+								/>
+							)}
 
 							<Button
 								type="button"

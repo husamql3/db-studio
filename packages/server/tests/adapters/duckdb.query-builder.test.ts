@@ -16,14 +16,18 @@
  * 6. A backward page must be the exact reverse of the forward order, NULL placement included,
  *    or "previous" returns different rows than the page the user came from.
  *
+ * 7. The grid's `contains` filter goes through ILIKE with an ESCAPE clause; a `%`, `_`, `!` or
+ *    `\` in the value must match itself, not act as a wildcard or break the pattern, and
+ *    `is null` must filter without a value.
+ *
  * The last block pages a seeded table through `DuckDbAdapter.getTableData` with several sort
  * specs and checks forward and backward paging against one hand-written ORDER BY query.
  */
-import type { SortType } from "@db-studio/shared/types";
+import type { FilterType, SortType } from "@db-studio/shared/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DuckDbAdapter } from "@/adapters/duckdb/duckdb.adapter.js";
-import { duckdbKeyset } from "@/adapters/duckdb/duckdb.query-builder.js";
-import { createBinds } from "@/adapters/sql-filters.js";
+import { duckdbFilters, duckdbKeyset } from "@/adapters/duckdb/duckdb.query-builder.js";
+import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
 import { keysetOrderBy, keysetPredicate, type OrderTerm } from "@/adapters/sql-pagination.js";
 import type { SqlParam } from "@/sqlite-client.js";
 import { openEngine } from "../engine.js";
@@ -45,6 +49,8 @@ beforeAll(async () => {
 		"INSERT INTO mixed VALUES (1, 1, 3), (2, 1, 2), (3, 1, 1), (4, 2, 9)",
 		"CREATE TABLE nulls (id INTEGER PRIMARY KEY, v INTEGER)",
 		"INSERT INTO nulls VALUES (1, 5), (2, 3), (3, NULL), (4, NULL)",
+		"CREATE TABLE notes (id INTEGER PRIMARY KEY, body VARCHAR)",
+		"INSERT INTO notes VALUES (1, '50% off'), (2, '500 off'), (3, 'a_b'), (4, 'axb'), (5, 'wow!'), (6, 'back\\slash'), (7, NULL)",
 	);
 });
 
@@ -119,6 +125,43 @@ describe("duckdb keyset predicate", () => {
 		expect(await pageAfter("mixed", aAscBDesc, { a: 2, b: 9, id: 4 }, 2, true)).toEqual([
 			2, 3,
 		]);
+	});
+});
+
+describe("duckdb filters", () => {
+	const matching = async (filter: FilterType) => {
+		const { values, bind } = createBinds(() => "?");
+
+		return ids(
+			`SELECT id FROM notes ${whereSql(buildFilterConditions([filter], bind, duckdbFilters))} ORDER BY id`,
+			values,
+		);
+	};
+
+	it.each([
+		["50%", [1]],
+		["A_B", [3]],
+		["!", [5]],
+		["\\", [6]],
+	] as const)(
+		"matches %s literally and without regard to case with contains",
+		async (value, expected) => {
+			expect(await matching({ columnName: "body", operator: "contains", value })).toEqual(
+				expected,
+			);
+		},
+	);
+
+	it("negates not contains, and tests NULL without a value", async () => {
+		expect(
+			await matching({ columnName: "body", operator: "not contains", value: "OFF" }),
+		).toEqual([3, 4, 5, 6]);
+		expect(await matching({ columnName: "body", operator: "is null", value: "" })).toEqual([
+			7,
+		]);
+		expect(await matching({ columnName: "body", operator: "is not null", value: "" })).toEqual(
+			[1, 2, 3, 4, 5, 6],
+		);
 	});
 });
 
