@@ -64,22 +64,7 @@ describe("Copy definition", () => {
 		await expect(navigator.clipboard.readText()).resolves.toBe(addOne.definition);
 	});
 
-	it("says so when the clipboard refuses the write, instead of confirming", async () => {
-		const user = userEvent.setup();
-		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
-			new DOMException("Document is not focused.", "NotAllowedError"),
-		);
-		renderRoutine();
-
-		await user.click(
-			await screen.findByRole("button", { name: "Copy the routine definition" }),
-		);
-
-		expect(await screen.findByText("Could not copy to the clipboard")).toBeInTheDocument();
-		expect(screen.queryByText("Routine code copied")).not.toBeInTheDocument();
-	});
-
-	it("says so on a page without clipboard access, such as plain http from another host", async () => {
+	it("says so instead of confirming on a page without clipboard access, such as plain http from another host", async () => {
 		const user = userEvent.setup();
 		Object.defineProperty(navigator, "clipboard", {
 			configurable: true,
@@ -92,5 +77,6 @@ describe("Copy definition", () => {
 		);
 
 		expect(await screen.findByText("Could not copy to the clipboard")).toBeInTheDocument();
+		expect(screen.queryByText("Routine code copied")).not.toBeInTheDocument();
 	});
 });

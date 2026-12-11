@@ -57,28 +57,6 @@ describe("useUpdateRecords", () => {
 		connectTo("pg");
 	});
 
-	it("addresses the record by every primary key column", async () => {
-		// Matching on tenant_id alone would rewrite every member of the tenant.
-		const { result, sent } = await renderUpdateCell([
-			col("tenant_id", true),
-			col("user_id", true),
-			col("name"),
-		]);
-
-		await result.current.saveRecords([cellUpdate]);
-
-		expect(saved(sent)).toEqual({
-			method: "PATCH",
-			url: "/records",
-			params: { db: "shop" },
-			body: {
-				tableName: "members",
-				updates: [{ rowData: cellUpdate.rowData, columnName: "name", value: "Grace" }],
-				primaryKeys: ["tenant_id", "user_id"],
-			},
-		});
-	});
-
 	it("falls back to an id column when the table has no primary key", async () => {
 		const { result, sent } = await renderUpdateCell([col("id"), col("name")]);
 

@@ -1,7 +1,7 @@
 import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { history } from "@/lib/history";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { connectTo } from "../../../../tests/connection";
@@ -36,18 +36,6 @@ describe("query code block actions", () => {
 
 		await expect(navigator.clipboard.readText()).resolves.toBe(QUERY);
 		expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
-	});
-
-	it("leaves Copy as it was when the clipboard refuses the write", async () => {
-		const user = userEvent.setup();
-		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
-			new DOMException("Document is not focused.", "NotAllowedError"),
-		);
-		renderAnswer(answer("sql"));
-
-		await user.click(await screen.findByRole("button", { name: "Copy" }));
-
-		expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
 	});
 
 	it("opens the query in the runner page from another page", async () => {

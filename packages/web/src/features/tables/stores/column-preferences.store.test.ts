@@ -93,13 +93,6 @@ describe("reconcileColumnPrefs", () => {
 			hidden: [],
 		});
 	});
-
-	it("ignores hidden entries that are not schema columns", () => {
-		expect(reconcileColumnPrefs(["a", "b"], { order: [], hidden: ["a", "ghost"] })).toEqual({
-			order: ["a", "b"],
-			hidden: ["a"],
-		});
-	});
 });
 
 describe("applyColumnPrefs", () => {

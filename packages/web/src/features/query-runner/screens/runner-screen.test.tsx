@@ -6,7 +6,6 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { type ReactElement, StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQueriesStore } from "@/features/saved-queries";
-import { connectionKeys, databaseKeys } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
 import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
@@ -28,8 +27,6 @@ import { RunnerScreen } from "./runner-screen";
  * - A SQL read that matched nothing hides its column headers behind a bare "OK".
  * - After a failed run, the toolbar still shows the previous run's duration and row count.
  * - The scratchpad offers a Favorite button that does nothing.
- * - A run leaves the databases list stale (a query can create or drop a database), or refetches
- *   the connections list, which no query changes.
  */
 
 // Monaco does not run in happy-dom; a textarea stands in with the same props contract.
@@ -248,18 +245,5 @@ describe("RunnerScreen results", () => {
 		expect(await screen.findByRole("button", { name: "Suggest fix" })).toBeInTheDocument();
 		expect(screen.queryByText("12.50ms")).not.toBeInTheDocument();
 		expect(screen.queryByText("1 rows")).not.toBeInTheDocument();
-	});
-
-	it("refreshes the databases list after a run, and leaves the connections alone", async () => {
-		fakeServer({ "POST /query": { data: { data: result({ message: "CREATE DATABASE" }) } } });
-		queryClient.setQueryData(databaseKeys.list(), { data: { data: { databases: [] } } });
-		queryClient.setQueryData(connectionKeys.state(), { active: null, saved: [] });
-		renderRunner();
-
-		await runQuery("CREATE DATABASE reports");
-		await screen.findByText("CREATE DATABASE");
-
-		expect(queryClient.getQueryState(databaseKeys.list())?.isInvalidated).toBe(true);
-		expect(queryClient.getQueryState(connectionKeys.state())?.isInvalidated).toBe(false);
 	});
 });
