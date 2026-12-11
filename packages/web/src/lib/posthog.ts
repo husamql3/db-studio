@@ -1,7 +1,6 @@
 import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
 import type { PostHog } from "posthog-js";
 import type { SectionId } from "@/lib/sections";
-import { fetchTelemetryConfig } from "@/shared/api";
 
 const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 
@@ -30,34 +29,16 @@ type AnalyticsEvent =
 			properties: { page: SectionId | "home" | "connect" };
 	  };
 
-let config: TelemetryConfig | undefined;
+let session: { client: PostHog; appVersion: string } | undefined;
 
-/** The PostHog client, loaded the first time telemetry turns out to be enabled. */
-let posthog: PostHog | undefined;
-let initialized = false;
-
-const globalPrivacyControlEnabled = () =>
-	(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
-
-export const getTelemetryConfig = (): TelemetryConfig | undefined => config;
-
-export const initPosthog = async (): Promise<TelemetryConfig | undefined> => {
-	try {
-		config = (await fetchTelemetryConfig(globalPrivacyControlEnabled())).data.data;
-	} catch {
-		return undefined;
-	}
-
+/** Loads the client once telemetry turns out to be enabled, which keeps it off the startup path. */
+export const initPosthog = async ({ installationId, appVersion }: TelemetryConfig) => {
 	const key = import.meta.env.VITE_POSTHOG_KEY ?? OFFICIAL_POSTHOG_KEY;
 
-	if (!config?.enabled || !key) return config;
+	if (!key) return;
 
-	posthog ??= (await import("posthog-js")).default;
-
-	// A second call (React's development double effect) finishes after the first one's import.
-	if (initialized) return config;
-
-	posthog.init(key, {
+	const client = (await import("posthog-js")).default;
+	client.init(key, {
 		api_host: import.meta.env.VITE_POSTHOG_HOST ?? "https://eu.i.posthog.com",
 		person_profiles: "identified_only",
 		autocapture: false,
@@ -65,13 +46,9 @@ export const initPosthog = async (): Promise<TelemetryConfig | undefined> => {
 		capture_pageleave: false,
 		disable_session_recording: true,
 		persistence: "memory",
-		loaded(client) {
-			if (config) client.identify(config.installationId);
-		},
+		loaded: () => client.identify(installationId),
 	});
-	initialized = true;
-
-	return config;
+	session = { client, appVersion };
 };
 
 export const posthogAnalytics = {
@@ -79,11 +56,10 @@ export const posthogAnalytics = {
 		event: E,
 		properties: Extract<AnalyticsEvent, { event: E }>["properties"],
 	): void {
-		if (!initialized || !config?.enabled) return;
-		posthog?.capture(event, {
+		session?.client.capture(event, {
 			...properties,
 			source: "client",
-			app_version: config.appVersion,
+			app_version: session.appVersion,
 			$geoip_disable: false,
 		});
 	},

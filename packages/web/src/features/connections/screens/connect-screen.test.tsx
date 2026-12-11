@@ -18,10 +18,6 @@ vi.mock("@tanstack/react-router", () => ({
 	useNavigate: () => navigate,
 }));
 
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
-
 const sample: ConnectionSummarySchemaType = {
 	id: "saved-sample",
 	name: "Sample Database",

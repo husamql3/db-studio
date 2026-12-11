@@ -1,17 +1,11 @@
 import { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
+import { requestReporter } from "@/lib/sentry";
+import { api, watchRequests } from "./client";
 
-const sentry = vi.hoisted(() => ({
-	addBreadcrumb: vi.fn(),
-	captureException: vi.fn(),
-}));
+const sentry = { addBreadcrumb: vi.fn(), captureException: vi.fn() };
 
-vi.mock("@/lib/sentry", () => ({ sentry }));
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
+watchRequests(requestReporter(sentry));
 
 describe("API error reporting", () => {
 	beforeEach(() => vi.clearAllMocks());

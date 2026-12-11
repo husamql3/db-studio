@@ -22,9 +22,9 @@ import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
-import { initPosthog, posthogAnalytics } from "@/lib/posthog";
+import { posthogAnalytics } from "@/lib/posthog";
 import { sectionOf } from "@/lib/sections";
-import { initSentry } from "@/lib/sentry";
+import { initTelemetry } from "@/lib/telemetry";
 import type { ApiError } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 
@@ -113,11 +113,8 @@ export const Route = createRootRoute({
 
 		useEffect(() => {
 			const noticeKey = "db-studio-telemetry-notice-shown";
-			void initPosthog().then((telemetry) => {
-				if (!telemetry?.enabled) return;
-				void initSentry();
-
-				if (!localStorage.getItem(noticeKey)) {
+			void initTelemetry().then((telemetry) => {
+				if (telemetry?.enabled && !localStorage.getItem(noticeKey)) {
 					localStorage.setItem(noticeKey, "1");
 					toast.info("Anonymous usage and reliability data helps improve DB Studio.", {
 						description: "Queries, schemas, names, and values are never collected.",

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEFAULTS, operationName } from "@db-studio/shared/constants";
+import { DEFAULTS, operationName, sentryRelease } from "@db-studio/shared/constants";
 import {
 	DATABASE_TYPES,
 	type DatabaseTypeSchema,
@@ -189,7 +189,7 @@ export const initServerObservability = (telemetry: TelemetryOptions): void => {
 	) {
 		Sentry.init({
 			dsn: sentryDsn,
-			release: `db-studio@${packageJson.version}`,
+			release: sentryRelease(packageJson.version),
 			tracesSampleRate: 0.1,
 			sendDefaultPii: false,
 			defaultIntegrations: false,

@@ -3,8 +3,12 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import { requestLogger } from "@/lib/logger";
 import { queryClient } from "@/lib/query-client";
+import { watchRequests } from "@/shared/api";
 import { routeTree } from "./routeTree.gen";
+
+if (import.meta.env.DEV) watchRequests(requestLogger);
 
 const router = createRouter({
 	routeTree,

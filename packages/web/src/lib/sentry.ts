@@ -1,13 +1,14 @@
-import { API_DB_RESOURCES } from "@db-studio/shared/constants";
-import { DATABASE_TYPES } from "@db-studio/shared/types";
-import { getTelemetryConfig } from "@/lib/posthog";
+import {
+	API_DB_RESOURCES,
+	HEADERS,
+	operationName,
+	sentryRelease,
+} from "@db-studio/shared/constants";
+import { DATABASE_TYPES, type TelemetryConfig } from "@db-studio/shared/types";
 import { SECTIONS } from "@/lib/sections";
+import { type RequestWatcher, watchRequests } from "@/shared/api";
 
-/**
- * The Sentry SDK, set once telemetry is enabled. Loading it then instead of with the app keeps
- * it off the startup path; breadcrumbs and reports before that are dropped, as before init.
- */
-export let sentry: typeof import("@sentry/react") | undefined;
+type Sentry = Pick<typeof import("@sentry/react"), "addBreadcrumb" | "captureException">;
 
 const DB_SCOPED_API_PATH = new RegExp(
 	`/api/(?:${DATABASE_TYPES.join("|")})/(${API_DB_RESOURCES.join("|")})(?:/\\S*)?`,
@@ -43,16 +44,74 @@ const browserTag = (): string => {
 	return "other";
 };
 
-export const initSentry = async (): Promise<void> => {
+const isStackFrame = (line: string): boolean => /^\s*at\s/.test(line);
+
+/**
+ * A breadcrumb for every request, named by operation, and a report for each one that never
+ * reached the server. The server reports the ones it answered with an error itself.
+ */
+export const requestReporter = (sentry: Sentry): RequestWatcher => ({
+	sent(config) {
+		sentry.addBreadcrumb({
+			category: "db_studio.http",
+			data: {
+				operation: operationName(config.method, config.url),
+				method: config.method?.toUpperCase(),
+				request_id: config.headers.get(HEADERS.REQUEST_ID)?.toString(),
+			},
+			level: "info",
+		});
+	},
+
+	failed(error) {
+		if (error.response) return;
+		const operation = operationName(error.config?.method, error.config?.url);
+		const requestId = error.config?.headers.get(HEADERS.REQUEST_ID)?.toString();
+
+		const errorCode =
+			typeof error.code === "string" && /^[A-Z0-9_]{2,32}$/.test(error.code)
+				? error.code
+				: "unknown";
+
+		const reportedMessage = `${operation} did not reach the server (${errorCode})`;
+		const reportedError = new Error(reportedMessage);
+		reportedError.name = "AxiosError";
+
+		if (error.stack) {
+			const frames = error.stack.split("\n").slice(1).filter(isStackFrame);
+			reportedError.stack = [`AxiosError: ${reportedMessage}`, ...frames].join("\n");
+		}
+
+		const tags: Record<string, string> = {
+			source: "client",
+			error_kind: "network",
+			operation,
+			error_code: errorCode,
+		};
+
+		if (requestId) tags.request_id = requestId;
+
+		sentry.captureException(reportedError, {
+			tags,
+			fingerprint: ["network", operation, errorCode],
+		});
+	},
+});
+
+/**
+ * Loaded once telemetry turns out to be enabled, which keeps the SDK off the startup path;
+ * requests before that leave no breadcrumb.
+ */
+export const initSentry = async ({ installationId }: TelemetryConfig): Promise<void> => {
 	const dsn = import.meta.env.VITE_SENTRY_DSN ?? OFFICIAL_SENTRY_DSN;
 
 	if (!dsn || import.meta.env.DEV) return;
 
-	sentry ??= await import("@sentry/react");
+	const sentry = await import("@sentry/react");
 	sentry.init({
 		dsn,
 		environment: import.meta.env.MODE,
-		release: `db-studio@${import.meta.env.VITE_APP_VERSION}`,
+		release: sentryRelease(import.meta.env.VITE_APP_VERSION),
 		integrations: [sentry.browserTracingIntegration()],
 		tracesSampleRate: 0.1,
 		sendDefaultPii: false,
@@ -60,8 +119,7 @@ export const initSentry = async (): Promise<void> => {
 			delete event.request;
 			// The random, resettable installation ID PostHog already uses, so Sentry
 			// can count affected installations without knowing who they are.
-			const installationId = getTelemetryConfig()?.installationId;
-			event.user = installationId ? { id: installationId } : undefined;
+			event.user = { id: installationId };
 			delete event.message;
 			delete event.contexts;
 			delete event.extra;
@@ -104,4 +162,5 @@ export const initSentry = async (): Promise<void> => {
 			return event;
 		},
 	});
+	watchRequests(requestReporter(sentry));
 };

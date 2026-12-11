@@ -7,6 +7,8 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
+// A relative import: the config loader leaves workspace packages to Node, which cannot run their TypeScript.
+import { sentryRelease } from "../shared/src/constants/defaults";
 
 const serverPackage = JSON.parse(
 	readFileSync(fileURLToPath(new URL("../server/package.json", import.meta.url)), "utf8"),
@@ -137,7 +139,7 @@ export default defineConfig(({ mode }) => {
 							org: "husamql3",
 							project: "db-studio-web",
 							url: "https://de.sentry.io",
-							release: { name: `db-studio@${serverPackage.version}` },
+							release: { name: sentryRelease(serverPackage.version) },
 							sourcemaps: { filesToDeleteAfterUpload: "dist/**/*.map" },
 							silent: true,
 						}),
