@@ -1,11 +1,3 @@
-import type { ColumnMeta } from "@tanstack/react-table";
-import type { TableRecord } from "@/features/tables/table.type";
-
-type PasteColumn = Pick<
-	ColumnMeta<TableRecord, unknown>,
-	"variant" | "enumValues" | "dataTypeLabel" | "isNullable"
->;
-
 const quote = (value: string) =>
 	/[\t\n\r"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
@@ -63,69 +55,4 @@ export const parseClipboardText = (text: string): string[][] => {
 	}
 
 	return rows;
-};
-
-const INTEGER_TYPES = new Set(["int", "bigint", "smallint", "tinyint", "mediumint"]);
-
-const BOOLEANS: Record<string, boolean> = {
-	true: true,
-	t: true,
-	yes: true,
-	"1": true,
-	false: false,
-	f: false,
-	no: false,
-	"0": false,
-};
-
-/** The value a pasted cell stages for its column, in the form that column's editor stages. */
-export const coercePastedValue = (
-	text: string,
-	column: PasteColumn,
-): { value: unknown } | { error: string } => {
-	if (text === "") {
-		if (column.isNullable) return { value: null };
-
-		return column.variant === "text" || !column.variant
-			? { value: "" }
-			: { error: "Required" };
-	}
-
-	switch (column.variant) {
-		case "number": {
-			const value = Number(text.trim());
-
-			if (text.trim() === "" || !Number.isFinite(value)) return { error: "Not a number" };
-
-			if (INTEGER_TYPES.has(column.dataTypeLabel ?? "") && !Number.isSafeInteger(value)) {
-				return {
-					error: Number.isInteger(value) ? "Too large to paste exactly" : "Not a whole number",
-				};
-			}
-
-			return { value };
-		}
-
-		case "boolean": {
-			const value = BOOLEANS[text.trim().toLowerCase()];
-
-			return value === undefined ? { error: "Not true or false" } : { value };
-		}
-
-		case "enum":
-			return column.enumValues?.includes(text)
-				? { value: text }
-				: { error: `Not one of ${column.enumValues?.join(", ")}` };
-		case "json":
-			try {
-				return { value: JSON.parse(text) };
-			} catch {
-				return { error: "Invalid JSON" };
-			}
-
-		case "date":
-			return Number.isNaN(Date.parse(text)) ? { error: "Not a date" } : { value: text };
-		default:
-			return { value: text };
-	}
 };

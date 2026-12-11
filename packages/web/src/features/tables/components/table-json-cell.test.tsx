@@ -2,6 +2,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableJsonCell } from "./table-cell-variant";
 
@@ -32,7 +33,7 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 			cell={cell}
 			table={table}
 			rowIndex={0}
-			columnId="metadata"
+			column={column("metadata", { dataType: "json", dataTypeLabel: "jsonb" })}
 			isEditing
 			isFocused
 			isSelected={false}

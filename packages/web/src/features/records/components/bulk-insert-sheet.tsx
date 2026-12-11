@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@db-studio/ui/tabs";
 import { Textarea } from "@db-studio/ui/textarea";
 import { useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
+import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useBulkInsertRecords } from "../hooks/use-bulk-insert-records";
@@ -67,11 +68,9 @@ export const BulkInsertSheet = ({
 }) => {
 	const config = BULK_INSERT_FORMATS[format];
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
-
-	const { bulkInsertRecords, isInserting } = useBulkInsertRecords({
-		tableName,
-		schemaName: useTableSchemaName(),
-	});
+	const schemaName = useTableSchemaName();
+	const { tableCols } = useTableCols({ tableName, schemaName });
+	const { bulkInsertRecords, isInserting } = useBulkInsertRecords({ tableName, schemaName });
 
 	const [textValue, setTextValue] = useState("");
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -81,7 +80,7 @@ export const BulkInsertSheet = ({
 
 	const parse = (content: string) => {
 		try {
-			setParsedRecords(parseBulkData(content));
+			setParsedRecords(parseBulkData(content, tableCols ?? []));
 		} catch (error) {
 			setParseError(error instanceof Error ? error.message : "Failed to parse data");
 		}

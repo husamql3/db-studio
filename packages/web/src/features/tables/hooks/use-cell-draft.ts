@@ -1,0 +1,101 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
+import type { Cell, Table } from "@tanstack/react-table";
+import { useRef, useState } from "react";
+import { cellText, parseCellText, readCellValue } from "@/utils/cell-codec";
+import { useUpdateCellStore } from "../stores/update-cell.store";
+import type { NavigationDirection, TableRecord } from "../table.type";
+
+/**
+ * One grid cell's edit: the value the cell shows (its draft, else the stored value), the text its
+ * editor holds, and the ways an edit ends. The column's codec reads the typed text; text left as
+ * it started stages nothing, so confirming a NULL cell keeps it NULL.
+ */
+export const useCellDraft = ({
+	cell,
+	table,
+	column,
+	isEditing,
+	toText = cellText,
+}: {
+	cell: Cell<TableRecord, unknown>;
+	table: Table<TableRecord>;
+	column: ColumnInfoSchemaType;
+	isEditing: boolean;
+	/** The text an edit of `value` starts from. */
+	toText?: (value: unknown) => string;
+}) => {
+	const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
+	const meta = table.options.meta;
+	const rowData = cell.row.original;
+	const original = readCellValue(cell.getValue(), column);
+	const draft = getUpdate(rowData, column.columnName, meta?.editScope);
+	const value = draft ? draft.newValue : original;
+	const start = toText(value);
+
+	const [text, setText] = useState(start);
+	const [open, setOpen] = useState(false);
+	// Edits opened so far, and the last one that ended: closing an editor blurs it, and that blur
+	// must not end the same edit again.
+	const [opened, setOpened] = useState(0);
+	const ended = useRef(0);
+
+	// Follow the grid's editing state; each edit starts from the text of the value the cell shows.
+	if (isEditing !== open) {
+		if (isEditing) {
+			setText(start);
+			setOpened(opened + 1);
+		}
+
+		setOpen(isEditing);
+	}
+
+	const typed = text === start ? undefined : parseCellText(text, column);
+	const error = typed && "error" in typed ? typed.error : undefined;
+
+	const stage = (next: unknown) =>
+		setUpdate(rowData, column.columnName, next, original, meta?.editScope);
+
+	const end = (direction?: NavigationDirection) => {
+		ended.current = opened;
+		setOpen(false);
+		meta?.onCellEditingStop?.({ direction });
+	};
+
+	const commit = (next: unknown, direction?: NavigationDirection) => {
+		stage(next);
+		end(direction);
+	};
+
+	return {
+		value,
+		open,
+		text,
+		setText,
+		/** Why the typed text is no value of the column. */
+		error,
+		/** Stages a value without ending the edit. */
+		stage,
+		end,
+		/** Stages a value and ends the edit. */
+		commit,
+		/** Confirms the typed text; text the column cannot take keeps the editor open. */
+		save: (direction?: NavigationDirection) => {
+			if (ended.current === opened || error) return;
+
+			if (typed && "value" in typed) commit(typed.value, direction);
+			else end(direction);
+		},
+		/** Focus left the editor: the typed text is staged, or dropped when the column cannot take it. */
+		leave: () => {
+			if (ended.current === opened) return;
+
+			if (typed && "value" in typed) commit(typed.value);
+			else end();
+		},
+		/** Drops the cell's draft, also one staged before this edit. */
+		cancel: () => {
+			clearUpdate(rowData, column.columnName, meta?.editScope);
+			end();
+		},
+	};
+};

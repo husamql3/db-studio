@@ -1,11 +1,9 @@
 import { create } from "zustand";
 import type { EditScope } from "@/features/tables/table.type";
 import { onConnectionReset } from "@/stores/connection-reset";
+import { sameCellValue } from "@/utils/cell-codec";
 import { stableStringify } from "@/utils/stable-stringify";
 import { rowKey } from "../utils/row-identity";
-
-/** A pending value meaning "set this cell to its column default"; compared by identity. */
-export const CELL_DEFAULT = Object.freeze({ default: true });
 
 export type CellUpdate = {
 	scope: string;
@@ -65,8 +63,7 @@ const getCellKey = (
 	rowData: Record<string, unknown>,
 	columnName: string,
 	scope = GLOBAL_SCOPE,
-): string =>
-	stableStringify([scope.id, rowKey(rowData, scope.keyColumns), columnName]);
+): string => stableStringify([scope.id, rowKey(rowData, scope.keyColumns), columnName]);
 
 const toChange = (
 	{ rowData, columnName, newValue, originalValue }: StagedEdit,
@@ -74,7 +71,7 @@ const toChange = (
 ): Change => [
 	getCellKey(rowData, columnName, scope),
 	// An edit back to the original value drops the draft.
-	newValue === originalValue
+	sameCellValue(newValue, originalValue)
 		? undefined
 		: { scope: scope.id, rowData, columnName, newValue, originalValue },
 ];

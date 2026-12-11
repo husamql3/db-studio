@@ -5,11 +5,8 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { updateRecords, type ApiError, apiErrorMessage } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import {
-	CELL_DEFAULT,
-	type CellUpdate,
-	useUpdateCellStore,
-} from "../stores/update-cell.store";
+import { CELL_DEFAULT } from "@/utils/cell-codec";
+import { type CellUpdate, useUpdateCellStore } from "../stores/update-cell.store";
 import { useEditScope } from "./use-edit-scope";
 
 export const useUpdateCell = (table: string) => {

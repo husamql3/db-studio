@@ -1,6 +1,7 @@
 import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/types";
+import { toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
-import { isGeneratedColumn, toFormValues } from "./row-details-utils";
+import { isGeneratedColumn } from "./row-details-utils";
 
 const quoteIdentifier = (name: string, { quote }: SqlInsertDialect) => {
 	const close = quote === "[" ? "]" : quote;

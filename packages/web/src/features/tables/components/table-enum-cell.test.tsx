@@ -2,6 +2,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { column } from "../../../../tests/column";
 import { TableEnumCell } from "./table-cell-variant";
 
 const renderEnumCell = (isNullable: boolean) => {
@@ -11,10 +12,7 @@ const renderEnumCell = (isNullable: boolean) => {
 		id: "1_status",
 		getValue: () => row.status,
 		row: { id: "1", original: row },
-		column: {
-			id: "status",
-			columnDef: { meta: { enumValues: ["open", "closed"], isNullable } },
-		},
+		column: { id: "status" },
 	} as Cell<TableRecord, unknown>;
 
 	const table = { options: { meta: {} } } as Table<TableRecord>;
@@ -24,7 +22,12 @@ const renderEnumCell = (isNullable: boolean) => {
 			cell={cell}
 			table={table}
 			rowIndex={0}
-			columnId="status"
+			column={column("status", {
+				dataType: "enum",
+				dataTypeLabel: "enum",
+				enumValues: ["open", "closed"],
+				isNullable,
+			})}
 			isEditing
 			isFocused
 			isSelected={false}

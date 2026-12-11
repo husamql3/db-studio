@@ -17,9 +17,9 @@ import { FilterPopup } from "@/components/filter-popup";
 import { ReferencedTableSortPopup } from "@/components/referenced-table-sort-popup";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
-import type { AddRecordFormData } from "@/shared/api";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText } from "@/utils/cell-codec";
+import type { RecordFormValues } from "../utils/record-form";
 
 // The picker keeps its own page, sort and filters, so the grid behind it keeps the URL's.
 const PICKER_PAGE_LIMIT = "30";
@@ -35,7 +35,7 @@ export const ReferencedTable = ({
 	referencedColumn: string;
 	columnName: string;
 }) => {
-	const { setValue } = useFormContext<AddRecordFormData>();
+	const { setValue } = useFormContext<RecordFormValues>();
 	const { closeOverlay } = useOverlayStore();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 
@@ -77,7 +77,7 @@ export const ReferencedTable = ({
 				header: item.columnName,
 				cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
 					<div className="font-medium max-w-[200px] truncate">
-						{formatCellValue(row.getValue(item.columnName))}
+						{cellText(row.getValue(item.columnName))}
 					</div>
 				),
 			})) ?? []
@@ -91,7 +91,7 @@ export const ReferencedTable = ({
 	});
 
 	const handleSelectRow = (row: Row<Record<string, unknown>>) => {
-		setValue(columnName, row.original[referencedColumn] as string, { shouldDirty: true });
+		setValue(columnName, cellText(row.original[referencedColumn]), { shouldDirty: true });
 		closeOverlay("records.record-reference");
 	};
 

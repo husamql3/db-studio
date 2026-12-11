@@ -1,8 +1,13 @@
+import type { DataTypes } from "@db-studio/shared/types";
 import type { Cell, Table } from "@tanstack/react-table";
-import { useMemo } from "react";
+import { type ComponentType, useMemo } from "react";
+import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
+import { cellText } from "@/utils/cell-codec";
+import { useUpdateCellStore } from "../stores/update-cell.store";
 import {
 	CellContent,
+	type CellVariantProps,
 	TableBooleanCell,
 	TableDateCell,
 	TableEnumCell,
@@ -13,6 +18,16 @@ import {
 } from "./table-cell-variant";
 import { TableCellWrapper } from "./table-cell-wrapper";
 
+const EDITORS: Record<DataTypes, ComponentType<CellVariantProps>> = {
+	text: TableTextCell,
+	array: TableTextCell,
+	number: TableNumberCell,
+	boolean: TableBooleanCell,
+	enum: TableEnumCell,
+	date: TableDateCell,
+	json: TableJsonCell,
+};
+
 export const TableCell = ({
 	cell,
 	table,
@@ -21,6 +36,12 @@ export const TableCell = ({
 	table: Table<TableRecord>;
 }) => {
 	const meta = table.options.meta;
+	const column = cell.column.columnDef.meta?.column;
+	const columnId = cell.column.id;
+
+	const draft = useUpdateCellStore((state) =>
+		state.getUpdate(cell.row.original, columnId, meta?.editScope),
+	);
 
 	// Display position within the current (possibly sorted/filtered) row model.
 	// Memoized on the row-model identity + this row's data so the O(N) scan runs
@@ -33,7 +54,7 @@ export const TableCell = ({
 		return displayRowIndex >= 0 ? displayRowIndex : cell.row.index;
 	}, [rows, cell.row.original, cell.row.index]);
 
-	const columnId = cell.column.id;
+	if (!column) return null;
 
 	const isFocused =
 		meta?.focusedCell?.rowIndex === rowIndex && meta?.focusedCell?.columnId === columnId;
@@ -42,117 +63,47 @@ export const TableCell = ({
 		meta?.editingCell?.rowIndex === rowIndex && meta?.editingCell?.columnId === columnId;
 
 	const isSelected = meta?.getIsCellSelected?.(rowIndex, columnId) ?? false;
-
-	const cellVariant = cell.column.columnDef.meta?.variant;
-	const { isForeignKey, referencedTable, referencedColumn } = cell.column.columnDef.meta ?? {};
+	const copy = <CopyButton value={cellText(draft ? draft.newValue : cell.getValue())} />;
 
 	if (meta?.editReason) {
-		const value = cell.getValue();
-
 		return (
-			<TableCellWrapper
-				cell={cell}
-				table={table}
-				rowIndex={rowIndex}
-				columnId={columnId}
-				isEditing={false}
-				isFocused={isFocused}
-				isSelected={isSelected}
-				aria-readonly="true"
-				title={meta.editReason}
-				className="pr-7"
-			>
-				<CellContent value={value} />
-			</TableCellWrapper>
+			<>
+				<TableCellWrapper
+					cell={cell}
+					table={table}
+					rowIndex={rowIndex}
+					columnId={columnId}
+					isEditing={false}
+					isFocused={isFocused}
+					isSelected={isSelected}
+					aria-readonly="true"
+					title={meta.editReason}
+					className="pr-7"
+				>
+					<CellContent value={cell.getValue()} />
+				</TableCellWrapper>
+				{copy}
+			</>
 		);
 	}
 
-	if (isForeignKey && referencedTable && referencedColumn) {
-		return (
-			<TableForeignKeyCell
+	const Editor =
+		column.isForeignKey && column.referencedTable && column.referencedColumn
+			? TableForeignKeyCell
+			: EDITORS[column.dataType];
+
+	return (
+		<>
+			<Editor
 				cell={cell}
 				table={table}
+				column={column}
 				rowIndex={rowIndex}
-				columnId={columnId}
 				isEditing={isEditing}
 				isFocused={isFocused}
 				isSelected={isSelected}
 			/>
-		);
-	}
-
-	switch (cellVariant) {
-		case "boolean":
-			return (
-				<TableBooleanCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-		case "number":
-			return (
-				<TableNumberCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-		case "enum":
-			return (
-				<TableEnumCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-		case "date":
-			return (
-				<TableDateCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-		case "json":
-			return (
-				<TableJsonCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-		default:
-			return (
-				<TableTextCell
-					cell={cell}
-					table={table}
-					rowIndex={rowIndex}
-					columnId={columnId}
-					isEditing={isEditing}
-					isFocused={isFocused}
-					isSelected={isSelected}
-				/>
-			);
-	}
+			{copy}
+		</>
+	);
 };

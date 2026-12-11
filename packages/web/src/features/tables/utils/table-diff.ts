@@ -1,16 +1,6 @@
 import type { TableRecord } from "@/features/tables/table.type";
-import { stableStringify } from "@/utils/stable-stringify";
+import { sameCellValue } from "@/utils/cell-codec";
 import { rowKey } from "./row-identity";
-
-const isValueEqual = (a: unknown, b: unknown): boolean => {
-	if (a === b) return true;
-
-	if (typeof a === "object" && typeof b === "object" && a !== null && b !== null) {
-		return stableStringify(a) === stableStringify(b);
-	}
-
-	return false;
-};
 
 interface TableDiffResult {
 	hasVisibleChanges: boolean;
@@ -64,7 +54,7 @@ export const diffTableRows = (
 			const allCols = new Set([...Object.keys(prevRow), ...Object.keys(nextRow)]);
 
 			for (const col of allCols) {
-				if (!isValueEqual(prevRow[col], nextRow[col])) {
+				if (!sameCellValue(prevRow[col], nextRow[col])) {
 					changedCellKeys.push(`${key}:${col}`);
 					hasVisibleChanges = true;
 				}

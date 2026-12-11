@@ -17,32 +17,39 @@ import { useFormContext } from "react-hook-form";
 import { useHotkeys } from "react-hotkeys-hook";
 import { CopyButton } from "@/components/copy-button";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { AddRecordField, RecordFormProvider } from "@/features/records";
+import {
+	AddRecordField,
+	RecordFormProvider,
+	type RecordFormValues,
+	readFormValues,
+} from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellMarker, cellText } from "@/utils/cell-codec";
 import { useDeleteCells } from "../hooks/use-delete-cell";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecord } from "../hooks/use-update-record";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import { buildRowUpdates, isGeneratedColumn } from "../utils/row-details-utils";
+import { isGeneratedColumn } from "../utils/row-details-utils";
 
 type PendingAction = null | "close" | "delete" | number;
 
 const RowDetailsField = ({
 	column,
-	displayValue,
+	value,
 	readOnly,
 }: {
 	column: ColumnInfoSchemaType;
-	displayValue: string;
+	/** The stored value, shown when the field cannot be edited. */
+	value: unknown;
 	readOnly: boolean;
 }) => {
-	const { watch, formState } = useFormContext<Record<string, string>>();
+	const { watch, formState } = useFormContext<RecordFormValues>();
 	const liveValue = watch(column.columnName) ?? "";
+	const marker = cellMarker(value);
 	const dirty = Boolean(formState.dirtyFields[column.columnName]);
 
 	return (
@@ -73,7 +80,11 @@ const RowDetailsField = ({
 							aria-label={column.columnName}
 							className="break-all rounded-md border border-input bg-muted/40 px-3 py-2 text-sm"
 						>
-							{displayValue || <span className="text-muted-foreground">NULL</span>}
+							{marker ? (
+								<span className="text-muted-foreground">{marker}</span>
+							) : (
+								cellText(value)
+							)}
 						</div>
 					) : (
 						<AddRecordField
@@ -83,7 +94,7 @@ const RowDetailsField = ({
 					)}
 				</div>
 				<CopyButton
-					value={readOnly ? displayValue : formatCellValue(liveValue)}
+					value={readOnly ? cellText(value) : liveValue}
 					label="Copy value"
 					variant="outline"
 				/>
@@ -110,7 +121,8 @@ export const RowDetailsSheet = ({
 	// Confirmation dialogs go through the overlay registry; the local state below
 	// is the payload each one acts on, never its open flag.
 	const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-	const [pendingSave, setPendingSave] = useState<Record<string, string> | null>(null);
+	// The values a save waiting for the primary key confirmation writes.
+	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);
 
 	const openDiscardConfirm = (action: PendingAction) => {
 		setPendingAction(action);
@@ -133,7 +145,7 @@ export const RowDetailsSheet = ({
 		rowIndex,
 	});
 
-	const { formState, reset, handleSubmit } = methods;
+	const { formState, reset, handleSubmit, getValues, setError } = methods;
 
 	// The selected index can fall off the page after the data changes.
 	useEffect(() => {
@@ -198,37 +210,48 @@ export const RowDetailsSheet = ({
 		}
 	};
 
-	const doSave = async (data: Record<string, string>) => {
-		if (!row || !tableCols || editReason) return;
-		const updates = buildRowUpdates(formState.dirtyFields, data, tableCols);
-
-		if (updates.length === 0) return;
+	const doSave = async (values: Record<string, unknown>) => {
+		if (!row) return;
 
 		try {
 			await updateRecord({
 				rowData: row,
-				updates,
+				updates: Object.entries(values).map(([columnName, value]) => ({ columnName, value })),
 				primaryKey: keyColumns[0],
 				primaryKeys: keyColumns,
 			});
-			reset(data);
+			reset(getValues());
 			closeSheet();
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 
-	const onSubmit = (data: Record<string, string>) => {
-		if (editReason) return;
+	// Only edited fields are written.
+	const onSubmit = (data: RecordFormValues) => {
+		if (editReason || !tableCols) return;
+
+		const read = readFormValues(
+			data,
+			tableCols.filter((col) => formState.dirtyFields[col.columnName]),
+		);
+
+		if ("errors" in read) {
+			for (const [name, message] of Object.entries(read.errors)) setError(name, { message });
+
+			return;
+		}
+
+		if (Object.keys(read.values).length === 0) return;
 
 		if (pkDirty) {
-			setPendingSave(data);
+			setPendingSave(read.values);
 			openOverlay("tables.row-change-primary-key");
 
 			return;
 		}
 
-		void doSave(data);
+		void doSave(read.values);
 	};
 
 	const confirmDelete = async () => {
@@ -331,7 +354,7 @@ export const RowDetailsSheet = ({
 									<RowDetailsField
 										key={col.columnName}
 										column={col}
-										displayValue={formatCellValue(row[col.columnName])}
+										value={row[col.columnName]}
 										readOnly={Boolean(editReason) || isGeneratedColumn(col)}
 									/>
 								))}

@@ -3,9 +3,7 @@ import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
-import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
-import { formatCellValue } from "@/utils/format-cell-value";
 import { useLiveModeStore } from "../stores/live-mode.store";
 
 interface TableBodyRowProps {
@@ -71,7 +69,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 						}}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
-						{vc.index === 0 ? (
+						{vc.index === 0 && (
 							<button
 								type="button"
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"
@@ -81,8 +79,6 @@ export const TableBodyRow = memo(function TableBodyRow({
 							>
 								<Maximize2 className="size-3.5!" />
 							</button>
-						) : (
-							<CopyButton value={formatCellValue(cell.getValue())} />
 						)}
 					</td>
 				);

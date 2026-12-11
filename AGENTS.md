@@ -87,7 +87,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 - shadcn/ui primitives live in `packages/ui`; Monaco editor for JSON/query editing
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their icon, sidebar and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it
-- Cell rendering: a column's variant (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) comes from `cellVariant()` in `src/utils/cell-variant.ts`, used by the grid and the add-record form
+- Cell values: a column's `dataType` (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
 

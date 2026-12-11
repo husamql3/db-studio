@@ -99,9 +99,9 @@ export const TableHeadRow = ({
 				) : null}
 				{virtualColumns.map((virtualColumn) => {
 					const header = headerGroup.headers[virtualColumn.index];
-					const isPrimaryKey = header.column.columnDef.meta?.isPrimaryKey;
-					const isForeignKey = header.column.columnDef.meta?.isForeignKey;
-					const dataTypeLabel = header.column.columnDef.meta?.dataTypeLabel;
+
+					const { isPrimaryKey, isForeignKey, dataTypeLabel } =
+						header.column.columnDef.meta?.column ?? {};
 
 					return (
 						<th

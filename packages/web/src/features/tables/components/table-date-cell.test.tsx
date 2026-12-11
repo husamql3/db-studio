@@ -7,6 +7,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableDateCell } from "./table-cell-variant";
 
@@ -17,7 +18,7 @@ const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) =
 		id: "1_day",
 		getValue: () => row.day,
 		row: { id: "1", original: row },
-		column: { id: "day", columnDef: { meta: { dataTypeLabel } } },
+		column: { id: "day" },
 	} as Cell<TableRecord, unknown>;
 
 	const table = { options: { meta: { onCellEditingStop } } } as Table<TableRecord>;
@@ -27,7 +28,7 @@ const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) =
 			cell={cell}
 			table={table}
 			rowIndex={0}
-			columnId="day"
+			column={column("day", { dataType: "date", dataTypeLabel, isNullable: false })}
 			isEditing
 			isFocused
 			isSelected={false}

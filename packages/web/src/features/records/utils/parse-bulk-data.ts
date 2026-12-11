@@ -1,8 +1,14 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
+import { parseCellText } from "@/utils/cell-codec";
+
 /**
- * Parse bulk data from CSV or JSON string
- * Supports CSV (comma/tab/semicolon separated) and JSON formats
+ * Records from CSV (comma, tab or semicolon separated) or JSON text. JSON values are kept as
+ * written; CSV text is read as the value its column in `tableCols` takes.
  */
-export const parseBulkData = (input: string): Record<string, unknown>[] => {
+export const parseBulkData = (
+	input: string,
+	tableCols: ColumnInfoSchemaType[],
+): Record<string, unknown>[] => {
 	const trimmedInput = input.trim();
 
 	if (trimmedInput.startsWith("[") || trimmedInput.startsWith("{")) {
@@ -27,10 +33,13 @@ export const parseBulkData = (input: string): Record<string, unknown>[] => {
 		}
 	}
 
-	return parseCSV(trimmedInput);
+	return parseCSV(trimmedInput, tableCols);
 };
 
-const parseCSV = (input: string): Record<string, unknown>[] => {
+const parseCSV = (
+	input: string,
+	tableCols: ColumnInfoSchemaType[],
+): Record<string, unknown>[] => {
 	const delimiter = detectDelimiter(input.split("\n", 1)[0]);
 	const [headerRow, ...rows] = parseCSVRows(input, delimiter);
 
@@ -39,6 +48,7 @@ const parseCSV = (input: string): Record<string, unknown>[] => {
 	}
 
 	const headers = headerRow.map((h) => h.trim());
+	const byName = new Map(tableCols.map((col) => [col.columnName, col]));
 
 	// A short or long row means a stray delimiter or quote; guessing which column moved
 	// would insert values under the wrong names.
@@ -50,7 +60,25 @@ const parseCSV = (input: string): Record<string, unknown>[] => {
 		}
 
 		return Object.fromEntries(
-			headers.map((header, index) => [header, parseValue(values[index].trim())]),
+			headers.map((header, index) => {
+				const text = values[index].trim();
+				const col = byName.get(header);
+
+				// CSV has no NULL: an exported NULL is an empty field. A NOT NULL column is the
+				// database's to refuse, or to fill (MySQL's AUTO_INCREMENT).
+				if (text === "" || text === "null") return [header, null];
+
+				// A column the table does not list yet (a new MongoDB field) keeps the type its
+				// text looks like.
+				if (!col) return [header, parseValue(text)];
+				const result = parseCellText(text, col);
+
+				if ("error" in result) {
+					throw new Error(`Row ${i + 2}, column "${header}": ${result.error}`);
+				}
+
+				return [header, result.value];
+			}),
 		);
 	});
 
@@ -150,10 +178,6 @@ type ParsedValue =
 	| { [key: string]: ParsedValue };
 
 const parseValue = (value: string): ParsedValue => {
-	if (value === "" || value === "null") {
-		return null;
-	}
-
 	if (value === "true") {
 		return true;
 	}

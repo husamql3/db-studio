@@ -138,8 +138,12 @@ describe("useLiveTable", () => {
 		const refetch = vi.fn().mockResolvedValue({ isError: false });
 
 		const { rerender } = renderHook(() =>
-			useLiveTable({ tableName: "users",
-				keyColumns: [], tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				tableName: "users",
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+			}),
 		);
 
 		act(() => {
@@ -164,8 +168,12 @@ describe("useLiveTable", () => {
 		);
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users",
-				keyColumns: [], tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				tableName: "users",
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+			}),
 		);
 
 		act(() => useLiveModeStore.getState().setLive(true));

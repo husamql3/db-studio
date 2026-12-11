@@ -1,8 +1,8 @@
 import { Button } from "@db-studio/ui/button";
 import { Plus } from "lucide-react";
 import { openAddRecord } from "@/features/records";
-import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useTableFilters } from "../hooks/use-grid-page";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 
 export const TableEmptyState = ({ tableName }: { tableName: string }) => {
 	const { filters, applyFilters } = useTableFilters();

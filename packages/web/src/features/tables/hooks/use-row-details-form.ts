@@ -1,9 +1,9 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
+import { type RecordFormValues, toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import { toFormValues } from "../utils/row-details-utils";
 import { rowKey, rowKeyColumns } from "../utils/row-identity";
 
 /**
@@ -31,7 +31,7 @@ export const useRowDetailsForm = ({
 		[tableCols],
 	);
 
-	const methods = useForm<Record<string, string>>({
+	const methods = useForm<RecordFormValues>({
 		defaultValues: useMemo(() => toFormValues(row, tableCols), [row, tableCols]),
 	});
 
@@ -57,8 +57,7 @@ export const useRowDetailsForm = ({
 	// the refreshed row so displayed values stay consistent. Dirty edits are preserved
 	// only when the refreshed row has the same stable record identity.
 	useEffect(() => {
-		const currentIdentity =
-			row && tableCols ? rowKey(row, keyColumns) : undefined;
+		const currentIdentity = row && tableCols ? rowKey(row, keyColumns) : undefined;
 
 		const isSameSelection =
 			tableName === lastTableNameRef.current &&
@@ -102,16 +101,7 @@ export const useRowDetailsForm = ({
 			lastRecordIdentityRef.current = currentIdentity;
 			methods.reset(freshValues);
 		}
-	}, [
-		row,
-		tableCols,
-		keyColumns,
-		tableName,
-		rowIndex,
-		columnsSignature,
-		methods,
-		isDirty,
-	]);
+	}, [row, tableCols, keyColumns, tableName, rowIndex, columnsSignature, methods, isDirty]);
 
 	return {
 		methods,

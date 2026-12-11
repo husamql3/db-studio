@@ -8,8 +8,8 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
-import type { TableRecord } from "../table.type";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import type { TableRecord } from "../table.type";
 import { RowDetailsSheet } from "./row-details-sheet";
 
 const makeCols = () => [
@@ -198,8 +198,8 @@ describe("RowDetailsSheet", () => {
 	});
 
 	// An emptied number field and the date picker's NULL preset both sent "", which a number or
-	// date column rejects. Only a text column keeps "" as the empty string.
-	it("saves emptied number and date fields as NULL and an emptied text field as empty", async () => {
+	// date column rejects. An emptied field is NULL wherever the column takes NULL.
+	it("saves emptied nullable number, date and text fields as NULL", async () => {
 		renderSheet();
 
 		await user.clear(await screen.findByDisplayValue("36"));
@@ -216,7 +216,7 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toMatchObject({
 			updates: expect.arrayContaining([
 				expect.objectContaining({ columnName: "age", value: null }),
-				expect.objectContaining({ columnName: "name", value: "" }),
+				expect.objectContaining({ columnName: "name", value: null }),
 				expect.objectContaining({ columnName: "created", value: null }),
 			]),
 		});

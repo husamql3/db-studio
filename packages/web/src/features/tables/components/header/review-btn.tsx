@@ -6,15 +6,15 @@ import { Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isMac } from "@/lib/platform";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellMarker, cellText } from "@/utils/cell-codec";
 import { useUpdateCell } from "../../hooks/use-update-cell";
 import { type CellUpdate, useUpdateCellStore } from "../../stores/update-cell.store";
 import { rowKey } from "../../utils/row-identity";
 
-/** One side of a change, like a diff line; NULL and empty text get the grid's markers. */
+/** One side of a change, like a diff line; NULL, empty text and DEFAULT get the grid's markers. */
 const DiffLine = ({ value, added }: { value: unknown; added: boolean }) => {
-	const text = formatCellValue(value);
-	const marker = value === null || value === undefined ? "NULL" : text === "" ? "EMPTY" : null;
+	const text = cellText(value);
+	const marker = cellMarker(value);
 	const Line = added ? "ins" : "del";
 
 	return (
@@ -89,7 +89,7 @@ export const ReviewBtn = ({ tableName }: { tableName: string }) => {
 	const rowLabel = (rowData: Record<string, unknown>, index: number) =>
 		editScope.keyColumns.length > 0
 			? editScope.keyColumns
-					.map((column) => `${column} = ${formatCellValue(rowData[column])}`)
+					.map((column) => `${column} = ${cellText(rowData[column])}`)
 					.join(", ")
 			: `Row ${index + 1}`;
 

@@ -1,0 +1,40 @@
+/**
+ * Failure modes:
+ * - a field never touched is written, so the database default never applies;
+ * - typed text is written as text into a number, boolean or JSON column;
+ * - text a column cannot take is written anyway instead of named on its field;
+ * - a record's values show as something other than the grid's text (NULL as "null", JSON as
+ *   "[object Object]").
+ */
+import { describe, expect, it } from "vitest";
+import { column } from "../../../../tests/column";
+import { readFormValues, toFormValues } from "./record-form";
+
+const cols = [
+	column("id", { dataType: "number", dataTypeLabel: "int", isNullable: false }),
+	column("active", { dataType: "boolean", dataTypeLabel: "boolean" }),
+	column("meta", { dataType: "json", dataTypeLabel: "jsonb" }),
+	column("note"),
+];
+
+describe("toFormValues", () => {
+	it("shows each column's value as text, NULL as an empty field", () => {
+		expect(
+			toFormValues({ id: 1, active: true, meta: { a: 1 }, note: null, extra: "x" }, cols),
+		).toEqual({ id: "1", active: "true", meta: '{"a":1}', note: "" });
+	});
+});
+
+describe("readFormValues", () => {
+	it("writes typed values and leaves untouched fields out", () => {
+		expect(readFormValues({ id: "7", active: "false", meta: '{"a":[1]}' }, cols)).toEqual({
+			values: { id: 7, active: false, meta: { a: [1] } },
+		});
+	});
+
+	it("names each field whose text the column cannot take", () => {
+		expect(readFormValues({ id: "", active: "maybe", note: "ok" }, cols)).toEqual({
+			errors: { id: "Required", active: "Not true or false" },
+		});
+	});
+});
