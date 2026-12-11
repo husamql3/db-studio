@@ -153,10 +153,7 @@ export const Route = createRootRoute({
 
 		return (
 			<TooltipProvider>
-				<NuqsAdapter
-					fullPageNavigationOnShallowFalseUpdates
-					defaultOptions={{ shallow: true, clearOnDefault: true }}
-				>
+				<NuqsAdapter>
 					{content}
 					<Toaster
 						position="top-right"
