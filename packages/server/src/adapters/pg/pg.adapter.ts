@@ -39,7 +39,7 @@ import type { ServerAddress } from "@/connection-url.js";
 import { pgUserSchema } from "@/connectors/pg.js";
 import { loadedDriver } from "@/drivers.js";
 import { connector } from "@/open-connections.js";
-import { pgConnectionFailureCode } from "./pg.errors.js";
+import { pgConnectionFailureCode } from "@/operational-log.js";
 import { type PgLogFormat, parsePgLog } from "./pg.log-parser.js";
 import {
 	pgFilters,

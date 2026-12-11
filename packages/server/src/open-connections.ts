@@ -2,12 +2,8 @@ import { DATABASE_ENGINES, type DatabaseTypeSchema } from "@db-studio/shared/typ
 import { type ConnectionUrl, parseConnectionUrl } from "@/connection-url.js";
 import { CONNECTORS, type ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
-import {
-	currentConnectionId,
-	currentRequestContext,
-	errorFields,
-	writeOperationalLog,
-} from "@/operational-log.js";
+import { errorFields, writeOperationalLog } from "@/operational-log.js";
+import { currentConnectionId, currentRequestContext } from "@/request-context.js";
 
 export type OpenConnection = {
 	[T in DatabaseTypeSchema]: {

@@ -28,7 +28,7 @@ import {
 	currentRequestId,
 	resolveRequestId,
 	runWithRequestContext,
-} from "@/operational-log.js";
+} from "@/request-context.js";
 import { chatRoutes } from "@/routes/chat/chat.routes.js";
 import { connectionsRoutes } from "@/routes/connections.routes.js";
 import { databasesRoutes } from "@/routes/databases.routes.js";

@@ -12,7 +12,8 @@ import {
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
 import { stateDir, type TelemetryOptions } from "@/config.js";
-import { currentRequestId, diagnosticErrorFor, errorFields } from "@/operational-log.js";
+import { diagnosticErrorFor, errorFields } from "@/operational-log.js";
+import { currentRequestId } from "@/request-context.js";
 import packageJson from "../package.json" with { type: "json" };
 
 type DurationBucket = "under_100ms" | "100ms_1s" | "1s_5s" | "over_5s";

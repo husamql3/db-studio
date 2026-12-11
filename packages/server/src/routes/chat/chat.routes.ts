@@ -10,7 +10,8 @@ import {
 import { Elysia } from "elysia";
 import { requestAdapter } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
-import { currentRequestId, writeOperationalLog } from "@/operational-log.js";
+import { writeOperationalLog } from "@/operational-log.js";
+import { currentRequestId } from "@/request-context.js";
 import { generateSystemPrompt } from "@/routes/chat/system-prompt-generator.js";
 import { getDetailedSchema } from "@/routes/chat/table-details-schema.js";
 
