@@ -74,8 +74,22 @@ export const PRODUCTS = DATABASE_TYPES.flatMap((engine) => {
 		const display: Display | null = isProtocol(scheme) ? SCHEMES[scheme] : null;
 		// Also the heading of its section on /docs/databases.
 		const name = traits.label ?? label;
+		const docs = { to: "/docs/$", params: { _splat: "databases" }, hash: slug(name) } as const;
 
-		return display ? [{ ...display, name, scheme, engine, slug: slug(name) }] : [];
+		return display
+			? [
+					{
+						...display,
+						name,
+						scheme,
+						engine,
+						slug: docs.hash,
+						/** Its section on /docs/databases, as link props and as a path. */
+						docs,
+						docsPath: `/docs/${docs.params._splat}#${docs.hash}`,
+					},
+				]
+			: [];
 	});
 });
 
@@ -89,7 +103,10 @@ export const ENGINE_LIST = new Intl.ListFormat("en").format(ENGINE_NAMES);
 const either = (items: readonly string[]) =>
 	new Intl.ListFormat("en", { type: "disjunction" }).format(items);
 
-/** What an engine's traits leave out, for its GUI page and its section on /docs/databases. */
+/**
+ * What an engine leaves out: what its traits switch off, then its landing page's notes. For its
+ * GUI page and its section on /docs/databases.
+ */
 export const engineLimits = (engine: DatabaseTypeSchema): string[] => {
 	const traits = DATABASE_ENGINES[engine];
 	const { foreignKeys } = traits;
@@ -114,28 +131,34 @@ export const engineLimits = (engine: DatabaseTypeSchema): string[] => {
 				]
 			: []),
 		...(traits.liveMode ? [] : ["Live mode is not available."]),
+		...PRODUCTS.flatMap(
+			(product) => (product.engine === engine && product.page?.limits) || [],
+		),
 	];
 };
 
-const LIVE_MODE = {
-	title: "Watch data change",
-	text: "Live mode refreshes the grid every second and highlights changed rows and cells.",
-};
+/** What Live mode does, for every page that describes it. */
+export const LIVE_MODE_DOES =
+	"refreshes the grid every second and highlights changed rows and cells";
+
+const LIVE_MODE = { title: "Watch data change", text: `Live mode ${LIVE_MODE_DOES}.` };
 
 /** The products with a landing page, its copy completed from the engine's traits. */
-export const ENGINE_PAGES = PRODUCTS.flatMap(({ page, name, slug, engine }) =>
+export const ENGINE_PAGES = PRODUCTS.flatMap(({ page, name, slug, engine, docs, docsPath }) =>
 	page
 		? [
 				{
 					...page,
 					name,
 					slug,
+					docs,
+					docsPath,
 					path: `/${slug}-gui`,
 					highlights: [
 						...page.highlights,
 						...(DATABASE_ENGINES[engine].liveMode ? [LIVE_MODE] : []),
 					],
-					limits: [...engineLimits(engine), ...page.limits],
+					limits: engineLimits(engine),
 				},
 			]
 		: [],

@@ -104,9 +104,7 @@ function RouteComponent() {
 						<>
 							What works differently on {page.name}. Full details in the{" "}
 							<Link
-								to="/docs/$"
-								params={{ _splat: "databases" }}
-								hash={page.slug}
+								{...page.docs}
 								className="text-foreground underline underline-offset-4"
 							>
 								{page.name} docs

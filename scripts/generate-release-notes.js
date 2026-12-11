@@ -1,3 +1,4 @@
+import { META } from "../packages/shared/src/constants/meta.ts";
 import { CHANGELOG_GROUPS, changelog } from "../www/src/lib/content/changelog.ts";
 
 const version = process.argv[2];
@@ -30,8 +31,8 @@ console.log(
 		...sections,
 		`## Desktop app
 
-Installers are under **Assets**. Which one to pick and how to install: https://dbstudio.sh/docs/desktop
+Installers are under **Assets**. Which one to pick and how to install: ${META.SITE_URL}/docs/desktop
 
-macOS: the app is not signed yet, so run \`xattr -dr com.apple.quarantine /Applications/db-studio.app\` after installing.`,
+macOS: the app is not signed yet, so remove the download quarantine after installing: ${META.SITE_URL}/docs/desktop#macos`,
 	].join("\n\n"),
 );

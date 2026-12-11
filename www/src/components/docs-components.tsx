@@ -19,7 +19,7 @@ import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
 // Docs components that render values from code. Each calls asMarkdown(), which opts it in to the
 // Markdown version of its page (src/markdown/docs.tsx) and is false on the HTML page.
 
-/** What an engine's traits leave out, as a list. */
+/** What an engine leaves out, as a list. */
 const EngineLimits = ({ engine }: { engine: DatabaseTypeSchema }) => {
 	asMarkdown();
 	const limits = engineLimits(engine);

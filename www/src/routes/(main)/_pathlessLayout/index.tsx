@@ -247,9 +247,7 @@ function App() {
 									</Link>
 								) : (
 									<Link
-										to="/docs/$"
-										params={{ _splat: "databases" }}
-										hash={product.slug}
+										{...product.docs}
 										aria-label={`${product.name} docs`}
 										className={LOGO_TILE}
 									>

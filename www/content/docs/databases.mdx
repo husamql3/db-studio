@@ -1,12 +1,14 @@
 ---
 title: Supported Databases
 description: "Every database db-studio connects to, from PostgreSQL and MySQL to Cloudflare D1 and ClickHouse, with the connection URL and limits for each."
-lastmod: "2026-10-18"
+lastmod: "2026-12-11"
 ---
+
+import { LIVE_MODE_DOES } from "@/lib/content/engines";
 
 db-studio picks the database from the scheme of your connection URL. Pass it with `--database-url`, or set `DATABASE_URL` in your `.env` file and run `npx db-studio`.
 
-Unless a section below says otherwise, every database supports browsing, sorting, filtering, and paging through tables; editing cells, adding records, and bulk inserting from CSV, JSON, or Excel; creating tables and managing columns and foreign keys; running queries and exporting results; and Live mode, which refreshes the grid every second and highlights changed rows and cells.
+Unless a section below says otherwise, every database supports browsing, sorting, filtering, and paging through tables; editing cells, adding records, and bulk inserting from CSV, JSON, or Excel; creating tables and managing columns and foreign keys; running queries and exporting results; and Live mode, which {LIVE_MODE_DOES}.
 
 Rows in a table with a composite primary key can be edited but not yet deleted from the grid. Delete them with a query instead.
 
@@ -132,11 +134,6 @@ npx db-studio --database-url "duckdb:///absolute/path/to/data.duckdb"
 
 Use `duckdb://./data.duckdb` for a relative path. NULLs sort last.
 
-- DuckDB allows one writing process per file; if another process has it open, db-studio cannot connect.
-- The query editor runs one statement per request and rejects `BEGIN`, `COMMIT`, and `ROLLBACK`.
-- Only the `main` schema is listed.
-- Deleting a record that other rows reference is refused rather than cascaded.
-
 <EngineLimits engine="duckdb" />
 
 ## Oracle
@@ -160,7 +157,5 @@ npx db-studio --database-url "clickhouse://user:password@localhost:8123/default"
 ```
 
 Use `clickhouses://` for TLS. Created tables use `MergeTree`, and 64-bit and wider integers and decimals keep their exact value.
-
-- Unique constraints do not exist in ClickHouse.
 
 <EngineLimits engine="clickhouse" />
