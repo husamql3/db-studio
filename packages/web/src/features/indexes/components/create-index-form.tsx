@@ -18,15 +18,15 @@ import { Controller, useForm } from "react-hook-form";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useCreateIndex } from "../hooks/use-create-index";
 
 // Rendered inside the sheet, which unmounts its content on close, so every open starts
 // from a blank form.
-const CreateIndexFormContent = ({ tableName }: { tableName: string }) => {
+type TableProps = { tableName: string; schemaName: string | undefined };
+
+const CreateIndexFormContent = ({ tableName, schemaName }: TableProps) => {
 	const { closeOverlay } = useOverlayStore();
-	const schemaName = useTableSchemaName();
 	const { createIndex, isCreatingIndex } = useCreateIndex({ tableName, schemaName });
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const engine = useDatabaseEngine();
@@ -74,6 +74,15 @@ const CreateIndexFormContent = ({ tableName }: { tableName: string }) => {
 		}
 	};
 
+	const onSubmit = async (data: CreateIndexSchemaType) => {
+		try {
+			await createIndex(data);
+			closeOverlay("indexes.create-index");
+		} catch {
+			// The mutation hook already reported the failure through toast.promise.
+		}
+	};
+
 	const addFieldPath = () => {
 		const path = fieldPath.trim();
 
@@ -87,7 +96,7 @@ const CreateIndexFormContent = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<form
-			onSubmit={handleSubmit((data) => createIndex(data))}
+			onSubmit={handleSubmit(onSubmit)}
 			className="space-y-6"
 		>
 			<div className="space-y-2">
@@ -257,19 +266,19 @@ const CreateIndexFormContent = ({ tableName }: { tableName: string }) => {
 	);
 };
 
-export const CreateIndexForm = ({ tableName }: { tableName: string }) => {
+export const CreateIndexForm = (table: TableProps) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 
 	return (
 		<SheetSidebar
 			title="Create index"
-			description={`Create an index on "${tableName}".`}
+			description={`Create an index on "${table.tableName}".`}
 			open={isOverlayOpen("indexes.create-index")}
 			onOpenChange={(open) => {
 				if (!open) closeOverlay("indexes.create-index");
 			}}
 		>
-			<CreateIndexFormContent tableName={tableName} />
+			<CreateIndexFormContent {...table} />
 		</SheetSidebar>
 	);
 };

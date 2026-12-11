@@ -8,8 +8,6 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
-import { useSchemaEditStore } from "../stores/schema-edit.store";
 
 export const useAlterColumn = ({
 	tableName,
@@ -21,8 +19,6 @@ export const useAlterColumn = ({
 	columnName: string;
 }) => {
 	const queryClient = useQueryClient();
-	const { closeOverlay } = useOverlayStore();
-	const { setEditingColumn } = useSchemaEditStore();
 	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: alterColumnMutation, isPending: isAlteringColumn } = useMutation<
@@ -43,8 +39,6 @@ export const useAlterColumn = ({
 		},
 		onSuccess: async () => {
 			await invalidateTable(queryClient, tableName);
-			setEditingColumn(null);
-			closeOverlay("schema.edit-column");
 		},
 	});
 

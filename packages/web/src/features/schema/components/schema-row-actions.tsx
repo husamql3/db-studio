@@ -21,23 +21,20 @@ import { Label } from "@db-studio/ui/label";
 import { EllipsisVertical, Pencil, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useRenameColumn } from "../hooks/use-rename-column";
-import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { openEditColumn } from "../stores/schema-edit.store";
 import { columnNameSchema } from "./column-fields/column-field";
 import { DropColumnDialog } from "./drop-column-dialog";
 
 export const SchemaRowActions = ({
 	col,
 	tableName,
+	schemaName,
 }: {
 	col: ColumnInfoSchemaType;
 	tableName: string;
+	schemaName: string | undefined;
 }) => {
-	const { openOverlay } = useOverlayStore();
-	const { setEditingColumn } = useSchemaEditStore();
-	const schemaName = useTableSchemaName();
 	const readOnly = useIsReadOnlyConnection();
 
 	const { renameColumn, isRenamingColumn } = useRenameColumn({
@@ -49,11 +46,6 @@ export const SchemaRowActions = ({
 	const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
 	const [isDropDialogOpen, setIsDropDialogOpen] = useState(false);
 	const [newColumnName, setNewColumnName] = useState(col.columnName);
-
-	const handleEditColumn = () => {
-		setEditingColumn(col);
-		openOverlay("schema.edit-column");
-	};
 
 	const handleRenameDialogChange = (open: boolean) => {
 		setIsRenameDialogOpen(open);
@@ -91,7 +83,7 @@ export const SchemaRowActions = ({
 					className="w-48"
 				>
 					<DropdownMenuGroup>
-						<DropdownMenuItem onClick={handleEditColumn}>
+						<DropdownMenuItem onClick={() => openEditColumn(col)}>
 							<Pencil className="size-4" />
 							Edit Column
 						</DropdownMenuItem>

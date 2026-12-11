@@ -1,20 +1,29 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
+import { useOverlayStore } from "@/stores/overlay.store";
+
+type TableRef = { tableName: string; schemaName: string | undefined };
 
 type SchemaEditState = {
 	editingColumn: ColumnInfoSchemaType | null;
-	setEditingColumn: (column: ColumnInfoSchemaType | null) => void;
-	editingTable: { tableName: string; schemaName: string | undefined } | null;
-	setEditingTable: (table: SchemaEditState["editingTable"]) => void;
+	editingTable: TableRef | null;
 };
 
-export const useSchemaEditStore = create<SchemaEditState>()((set) => ({
+export const useSchemaEditStore = create<SchemaEditState>()(() => ({
 	editingColumn: null,
-	setEditingColumn: (column) => set({ editingColumn: column }),
 	editingTable: null,
-	setEditingTable: (table) => set({ editingTable: table }),
 }));
+
+export const openEditColumn = (column: ColumnInfoSchemaType) => {
+	useSchemaEditStore.setState({ editingColumn: column });
+	useOverlayStore.getState().openOverlay("schema.edit-column");
+};
+
+export const openEditTable = (table: TableRef) => {
+	useSchemaEditStore.setState({ editingTable: table });
+	useOverlayStore.getState().openOverlay("schema.edit-table");
+};
 
 onConnectionReset(() =>
 	useSchemaEditStore.setState(useSchemaEditStore.getInitialState(), true),

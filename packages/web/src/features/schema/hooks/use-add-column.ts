@@ -5,7 +5,6 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { addColumn as addColumnRequest, type ApiError, apiErrorMessage } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 
 export const useAddColumn = ({
 	tableName,
@@ -15,7 +14,6 @@ export const useAddColumn = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { closeOverlay } = useOverlayStore();
 	const { selectedDatabase, dbType } = useDatabaseStore();
 
 	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation<
@@ -35,7 +33,6 @@ export const useAddColumn = ({
 		},
 		onSuccess: async () => {
 			await invalidateTable(queryClient, tableName);
-			closeOverlay("schema.add-column");
 
 			if (dbType) posthogAnalytics.capture("column_added", { db_type: dbType });
 		},

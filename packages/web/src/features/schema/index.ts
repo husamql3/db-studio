@@ -16,4 +16,4 @@ export { DropColumnDialog } from "./components/drop-column-dialog";
 
 export { SchemaScreen } from "./screens/schema-screen";
 
-export { useSchemaEditStore } from "./stores/schema-edit.store";
+export { openEditTable } from "./stores/schema-edit.store";

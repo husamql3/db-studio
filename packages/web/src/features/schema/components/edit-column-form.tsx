@@ -3,11 +3,9 @@ import { Checkbox } from "@db-studio/ui/checkbox";
 import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
-import { Controller, FormProvider, useForm } from "react-hook-form";
-import { z } from "zod";
+import { Controller, useForm } from "react-hook-form";
+import type { z } from "zod";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useAlterColumn } from "../hooks/use-alter-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
@@ -23,46 +21,113 @@ const editColumnFormSchema = columnFieldSchema.pick({
 
 type EditColumnFormValues = z.infer<typeof editColumnFormSchema>;
 
-const getDefaultValues = (column: ColumnInfoSchemaType | null): EditColumnFormValues => ({
-	columnType: column?.dataTypeLabel ?? "",
-	defaultValue: column?.columnDefault ?? "",
-	isNullable: column?.isNullable ?? true,
-});
+type TableProps = { tableName: string; schemaName: string | undefined };
 
-export const EditColumnForm = ({ tableName }: { tableName: string }) => {
-	const { closeOverlay, isOverlayOpen } = useOverlayStore();
-	const { editingColumn, setEditingColumn } = useSchemaEditStore();
-
-	const methods = useForm<EditColumnFormValues>({
-		mode: "onSubmit",
-		defaultValues: getDefaultValues(null),
-		resolver: zodResolver(editColumnFormSchema),
-	});
+// Rendered inside the sheet, which unmounts its content on close, so every open starts
+// from the column's current values.
+const EditColumnFormContent = ({
+	column,
+	tableName,
+	schemaName,
+}: TableProps & { column: ColumnInfoSchemaType }) => {
+	const { closeOverlay } = useOverlayStore();
 
 	const { alterColumn, isAlteringColumn } = useAlterColumn({
 		tableName,
-		schemaName: useTableSchemaName(),
-		columnName: editingColumn?.columnName ?? "",
+		schemaName,
+		columnName: column.columnName,
 	});
 
-	useEffect(() => {
-		methods.reset(getDefaultValues(editingColumn));
-	}, [editingColumn, methods]);
+	const { control, register, handleSubmit, formState } = useForm<EditColumnFormValues>({
+		mode: "onSubmit",
+		defaultValues: {
+			columnType: column.dataTypeLabel,
+			defaultValue: column.columnDefault ?? "",
+			isNullable: column.isNullable,
+		},
+		resolver: zodResolver(editColumnFormSchema),
+	});
 
-	const handleCancel = () => {
-		setEditingColumn(null);
-		methods.reset(getDefaultValues(null));
-		closeOverlay("schema.edit-column");
-	};
-
-	const handleSubmit = async (data: EditColumnFormValues) => {
+	const onSubmit = async (data: EditColumnFormValues) => {
 		try {
 			await alterColumn(data);
-			methods.reset(getDefaultValues(null));
+			closeOverlay("schema.edit-column");
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
+
+	return (
+		<form
+			onSubmit={handleSubmit(onSubmit)}
+			className="space-y-6"
+		>
+			<div className="space-y-4">
+				<div className="space-y-2">
+					<Label htmlFor="edit-column-name">Column name</Label>
+					<Input
+						id="edit-column-name"
+						value={column.columnName}
+						readOnly
+						disabled
+					/>
+				</div>
+
+				<div className="space-y-2">
+					<Label>Column type</Label>
+					<ColumnTypeField
+						control={control}
+						name="columnType"
+					/>
+				</div>
+
+				<div className="space-y-2">
+					<Label>Default value</Label>
+					<Input
+						id="defaultValue"
+						placeholder="NULL"
+						aria-invalid={Boolean(formState.errors.defaultValue) || undefined}
+						{...register("defaultValue")}
+					/>
+				</div>
+
+				<Controller
+					control={control}
+					name="isNullable"
+					render={({ field }) => (
+						<div className="flex items-center gap-3 rounded-lg border border-border p-3">
+							<Checkbox
+								id="edit-column-nullable"
+								checked={field.value}
+								onCheckedChange={(checked) => field.onChange(checked === true)}
+							/>
+							<div className="space-y-1">
+								<Label
+									htmlFor="edit-column-nullable"
+									className="cursor-pointer"
+								>
+									Nullable
+								</Label>
+								<p className="text-xs text-muted-foreground">
+									Allow this column to store NULL values.
+								</p>
+							</div>
+						</div>
+					)}
+				/>
+			</div>
+
+			<FormActions
+				onCancel={() => closeOverlay("schema.edit-column")}
+				isLoading={isAlteringColumn}
+			/>
+		</form>
+	);
+};
+
+export const EditColumnForm = (table: TableProps) => {
+	const { closeOverlay, isOverlayOpen } = useOverlayStore();
+	const { editingColumn } = useSchemaEditStore();
 
 	return (
 		<SheetSidebar
@@ -74,77 +139,15 @@ export const EditColumnForm = ({ tableName }: { tableName: string }) => {
 			}
 			open={isOverlayOpen("schema.edit-column")}
 			onOpenChange={(open) => {
-				if (!open) {
-					handleCancel();
-				}
+				if (!open) closeOverlay("schema.edit-column");
 			}}
 		>
-			<FormProvider {...methods}>
-				<form
-					onSubmit={methods.handleSubmit(handleSubmit)}
-					className="space-y-6"
-				>
-					<div className="space-y-4">
-						<div className="space-y-2">
-							<Label htmlFor="edit-column-name">Column name</Label>
-							<Input
-								id="edit-column-name"
-								value={editingColumn?.columnName ?? ""}
-								readOnly
-								disabled
-							/>
-						</div>
-
-						<div className="space-y-2">
-							<Label>Column type</Label>
-							<ColumnTypeField
-								control={methods.control}
-								name="columnType"
-							/>
-						</div>
-
-						<div className="space-y-2">
-							<Label>Default value</Label>
-							<Input
-								id="defaultValue"
-								placeholder="NULL"
-								aria-invalid={Boolean(methods.formState.errors.defaultValue) || undefined}
-								{...methods.register("defaultValue")}
-							/>
-						</div>
-
-						<Controller
-							control={methods.control}
-							name="isNullable"
-							render={({ field }) => (
-								<div className="flex items-center gap-3 rounded-lg border border-border p-3">
-									<Checkbox
-										id="edit-column-nullable"
-										checked={Boolean(field.value)}
-										onCheckedChange={(checked) => field.onChange(checked === true)}
-									/>
-									<div className="space-y-1">
-										<Label
-											htmlFor="edit-column-nullable"
-											className="cursor-pointer"
-										>
-											Nullable
-										</Label>
-										<p className="text-xs text-muted-foreground">
-											Allow this column to store NULL values.
-										</p>
-									</div>
-								</div>
-							)}
-						/>
-					</div>
-
-					<FormActions
-						onCancel={handleCancel}
-						isLoading={isAlteringColumn}
-					/>
-				</form>
-			</FormProvider>
+			{editingColumn && (
+				<EditColumnFormContent
+					column={editingColumn}
+					{...table}
+				/>
+			)}
 		</SheetSidebar>
 	);
 };

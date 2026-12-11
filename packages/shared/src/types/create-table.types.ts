@@ -10,7 +10,8 @@ export const FOREIGN_KEY_ACTIONS = [
 ] as const;
 
 /** The action a foreign key takes when none is chosen; every engine with foreign keys has it. */
-export const DEFAULT_FOREIGN_KEY_ACTION = "NO ACTION" satisfies (typeof FOREIGN_KEY_ACTIONS)[number];
+export const DEFAULT_FOREIGN_KEY_ACTION =
+	"NO ACTION" satisfies (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export const foreignKeyActionSchema = z.enum(FOREIGN_KEY_ACTIONS);
 
