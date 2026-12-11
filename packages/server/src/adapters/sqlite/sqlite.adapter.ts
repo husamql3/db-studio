@@ -125,12 +125,6 @@ const toRows = <T = Record<string, unknown>>({ columns, rows }: SqlResult): T[] 
 		(row) => Object.fromEntries(columns.map((col, i) => [col, fromSqliteValue(row[i])])) as T,
 	);
 
-const all = async <T = Record<string, unknown>>(
-	client: SqliteClient,
-	sql: string,
-	values: unknown[] = [],
-): Promise<T[]> => toRows<T>(await client.execute(stmt(sql, values)));
-
 export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	// alterColumn reads the column list and then rebuilds the table from it; a column added
 	// between the two would be dropped by the rebuild, so column changes to one database run
@@ -179,8 +173,12 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return work(await connector("sqlite").client());
 	}
 
-	protected rows<T>(client: SqliteClient, sql: string, values: unknown[] = []) {
-		return all<T>(client, sql, values);
+	protected async rows<T = Record<string, unknown>>(
+		client: SqliteClient,
+		sql: string,
+		values: unknown[] = [],
+	) {
+		return toRows<T>(await client.execute(stmt(sql, values)));
 	}
 
 	protected async execute(client: SqliteClient, sql: string, values: unknown[] = []) {
@@ -249,7 +247,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	protected async tableEstimates(client: SqliteClient, tableName?: string) {
 		if (tableName !== undefined) return [];
 
-		return all<TableEstimate>(
+		return this.rows<TableEstimate>(
 			client,
 			`SELECT name AS tableName FROM sqlite_master
 				WHERE type='table' AND ${listedTable("name")}
@@ -298,7 +296,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	async getTableSchema({ tableName }: TableParams): Promise<string> {
-		const [row] = await all<{ sql: string }>(
+		const [row] = await this.rows<{ sql: string }>(
 			await connector("sqlite").client(),
 			`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
 			[tableName],
@@ -314,12 +312,12 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 		await this.requireTable(client, tableName);
 
-		const columns = await all<TableInfoRow>(
+		const columns = await this.rows<TableInfoRow>(
 			client,
 			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
 		);
 
-		const fks = await all<FkRow>(
+		const fks = await this.rows<FkRow>(
 			client,
 			`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
 		);
@@ -371,7 +369,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			await this.requireColumn(client, tableName, columnName);
 
-			const colInfo = await all<TableInfoRow>(
+			const colInfo = await this.rows<TableInfoRow>(
 				client,
 				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
 			);
@@ -383,7 +381,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			// AUTOINCREMENT and generated columns, which the PRAGMAs do not report.
 			const tempName = `${tableName}_alter_${Date.now()}`;
 
-			const [table] = await all<{ sql: string }>(
+			const [table] = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
 				[tableName],
@@ -414,13 +412,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 					]
 				: [];
 
-			const existingIndexes = await all<{ sql: string }>(
+			const existingIndexes = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL`,
 				[tableName],
 			);
 
-			const existingTriggers = await all<{ sql: string }>(
+			const existingTriggers = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name=?`,
 				[tableName],
@@ -589,7 +587,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	protected async columnNames(client: SqliteClient, tableName: string) {
-		const rows = await all<{ name: string }>(
+		const rows = await this.rows<{ name: string }>(
 			client,
 			"SELECT c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? ORDER BY c.cid",
 			[tableName],
@@ -621,7 +619,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
 		// A rowid table's INTEGER PRIMARY KEY is the rowid itself, so it has no index to list.
-		const rows = await all<IndexKeyRow>(
+		const rows = await this.rows<IndexKeyRow>(
 			client,
 			`SELECT il.name AS indexName, il."unique" AS isUnique, il.origin, il.partial, m.sql,
 				xi.seqno, xi.cid, xi.name AS columnName
@@ -659,7 +657,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	protected async primaryKey(client: SqliteClient, tableName: string) {
-		const cols = await all<TableInfoRow>(
+		const cols = await this.rows<TableInfoRow>(
 			client,
 			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
 		);
@@ -678,7 +676,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	private async foreignKeysByParent(
 		client: SqliteClient,
 	): Promise<Map<string, ReferencingKey[]>> {
-		const rows = await all<{
+		const rows = await this.rows<{
 			child: string;
 			id: number;
 			parent: string;

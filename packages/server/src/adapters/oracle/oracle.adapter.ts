@@ -337,15 +337,11 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 			: undefined;
 	}
 
-	protected connect<T>(_db: string, work: (conn: Connection) => Promise<T>) {
-		return this.withConnection(work);
-	}
-
-	private async withConnection<T>(fn: (conn: Connection) => Promise<T>): Promise<T> {
+	protected async connect<T>(_db: string, work: (conn: Connection) => Promise<T>) {
 		const conn = await (await connector("oracle").pool()).getConnection();
 
 		try {
-			return await fn(conn);
+			return await work(conn);
 		} finally {
 			await conn.close();
 		}
@@ -359,7 +355,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		_db: string,
 		work: (conn: Connection, control: TransactionControl) => Promise<T>,
 	) {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			this.transacting.add(conn);
 
 			try {
@@ -436,7 +432,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	override async exportTableData({
 		tableName,
 	}: TableParams): Promise<{ cols: string[]; rows: Row[] }> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 
 			const rows = await this.rows(
@@ -453,7 +449,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * (CON_NAME). Tables are the connected user's own schema.
 	 */
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{
 				NAME: string;
 				OWNER: string;
@@ -481,13 +477,13 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return this.withConnection(async (conn) => ({ db: await this.containerName(conn) }));
+		return this.connect("", async (conn) => ({ db: await this.containerName(conn) }));
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
 		const pool = await connector("oracle").pool();
 
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ U: string }>(conn, "SELECT USER AS u FROM dual");
 
 			return {
@@ -502,7 +498,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const rows = await this.rows<{
 				ROUTINE_NAME: string;
 				ROUTINE_TYPE: "function" | "procedure";
@@ -585,7 +581,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			await this.requireTable(conn, tableName);
 			await conn.execute(
 				`BEGIN
@@ -609,7 +605,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}: {
 		tableName: string;
 	}): Promise<ColumnInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
 
@@ -658,7 +654,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 */
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
-		await this.withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			const native = supportsNativeTypes(conn);
 
 			await this.requireColumn(conn, tableName, columnName);
@@ -681,7 +677,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getServerLogs(): Promise<ServerLogsResult> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			try {
 				const rows = await this.rows<{
 					TS: string;

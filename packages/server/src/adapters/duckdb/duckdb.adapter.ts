@@ -123,12 +123,6 @@ const toDuckdbValue = (value: unknown): DuckDBValue => {
 	return JSON.stringify(value);
 };
 
-const query = async <T extends Row = Row>(
-	conn: DuckDBConnection,
-	sql: string,
-	values: unknown[] = [],
-): Promise<T[]> => toRows(await conn.runAndReadAll(sql, values.map(toDuckdbValue))) as T[];
-
 const controlOf = (conn: DuckDBConnection) => transactionStatements((sql) => conn.run(sql));
 
 /** `work` in a transaction on a connection already held: DDL that must apply together. */
@@ -178,8 +172,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		return connector("duckdb").withConnection(work);
 	}
 
-	protected rows<T>(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
-		return query(conn, sql, values) as Promise<T[]>;
+	protected async rows<T = Row>(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
+		return toRows(await conn.runAndReadAll(sql, values.map(toDuckdbValue))) as T[];
 	}
 
 	protected async execute(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
@@ -218,7 +212,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
 		return connector("duckdb").withConnection(async (conn) => {
-			const rows = await query<{ database_name: string; path: string | null }>(
+			const rows = await this.rows<{ database_name: string; path: string | null }>(
 				conn,
 				"SELECT database_name, path FROM duckdb_databases() WHERE database_name = current_database()",
 			);
@@ -234,7 +228,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
 		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ db: string }>(conn, "SELECT current_database() AS db");
+			const [row] = await this.rows<{ db: string }>(conn, "SELECT current_database() AS db");
 
 			return { db: row.db };
 		});
@@ -242,7 +236,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 	async getDatabaseConnectionInfo(): Promise<ConnectionInfoSchemaType> {
 		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ db: string; version: string }>(
+			const [row] = await this.rows<{ db: string; version: string }>(
 				conn,
 				"SELECT current_database() AS db, version() AS version",
 			);
@@ -318,7 +312,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
 		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ sql: string }>(
+			const [row] = await this.rows<{ sql: string }>(
 				conn,
 				`SELECT sql FROM duckdb_tables() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ?`,
 				[tableName],
@@ -514,7 +508,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	private columns(conn: DuckDBConnection, tableName: string): Promise<ColumnRow[]> {
-		return query<ColumnRow>(
+		return this.rows<ColumnRow>(
 			conn,
 			`SELECT column_name, data_type, is_nullable, column_default FROM duckdb_columns() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? ORDER BY column_index`,
 			[tableName],
@@ -548,7 +542,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		conn: DuckDBConnection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		const rows = await query<IndexRow>(
+		const rows = await this.rows<IndexRow>(
 			conn,
 			`SELECT index_name, is_unique, expressions::VARCHAR[] AS keys, sql FROM duckdb_indexes() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? ORDER BY index_name`,
 			[tableName],
@@ -571,7 +565,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected async primaryKey(conn: DuckDBConnection, tableName: string): Promise<string[]> {
-		const [row] = await query<{ columns: string[] }>(
+		const [row] = await this.rows<{ columns: string[] }>(
 			conn,
 			`SELECT constraint_column_names AS columns FROM duckdb_constraints() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? AND constraint_type = 'PRIMARY KEY'`,
 			[tableName],
