@@ -485,7 +485,48 @@ await run(
 	},
 );
 
+await run(
+	"a row keyed by RAW is edited and deleted by the key the grid shows",
+	async () => {
+		await dropTable("oracle_review_raw_key");
+		await query(
+			`CREATE TABLE "oracle_review_raw_key" ("id" RAW(4) PRIMARY KEY, "label" VARCHAR2(20))`,
+		);
+		await query(`INSERT ALL
+			INTO "oracle_review_raw_key" VALUES (HEXTORAW('DEADBEEF'), 'first')
+			INTO "oracle_review_raw_key" VALUES (HEXTORAW('0000FFFF'), 'second')
+		SELECT 1 FROM dual`);
+
+		const page = recordOf(
+			dataOf(await api("GET", "/tables/oracle_review_raw_key/data?limit=10&sort=label")),
+		);
+
+		const [first, second] = Array.isArray(page.data) ? page.data.map(recordOf) : [];
+
+		await api("PATCH", "/records", {
+			tableName: "oracle_review_raw_key",
+			primaryKey: "id",
+			updates: [{ rowData: first, columnName: "label", value: "edited" }],
+		});
+		await api("DELETE", "/records", {
+			tableName: "oracle_review_raw_key",
+			primaryKeys: [{ columnName: "id", value: second?.id }],
+		});
+
+		const rows = rowsOf(await query('SELECT "label" FROM "oracle_review_raw_key"'));
+
+		return { shown: [first?.id, second?.id], rows };
+	},
+	({ rows }) =>
+		assertEqual(
+			rows.map((row) => row.label),
+			["edited"],
+			"remaining rows",
+		),
+);
+
 for (const table of [
+	"oracle_review_raw_key",
 	"oracle_review_child",
 	"oracle_review_parent",
 	"oracle_review_timestamp",

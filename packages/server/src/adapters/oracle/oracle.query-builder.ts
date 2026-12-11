@@ -95,6 +95,9 @@ export const bindOracleValue = (
 	columnType: string | undefined,
 	bind: (boundValue: unknown) => string,
 ) => {
+	// A read returns RAW as lower-case hex; compared as text, Oracle would match upper-case only.
+	if (columnType === "RAW") return `HEXTORAW(${bind(value)})`;
+
 	const temporalType = columnType ? temporalTypeOf(columnType) : null;
 
 	if (!temporalType) return bind(value);
