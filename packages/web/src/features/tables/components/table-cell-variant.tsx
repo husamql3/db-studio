@@ -354,11 +354,9 @@ const TableSelectCell = memo(
 		isFocused,
 		isSelected,
 		options,
-		toOption,
 		fromOption,
 	}: CellVariantProps & {
 		options: readonly string[];
-		toOption: (value: unknown) => string;
 		fromOption: (option: string) => string | boolean;
 	}) => {
 		const draft = useCellDraft({ cell, table, column, isEditing });
@@ -378,7 +376,7 @@ const TableSelectCell = memo(
 				{isEditing ? (
 					// Mounted only while editing, so it is open whenever it exists; closing it ends the edit.
 					<Select
-						value={isNull ? NULL_OPTION : toOption(draft.value)}
+						value={isNull ? NULL_OPTION : cellText(draft.value)}
 						onValueChange={(option) =>
 							draft.commit(option === NULL_OPTION ? null : fromOption(option))
 						}
@@ -417,9 +415,7 @@ const TableSelectCell = memo(
 					</Select>
 				) : (
 					<span className="flex items-center size-full px-2 py-1.5 truncate">
-						<CellContent value={draft.value}>
-							{isNull ? null : toOption(draft.value)}
-						</CellContent>
+						<CellContent value={draft.value} />
 					</span>
 				)}
 			</TableCellWrapper>
@@ -430,7 +426,6 @@ const TableSelectCell = memo(
 TableSelectCell.displayName = "TableSelectCell";
 
 const BOOLEAN_OPTIONS = ["true", "false"];
-const toBooleanOption = (value: unknown) => (value ? "true" : "false");
 const fromBooleanOption = (option: string) => option === "true";
 const NO_OPTIONS: string[] = [];
 
@@ -438,7 +433,6 @@ export const TableBooleanCell = (props: CellVariantProps) => (
 	<TableSelectCell
 		{...props}
 		options={BOOLEAN_OPTIONS}
-		toOption={toBooleanOption}
 		fromOption={fromBooleanOption}
 	/>
 );
@@ -447,7 +441,6 @@ export const TableEnumCell = (props: CellVariantProps) => (
 	<TableSelectCell
 		{...props}
 		options={props.column.enumValues ?? NO_OPTIONS}
-		toOption={String}
 		fromOption={String}
 	/>
 );

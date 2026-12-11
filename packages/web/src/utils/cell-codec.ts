@@ -46,8 +46,13 @@ export const sameCellValue = (a: unknown, b: unknown) =>
 		b !== null &&
 		stableStringify(a) === stableStringify(b));
 
-/** A stored value as the grid edits it: a JSON column can arrive as its text. */
+/**
+ * A stored value as the grid edits it: a JSON column can arrive as its text, and a boolean as 0/1
+ * (MySQL tinyint(1), SQLite).
+ */
 export const readCellValue = (value: unknown, column: CellColumn) => {
+	if (column.dataType === "boolean" && typeof value === "number") return value !== 0;
+
 	if (column.dataType !== "json" || typeof value !== "string") return value;
 
 	try {

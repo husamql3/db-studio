@@ -20,6 +20,8 @@ import { TableTabContainer } from "./table-tab-container";
  * Failure modes:
  * - A read-only cell of a JSON column the engine sends as text shows the text as sent, while
  *   Copy copies the parsed JSON's text, and a writable cell of the same column shows that.
+ * - A read-only cell of a boolean column the engine sends as 0/1 (MySQL tinyint(1)) shows 1
+ *   where a writable cell shows true.
  */
 
 describe("a read-only grid cell", () => {
@@ -29,20 +31,21 @@ describe("a read-only grid cell", () => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 	});
 
-	it("shows the text its copy button copies", async () => {
+	it("shows the text a writable cell shows", async () => {
 		fakeServer({
 			"GET /tables/events/columns": {
 				data: {
 					data: [
 						column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
 						column("payload", { dataType: "json", dataTypeLabel: "json" }),
+						column("active", { dataType: "boolean", dataTypeLabel: "tinyint(1)" }),
 					],
 				},
 			},
 			"GET /tables/events/data": {
 				data: {
 					data: {
-						data: [{ id: 1, payload: '{"a": 1}' }],
+						data: [{ id: 1, payload: '{"a": 1}', active: 1 }],
 						meta: { total: 1, nextCursor: null, prevCursor: null },
 					},
 				},
@@ -68,5 +71,6 @@ describe("a read-only grid cell", () => {
 
 		expect(await screen.findByText('{"a":1}')).toBeInTheDocument();
 		expect(screen.queryByText('{"a": 1}')).not.toBeInTheDocument();
+		expect(screen.getByText("true")).toBeInTheDocument();
 	});
 });

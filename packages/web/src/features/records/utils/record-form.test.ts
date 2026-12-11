@@ -28,6 +28,12 @@ describe("toFormValues", () => {
 	it("shows JSON stored as text the way the grid does", () => {
 		expect(toFormValues({ meta: '{"a": 1}' }, cols).meta).toBe('{"a":1}');
 	});
+
+	// MySQL tinyint(1) and SQLite send a boolean as 0/1; the boolean field only knows true/false.
+	it("shows a boolean stored as 0/1 as true/false", () => {
+		expect(toFormValues({ active: 1 }, cols).active).toBe("true");
+		expect(toFormValues({ active: 0 }, cols).active).toBe("false");
+	});
 });
 
 describe("readFormValues", () => {
