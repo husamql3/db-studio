@@ -4,8 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
 import { ColumnKeyIcon } from "@/features/schema";
-import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { columnHandle, type GraphTable } from "@/features/visualizer/lib/schema-graph";
 import { tableLink } from "@/lib/sections";
 
 export const HEADER_HEIGHT = 36;
@@ -14,6 +13,7 @@ export const ROW_HEIGHT = 28;
 export type VisualizerTableNode = Node<
 	{
 		table: GraphTable;
+		schemaPrefix: string | undefined;
 		active: boolean;
 		dimmed: boolean;
 		/** `<table id>.<column>` of every column on a highlighted edge. */
@@ -36,8 +36,7 @@ const ColumnIcon = ({ column }: { column: ColumnInfoSchemaType }) => (
 const rowHandle = "size-1! min-h-0! min-w-0! border-0! bg-transparent!";
 
 export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>) => {
-	const { table, active, dimmed, highlightedColumns } = data;
-	const defaultSchema = useDatabaseEngine()?.defaultSchema;
+	const { table, schemaPrefix, active, dimmed, highlightedColumns } = data;
 
 	return (
 		<div
@@ -55,9 +54,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 			>
 				<Table2 className="size-4 shrink-0 text-muted-foreground" />
 				<span className="flex-1 truncate">
-					{table.schemaName && table.schemaName !== defaultSchema && (
-						<span className="text-muted-foreground">{table.schemaName}.</span>
-					)}
+					{schemaPrefix && <span className="text-muted-foreground">{schemaPrefix}</span>}
 					{table.tableName}
 				</span>
 				<Link
@@ -82,7 +79,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="target"
 						position={Position.Left}
-						id={`${column.columnName}-l`}
+						id={columnHandle(column.columnName, "left")}
 						isConnectable={false}
 						className={rowHandle}
 					/>
@@ -94,7 +91,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="source"
 						position={Position.Right}
-						id={`${column.columnName}-r`}
+						id={columnHandle(column.columnName, "right")}
 						isConnectable={false}
 						className={rowHandle}
 					/>

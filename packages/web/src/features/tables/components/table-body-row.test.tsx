@@ -17,8 +17,6 @@ import { useTableModel } from "../hooks/use-table-model";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableBodyRow } from "./table-body-row";
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("note")];
 const rows = [{ id: 1, note: "Ada" }];
 const writeText = vi.fn(() => Promise.resolve());
@@ -35,6 +33,7 @@ const virtualItem = (index: number) => ({
 const Grid = () => {
 	const { table } = useTableModel({
 		tableName: "users",
+		schemaName: undefined,
 		tableCols: cols,
 		tableDataRows: rows,
 	});

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isMac } from "@/lib/platform";
 import { cellMarker, cellText } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import { useUpdateRecords } from "../../hooks/use-update-records";
 import { type CellUpdate, useUpdateCellStore } from "../../stores/update-cell.store";
 import { rowKey } from "../../utils/row-identity";
@@ -39,9 +40,9 @@ const DiffLine = ({ value, added }: { value: unknown; added: boolean }) => {
 };
 
 /** The pending edits of the open table, by row, each cell revertible; ⌘Z/Ctrl+Z undoes. */
-export const ReviewBtn = ({ tableName }: { tableName: string }) => {
+export const ReviewBtn = (table: TableRef) => {
 	const { getUpdates, clearUpdate, undo } = useUpdateCellStore();
-	const { isSaving, editScope } = useUpdateRecords(tableName);
+	const { isSaving, editScope } = useUpdateRecords(table);
 	const [isOpen, setIsOpen] = useState(false);
 	const updates = getUpdates(editScope.id);
 

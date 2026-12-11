@@ -1,4 +1,4 @@
-import { type EncodedRedisValueSchemaType, redisBytesText } from "@db-studio/shared/types";
+import type { EncodedRedisValueSchemaType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import {
@@ -14,48 +14,15 @@ import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { downloadBlob } from "@/utils/download-blob";
+import {
+	bytesFromBase64Url,
+	bytesFromHex,
+	encodeBytesValue,
+	encodeTextValue,
+	hexFromBytes,
+} from "../lib/redis-value-codec";
 
 type RedisValueMode = "text" | "json" | "hex" | "base64";
-
-export const bytesFromBase64Url = (base64: string): Uint8Array<ArrayBuffer> => {
-	const normalized = base64.replaceAll("-", "+").replaceAll("_", "/");
-	const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-
-	return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
-};
-
-export const base64UrlFromBytes = (bytes: Uint8Array): string => {
-	let binary = "";
-
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-
-	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-};
-
-export const encodeTextValue = (value: string): EncodedRedisValueSchemaType => ({
-	base64: base64UrlFromBytes(new TextEncoder().encode(value)),
-	utf8: value,
-});
-
-export const encodeBytesValue = (bytes: Uint8Array): EncodedRedisValueSchemaType => ({
-	base64: base64UrlFromBytes(bytes),
-	utf8: redisBytesText(bytes),
-});
-
-const hexFromBytes = (bytes: Uint8Array): string =>
-	Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-/** A value as one line of text: its UTF-8, or its bytes in hex. */
-export const redisValueText = (value: EncodedRedisValueSchemaType): string =>
-	value.utf8 ?? `0x${hexFromBytes(bytesFromBase64Url(value.base64))}`;
-
-const bytesFromHex = (hex: string): Uint8Array | null => {
-	const clean = hex.replaceAll(/\s/g, "");
-
-	if (clean.length % 2 !== 0 || !/^[\da-f]*$/i.test(clean)) return null;
-
-	return Uint8Array.from(clean.match(/.{2}/g)?.map((pair) => Number.parseInt(pair, 16)) ?? []);
-};
 
 const isJson = (value?: string): boolean => {
 	if (!value) return false;

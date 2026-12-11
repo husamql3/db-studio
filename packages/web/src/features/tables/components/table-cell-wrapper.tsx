@@ -11,6 +11,7 @@ import {
 import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
+import { cellKey } from "../utils/table-diff";
 
 const NAVIGATION_KEYS: Partial<Record<string, NavigationDirection>> = {
 	ArrowUp: "up",
@@ -180,7 +181,7 @@ export function TableCellWrapper({
 	);
 
 	const { highlightedCellKeys } = useLiveModeStore();
-	const isCellHighlighted = highlightedCellKeys.has(`${cell.row.id}:${columnId}`);
+	const isCellHighlighted = highlightedCellKeys.has(cellKey(cell.row.id, columnId));
 
 	return (
 		<div

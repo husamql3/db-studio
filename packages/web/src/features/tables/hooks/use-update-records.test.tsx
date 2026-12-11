@@ -10,9 +10,6 @@ import { connectTo } from "../../../../tests/connection";
 import type { CellUpdate } from "../stores/update-cell.store";
 import { useUpdateRecords } from "./use-update-records";
 
-// The hook reads the open table's schema from the router; these tests render it without one.
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
@@ -46,7 +43,11 @@ const renderUpdateCell = async (
 		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 	);
 
-	const { result } = renderHook(() => useUpdateRecords("members"), { wrapper });
+	const { result } = renderHook(
+		() => useUpdateRecords({ tableName: "members", schemaName: undefined }),
+		{ wrapper },
+	);
+
 	await waitFor(() => expect(sent.length > 0 && queryClient.isFetching() === 0).toBe(true));
 
 	return { result, sent };
@@ -98,7 +99,7 @@ describe("useUpdateRecords", () => {
 		expect(saved(sent)?.body).toMatchObject({ primaryKeys: [] });
 	});
 
-	it("rejects when the save fails, so the caller keeps the selection", async () => {
+	it("resolves false when the save fails, so the caller keeps the selection", async () => {
 		const { result } = await renderUpdateCell([col("id", true), col("name")], {
 			status: 503,
 			data: { error: "connection lost" },
@@ -106,6 +107,6 @@ describe("useUpdateRecords", () => {
 
 		await expect(
 			result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]),
-		).rejects.toThrow("connection lost");
+		).resolves.toBe(false);
 	});
 });

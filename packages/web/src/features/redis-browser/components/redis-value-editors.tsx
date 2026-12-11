@@ -14,7 +14,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { useSyncedDraft } from "../hooks/use-synced-draft";
 import { formatBytes } from "../lib/redis-format";
-import { encodeTextValue, RedisValue, RedisValueInput, redisValueText } from "./redis-value";
+import { encodeTextValue, redisValueText } from "../lib/redis-value-codec";
+import { RedisValue, RedisValueInput } from "./redis-value";
 
 /**
  * Runs one key operation against the server. Resolves `true` on success so
@@ -48,10 +49,10 @@ const matches = (needle: string, ...haystack: (string | number)[]): boolean =>
 	haystack.some((part) => String(part).toLowerCase().includes(needle));
 
 /** Serializes the loaded (client-side) entries so devs can yank them into code. */
-const collectionJson = (value: RedisValueUnion): string => {
+const collectionJson = (
+	value: HashValue | ListValue | SetValue | ZsetValue | StreamValue,
+): string => {
 	switch (value.kind) {
-		case "string":
-			return JSON.stringify(redisValueText(value.value), null, 2);
 		case "hash":
 			return JSON.stringify(
 				Object.fromEntries(
@@ -94,8 +95,6 @@ const collectionJson = (value: RedisValueUnion): string => {
 				null,
 				2,
 			);
-		default:
-			return "";
 	}
 };
 

@@ -7,9 +7,10 @@ import { Textarea } from "@db-studio/ui/textarea";
 import { useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useBulkInsertRecords } from "../hooks/use-bulk-insert-records";
+import { type BulkInsertFormat, useBulkInsertStore } from "../stores/bulk-insert.store";
 import { parseBulkData } from "../utils/parse-bulk-data";
 
 const CSV_HINT =
@@ -22,7 +23,6 @@ const JSON_HINT =
 // as text: a CSV file, or cells copied from a sheet (pasted as tab-separated rows).
 const BULK_INSERT_FORMATS = {
 	auto: {
-		overlay: "records.bulk-insert",
 		title: "Bulk insert records into",
 		hintTitle: "Bulk Insert",
 		hint: `CSV or JSON, detected automatically. ${CSV_HINT}`,
@@ -31,7 +31,6 @@ const BULK_INSERT_FORMATS = {
 		placeholder: "column1,column2,column3\nvalue1,value2,value3\nvalue4,value5,value6",
 	},
 	csv: {
-		overlay: "records.bulk-insert-csv",
 		title: "Add data from CSV into",
 		hintTitle: "CSV Import",
 		hint: CSV_HINT,
@@ -40,7 +39,6 @@ const BULK_INSERT_FORMATS = {
 		placeholder: "column1,column2,column3\nvalue1,value2,value3\nvalue4,value5,value6",
 	},
 	excel: {
-		overlay: "records.bulk-insert-excel",
 		title: "Add data from Excel into",
 		hintTitle: "Excel Import",
 		hint: "Excel workbooks (.xlsx, .xls) cannot be read directly. In Excel, save the sheet as CSV and select it here, or copy the cells (headers in the first row) and paste them into the Text tab.",
@@ -49,7 +47,6 @@ const BULK_INSERT_FORMATS = {
 		placeholder: "column1\tcolumn2\tcolumn3\nvalue1\tvalue2\tvalue3\nvalue4\tvalue5\tvalue6",
 	},
 	json: {
-		overlay: "records.bulk-insert-json",
 		title: "Add data from JSON into",
 		hintTitle: "JSON Import",
 		hint: JSON_HINT,
@@ -57,20 +54,43 @@ const BULK_INSERT_FORMATS = {
 		accept: ".json",
 		placeholder: '[{"column1": "value1", "column2": "value2"}]',
 	},
-} as const;
+} satisfies Record<BulkInsertFormat, Record<string, string>>;
 
-export const BulkInsertSheet = ({
-	tableName,
+export const BulkInsertSheet = (table: TableRef) => {
+	const { format } = useBulkInsertStore();
+	const { closeOverlay, isOverlayOpen } = useOverlayStore();
+	const close = () => closeOverlay("records.bulk-insert");
+
+	return (
+		<SheetSidebar
+			title={`${BULK_INSERT_FORMATS[format].title}: ${table.tableName}`}
+			open={isOverlayOpen("records.bulk-insert")}
+			onOpenChange={(open) => {
+				if (!open) close();
+			}}
+		>
+			<BulkInsertForm
+				table={table}
+				format={format}
+				onClose={close}
+			/>
+		</SheetSidebar>
+	);
+};
+
+/** Rendered inside the sheet, so its text, file and parsed records reset when the sheet closes. */
+const BulkInsertForm = ({
+	table,
 	format,
+	onClose,
 }: {
-	tableName: string;
-	format: keyof typeof BULK_INSERT_FORMATS;
+	table: TableRef;
+	format: BulkInsertFormat;
+	onClose: () => void;
 }) => {
 	const config = BULK_INSERT_FORMATS[format];
-	const { closeOverlay, isOverlayOpen } = useOverlayStore();
-	const schemaName = useTableSchemaName();
-	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { bulkInsertRecords, isInserting } = useBulkInsertRecords({ tableName, schemaName });
+	const { tableCols } = useTableCols(table);
+	const { bulkInsertRecords, isInserting } = useBulkInsertRecords(table);
 
 	const [textValue, setTextValue] = useState("");
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -99,14 +119,6 @@ export const BulkInsertSheet = ({
 		}
 	};
 
-	const handleClose = () => {
-		setTextValue("");
-		setSelectedFile(null);
-		setParsedRecords([]);
-		setParseError(null);
-		closeOverlay(config.overlay);
-	};
-
 	const handleInsert = async () => {
 		if (parsedRecords.length === 0) {
 			setParseError("No records to insert");
@@ -114,147 +126,131 @@ export const BulkInsertSheet = ({
 			return;
 		}
 
-		try {
-			await bulkInsertRecords(parsedRecords, format === "auto" ? undefined : format);
-			handleClose();
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await bulkInsertRecords(parsedRecords, format)) onClose();
 	};
 
 	return (
-		<SheetSidebar
-			title={`${config.title}: ${tableName}`}
-			open={isOverlayOpen(config.overlay)}
-			onOpenChange={(open) => {
-				if (!open) {
-					handleClose();
-				}
-			}}
-		>
-			<div className="flex flex-col h-full gap-4">
-				<Alert
-					variant="info"
-					title={config.hintTitle}
-					message={config.hint}
-				/>
+		<div className="flex flex-col h-full gap-4">
+			<Alert
+				variant="info"
+				title={config.hintTitle}
+				message={config.hint}
+			/>
 
-				<Tabs
-					value={activeTab}
-					onValueChange={(value) => setActiveTab(value as "file" | "text")}
+			<Tabs
+				value={activeTab}
+				onValueChange={(value) => setActiveTab(value as "file" | "text")}
+			>
+				<TabsList className="grid w-full grid-cols-2">
+					<TabsTrigger value="file">File</TabsTrigger>
+					<TabsTrigger value="text">Text</TabsTrigger>
+				</TabsList>
+
+				<TabsContent
+					value="file"
+					className="flex-1 flex flex-col gap-4"
 				>
-					<TabsList className="grid w-full grid-cols-2">
-						<TabsTrigger value="file">File</TabsTrigger>
-						<TabsTrigger value="text">Text</TabsTrigger>
-					</TabsList>
+					<div className="flex flex-col gap-2">
+						<Label
+							htmlFor="bulk-insert-file"
+							className="mb-2 text-sm font-medium text-foreground"
+						>
+							{config.fileLabel}
+						</Label>
+						<input
+							id="bulk-insert-file"
+							type="file"
+							accept={config.accept}
+							onChange={(e) => {
+								const file = e.target.files?.[0];
 
-					<TabsContent
-						value="file"
-						className="flex-1 flex flex-col gap-4"
-					>
-						<div className="flex flex-col gap-2">
-							<Label
-								htmlFor={`${config.overlay}-file`}
-								className="mb-2 text-sm font-medium text-foreground"
-							>
-								{config.fileLabel}
-							</Label>
-							<input
-								id={`${config.overlay}-file`}
-								type="file"
-								accept={config.accept}
-								onChange={(e) => {
-									const file = e.target.files?.[0];
-
-									if (file) {
-										setSelectedFile(file);
-										setParsedRecords([]);
-										setParseError(null);
-									}
-								}}
-								disabled={isInserting}
-								className="text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 cursor-pointer disabled:opacity-50"
-							/>
-						</div>
-					</TabsContent>
-
-					<TabsContent
-						value="text"
-						className="flex-1 flex flex-col gap-4"
-					>
-						<div className="flex-1 flex flex-col">
-							<Label
-								htmlFor={`${config.overlay}-text`}
-								className="mb-2 text-sm font-medium text-foreground"
-							>
-								Data Input
-							</Label>
-							<Textarea
-								id={`${config.overlay}-text`}
-								value={textValue}
-								onChange={(e) => {
-									setTextValue(e.target.value);
+								if (file) {
+									setSelectedFile(file);
 									setParsedRecords([]);
 									setParseError(null);
-								}}
-								placeholder={config.placeholder}
-								className="flex-1 resize-none font-mono text-sm"
-								disabled={isInserting}
-							/>
-						</div>
-					</TabsContent>
-				</Tabs>
-
-				{parseError && (
-					<Alert
-						variant="error"
-						title="Parse Error"
-						message={parseError}
-					/>
-				)}
-
-				{parsedRecords.length > 0 && (
-					<Alert
-						variant="success"
-						title="Ready to Insert"
-						message={`${parsedRecords.length} record${parsedRecords.length !== 1 ? "s" : ""} parsed successfully`}
-					/>
-				)}
-
-				<div className="flex justify-between gap-2">
-					<Button
-						variant="secondary"
-						size="lg"
-						onClick={handleFormat}
-						disabled={activeTab === "file" ? !selectedFile : !textValue.trim() || isInserting}
-					>
-						Format
-					</Button>
-					<div className="flex gap-2">
-						<SheetClose
-							asChild
-							onClick={handleClose}
+								}
+							}}
 							disabled={isInserting}
-						>
-							<Button
-								variant="outline"
-								size="lg"
-							>
-								Close
-							</Button>
-						</SheetClose>
-
-						<Button
-							type="button"
-							size="lg"
-							onClick={handleInsert}
-							disabled={parsedRecords.length === 0 || isInserting}
-						>
-							{isInserting ? "Inserting..." : "Insert"}
-						</Button>
+							className="text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 cursor-pointer disabled:opacity-50"
+						/>
 					</div>
+				</TabsContent>
+
+				<TabsContent
+					value="text"
+					className="flex-1 flex flex-col gap-4"
+				>
+					<div className="flex-1 flex flex-col">
+						<Label
+							htmlFor="bulk-insert-text"
+							className="mb-2 text-sm font-medium text-foreground"
+						>
+							Data Input
+						</Label>
+						<Textarea
+							id="bulk-insert-text"
+							value={textValue}
+							onChange={(e) => {
+								setTextValue(e.target.value);
+								setParsedRecords([]);
+								setParseError(null);
+							}}
+							placeholder={config.placeholder}
+							className="flex-1 resize-none font-mono text-sm"
+							disabled={isInserting}
+						/>
+					</div>
+				</TabsContent>
+			</Tabs>
+
+			{parseError && (
+				<Alert
+					variant="error"
+					title="Parse Error"
+					message={parseError}
+				/>
+			)}
+
+			{parsedRecords.length > 0 && (
+				<Alert
+					variant="success"
+					title="Ready to Insert"
+					message={`${parsedRecords.length} record${parsedRecords.length !== 1 ? "s" : ""} parsed successfully`}
+				/>
+			)}
+
+			<div className="flex justify-between gap-2">
+				<Button
+					variant="secondary"
+					size="lg"
+					onClick={handleFormat}
+					disabled={activeTab === "file" ? !selectedFile : !textValue.trim() || isInserting}
+				>
+					Format
+				</Button>
+				<div className="flex gap-2">
+					<SheetClose
+						asChild
+						disabled={isInserting}
+					>
+						<Button
+							variant="outline"
+							size="lg"
+						>
+							Close
+						</Button>
+					</SheetClose>
+
+					<Button
+						type="button"
+						size="lg"
+						onClick={handleInsert}
+						disabled={parsedRecords.length === 0 || isInserting}
+					>
+						{isInserting ? "Inserting..." : "Insert"}
+					</Button>
 				</div>
 			</div>
-		</SheetSidebar>
+		</div>
 	);
 };

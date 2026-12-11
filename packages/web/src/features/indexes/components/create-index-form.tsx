@@ -19,13 +19,12 @@ import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useCreateIndex } from "../hooks/use-create-index";
 
 // Rendered inside the sheet, which unmounts its content on close, so every open starts
 // from a blank form.
-type TableProps = { tableName: string; schemaName: string | undefined };
-
-const CreateIndexFormContent = ({ tableName, schemaName }: TableProps) => {
+const CreateIndexFormContent = ({ tableName, schemaName }: TableRef) => {
 	const { closeOverlay } = useOverlayStore();
 	const { createIndex, isCreatingIndex } = useCreateIndex({ tableName, schemaName });
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
@@ -75,12 +74,7 @@ const CreateIndexFormContent = ({ tableName, schemaName }: TableProps) => {
 	};
 
 	const onSubmit = async (data: CreateIndexSchemaType) => {
-		try {
-			await createIndex(data);
-			closeOverlay("indexes.create-index");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await createIndex(data)) closeOverlay("indexes.create-index");
 	};
 
 	const addFieldPath = () => {
@@ -266,7 +260,7 @@ const CreateIndexFormContent = ({ tableName, schemaName }: TableProps) => {
 	);
 };
 
-export const CreateIndexForm = (table: TableProps) => {
+export const CreateIndexForm = (table: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 
 	return (

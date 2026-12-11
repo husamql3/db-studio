@@ -11,14 +11,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { AddRecordMenu } from "../components/header/add-record-menu";
 import { useTableModel } from "./use-table-model";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
 
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
@@ -30,7 +28,8 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 	const rows = [Object.fromEntries(tableCols.map((col) => [col.columnName, "x"]))];
 
 	const { result } = renderHook(
-		() => useTableModel({ tableName: "t", tableCols, tableDataRows: rows }),
+		() =>
+			useTableModel({ tableName: "t", schemaName: undefined, tableCols, tableDataRows: rows }),
 		{ wrapper },
 	);
 
@@ -104,6 +103,7 @@ describe("row selector column", () => {
 			() =>
 				useTableModel({
 					tableName: "t",
+					schemaName: undefined,
 					tableCols: [column("select"), column("note")],
 					tableDataRows: [{ select: "a", note: "b" }],
 				}),

@@ -14,11 +14,7 @@ export const useDeleteTable = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const {
-		mutateAsync: deleteTableAsync,
-		isPending: isDeletingTable,
-		reset: resetDeleteResult,
-	} = useMutation({
+	const { mutateAsync: deleteTableAsync, isPending: isDeletingTable } = useMutation({
 		mutationFn: async ({
 			tableName,
 			schemaName,
@@ -44,10 +40,7 @@ export const useDeleteTable = () => {
 		},
 	});
 
-	const deleteTable = (
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<DeleteTableResult> =>
+	const deleteTable = (tableName: string, schemaName: string | undefined) =>
 		toast
 			.promise(deleteTableAsync({ tableName, schemaName, cascade: false }), {
 				loading: "Deleting table...",
@@ -57,12 +50,10 @@ export const useDeleteTable = () => {
 						: `Deleted table "${tableName}" with ${result.deletedCount} rows`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
 			})
-			.unwrap();
+			.unwrap()
+			.catch(() => undefined);
 
-	const forceDeleteTable = (
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<DeleteTableResult> =>
+	const forceDeleteTable = (tableName: string, schemaName: string | undefined) =>
 		toast
 			.promise(deleteTableAsync({ tableName, schemaName, cascade: true }), {
 				loading: "Deleting table...",
@@ -70,12 +61,15 @@ export const useDeleteTable = () => {
 					`Force deleted table "${tableName}" with ${result.deletedCount} rows`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		deleteTable,
 		forceDeleteTable,
 		isDeletingTable,
-		resetDeleteResult,
 	};
 };

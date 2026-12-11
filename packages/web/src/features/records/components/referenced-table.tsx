@@ -50,8 +50,7 @@ export const ReferencedTable = ({
 		cursor: page?.cursor ?? null,
 		direction: page?.direction ?? null,
 		limit: PICKER_PAGE_LIMIT,
-		sort: sorts.length > 0 ? JSON.stringify(sorts) : null,
-		order: null,
+		sorts,
 		filters,
 	});
 

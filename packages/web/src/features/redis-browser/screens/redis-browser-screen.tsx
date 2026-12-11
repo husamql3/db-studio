@@ -21,13 +21,14 @@ import { DatabaseZap, Plus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { type ApiError, getRedisStringChunk } from "@/shared/api";
+import { getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
+import { CONSTANTS } from "@/utils/constants";
 import { downloadBlob } from "@/utils/download-blob";
+import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
 import { RedisKeyHeader } from "../components/redis-key-header";
-import { bytesFromBase64Url, redisValueText } from "../components/redis-value";
 import {
 	type RedisAct,
 	RedisValueEditor,
@@ -35,6 +36,7 @@ import {
 } from "../components/redis-value-editors";
 import { useRedisKey, useRedisKeyMutations } from "../hooks/use-redis-browser";
 import { redisReadCommand } from "../lib/redis-key-types";
+import { bytesFromBase64Url, redisValueText } from "../lib/redis-value-codec";
 
 type CollectionEntry = Extract<
 	KeyDetailsResultSchemaType["value"],
@@ -59,10 +61,18 @@ const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchema
 	};
 };
 
-export const RedisBrowserScreen = () => {
+/** The selected key, and the create-key sheet that the sidebar, this screen and the palette open. */
+export const RedisBrowserScreen = () => (
+	<>
+		<RedisKeyScreen />
+		<RedisCreateKeySheet />
+	</>
+);
+
+const RedisKeyScreen = () => {
 	const { selectedDatabase } = useDatabaseStore();
-	const { openOverlay } = useOverlayStore();
-	const [selectedKey, setSelectedKey] = useQueryState("key");
+	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
+	const [selectedKey, setSelectedKey] = useQueryState(CONSTANTS.REDIS_KEY);
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
 
@@ -73,7 +83,6 @@ export const RedisBrowserScreen = () => {
 	const { applyAction, deleteKey, isPending } = useRedisKeyMutations();
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
-	const [confirmingDelete, setConfirmingDelete] = useState(false);
 
 	const [conflictOperation, setConflictOperation] = useState<
 		KeyActionSchemaType["operation"] | null
@@ -89,27 +98,25 @@ export const RedisBrowserScreen = () => {
 	const act: RedisAct = async (operation, force = false) => {
 		if (!selectedKey || !detail) return false;
 
-		try {
-			const result = await applyAction(selectedKey, {
-				expectedRevision: detail.revision,
-				force,
-				operation,
-			});
+		const result = await applyAction(selectedKey, {
+			expectedRevision: detail.revision,
+			force,
+			operation,
+		});
 
-			setConflictOperation(null);
-
-			if (result.deleted) setSelectedKey(null);
-			else if (redisKeyParam(result.key.base64) !== selectedKey)
-				setSelectedKey(redisKeyParam(result.key.base64));
-
-			return true;
-		} catch (error) {
-			// toast.promise in the mutation hook already surfaced the failure.
-			// SAFETY: `applyAction` is an API request, and every failed request rejects with ApiError.
-			if ((error as ApiError).status === 409) setConflictOperation(operation);
+		if (result instanceof Error) {
+			if (result.status === 409) setConflictOperation(operation);
 
 			return false;
 		}
+
+		setConflictOperation(null);
+
+		if (result.deleted) setSelectedKey(null);
+		else if (redisKeyParam(result.key.base64) !== selectedKey)
+			setSelectedKey(redisKeyParam(result.key.base64));
+
+		return true;
 	};
 
 	const downloadOriginalString = async () => {
@@ -218,11 +225,13 @@ export const RedisBrowserScreen = () => {
 				act={act}
 				onRefresh={() => query.refetch()}
 				onOpenRunner={() => command && openInRunner(command)}
-				onDelete={() => setConfirmingDelete(true)}
+				onDelete={() => openOverlay("redis-browser.delete-key")}
 			/>
 			<AlertDialog
-				open={confirmingDelete}
-				onOpenChange={setConfirmingDelete}
+				open={isOverlayOpen("redis-browser.delete-key")}
+				onOpenChange={(open) => {
+					if (!open) closeOverlay("redis-browser.delete-key");
+				}}
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
@@ -238,14 +247,7 @@ export const RedisBrowserScreen = () => {
 						<AlertDialogAction
 							variant="destructive"
 							onClick={async () => {
-								setConfirmingDelete(false);
-
-								try {
-									await deleteKey(selectedKey, detail.revision);
-									setSelectedKey(null);
-								} catch {
-									// toast.promise in the mutation hook already surfaced the failure.
-								}
+								if (await deleteKey(selectedKey, detail.revision)) setSelectedKey(null);
 							}}
 						>
 							Delete

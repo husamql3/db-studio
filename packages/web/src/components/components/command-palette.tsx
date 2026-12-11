@@ -32,7 +32,7 @@ import {
 	Table2,
 	Upload,
 } from "lucide-react";
-import { openAddRecord } from "@/features/records";
+import { openAddRecord, openBulkInsert } from "@/features/records";
 import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
@@ -327,9 +327,7 @@ export function CommandPalette() {
 									</CommandItem>
 									<CommandItem
 										disabled={!canEditRecords}
-										onSelect={() =>
-											openOnScreen("table", () => openOverlay("records.bulk-insert"))
-										}
+										onSelect={() => openOnScreen("table", () => openBulkInsert("auto"))}
 										keywords={["bulk", "insert", "import", "csv", "excel", "json"]}
 									>
 										<Upload className="mr-2 size-4" />

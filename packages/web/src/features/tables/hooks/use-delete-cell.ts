@@ -6,24 +6,15 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, deleteRecords } from "@/shared/api";
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import { rowKeyColumns } from "../utils/row-identity";
 
-export const useDeleteCells = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useDeleteCells = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { selectedDatabase } = useDatabaseStore();
 
-	const {
-		mutateAsync,
-		isPending: isDeletingCells,
-		reset: resetDeleteResult,
-	} = useMutation({
+	const { mutateAsync, isPending: isDeletingCells } = useMutation({
 		mutationFn: async ({ rows, force }: { rows: TableRecord[]; force: boolean }) => {
 			// useTableCapabilities refuses a delete unless exactly one column identifies a row.
 			const [keyColumn] = rowKeyColumns(tableCols ?? []);
@@ -61,7 +52,8 @@ export const useDeleteCells = ({
 						: `Deleted ${result.deletedCount} records from "${tableName}"`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete records"),
 			})
-			.unwrap();
+			.unwrap()
+			.catch(() => undefined);
 
-	return { deleteCells, isDeletingCells, resetDeleteResult };
+	return { deleteCells, isDeletingCells };
 };

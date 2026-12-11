@@ -33,14 +33,18 @@ export const useDropIndex = ({
 		},
 	});
 
-	const dropIndex = async (indexName: string) =>
+	const dropIndex = (indexName: string) =>
 		toast
 			.promise(dropIndexMutation(indexName), {
 				loading: "Dropping index...",
 				success: (message) => message || "Index dropped successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to drop index"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		dropIndex,

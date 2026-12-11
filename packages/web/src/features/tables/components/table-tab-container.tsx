@@ -4,14 +4,15 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import { useEditScope } from "../hooks/use-edit-scope";
 import { useGridPage } from "../hooks/use-grid-url";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
 import { TableDocumentView } from "./table-document-view";
@@ -21,26 +22,26 @@ import { TableGrid } from "./table-grid";
 import { TableLoadingState } from "./table-loading-state";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
 
-export const TableTabContainer = ({ tableName }: { tableName: string }) => {
+export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	const engine = useDatabaseEngine();
-	const schemaName = useTableSchemaName();
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
 	const { tableData, pageKey, isLoadingTableData, errorTableData, refetchTableData } =
-		useTableData(useGridPage(tableName, schemaName));
+		useTableData(useGridPage({ tableName, schemaName }));
 
 	const { tableCols, isLoadingTableCols, errorTableCols, refetchTableCols } = useTableCols({
 		tableName,
 		schemaName,
 	});
 
-	const editScope = useEditScope(tableName, tableCols);
+	const editScope = useEditScope({ tableName, schemaName }, tableCols);
 
 	const tableDataRows = useMemo<TableRecord[]>(() => tableData?.data || [], [tableData?.data]);
 
 	const { table, selectedRows, setRowSelection, isEditingCell } = useTableModel({
 		tableName,
+		schemaName,
 		tableCols,
 		tableDataRows,
 	});
@@ -55,10 +56,8 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 		[rowModel],
 	);
 
-	// A stale selection must never survive a table switch or unmount.
-	useEffect(() => {
-		return () => useRowDetailsStore.getState().closeRowDetails();
-	}, [tableName]);
+	// The screen remounts this per table, so an open row never carries over to the next one.
+	useEffect(() => () => useRowDetailsStore.getState().closeRowDetails(), []);
 
 	useLiveTable({
 		tableName,
@@ -91,6 +90,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 					selectedRows={selectedRows}
 					setRowSelection={setRowSelection}
 					tableName={tableName}
+					schemaName={schemaName}
 				/>
 				{isLoading && <TableLoadingState />}
 				{!isLoading && hasInitialLoadError && (
@@ -113,6 +113,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 		return (
 			<TableDocumentView
 				tableName={tableName}
+				schemaName={schemaName}
 				rows={tableDataRows}
 			/>
 		);
@@ -123,13 +124,23 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 			<TableGrid
 				table={table}
 				tableName={tableName}
+				schemaName={schemaName}
 				pageKey={pageKey}
 				selectedRows={selectedRows}
 				setRowSelection={setRowSelection}
 			/>
 			<RowDetailsSheet
 				tableName={tableName}
+				schemaName={schemaName}
 				rows={visibleRows}
+			/>
+			<DeleteRowsDialogs
+				tableName={tableName}
+				schemaName={schemaName}
+				onDeleted={() => {
+					setRowSelection({});
+					useRowDetailsStore.getState().closeRowDetails();
+				}}
 			/>
 			<UnsavedRowGuardDialog scopeId={editScope.id} />
 		</>

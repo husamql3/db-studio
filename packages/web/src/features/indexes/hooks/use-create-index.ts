@@ -38,14 +38,18 @@ export const useCreateIndex = ({
 		},
 	});
 
-	const createIndex = async (data: CreateIndexSchemaType) =>
+	const createIndex = (data: CreateIndexSchemaType) =>
 		toast
 			.promise(createIndexMutation(data), {
 				loading: "Creating index...",
 				success: (message) => message || "Index created successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to create index"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		createIndex,

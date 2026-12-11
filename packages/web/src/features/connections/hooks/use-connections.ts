@@ -63,21 +63,24 @@ export const useConnections = () => {
 	};
 };
 
-export const READ_ONLY_REASON = "This connection is read-only";
-
 /** Whether this tab's connection is a read-only session, so the app offers no writes. */
-export const useIsReadOnlyConnection = () => useActiveConnection()?.readOnly ?? false;
+const useIsReadOnlyConnection = () => useActiveConnection()?.readOnly ?? false;
+
+/** Why this tab's connection offers no writes, if it is a read-only session. */
+export const useReadOnlyReason = () =>
+	useIsReadOnlyConnection() ? "This connection is read-only" : undefined;
 
 /** Why this tab's connection cannot create, change or drop tables and columns, if it cannot. */
 export const useSchemaLockReason = () => {
-	const readOnly = useIsReadOnlyConnection();
+	const readOnly = useReadOnlyReason();
 	const engine = useDatabaseEngine();
 
-	if (readOnly) return READ_ONLY_REASON;
-
-	if (engine?.schemaMutation === false) {
-		return "Not available: this database's tables have a fixed schema";
-	}
+	return (
+		readOnly ??
+		(engine?.schemaMutation === false
+			? "Not available: this database's tables have a fixed schema"
+			: undefined)
+	);
 };
 
 /**

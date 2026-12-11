@@ -360,8 +360,7 @@ const TableSelectCell = memo(
 	}: CellVariantProps & {
 		options: readonly string[];
 		toOption: (value: unknown) => string;
-		/** Turns a picked option into the value to write; the option itself when omitted. */
-		fromOption?: (option: string) => boolean;
+		fromOption: (option: string) => string | boolean;
 	}) => {
 		const draft = useCellDraft({ cell, table, column, isEditing });
 		const isNull = draft.value === null || draft.value === undefined;
@@ -382,9 +381,7 @@ const TableSelectCell = memo(
 					<Select
 						value={isNull ? NULL_OPTION : toOption(draft.value)}
 						onValueChange={(option) =>
-							draft.commit(
-								option === NULL_OPTION ? null : fromOption ? fromOption(option) : option,
-							)
+							draft.commit(option === NULL_OPTION ? null : fromOption(option))
 						}
 						open
 						onOpenChange={(open) => {
@@ -453,6 +450,7 @@ export const TableEnumCell = (props: CellVariantProps) => (
 		{...props}
 		options={props.column.enumValues ?? NO_OPTIONS}
 		toOption={String}
+		fromOption={String}
 	/>
 );
 

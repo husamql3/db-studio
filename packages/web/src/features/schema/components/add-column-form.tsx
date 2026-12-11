@@ -27,12 +27,7 @@ const AddColumnFormContent = (table: TableProps) => {
 	});
 
 	const onSubmit = async ({ fields: [column] }: AddColumnFormValues) => {
-		try {
-			await addColumn(column);
-			closeOverlay("schema.add-column");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await addColumn(column)) closeOverlay("schema.add-column");
 	};
 
 	return (

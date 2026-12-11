@@ -1,6 +1,7 @@
 import type {
 	FilterType,
 	SortDirection,
+	SortType,
 	TableDataResultSchemaType,
 } from "@db-studio/shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,9 +17,8 @@ export type TablePageParams = {
 	cursor: string | null;
 	direction: string | null;
 	limit: string | null;
-	/** A column name, or a JSON array of `SortType` when `order` is null. */
-	sort: string | null;
-	order: string | null;
+	/** In priority order; none keeps the table's own order. */
+	sorts: SortType[];
 	filters: FilterType[];
 };
 
@@ -34,9 +34,12 @@ export const adjacentPages = (meta: TableDataResultSchemaType["meta"] | undefine
 export const useTableData = (params: TablePageParams) => {
 	const { selectedDatabase } = useDatabaseStore();
 
+	const { sorts, filters, ...rest } = params;
+
 	const page = {
-		...params,
-		filters: params.filters.length > 0 ? JSON.stringify(params.filters) : undefined,
+		...rest,
+		sort: sorts.length > 0 ? JSON.stringify(sorts) : undefined,
+		filters: filters.length > 0 ? JSON.stringify(filters) : undefined,
 		db: selectedDatabase,
 	};
 
@@ -48,8 +51,7 @@ export const useTableData = (params: TablePageParams) => {
 			db: target.db ?? undefined,
 			cursor: target.cursor,
 			direction: target.direction,
-			sort: target.sort ?? undefined,
-			order: target.order,
+			sort: target.sort,
 			filters: target.filters,
 		});
 

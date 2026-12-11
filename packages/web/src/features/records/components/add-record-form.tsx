@@ -5,19 +5,18 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useCreateRecord } from "../hooks/use-create-record";
 import { useAddRecordStore } from "../stores/add-record.store";
 import { type RecordFormValues, readFormValues } from "../utils/record-form";
 import { AddRecordField } from "./add-record-field";
 import { RecordFormProvider } from "./record-form-provider";
 
-export const AddRecordForm = ({ tableName }: { tableName: string }) => {
+export const AddRecordForm = (table: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
-	const schemaName = useTableSchemaName();
-	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
-	const { createRecord, isCreatingRecord } = useCreateRecord({ tableName, schemaName });
+	const { tableCols, isLoadingTableCols } = useTableCols(table);
+	const { createRecord, isCreatingRecord } = useCreateRecord(table);
 	const methods = useForm<RecordFormValues>();
 	const { prefill, clearPrefill } = useAddRecordStore();
 
@@ -39,12 +38,9 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 			return;
 		}
 
-		try {
-			await createRecord(read.values);
+		if (await createRecord(read.values)) {
 			methods.reset();
 			closeOverlay("records.add-record");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 
@@ -113,7 +109,7 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<SheetSidebar
-			title={`Add a new record to the table: ${tableName}`}
+			title={`Add a new record to the table: ${table.tableName}`}
 			open={isOverlayOpen("records.add-record")}
 			onOpenChange={(open) => {
 				if (!open) {

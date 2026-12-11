@@ -1,6 +1,6 @@
 /**
- * Failure mode: filters from a hand-edited or stale link that are no filter list reach the grid
- * and the server as they are.
+ * Failure modes: filters from a hand-edited or stale link that are no filter list reach the grid
+ * and the server as they are; a link's sorted column is dropped or sorted the wrong way.
  */
 import { renderHook } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { useGridPage } from "./use-grid-url";
 
 const pageFor = (searchParams: Record<string, string>) =>
-	renderHook(() => useGridPage("users", undefined), {
+	renderHook(() => useGridPage({ tableName: "users", schemaName: undefined }), {
 		wrapper: ({ children }: { children: ReactNode }) => (
 			<NuqsTestingAdapter searchParams={searchParams}>{children}</NuqsTestingAdapter>
 		),
@@ -20,6 +20,14 @@ describe("useGridPage", () => {
 		const filters = [{ columnName: "age", operator: ">", value: "30" }];
 
 		expect(pageFor({ filters: JSON.stringify(filters) }).filters).toEqual(filters);
+	});
+
+	it("reads the sorted column of a link as the page's one sort, ascending unless the link says", () => {
+		expect(pageFor({ sort: "age", order: "desc" }).sorts).toEqual([
+			{ columnName: "age", direction: "desc" },
+		]);
+		expect(pageFor({ sort: "age" }).sorts).toEqual([{ columnName: "age", direction: "asc" }]);
+		expect(pageFor({ order: "desc" }).sorts).toEqual([]);
 	});
 
 	it("reads filters that are no filter list as none", () => {

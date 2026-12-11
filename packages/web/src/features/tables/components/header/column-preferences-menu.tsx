@@ -14,17 +14,17 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 import { useColumnPreferences } from "../../hooks/use-column-preferences";
 import { reorderColumns } from "../../stores/column-preferences.store";
 
-export const ColumnPreferencesMenu = ({ tableName }: { tableName: string }) => {
+export const ColumnPreferencesMenu = (table: TableRef) => {
 	const [search, setSearch] = useState("");
 	// while dragging, rows render in this preview order so the drop position is visible
 	const [drag, setDrag] = useState<{ name: string; order: string[] } | null>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
 
-	const { tableCols } = useTableCols({ tableName, schemaName: useTableSchemaName() });
+	const { tableCols } = useTableCols(table);
 
 	const {
 		orderedColumns,
@@ -34,7 +34,7 @@ export const ColumnPreferencesMenu = ({ tableName }: { tableName: string }) => {
 		reorderColumn,
 		showAllColumns,
 		resetColumns,
-	} = useColumnPreferences({ tableName, tableCols });
+	} = useColumnPreferences({ ...table, tableCols });
 
 	// menu rows follow the currently saved order, so drag-and-drop reads naturally
 	const filtered = useMemo(() => {

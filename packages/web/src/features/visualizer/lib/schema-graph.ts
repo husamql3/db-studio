@@ -4,6 +4,10 @@ import { tableId } from "@/utils/table-id";
 
 export type GraphTable = SchemaGraphTable & { id: string };
 
+/** A column row's edge handle: an edge leaves a referenced column right and enters an FK left. */
+export const columnHandle = (columnName: string, side: "left" | "right") =>
+	`${columnName}-${side === "left" ? "l" : "r"}`;
+
 export type GraphEdge = {
 	id: string;
 	source: string;

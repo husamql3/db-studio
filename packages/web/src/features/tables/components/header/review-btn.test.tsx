@@ -19,8 +19,6 @@ import { ClearBtn } from "./clear-btn";
 import { ReviewBtn } from "./review-btn";
 import { SaveBtn } from "./save-btn";
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
@@ -35,10 +33,17 @@ const renderHeader = () =>
 		<QueryClientProvider client={new QueryClient()}>
 			<SaveBtn
 				tableName="users"
+				schemaName={undefined}
 				setRowSelection={() => {}}
 			/>
-			<ClearBtn tableName="users" />
-			<ReviewBtn tableName="users" />
+			<ClearBtn
+				tableName="users"
+				schemaName={undefined}
+			/>
+			<ReviewBtn
+				tableName="users"
+				schemaName={undefined}
+			/>
 		</QueryClientProvider>,
 	);
 

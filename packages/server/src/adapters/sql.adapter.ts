@@ -1,3 +1,4 @@
+import { COMPOSITE_KEY_DELETE_REASON } from "@db-studio/shared/constants";
 import {
 	type CellValue,
 	type BulkInsertResult,
@@ -277,10 +278,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected assertDeletableKey(pkColumns: string[]): void {
 		if (pkColumns.length > 1)
-			throw new HTTPException(400, {
-				message:
-					"Deleting rows from tables with a composite primary key is not supported yet.",
-			});
+			throw new HTTPException(400, { message: COMPOSITE_KEY_DELETE_REASON });
 	}
 
 	/**

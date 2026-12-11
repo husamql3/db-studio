@@ -15,10 +15,11 @@ interface LiveModeStore {
 	pauseLive: () => void;
 	setStatus: (status: LiveModeStatus) => void;
 	triggerPulse: () => void;
-	setHighlights: (rowIds: string[], cellKeys: string[], durationMs?: number) => void;
-	clearHighlights: () => void;
+	setHighlights: (rowIds: string[], cellKeys: string[]) => void;
 	reset: () => void;
 }
+
+const HIGHLIGHT_MS = 1500;
 
 let pulseTimer: ReturnType<typeof setTimeout> | null = null;
 let highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -73,15 +74,10 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 		}, 800);
 	},
 
-	setHighlights: (rowIds, cellKeys, durationMs = 1500) => {
-		if (rowIds.length === 0 && cellKeys.length === 0) {
-			get().clearHighlights();
-
-			return;
-		}
-
+	setHighlights: (rowIds, cellKeys) => {
 		if (highlightTimer) {
 			clearTimeout(highlightTimer);
+			highlightTimer = null;
 		}
 
 		set({
@@ -89,25 +85,15 @@ export const useLiveModeStore = create<LiveModeStore>()((set, get) => ({
 			highlightedCellKeys: new Set(cellKeys),
 		});
 
+		if (rowIds.length === 0 && cellKeys.length === 0) return;
+
 		highlightTimer = setTimeout(() => {
 			set({
 				highlightedRowIds: new Set(),
 				highlightedCellKeys: new Set(),
 			});
 			highlightTimer = null;
-		}, durationMs);
-	},
-
-	clearHighlights: () => {
-		if (highlightTimer) {
-			clearTimeout(highlightTimer);
-			highlightTimer = null;
-		}
-
-		set({
-			highlightedRowIds: new Set(),
-			highlightedCellKeys: new Set(),
-		});
+		}, HIGHLIGHT_MS);
 	},
 
 	reset: () => {

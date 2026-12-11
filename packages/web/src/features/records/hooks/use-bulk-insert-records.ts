@@ -9,8 +9,7 @@ import {
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-
-type Format = "csv" | "json" | "excel";
+import type { BulkInsertFormat } from "../stores/bulk-insert.store";
 
 export const useBulkInsertRecords = ({
 	tableName,
@@ -27,7 +26,7 @@ export const useBulkInsertRecords = ({
 			records,
 		}: {
 			records: Record<string, unknown>[];
-			format?: Format;
+			format: BulkInsertFormat;
 		}) => {
 			const res = await bulkInsertRecordsRequest({
 				tableName,
@@ -44,12 +43,12 @@ export const useBulkInsertRecords = ({
 				queryClient.invalidateQueries({ queryKey: tableKeys.columnsByTable(tableName) }),
 			]);
 
-			if (format) posthogAnalytics.capture("bulk_insert", { format });
+			if (format !== "auto") posthogAnalytics.capture("bulk_insert", { format });
 		},
 	});
 
 	/** `format` names the import the records came from, for analytics. */
-	const bulkInsertRecords = (records: Record<string, unknown>[], format?: Format) =>
+	const bulkInsertRecords = (records: Record<string, unknown>[], format: BulkInsertFormat) =>
 		toast
 			.promise(bulkInsertMutation({ records, format }), {
 				loading: `Inserting ${records.length} record${records.length !== 1 ? "s" : ""}...`,
@@ -59,7 +58,11 @@ export const useBulkInsertRecords = ({
 						: result.message,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to insert records"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		bulkInsertRecords,

@@ -2,6 +2,9 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { sameCellValue } from "@/utils/cell-codec";
 import { rowKey } from "./row-identity";
 
+/** Names one cell of a live highlight: the grid's row id (`rowKey`) and its column. */
+export const cellKey = (rowId: string, column: string) => `${rowId}:${column}`;
+
 interface TableDiffResult {
 	hasVisibleChanges: boolean;
 	insertedRowIds: string[];
@@ -55,7 +58,7 @@ export const diffTableRows = (
 
 			for (const col of allCols) {
 				if (!sameCellValue(prevRow[col], nextRow[col])) {
-					changedCellKeys.push(`${key}:${col}`);
+					changedCellKeys.push(cellKey(key, col));
 					hasVisibleChanges = true;
 				}
 			}

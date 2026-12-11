@@ -7,6 +7,7 @@ import type {
 	TableRecord,
 } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import type { TableRef } from "@/utils/table-id";
 import { TableCell } from "../components/table-cell";
 import { selectorColumn } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
@@ -19,17 +20,17 @@ import { useTableCapabilities } from "./use-table-capabilities";
 
 export const useTableModel = ({
 	tableName,
+	schemaName,
 	tableCols,
 	tableDataRows,
-}: {
-	tableName: string;
+}: TableRef & {
 	tableCols?: ColumnInfoSchemaType[];
 	tableDataRows: TableRecord[];
 }) => {
 	const { sort, order } = useGridUrl();
 	const { editReason } = useTableCapabilities(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
-	const editScope = useEditScope(tableName, tableCols);
+	const editScope = useEditScope({ tableName, schemaName }, tableCols);
 
 	const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
 	const [columnSizing, setColumnSizing] = useState<Record<string, number>>({});
@@ -47,7 +48,7 @@ export const useTableModel = ({
 	const [selection, setSelection] = useState<CellRange | null>(null);
 	const isDragging = useRef(false);
 
-	const { visibleColumns } = useColumnPreferences({ tableName, tableCols });
+	const { visibleColumns } = useColumnPreferences({ tableName, schemaName, tableCols });
 
 	const visibleCols = useMemo(() => {
 		if (!tableCols) return undefined;

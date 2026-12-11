@@ -3,9 +3,9 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { QueryRunner } from "@/features/query-runner";
 import { useDatabaseStore } from "@/stores/database.store";
+import { copyText } from "@/utils/copy-text";
 import { useRoutines } from "../hooks/use-routines";
 import { type RoutineSearch, routineId, routineSearch } from "../routine-search";
 import { ROUTINE_TYPES } from "../routine-types";
@@ -87,12 +87,7 @@ export const RoutinesScreen = ({ selected }: { selected: RoutineSearch }) => {
 						variant="ghost"
 						className="border-r-0 border-l border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
 						aria-label="Copy the routine definition"
-						onClick={() => {
-							toast.promise(navigator.clipboard.writeText(definition), {
-								success: "Routine code copied",
-								error: "Could not write to the clipboard",
-							});
-						}}
+						onClick={() => copyText(definition, "Routine code copied")}
 					>
 						Copy definition <Copy />
 					</Button>

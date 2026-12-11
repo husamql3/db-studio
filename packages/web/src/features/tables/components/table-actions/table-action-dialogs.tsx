@@ -13,7 +13,7 @@ import { Label } from "@db-studio/ui/label";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { create } from "zustand";
-import { RelatedRecordsView } from "@/features/tables/components/header/force-delete-dialog";
+import { RelatedRecordsView } from "@/features/tables/components/related-records-view";
 import { useDeleteTable } from "@/features/tables/hooks/use-delete-table";
 import { useRenameTable } from "@/features/tables/hooks/use-rename-table";
 import { tableLink, tableViewOf, useOpenTable, useSection } from "@/lib/sections";
@@ -100,14 +100,11 @@ const RenameTableForm = ({ table }: { table: TableRef }) => {
 	const canRename = Boolean(trimmed) && trimmed !== table.tableName && !isRenamingTable;
 
 	const rename = async () => {
-		try {
-			await renameTable({ newTableName: trimmed });
-			close("tables.rename-table");
+		if (!(await renameTable({ newTableName: trimmed }))) return;
 
-			if (isOpenTable) navigate(tableLink({ ...table, tableName: trimmed }, view));
-		} catch {
-			// useRenameTable's toast reports the failure.
-		}
+		close("tables.rename-table");
+
+		if (isOpenTable) navigate(tableLink({ ...table, tableName: trimmed }, view));
 	};
 
 	return (
@@ -174,18 +171,17 @@ const DeleteTableConfirm = ({ table }: { table: TableRef }) => {
 	const { deleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleDelete = async () => {
-		try {
-			const result = await deleteTable(table.tableName, table.schemaName);
-			close("tables.delete-table");
+		const result = await deleteTable(table.tableName, table.schemaName);
 
-			if (result.fkViolation) {
-				useDialogTable.setState({ relatedRecords: result.relatedRecords });
-				useOverlayStore.getState().openOverlay("tables.force-delete-table");
-			} else if (isOpenTable) {
-				navigate({ to: "/" });
-			}
-		} catch {
-			// useDeleteTable's toast reports the failure.
+		if (!result) return;
+
+		close("tables.delete-table");
+
+		if (result.fkViolation) {
+			useDialogTable.setState({ relatedRecords: result.relatedRecords });
+			useOverlayStore.getState().openOverlay("tables.force-delete-table");
+		} else if (isOpenTable) {
+			navigate({ to: "/" });
 		}
 	};
 
@@ -231,14 +227,11 @@ const ForceDeleteTableConfirm = ({
 	const { forceDeleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleForceDelete = async () => {
-		try {
-			await forceDeleteTable(table.tableName, table.schemaName);
-			close("tables.force-delete-table");
+		if (!(await forceDeleteTable(table.tableName, table.schemaName))) return;
 
-			if (isOpenTable) navigate({ to: "/" });
-		} catch {
-			// useDeleteTable's toast reports the failure.
-		}
+		close("tables.force-delete-table");
+
+		if (isOpenTable) navigate({ to: "/" });
 	};
 
 	return (

@@ -16,6 +16,7 @@ import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import type { TableRecord } from "../table.type";
+import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { RowDetailsSheet } from "./row-details-sheet";
 
 const makeCols = () => [
@@ -77,9 +78,6 @@ let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 /** The record saves the sheet sent, as the server received them. */
 const saves = () => sent.filter((request) => request.method === "PATCH");
 
-// The sheet reads the open table's schema from the router; these tests render it without one.
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
@@ -87,10 +85,18 @@ vi.mock("@/lib/logger", () => ({
 const renderSheet = (rowIndex = 0) => {
 	useRowDetailsStore.getState().request(rowIndex);
 	render(
-		<RowDetailsSheet
-			tableName="users"
-			rows={fixtures.rows}
-		/>,
+		<>
+			<RowDetailsSheet
+				tableName="users"
+				schemaName={undefined}
+				rows={fixtures.rows}
+			/>
+			<DeleteRowsDialogs
+				tableName="users"
+				schemaName={undefined}
+				onDeleted={() => useRowDetailsStore.getState().closeRowDetails()}
+			/>
+		</>,
 		{ wrapper },
 	);
 };
@@ -311,13 +317,13 @@ describe("RowDetailsSheet", () => {
 
 		// The dirty draft is confirmed first; deleting is the queued action.
 		expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
-		expect(screen.queryByText("Delete record")).not.toBeInTheDocument();
+		expect(screen.queryByText("Delete Record")).not.toBeInTheDocument();
 		expect(sent.filter((request) => request.method === "DELETE")).toEqual([]);
 
 		await user.click(screen.getByRole("button", { name: "Discard changes" }));
 
-		expect(await screen.findByText("Delete record")).toBeInTheDocument();
-		expect(useOverlayStore.getState().openOverlays).toContain("tables.row-delete-record");
+		expect(await screen.findByText("Delete Record")).toBeInTheDocument();
+		expect(useOverlayStore.getState().openOverlays).toContain("tables.delete-rows");
 	});
 
 	it("refuses to delete a composite-key record, and says why", async () => {
@@ -372,6 +378,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -386,6 +393,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows.slice(0, 1)}
 			/>,
 		);
@@ -408,6 +416,7 @@ describe("RowDetailsSheet", () => {
 		const GridRowButton = ({ rowIndex }: { rowIndex: number }) => {
 			const { table } = useTableModel({
 				tableName: "users",
+				schemaName: undefined,
 				tableCols: fixtures.cols,
 				tableDataRows: fixtures.rows,
 			});
@@ -436,6 +445,7 @@ describe("RowDetailsSheet", () => {
 				<GridRowButton rowIndex={1} />
 				<RowDetailsSheet
 					tableName="users"
+					schemaName={undefined}
 					rows={fixtures.rows}
 				/>
 			</>,
@@ -461,6 +471,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -473,6 +484,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={updatedRows}
 			/>,
 		);
@@ -486,6 +498,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -500,6 +513,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={updatedRows}
 			/>,
 		);
@@ -514,6 +528,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -527,6 +542,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={reorderedRows}
 			/>,
 		);

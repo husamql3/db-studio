@@ -6,12 +6,10 @@ import {
 	DropdownMenuTrigger,
 } from "@db-studio/ui/dropdown-menu";
 import { Plus } from "lucide-react";
-import { openAddRecord } from "@/features/records";
-import { useOverlayStore } from "@/stores/overlay.store";
+import { openAddRecord, openBulkInsert } from "@/features/records";
 import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 
 export const AddRecordMenu = () => {
-	const { openOverlay } = useOverlayStore();
 	const { insertReason } = useTableCapabilities();
 
 	return (
@@ -35,13 +33,13 @@ export const AddRecordMenu = () => {
 				className="w-48"
 			>
 				<DropdownMenuItem onClick={() => openAddRecord()}>Add Record</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-csv")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("csv")}>
 					Add data from CSV
 				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-excel")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("excel")}>
 					Add data from Excel
 				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-json")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("json")}>
 					Add data from JSON
 				</DropdownMenuItem>
 			</DropdownMenuContent>

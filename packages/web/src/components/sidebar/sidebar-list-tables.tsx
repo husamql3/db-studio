@@ -12,10 +12,7 @@ export const SidebarListTables = () => {
 	});
 
 	const { tablesList = [], isLoadingTablesList, errorTablesList } = useTablesList();
-	const { schemas, schema } = useSchemaFilter();
-
-	// One schema in view: the dropdown already names it, so the prefix only widens rows.
-	const showSchemaName = schema === CONSTANTS.ALL_SCHEMAS && schemas.length > 1;
+	const { schema, schemaPrefix } = useSchemaFilter();
 
 	const filteredTables = tablesList.filter(
 		(table) =>
@@ -47,7 +44,7 @@ export const SidebarListTables = () => {
 						<SidebarListTablesItem
 							key={tableId(table)}
 							schemaName={table.schemaName}
-							showSchemaName={showSchemaName}
+							schemaPrefix={schemaPrefix(table.schemaName)}
 							tableName={table.tableName}
 							rowCount={table.rowCount}
 							rowCountEstimated={table.rowCountEstimated}

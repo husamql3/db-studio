@@ -92,7 +92,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
 - The open connection lives in the transport: `setActiveConnection` and `getActiveConnection` in `src/shared/api/client.ts`. Components read it with `useActiveConnection()` and the engine's traits with `useDatabaseEngine()`, both in `src/hooks/use-database-engine.ts`; `useConnections()` gives the saved connections, not the open one
-- Cell values: a column's `dataType` (`dataTypesSchema` in `column-info.types.ts`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
+- Cell values: a column's `dataType` (`dataTypesSchema` in `column-info.types.ts`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert. One import rule differs: CSV has no NULL, so bulk insert reads an empty field and the literal `null` as NULL, where the grid keeps `null` as text
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
 
@@ -108,10 +108,11 @@ src/
     redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `lib/redis-key-types.ts`
     tables/         — table grid, cell editing, pagination, exports; the per-table actions
                       (`useTableActions`) the sidebar menu and the palette both list
-    records/        — add record form, bulk insert sheets, FK reference picker
+    records/        — add record form, bulk insert sheet, FK reference picker
     ai-assistant/   — chat sidebar, hosted quota (useAiQuota)
-    connections/    — connect page, connection switcher, read-only and schema-lock gates
-                      (`useSchemaLockReason`)
+    connections/    — connect page, connection switcher, the read-only and schema-lock reasons
+                      every write and schema change is gated on (`useReadOnlyReason`,
+                      `useSchemaLockReason`)
     saved-queries/  — the runner sidebar's saved queries, folders and favorites
     routines/       — functions and procedures list and definition
     logs/           — server log viewer
@@ -491,7 +492,7 @@ const addColumn = async (data: AddColumnSchemaType) =>
 **Rules**:
 - Always use `toast.promise` — never call `toast.success` / `toast.error` manually around mutations
 - `success` callback receives the mutation return value; prefer server message with a fallback string
-- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap()`, and those callers catch the rejection (the toast already reported it)
+- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap().then(() => true, () => false)`, or `.unwrap().catch(() => undefined)` when callers read the result, so it never rejects (the toast already reported the failure) and callers branch on it: `if (await createTable(data)) close()`
 - `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
 
 ### Client API (`src/shared/api/`)

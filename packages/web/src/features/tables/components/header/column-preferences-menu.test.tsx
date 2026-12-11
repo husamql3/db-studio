@@ -14,8 +14,6 @@ const parts = { dbType: "pg", database: "dbstudio", tableName: "users" };
 const makeCol = (columnName: string, isPrimaryKey = false) =>
 	column(columnName, { isPrimaryKey, isNullable: !isPrimaryKey });
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/hooks/use-table-cols", () => ({
 	useTableCols: ({ tableName }: { tableName: string }) => ({
 		tableCols:
@@ -42,7 +40,12 @@ beforeEach(() => {
 
 describe("ColumnPreferencesMenu", () => {
 	it("reordering works safely even when search filter is active", async () => {
-		render(<ColumnPreferencesMenu tableName="users" />);
+		render(
+			<ColumnPreferencesMenu
+				tableName="users"
+				schemaName={undefined}
+			/>,
+		);
 		await openMenu();
 		// Filter to only 'name' and 'email' (hiding 'id')
 		fireEvent.change(screen.getByLabelText("Search columns"), {

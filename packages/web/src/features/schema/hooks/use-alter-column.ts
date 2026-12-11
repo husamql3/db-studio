@@ -38,14 +38,18 @@ export const useAlterColumn = ({
 		},
 	});
 
-	const alterColumn = async (data: AlterColumnSchemaType) =>
+	const alterColumn = (data: AlterColumnSchemaType) =>
 		toast
 			.promise(alterColumnMutation(data), {
 				loading: "Updating column...",
 				success: (message) => message || "Column updated successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to update column"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		alterColumn,

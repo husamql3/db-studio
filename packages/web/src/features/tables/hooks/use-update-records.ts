@@ -1,12 +1,12 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, updateRecords } from "@/shared/api";
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import type { CellUpdate } from "../stores/update-cell.store";
 import { useEditScope } from "./use-edit-scope";
 
@@ -17,12 +17,11 @@ type RecordUpdate = Pick<CellUpdate, "rowData" | "columnName" | "newValue">;
  * `isSaving` holds while any save of the table is in flight, from the grid or the row details,
  * so nothing drops the drafts a save is writing.
  */
-export const useUpdateRecords = (tableName: string) => {
+export const useUpdateRecords = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
-	const schemaName = useTableSchemaName();
 	const { selectedDatabase } = useDatabaseStore();
 	const { tableCols } = useTableCols({ tableName, schemaName });
-	const editScope = useEditScope(tableName, tableCols);
+	const editScope = useEditScope({ tableName, schemaName }, tableCols);
 	const mutationKey = ["records", "update", editScope.id];
 	const isSaving = useIsMutating({ mutationKey }) > 0;
 
@@ -58,7 +57,11 @@ export const useUpdateRecords = (tableName: string) => {
 					message || `${updates.length} ${updates.length === 1 ? "change" : "changes"} saved`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to save changes"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return { saveRecords, isSaving, editScope };
 };

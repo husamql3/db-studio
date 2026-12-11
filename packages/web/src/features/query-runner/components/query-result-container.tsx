@@ -7,12 +7,12 @@ import type { ColumnDef } from "@tanstack/react-table";
 import JsonView from "@uiw/react-json-view";
 import { X } from "lucide-react";
 import { useMemo } from "react";
-import { CopyButton } from "@/components/copy-button";
+import { copyCellAccessory } from "@/components/copy-button";
 import { useTheme } from "@/hooks/use-theme";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText } from "@/utils/cell-codec";
 import type { useExecuteQuery } from "../hooks/use-execute-query";
 import type { ResultView } from "../result-view";
 
@@ -46,7 +46,7 @@ const ResultGrid = ({ result }: { result: ExecuteQueryResult }) => {
 				header: name,
 				// Not accessorKey: a dot in a result column's name is not a path.
 				accessorFn: (row) => row[name],
-				cell: ({ getValue }) => formatCellValue(getValue()),
+				cell: ({ getValue }) => cellText(getValue()),
 			})),
 		[result.columns],
 	);
@@ -59,7 +59,7 @@ const ResultGrid = ({ result }: { result: ExecuteQueryResult }) => {
 			<DataGrid
 				columns={columns}
 				data={result.rows}
-				renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+				renderCellAccessory={copyCellAccessory}
 			/>
 			{isEmpty && (
 				<p className="flex h-24 items-center justify-center text-muted-foreground">

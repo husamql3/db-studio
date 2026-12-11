@@ -2,7 +2,7 @@ import type { KeyDetailsResultSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { base64UrlFromBytes, encodeTextValue } from "./redis-value";
+import { encodeBytesValue, encodeTextValue } from "../lib/redis-value-codec";
 import { type RedisAct, RedisValueEditor, type StreamDirection } from "./redis-value-editors";
 
 const makeDetail = (
@@ -153,7 +153,7 @@ describe("list editor pushes", () => {
 			expect(props.act).toHaveBeenCalledWith({
 				action: "pushList",
 				side: "right",
-				value: { base64: base64UrlFromBytes(Uint8Array.from([255, 0])) },
+				value: encodeBytesValue(Uint8Array.from([255, 0])),
 			}),
 		);
 	});

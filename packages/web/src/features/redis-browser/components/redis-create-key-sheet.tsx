@@ -19,12 +19,35 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeyMutations } from "../hooks/use-redis-browser";
 import { ttlMsFromSeconds } from "../lib/redis-format";
 import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { encodeTextValue, RedisValueInput } from "./redis-value";
+import { encodeTextValue } from "../lib/redis-value-codec";
+import { RedisValueInput } from "./redis-value";
 
 const emptyValue = encodeTextValue("");
 
 export const RedisCreateKeySheet = () => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
+	const close = () => closeOverlay("redis-browser.create-key");
+
+	return (
+		<SheetSidebar
+			title="Create Redis key"
+			description="Creates the key atomically and never overwrites an existing key."
+			open={isOverlayOpen("redis-browser.create-key")}
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) close();
+			}}
+			size="sm:max-w-md!"
+			headerClassName="border-b border-border p-4"
+			titleClassName="text-sm font-medium"
+			contentClassName="space-y-4 px-4 py-4"
+		>
+			<CreateKeyForm onClose={close} />
+		</SheetSidebar>
+	);
+};
+
+/** Rendered inside the sheet, so a closed sheet starts the next key from empty fields. */
+const CreateKeyForm = ({ onClose }: { onClose: () => void }) => {
 	const [key, setKey] = useState<EncodedRedisValueSchemaType | null>(emptyValue);
 	const [type, setType] = useState<RedisKeyType>("string");
 	const [first, setFirst] = useState<EncodedRedisValueSchemaType | null>(emptyValue);
@@ -32,7 +55,6 @@ export const RedisCreateKeySheet = () => {
 	const [score, setScore] = useState("0");
 	const [ttl, setTtl] = useState("");
 	const { createKey, isPending } = useRedisKeyMutations();
-	const open = isOverlayOpen("redis-browser.create-key");
 
 	const info = REDIS_KEY_TYPE_INFO[type];
 	const needsSecond = info.second === "value";
@@ -46,35 +68,13 @@ export const RedisCreateKeySheet = () => {
 		if (key === null || first === null || pairValue === null) return;
 		const value = info.initialValue({ first, second: pairValue, score: Number(score) });
 
-		try {
-			await createKey({ key, type: value.kind, value, ttlMs: ttlMsFromSeconds(ttl) });
-		} catch {
-			// toast.promise in the mutation hook already surfaced the failure.
-			return;
+		if (await createKey({ key, type: value.kind, value, ttlMs: ttlMsFromSeconds(ttl) })) {
+			onClose();
 		}
-
-		setKey(emptyValue);
-		setType("string");
-		setFirst(emptyValue);
-		setSecond(emptyValue);
-		setScore("0");
-		setTtl("");
-		closeOverlay("redis-browser.create-key");
 	};
 
 	return (
-		<SheetSidebar
-			title="Create Redis key"
-			description="Creates the key atomically and never overwrites an existing key."
-			open={open}
-			onOpenChange={(nextOpen) => {
-				if (!nextOpen) closeOverlay("redis-browser.create-key");
-			}}
-			size="sm:max-w-md!"
-			headerClassName="border-b border-border p-4"
-			titleClassName="text-sm font-medium"
-			contentClassName="space-y-4 px-4 py-4"
-		>
+		<>
 			<FieldGroup className="gap-4">
 				<Field>
 					<FieldLabel htmlFor="redis-key-name">Key</FieldLabel>
@@ -167,7 +167,7 @@ export const RedisCreateKeySheet = () => {
 			<div className="flex justify-end gap-2 border-t border-border pt-4">
 				<Button
 					variant="outline"
-					onClick={() => closeOverlay("redis-browser.create-key")}
+					onClick={onClose}
 				>
 					Cancel
 				</Button>
@@ -178,6 +178,6 @@ export const RedisCreateKeySheet = () => {
 					Create key
 				</Button>
 			</div>
-		</SheetSidebar>
+		</>
 	);
 };
