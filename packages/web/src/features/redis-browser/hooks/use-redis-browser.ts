@@ -82,7 +82,6 @@ export const useRedisKey = (
 		getNextPageParam: (page) => page.nextCursor ?? undefined,
 		enabled: selectedDatabase !== null && key !== null,
 		staleTime: Number.POSITIVE_INFINITY,
-		retry: false,
 	});
 };
 
