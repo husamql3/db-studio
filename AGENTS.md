@@ -172,7 +172,7 @@ Two export paths:
 
 - `DATABASE_TYPES` in `database.types.ts` — the engine ids (`pg`, `mysql`, …) that name the `/:dbType` routes
 - `DATABASE_ENGINES` in `database-engines.types.ts` — per-engine traits, each field commented there (label, URL protocols, data model, editor language, and the capability flags the routes and web gate on); web reads it via `useDatabaseEngine()`
-- `DataTypes` — the cell variants; `DATA_TYPE_OF_LABEL` in `column-info.types.ts` gives each type label (`StandardizedDataType`) its cell variant, so adapters only label a native type (DuckDB overrides LIST and BIT in `DUCKDB_DATA_TYPES`)
+- `DataTypes` — the cell variants; `DATA_TYPE_OF_LABEL` in `column-info.types.ts` gives each type label (`StandardizedDataType`) its cell variant, so adapters only label a native type (DuckDB overrides LIST and BIT in `DUCKDB_DATA_TYPES`; MongoDB's BSON table in `mongo.bson.ts` names its own, since a BSON Timestamp is text)
 - `FORM_COLUMN_TYPES` and `MONGO_BSON_TYPES` in `column.types.ts` — the column types the add-column and create-table forms offer (category, description, whether it can be an array); `mongo.bson.ts` is keyed by `MONGO_BSON_TYPES`
 - `key-browser.types.ts` — the Redis key browser contract: `REDIS_KEY_TYPES`, `redisBytesText` (the bytes-to-text rule), `redisKeyParam`/`redisKeyFromParam` (the empty key is `-` in URLs), `quoteRedisArg` (the runner's quoting), `KEY_DETAILS_PAGE_SIZE`, `KEY_STRING_FULL_BYTES`, `KEY_RAW_CHUNK_BYTES`; every collection value, a set's too, carries `entries`
 
