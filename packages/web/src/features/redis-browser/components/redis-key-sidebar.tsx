@@ -1,7 +1,6 @@
 import { REDIS_KEY_TYPES, redisKeyParam } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
-import { Input } from "@db-studio/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -12,17 +11,11 @@ import {
 import { Toggle } from "@db-studio/ui/toggle";
 import { cn } from "@db-studio/ui/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-	Braces,
-	Infinity as InfinityIcon,
-	KeyRound,
-	Plus,
-	RefreshCw,
-	Search,
-} from "lucide-react";
+import { Braces, Infinity as InfinityIcon, KeyRound, Plus, RefreshCw } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeys } from "../hooks/use-redis-browser";
 import { formatBytes, formatTtl } from "../lib/redis-format";
@@ -79,17 +72,12 @@ export const RedisKeySidebar = () => {
 			<div>
 				<div className="space-y-2 px-3 pb-3 pt-2">
 					<div className="flex items-center gap-2">
-						<div className="relative min-w-0 flex-1">
-							<Search className="absolute left-2 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-							<Input
-								variant="outline"
-								value={search}
-								onChange={(event) => setSearch(event.target.value)}
-								placeholder={exactPattern ? "Redis glob pattern" : "Find keys"}
-								aria-label="Find Redis keys"
-								className="h-8 rounded-sm pl-8"
-							/>
-						</div>
+						<SidebarSearchInput
+							value={search}
+							onChange={(event) => setSearch(event.target.value)}
+							placeholder={exactPattern ? "Redis glob pattern" : "Find keys"}
+							aria-label="Find Redis keys"
+						/>
 						<Button
 							variant="outline"
 							size="icon-lg"

@@ -1,4 +1,3 @@
-import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { ScrollArea } from "@db-studio/ui/scroll-area";
 import {
@@ -10,11 +9,10 @@ import {
 } from "@db-studio/ui/select";
 import { Spinner } from "@db-studio/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
-import { cn } from "@db-studio/ui/utils";
 import { Link, useSearch } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useMemo, useState } from "react";
+import { SidebarRow } from "@/components/sidebar/sidebar-row";
+import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -29,15 +27,12 @@ export const SidebarContentRoutinesList = () => {
 };
 
 const RoutinesList = () => {
-	const inputRef = useRef<HTMLInputElement>(null);
 	const [search, setSearch] = useState("");
 	const [schemaFilter, setSchemaFilter] = useState<string>(CONSTANTS.ALL_SCHEMAS);
 	const [typeFilter, setTypeFilter] = useState("all");
 	const selectedId = routineId(useSearch({ from: "/_pathlessLayout/routines" }));
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
 	const defaultSchema = useDatabaseEngine()?.defaultSchema;
-
-	useHotkeys("/", () => inputRef.current?.focus(), { preventDefault: true });
 
 	const schemas = useMemo(
 		() =>
@@ -94,18 +89,11 @@ const RoutinesList = () => {
 			)}
 
 			<div className="space-y-2 px-3 pb-3 pt-2">
-				<div className="relative">
-					<Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						ref={inputRef}
-						variant="outline"
-						placeholder="Search routines"
-						value={search}
-						onChange={(event) => setSearch(event.target.value)}
-						className="h-8 rounded-sm pl-8 pr-8"
-					/>
-					<Kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-xs">/</Kbd>
-				</div>
+				<SidebarSearchInput
+					placeholder="Search routines"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+				/>
 				<ToggleGroup
 					type="single"
 					variant="outline"
@@ -135,7 +123,7 @@ const RoutinesList = () => {
 			</div>
 
 			{/* Radix wraps the list in a `display: table` div that widens to the longest name. */}
-			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full">
 				{isLoadingRoutines ? (
 					<div className="flex h-32 items-center justify-center">
 						<Spinner size="size-6" />
@@ -156,35 +144,27 @@ const RoutinesList = () => {
 							const isActive = id === selectedId;
 
 							return (
-								<li
-									key={id}
-									className="relative"
-								>
-									{isActive && (
-										<span className="absolute inset-y-0 left-0 z-10 w-1 bg-primary" />
-									)}
-									<Link
-										to="/routines"
-										search={search}
-										title={`${routine.routineName}(${routine.signature ?? ""})`}
-										className={cn(
-											"flex w-full items-center gap-2 py-1.5 pl-4 pr-2 text-sm transition-colors focus:outline-none",
-											isActive
-												? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-												: "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus:bg-sidebar-accent focus:text-sidebar-accent-foreground",
-										)}
-									>
-										<span className="min-w-0 flex-1 truncate">
-											{routine.schemaName && routine.schemaName !== defaultSchema && (
-												<span className="text-muted-foreground/60">{routine.schemaName}.</span>
-											)}
-											{routine.routineName}
-											<span className="text-muted-foreground/60">
-												({routine.signature ?? "…"})
+								<li key={id}>
+									<SidebarRow isActive={isActive}>
+										<Link
+											to="/routines"
+											search={search}
+											title={`${routine.routineName}(${routine.signature ?? ""})`}
+										>
+											<span className="min-w-0 flex-1 truncate">
+												{routine.schemaName && routine.schemaName !== defaultSchema && (
+													<span className="text-muted-foreground/60">
+														{routine.schemaName}.
+													</span>
+												)}
+												{routine.routineName}
+												<span className="text-muted-foreground/60">
+													({routine.signature ?? "…"})
+												</span>
 											</span>
-										</span>
-										<Kbd>{ROUTINE_TYPES[routine.routineType].tag}</Kbd>
-									</Link>
+											<Kbd>{ROUTINE_TYPES[routine.routineType].tag}</Kbd>
+										</Link>
+									</SidebarRow>
 								</li>
 							);
 						})}

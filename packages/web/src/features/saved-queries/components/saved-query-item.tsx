@@ -22,11 +22,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@db-studio/ui/select";
-import { cn } from "@db-studio/ui/utils";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, Folder, FolderPlus, Pencil, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { useQueriesStore } from "../stores/queries.store";
 import { NameForm } from "./name-form";
 
@@ -70,23 +70,20 @@ export const SavedQueryItem = ({
 	};
 
 	return (
-		<li className="relative">
+		<li>
 			<ContextMenu>
 				<ContextMenuTrigger asChild>
-					<button
-						type="button"
-						onClick={() => navigate({ to: "/runner/$queryId", params: { queryId: id } })}
-						className={cn(
-							"w-full flex gap-2 py-2 text-sm transition-colors text-left justify-start items-center focus:outline-none",
-							isSelected
-								? "text-sidebar-accent-foreground bg-sidebar-accent font-medium"
-								: "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 focus:bg-sidebar-accent focus:text-sidebar-accent-foreground",
-							isNested ? "px-4 pl-12" : "px-4",
-						)}
+					<SidebarRow
+						isActive={isSelected}
+						className={isNested ? "pl-12" : undefined}
 					>
-						{isSelected && <span className="absolute left-0 top-0 bottom-0 w-1 bg-primary" />}
-						<span className="flex-1">{query.name}</span>
-					</button>
+						<button
+							type="button"
+							onClick={() => navigate({ to: "/runner/$queryId", params: { queryId: id } })}
+						>
+							<span className="flex-1 truncate">{query.name}</span>
+						</button>
+					</SidebarRow>
 				</ContextMenuTrigger>
 				<ContextMenuContent>
 					<ContextMenuItem onClick={() => setDialog("rename")}>

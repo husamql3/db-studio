@@ -20,6 +20,7 @@ import { cn } from "@db-studio/ui/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ComponentProps, useState } from "react";
+import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { useQueriesStore } from "../stores/queries.store";
 import { NameForm } from "./name-form";
 
@@ -30,17 +31,18 @@ export const QueryGroupHeader = ({
 	isExpanded,
 	...props
 }: ComponentProps<"button"> & { name: string; count: number; isExpanded: boolean }) => (
-	<button
-		type="button"
-		className="w-full flex gap-2 px-4 py-2 text-sm transition-colors text-left text-sidebar-foreground/70 items-center hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus:outline-none focus:bg-sidebar-accent focus:text-sidebar-accent-foreground"
-		{...props}
-	>
-		<ChevronRight
-			className={cn("size-4 transition-transform duration-200", isExpanded && "rotate-90")}
-		/>
-		<span className="flex-1">{name}</span>
-		<Kbd>{count}</Kbd>
-	</button>
+	<SidebarRow>
+		<button
+			type="button"
+			{...props}
+		>
+			<ChevronRight
+				className={cn("size-4 transition-transform duration-200", isExpanded && "rotate-90")}
+			/>
+			<span className="flex-1">{name}</span>
+			<Kbd>{count}</Kbd>
+		</button>
+	</SidebarRow>
 );
 
 /** A folder's header, with a context menu to add a query to it, rename it or delete it. */
