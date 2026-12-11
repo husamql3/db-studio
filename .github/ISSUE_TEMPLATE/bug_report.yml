@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: db-studio Version
-      description: What version of db-studio are you using? (Check Help → About)
+      description: What version of db-studio are you using? The Connect page shows it, and so does `npx db-studio --version`.
       placeholder: e.g. 0.1.0 or commit hash
     validations:
       required: true

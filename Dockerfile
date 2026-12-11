@@ -1,15 +1,11 @@
-# use bun (1.4.4) for building, same version as
-# `packageManager`
+# Must match `packageManager` in package.json (docker.yml checks it).
 ARG BUN_VERSION=1.4.4
 FROM oven/bun:${BUN_VERSION} AS build
 
 WORKDIR /app
 
-# copy root package.json and lockfile
 COPY bun.lock package.json bunfig.toml ./
 
-# copy every package `package.json` to the working
-# directory
 COPY packages/desktop/package.json ./packages/desktop/
 COPY packages/proxy/package.json ./packages/proxy/
 COPY packages/server/package.json ./packages/server/
@@ -28,12 +24,10 @@ COPY . .
 
 RUN bunx turbo run build --filter=db-studio
 
-# node for staging (same version as CI)
 FROM node:24-bookworm-slim
 
 WORKDIR /app
 
-# copy from building stage
 COPY --from=build /app/packages/server/package.json ./
 COPY --from=build /app/packages/server/dist ./dist
 
@@ -41,10 +35,8 @@ COPY --from=build /app/packages/server/dist ./dist
 # runtime needs none of them
 RUN npm pkg delete devDependencies && npm install --omit=dev
 
-# create a config directory and privialge the user node
 RUN mkdir -p /home/node/config && chown -R node:node /home/node/config
 
-# set the `DB_STUDIO_CONFIG_DIR`
 ENV DB_STUDIO_CONFIG_DIR=/home/node/config
 VOLUME ["/home/node/config"]
 
@@ -56,9 +48,7 @@ ENV NODE_ENV=production
 
 EXPOSE 3333
 
-# healthcheck
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 	CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3333)+'/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
 
-# run
 CMD ["node", "dist/index.js", "--no-open"]
