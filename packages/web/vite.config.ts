@@ -98,7 +98,6 @@ export default defineConfig(({ mode }) => {
 				},
 			},
 			tailwindcss(),
-			// Strips the devtools imports and JSX from production builds.
 			devtools({ removeDevtoolsOnBuild: true }),
 			tanstackRouter({
 				target: "react",
