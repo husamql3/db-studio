@@ -577,7 +577,8 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		conn: Connection,
 		{ tableName, cascade }: DeleteTableParams,
 	) {
-		await conn.execute(
+		await this.execute(
+			conn,
 			`DROP TABLE ${ident(tableName)}${cascade ? " CASCADE CONSTRAINTS" : ""}`,
 		);
 	}
@@ -585,7 +586,8 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
 		return this.connect("", async (conn) => {
 			await this.requireTable(conn, tableName);
-			await conn.execute(
+			await this.execute(
+				conn,
 				`BEGIN
 					DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SEGMENT_ATTRIBUTES', FALSE);
 					DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', TRUE);
@@ -674,7 +676,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 			if ((column?.NULLABLE === "Y") !== isNullable)
 				definition += isNullable ? " NULL" : " NOT NULL";
-			await conn.execute(`ALTER TABLE ${ident(tableName)} MODIFY (${definition})`);
+			await this.execute(conn, `ALTER TABLE ${ident(tableName)} MODIFY (${definition})`);
 		});
 	}
 

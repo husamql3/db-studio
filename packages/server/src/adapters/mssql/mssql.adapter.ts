@@ -224,13 +224,15 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return identity.map(({ name }) => name);
 	}
 
+	/**
+	 * sys.master_files shows no rows to a login without VIEW ANY DEFINITION, so its size is
+	 * optional; HAS_DBACCESS drops databases the login cannot open.
+	 */
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		const pool = await connector("mssql").pool();
-
-		// sys.master_files shows no rows to a login without VIEW ANY DEFINITION, so its size is
-		// optional; HAS_DBACCESS drops databases the login cannot open.
-		const result = await pool.request().query(`
-				SELECT
+		return this.connect("", (conn) =>
+			this.rows<DatabaseInfoSchemaType>(
+				conn,
+				`SELECT
 				  d.name AS name,
 				  ISNULL(CAST(ROUND(CAST(SUM(mf.size) * 8.0 / 1024 AS DECIMAL(10,2)), 2) AS VARCHAR(20)) + ' MB', '') AS size,
 				  ISNULL(SUSER_SNAME(d.owner_sid), '') AS owner,
@@ -239,10 +241,9 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				LEFT JOIN sys.master_files mf ON d.database_id = mf.database_id
 				WHERE (d.database_id > 4 OR d.name = DB_NAME()) AND HAS_DBACCESS(d.name) = 1
 				GROUP BY d.name, d.owner_sid, d.collation_name
-				ORDER BY d.name
-			`);
-
-		return result.recordset as DatabaseInfoSchemaType[];
+				ORDER BY d.name`,
+			),
+		);
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
@@ -270,10 +271,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
-		const pool = await connector("mssql").pool(db);
-
-		const result = await pool.request().query<RoutineInfoSchemaType>(`
-			SELECT o.name AS routineName,
+		return this.connect(db, (conn) =>
+			this.rows<RoutineInfoSchemaType>(
+				conn,
+				`SELECT o.name AS routineName,
 				s.name AS schemaName,
 				CASE WHEN o.type IN ('P', 'PC') THEN 'procedure' ELSE 'function' END AS routineType,
 				NULL AS signature,
@@ -285,10 +286,9 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			LEFT JOIN sys.sql_modules m ON m.object_id = o.object_id
 			WHERE o.type IN ('P', 'PC', 'FN', 'IF', 'TF', 'FS', 'FT')
 				AND o.is_ms_shipped = 0
-			ORDER BY s.name, o.name
-		`);
-
-		return result.recordset;
+			ORDER BY s.name, o.name`,
+			),
+		);
 	}
 
 	/** A login may see tables it cannot read; those keep their estimate. */
@@ -624,66 +624,68 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
-		const pool = await connector("mssql").pool(db);
-
-		try {
-			const result = await pool
-				.request()
-				.query<[{ LogDate: Date; ProcessInfo: string; Text: string }, { offset: number }]>(
-					"EXEC sp_readerrorlog 0, 1; SELECT DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()) AS offset",
+		return this.connect(db, async (conn) => {
+			try {
+				const log = await this.rows<{ LogDate: Date; ProcessInfo: string; Text: string }>(
+					conn,
+					"EXEC sp_readerrorlog 0, 1",
 				);
 
-			const [log, [{ offset }]] = result.recordsets;
+				const [{ offset }] = await this.rows<{ offset: number }>(
+					conn,
+					"SELECT DATEDIFF(MINUTE, GETUTCDATE(), GETDATE()) AS offset",
+				);
 
-			// LogDate is server-local wall time, which the driver reads as if it were UTC.
-			const entries: ServerLogEntrySchemaType[] = [];
-			let header: { code: string; severity: number; process: string } | null = null;
+				// LogDate is server-local wall time, which the driver reads as if it were UTC.
+				const entries: ServerLogEntrySchemaType[] = [];
+				let header: { code: string; severity: number; process: string } | null = null;
 
-			for (const row of log) {
-				const match = ERRORLOG_HEADER.exec(row.Text);
+				for (const row of log) {
+					const match = ERRORLOG_HEADER.exec(row.Text);
 
-				if (match) {
-					header = { code: match[1], severity: Number(match[2]), process: row.ProcessInfo };
-					continue;
+					if (match) {
+						header = { code: match[1], severity: Number(match[2]), process: row.ProcessInfo };
+						continue;
+					}
+
+					const error = header?.process === row.ProcessInfo ? header : null;
+					header = null;
+					entries.push({
+						ts: new Date(row.LogDate.getTime() - offset * 60_000).toISOString(),
+						level: !error
+							? "info"
+							: error.severity >= 20
+								? "fatal"
+								: error.severity >= 11
+									? "error"
+									: "warning",
+						rawLevel: error ? `Severity ${error.severity}` : "Info",
+						source: row.ProcessInfo,
+						code: error?.code,
+						message: row.Text,
+						detail: {},
+					});
 				}
 
-				const error = header?.process === row.ProcessInfo ? header : null;
-				header = null;
-				entries.push({
-					ts: new Date(row.LogDate.getTime() - offset * 60_000).toISOString(),
-					level: !error
-						? "info"
-						: error.severity >= 20
-							? "fatal"
-							: error.severity >= 11
-								? "error"
-								: "warning",
-					rawLevel: error ? `Severity ${error.severity}` : "Info",
-					source: row.ProcessInfo,
-					code: error?.code,
-					message: row.Text,
-					detail: {},
-				});
+				return { available: true, source: "sp_readerrorlog", entries: newestEntries(entries) };
+			} catch (e) {
+				const number = (e as { number?: number }).number;
+
+				if (number === MSSQL_NOT_SECURITYADMIN || number === MSSQL_NO_EXECUTE_PERMISSION) {
+					return logsUnavailable(
+						"Reading the error log needs the securityadmin server role: ALTER SERVER ROLE securityadmin ADD MEMBER <login>;",
+					);
+				}
+
+				if (number === MSSQL_NO_SUCH_PROCEDURE) {
+					return logsUnavailable(
+						"This server has no error log to read. Azure SQL Database keeps its logs in Azure Monitor.",
+					);
+				}
+
+				throw e;
 			}
-
-			return { available: true, source: "sp_readerrorlog", entries: newestEntries(entries) };
-		} catch (e) {
-			const number = (e as { number?: number }).number;
-
-			if (number === MSSQL_NOT_SECURITYADMIN || number === MSSQL_NO_EXECUTE_PERMISSION) {
-				return logsUnavailable(
-					"Reading the error log needs the securityadmin server role: ALTER SERVER ROLE securityadmin ADD MEMBER <login>;",
-				);
-			}
-
-			if (number === MSSQL_NO_SUCH_PROCEDURE) {
-				return logsUnavailable(
-					"This server has no error log to read. Azure SQL Database keeps its logs in Azure Monitor.",
-				);
-			}
-
-			throw e;
-		}
+		});
 	}
 
 	protected async runStatement(conn: MssqlConn, statement: string) {
@@ -812,12 +814,12 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	protected async listIndexes(
-		pool: MssqlConn,
+		conn: MssqlConn,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
 		// type 0 is the heap, which is the table itself rather than an index.
 		const result = await this.rows<IndexColumnRow>(
-			pool,
+			conn,
 			`
 				SELECT
 					i.name AS indexName,

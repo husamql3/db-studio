@@ -61,12 +61,13 @@ const LOG_TAIL_BYTES = 1024 * 1024;
 
 export class PgAdapter extends SqlAdapter<PgQueryable> {
 	/** CockroachDB speaks the PostgreSQL protocol but has no pg_database_size(). */
-	private supportsDatabaseSize = probeOnce(async (pool: PgPool) => {
-		const { rows } = await pool.query(
+	private supportsDatabaseSize = probeOnce(async (conn: PgQueryable) => {
+		const [row] = await this.rows<{ supported: boolean }>(
+			conn,
 			`SELECT to_regprocedure('pg_database_size(name)') IS NOT NULL AS "supported"`,
 		);
 
-		return rows[0]?.supported === true;
+		return row?.supported === true;
 	});
 
 	protected readonly quoteIdentifier = quotePgIdent;
@@ -204,7 +205,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		const table = qualifiedTable(tableName, schemaName);
 
 		// The COUNT(*) subquery only runs when the CASE reaches it.
-		const { rows } = await conn.query(
+		const [row] = await this.rows<{ total: string; estimated: boolean }>(
+			conn,
 			`SELECT CASE WHEN reltuples >= $1 THEN reltuples::bigint
 					ELSE (SELECT COUNT(*) FROM ${table}) END as total,
 				reltuples >= $1 as estimated
@@ -212,18 +214,18 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			[EXACT_COUNT_LIMIT, table],
 		);
 
-		return { total: Number(rows[0].total), estimated: rows[0].estimated === true };
+		return { total: Number(row?.total), estimated: row?.estimated === true };
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		const pool = await connector("pg").pool();
+		return this.connect("", async (conn) => {
+			const size = (await this.supportsDatabaseSize(conn))
+				? "pg_size_pretty(pg_database_size(d.datname))"
+				: "'unknown'";
 
-		const size = (await this.supportsDatabaseSize(pool))
-			? "pg_size_pretty(pg_database_size(d.datname))"
-			: "'unknown'";
-
-		const { rows } = await pool.query(`
-				SELECT
+			return this.rows<DatabaseInfoSchemaType>(
+				conn,
+				`SELECT
 					d.datname as name,
 					${size} as size,
 					pg_catalog.pg_get_userbyid(d.datdba) as owner,
@@ -231,10 +233,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				FROM pg_catalog.pg_database d
 				WHERE d.datistemplate = false
 					AND (d.datname NOT IN ('postgres', 'rdsadmin') OR d.datname = current_database())
-				ORDER BY d.datname;
-			`);
-
-		return rows;
+				ORDER BY d.datname`,
+			);
+		});
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
@@ -262,10 +263,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
-		const pool = await connector("pg").pool(db);
-
-		const { rows } = await pool.query<RoutineInfoSchemaType>(`
-			SELECT p.proname AS "routineName",
+		return this.connect(db, (conn) =>
+			this.rows<RoutineInfoSchemaType>(
+				conn,
+				`SELECT p.proname AS "routineName",
 				n.nspname AS "schemaName",
 				CASE p.prokind WHEN 'p' THEN 'procedure' ELSE 'function' END AS "routineType",
 				pg_get_function_identity_arguments(p.oid) AS signature,
@@ -284,10 +285,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 						AND d.objid = p.oid
 						AND d.deptype = 'e'
 				)
-			ORDER BY n.nspname, p.proname, signature
-		`);
-
-		return rows;
+			ORDER BY n.nspname, p.proname, signature`,
+			),
+		);
 	}
 
 	/**
@@ -346,7 +346,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		conn: PgQueryable,
 		{ tableName, schemaName, cascade }: DeleteTableParams,
 	) {
-		await conn.query(
+		await this.execute(
+			conn,
 			`DROP TABLE ${qualifiedTable(tableName, schemaName)} ${cascade ? "CASCADE" : "RESTRICT"}`,
 		);
 	}
@@ -512,93 +513,87 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 		const table = qualifiedTable(tableName, schemaName);
 
-		await this.transaction(db, async (client) => {
-			await this.requireColumn(client, tableName, columnName, schemaName);
-			await client.query(
-				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} TYPE ${columnType}`,
-			);
-			await client.query(
-				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} ${isNullable ? "DROP" : "SET"} NOT NULL`,
-			);
+		const column = `ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)}`;
+		const value = defaultValue?.trim();
 
-			if (defaultValue?.trim()) {
-				await client.query(
-					`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} SET DEFAULT ${defaultValue.trim()}`,
-				);
-			} else {
-				await client.query(
-					`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} DROP DEFAULT`,
-				);
-			}
+		await this.transaction(db, async (conn) => {
+			await this.requireColumn(conn, tableName, columnName, schemaName);
+			await this.execute(conn, `${column} TYPE ${columnType}`);
+			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
+			await this.execute(
+				conn,
+				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
+			);
 		});
 	}
 
 	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
-		const pool = await connector("pg").pool(db);
-
-		try {
-			const {
-				rows: [settings],
-			} = await pool.query<{ collector: string; destination: string; offset: string }>(
-				`${SERVER_LOGS_MARKER} SELECT current_setting('logging_collector') AS collector,
-					current_setting('log_destination') AS destination,
-					EXTRACT(EPOCH FROM (now() AT TIME ZONE current_setting('log_timezone'))
-						- (now() AT TIME ZONE 'UTC')) / 60 AS offset`,
-			);
-
-			if (settings.collector !== "on") {
-				return logsUnavailable(
-					"logging_collector is off, so PostgreSQL writes its log to stderr, outside the database. Turn it on to read the log here.",
+		return this.connect(db, async (conn) => {
+			try {
+				const [settings] = await this.rows<{
+					collector: string;
+					destination: string;
+					offset: string;
+				}>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT current_setting('logging_collector') AS collector,
+						current_setting('log_destination') AS destination,
+						EXTRACT(EPOCH FROM (now() AT TIME ZONE current_setting('log_timezone'))
+							- (now() AT TIME ZONE 'UTC')) / 60 AS offset`,
 				);
-			}
 
-			// jsonlog and csvlog carry the SQLSTATE and backend type that stderr leaves out.
-			const destinations = settings.destination.split(",").map((d) => d.trim());
+				if (settings.collector !== "on") {
+					return logsUnavailable(
+						"logging_collector is off, so PostgreSQL writes its log to stderr, outside the database. Turn it on to read the log here.",
+					);
+				}
 
-			const format: PgLogFormat =
-				(["jsonlog", "csvlog"] as const).find((f) => destinations.includes(f)) ?? "stderr";
+				// jsonlog and csvlog carry the SQLSTATE and backend type that stderr leaves out.
+				const destinations = settings.destination.split(",").map((d) => d.trim());
 
-			const {
-				rows: [file],
-			} = await pool.query<{ path: string | null; size: string | null }>(
-				`${SERVER_LOGS_MARKER} SELECT path, (pg_stat_file(path)).size AS size
-					FROM pg_current_logfile($1) AS path`,
-				[format],
-			);
+				const format: PgLogFormat =
+					(["jsonlog", "csvlog"] as const).find((f) => destinations.includes(f)) ?? "stderr";
 
-			if (!file.path || file.size === null) {
-				return logsUnavailable("PostgreSQL has not opened a log file yet.");
-			}
-
-			const size = Number(file.size);
-			const offset = Math.max(0, size - LOG_TAIL_BYTES);
-
-			const {
-				rows: [chunk],
-			} = await pool.query<{ data: Buffer }>(
-				`${SERVER_LOGS_MARKER} SELECT pg_read_binary_file($1, $2, $3) AS data`,
-				[file.path, offset, size - offset],
-			);
-
-			return {
-				available: true,
-				source: `${file.path} (${format})`,
-				entries: newestEntries(
-					parsePgLog(chunk.data.toString("utf8"), format, {
-						logUtcOffsetMinutes: Number(settings.offset),
-						truncatedStart: offset > 0,
-					}),
-				),
-			};
-		} catch (e) {
-			if (isPgError(e) && e.code === "42501") {
-				return logsUnavailable(
-					"Reading the server log needs superuser, or: GRANT pg_monitor, pg_read_server_files TO <user>;",
+				const [file] = await this.rows<{ path: string | null; size: string | null }>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT path, (pg_stat_file(path)).size AS size
+						FROM pg_current_logfile($1) AS path`,
+					[format],
 				);
-			}
 
-			throw e;
-		}
+				if (!file.path || file.size === null) {
+					return logsUnavailable("PostgreSQL has not opened a log file yet.");
+				}
+
+				const size = Number(file.size);
+				const offset = Math.max(0, size - LOG_TAIL_BYTES);
+
+				const [chunk] = await this.rows<{ data: Buffer }>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT pg_read_binary_file($1, $2, $3) AS data`,
+					[file.path, offset, size - offset],
+				);
+
+				return {
+					available: true,
+					source: `${file.path} (${format})`,
+					entries: newestEntries(
+						parsePgLog(chunk.data.toString("utf8"), format, {
+							logUtcOffsetMinutes: Number(settings.offset),
+							truncatedStart: offset > 0,
+						}),
+					),
+				};
+			} catch (e) {
+				if (isPgError(e) && e.code === "42501") {
+					return logsUnavailable(
+						"Reading the server log needs superuser, or: GRANT pg_monitor, pg_read_server_files TO <user>;",
+					);
+				}
+
+				throw e;
+			}
+		});
 	}
 
 	protected async runStatement(conn: PgQueryable, statement: string) {
@@ -661,12 +656,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return undefined;
 	}
 
-	protected async listIndexes(
-		pool: PgQueryable,
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<Array<IndexInfoSchemaType & { schemaName: string }>> {
-		const { rows } = await pool.query(
+	protected listIndexes(conn: PgQueryable, tableName: string, schemaName: string | undefined) {
+		return this.rows<IndexInfoSchemaType & { schemaName: string }>(
+			conn,
 			`SELECT
 				ic.relname AS "indexName",
 				n.nspname AS "schemaName",
@@ -692,8 +684,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			 ORDER BY i.indisprimary DESC, ic.relname`,
 			[qualifiedTable(tableName, schemaName)],
 		);
-
-		return rows;
 	}
 
 	protected async primaryKey(conn: PgQueryable, tableName: string, schemaName?: string) {
