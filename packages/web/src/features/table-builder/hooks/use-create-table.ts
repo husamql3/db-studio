@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
+import { tableLink } from "@/lib/sections";
 import {
 	createTable as createTableRequest,
 	type ApiError,
@@ -24,7 +25,7 @@ export const useCreateTable = () => {
 		},
 		onSuccess: async (_message, { tableName }) => {
 			await queryClient.invalidateQueries({ queryKey: tableKeys.lists() });
-			void navigate({ to: "/table/$table", params: { table: tableName } });
+			void navigate(tableLink({ tableName }));
 
 			posthogAnalytics.capture("table_created");
 		},

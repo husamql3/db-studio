@@ -21,6 +21,7 @@ import { z } from "zod";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { tableId } from "@/utils/table-id";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 import { columnNameSchema } from "./column-fields/column-field";
@@ -68,7 +69,7 @@ export const EditTableSheet = () => {
 	// Remount per table so one table's form values never render against another's columns.
 	return (
 		<EditTableSheetContent
-			key={editingTable ? `${editingTable.schemaName}.${editingTable.tableName}` : ""}
+			key={editingTable ? tableId(editingTable) : ""}
 			tableName={editingTable?.tableName ?? ""}
 			schemaName={editingTable?.schemaName}
 		/>

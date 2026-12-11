@@ -2,8 +2,7 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
-
-type TableRef = { tableName: string; schemaName: string | undefined };
+import type { TableRef } from "@/utils/table-id";
 
 type SchemaEditState = {
 	editingColumn: ColumnInfoSchemaType | null;
