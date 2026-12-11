@@ -42,6 +42,10 @@ type QueriesStore = {
 	getQuery: (id: string) => Query | undefined;
 };
 
+/** Favorites show under Favorites, not in the folder they are filed in. */
+const isListedIn = (query: Query, folderId: string | undefined) =>
+	query.folderId === folderId && !query.isFavorite;
+
 export const useQueriesStore = create<QueriesStore>()(
 	persist(
 		(set, get) => ({
@@ -62,10 +66,13 @@ export const useQueriesStore = create<QueriesStore>()(
 					folders: state.folders.map((f) => (f.id === id ? { ...f, ...updates } : f)),
 				})),
 
+			// Takes the queries the folder lists; its favorites stay, out of any folder.
 			deleteFolder: (id) =>
 				set((state) => ({
 					folders: state.folders.filter((f) => f.id !== id),
-					queries: state.queries.filter((q) => q.folderId !== id),
+					queries: state.queries
+						.filter((q) => !isListedIn(q, id))
+						.map((q) => (q.folderId === id ? { ...q, folderId: undefined } : q)),
 				})),
 
 			toggleFolder: (id) =>
@@ -119,7 +126,7 @@ export const useQueriesStore = create<QueriesStore>()(
 				const state = get();
 
 				return state.queries
-					.filter((q) => q.folderId === folderId && !q.isFavorite)
+					.filter((q) => isListedIn(q, folderId))
 					.sort((a, b) => a.name.localeCompare(b.name));
 			},
 
