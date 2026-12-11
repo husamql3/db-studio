@@ -9,26 +9,19 @@ DB_IMAGE="${DB_IMAGE:-mysql:8.0}"
 
 DATABASE_URL="${DATABASE_URL:-mysql://root@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-mysql] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-mysql] creating mysql container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -e MYSQL_DATABASE="${DB_NAME}" \
-    -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
-    -p "${DB_PORT}:3306" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" \
+  -e MYSQL_DATABASE="${DB_NAME}" \
+  -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
+  -p "${DB_PORT}:3306" \
+  "${DB_IMAGE}"
 
-echo "[init-db-mysql] waiting for mysql to accept connections..."
-until docker exec "${DB_CONTAINER}" mysql -uroot -e "SELECT 1" >/dev/null 2>&1; do
+# The entrypoint's bootstrap server runs with networking disabled, so a TCP
+# connection only succeeds once the real server is up.
+echo "[init-db-mysql] waiting for mysql to accept TCP connections..."
+until docker exec "${DB_CONTAINER}" mysql --protocol=tcp -h127.0.0.1 -uroot -e "SELECT 1" >/dev/null 2>&1; do
   sleep 1
 done
 

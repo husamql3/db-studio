@@ -14,7 +14,7 @@ READY_TIMEOUT="${READY_TIMEOUT:-300}"
 
 DATABASE_URL="${DATABASE_URL:-oracle://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_SERVICE}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if ! command -v bun >/dev/null 2>&1; then
@@ -25,23 +25,15 @@ fi
 # A restarted container keeps its old logs, so only logs written after the
 # (re)start count as the readiness signal.
 LOGS_SINCE=""
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-oracle] starting existing container ${DB_CONTAINER}..."
-    LOGS_SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-oracle] creating oracle container ${DB_CONTAINER}..."
+if ! docker ps --format '{{.Names}}' | grep -qxF "${DB_CONTAINER}"; then
   LOGS_SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -e ORACLE_PASSWORD="${DB_PASSWORD}" \
-    -e APP_USER="${DB_USER}" \
-    -e APP_USER_PASSWORD="${DB_PASSWORD}" \
-    -p "${DB_PORT}:1521" \
-    "${DB_IMAGE}" >/dev/null
 fi
+ensure_container "${DB_CONTAINER}" \
+  -e ORACLE_PASSWORD="${DB_PASSWORD}" \
+  -e APP_USER="${DB_USER}" \
+  -e APP_USER_PASSWORD="${DB_PASSWORD}" \
+  -p "${DB_PORT}:1521" \
+  "${DB_IMAGE}"
 
 echo "[init-db-oracle] waiting for oracle to report ready (up to ${READY_TIMEOUT}s)..."
 waited=0

@@ -11,31 +11,24 @@ DB_IMAGE="${DB_IMAGE:-postgres:16-alpine}"
 
 DATABASE_URL="${DATABASE_URL:-postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db] creating postgres container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -e POSTGRES_DB="${DB_NAME}" \
-    -e POSTGRES_USER="${DB_USER}" \
-    -e POSTGRES_PASSWORD="${DB_PASSWORD}" \
-    -p "${DB_PORT}:5432" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" \
+  -e POSTGRES_DB="${DB_NAME}" \
+  -e POSTGRES_USER="${DB_USER}" \
+  -e POSTGRES_PASSWORD="${DB_PASSWORD}" \
+  -p "${DB_PORT}:5432" \
+  "${DB_IMAGE}"
 
-echo "[init-db] waiting for postgres to accept connections..."
-until docker exec "${DB_CONTAINER}" pg_isready -U "${DB_USER}" -d "${DB_NAME}" >/dev/null 2>&1; do
+# The entrypoint's init server listens only on its socket, so a TCP connection only
+# succeeds once the real server is up.
+echo "[init-db-pgsql] waiting for postgres to accept TCP connections..."
+until docker exec "${DB_CONTAINER}" pg_isready -h 127.0.0.1 -U "${DB_USER}" -d "${DB_NAME}" >/dev/null 2>&1; do
   sleep 0.5
 done
 
-echo "[init-db] applying schema..."
+echo "[init-db-pgsql] applying schema..."
 docker exec -i "${DB_CONTAINER}" psql -v ON_ERROR_STOP=1 -U "${DB_USER}" -d "${DB_NAME}" <<'SQL'
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
@@ -288,4 +281,4 @@ SQL
 
 write_database_url "${DATABASE_URL}"
 
-echo "[init-db] done. DATABASE_URL=${DATABASE_URL}"
+echo "[init-db-pgsql] done. DATABASE_URL=${DATABASE_URL}"

@@ -109,6 +109,8 @@ bun run init-db:clickhouse # ClickHouse
 
 On macOS the scripts run their containers on OrbStack: they start it if it is stopped and use its `orbstack` Docker context without changing your global one. DuckDB needs no container.
 
+A script starts its container if it exists and creates it otherwise. An existing container keeps the image and settings it was created with, so remove it (for example `docker rm -f db-studio-pg`) to apply a new `DB_IMAGE`.
+
 Running one of these commands loads database-specific sample data — for SQL engines this generally includes contributors/projects/contributions tables plus engine-specific data, while MongoDB seeds collections and Redis seeds keys — so you can test features with real data immediately.
 
 ### 3. Start the Development Stack

@@ -9,21 +9,10 @@ DB_IMAGE="${DB_IMAGE:-mongo:7}"
 
 DATABASE_URL="${DATABASE_URL:-mongodb://${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-mongo] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-mongo] creating mongo container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -p "${DB_PORT}:27017" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" -p "${DB_PORT}:27017" "${DB_IMAGE}"
 
 echo "[init-db-mongo] waiting for mongo to accept connections..."
 until docker exec "${DB_CONTAINER}" mongosh --quiet --eval "db.runCommand({ ping: 1 })" >/dev/null 2>&1; do

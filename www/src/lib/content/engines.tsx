@@ -120,6 +120,7 @@ export const engineLimits = (engine: DatabaseTypeSchema): string[] => {
 			foreignKeys.onUpdate.length < FOREIGN_KEY_ACTIONS.length);
 
 	return [
+		...(traits.filterSort ? [] : ["Rows cannot be sorted or filtered."]),
 		...(traits.rowMutation ? [] : [traits.rowMutationReason]),
 		...(traits.schemaMutation ? [] : ["Tables and columns cannot be created or changed."]),
 		...(foreignKeys ? [] : ["There are no foreign keys."]),

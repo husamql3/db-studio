@@ -8,22 +8,10 @@ DB_IMAGE="${DB_IMAGE:-redis:7}"
 
 DATABASE_URL="${DATABASE_URL:-redis://${DB_HOST}:${DB_PORT}/0}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-redis] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-redis] creating redis container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -p "${DB_PORT}:6379" \
-    "${DB_IMAGE}" \
-    redis-server --databases 16 >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" -p "${DB_PORT}:6379" "${DB_IMAGE}" redis-server --databases 16
 
 echo "[init-db-redis] waiting for redis to accept connections..."
 until docker exec "${DB_CONTAINER}" redis-cli PING 2>/dev/null | grep -q "PONG"; do

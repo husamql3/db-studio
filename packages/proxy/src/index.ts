@@ -28,7 +28,6 @@ app.use("/*", requestId);
 app.use("/chat", proxyLimiter);
 
 app.post("/chat", async (c) => {
-	// Declared out here so a failure log can say which provider and model it was for.
 	let provider: AiProvider | undefined;
 	let model: string | undefined;
 	let byok = false;
@@ -59,7 +58,12 @@ app.post("/chat", async (c) => {
 
 		const byokKey = getByokKey(c.req.raw, provider);
 		byok = Boolean(byokKey);
-		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? env.GEMINI_API_KEY : null);
+
+		const hostedKey: Record<typeof HOSTED_AI_PROVIDER, string> = {
+			gemini: env.GEMINI_API_KEY,
+		};
+
+		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? hostedKey[provider] : null);
 
 		if (!apiKey) {
 			return c.json(

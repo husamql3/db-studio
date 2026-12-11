@@ -12,21 +12,10 @@ CLIENT_IMAGE="${CLIENT_IMAGE:-mysql:8.0}"
 
 DATABASE_URL="${DATABASE_URL:-tidb://root@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-tidb] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-tidb] creating tidb container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -p "${DB_PORT}:4000" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" -p "${DB_PORT}:4000" "${DB_IMAGE}"
 
 tidb_sql() {
   docker run --rm -i --network "container:${DB_CONTAINER}" "${CLIENT_IMAGE}" \
