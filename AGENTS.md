@@ -616,6 +616,10 @@ this test fail?* If the answer is no, delete it. In particular, never write:
 
 - Vitest. `bun run test` at the root runs every package's suite.
 - Server: `cd packages/server && bunx vitest run tests/path/to/file.test.ts`.
+- Server live suites (`*.live.test.ts`) run against a real engine only when its URL is set:
+  `PG_TEST_URL`, `MYSQL_TEST_URL`, `MSSQL_TEST_URL`, `MONGO_TEST_URL`, `REDIS_TEST_URL` (turbo
+  passes them to the server's `test` task). The Redis suite flushes the logical database its URL
+  names (`redis://127.0.0.1:6379/13`).
 - Web: `cd packages/web && bunx vitest run src/path/to/file.test.ts` (happy-dom). Helpers in
   `packages/web/tests/`: `fakeServer(routes, client?)` answers `api` (or `rootApi`) requests and
   returns what was sent, `connectTo(dbType, readOnly?)` opens a connection, `column(name, overrides)`

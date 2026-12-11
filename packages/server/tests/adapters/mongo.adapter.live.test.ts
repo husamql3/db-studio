@@ -27,9 +27,9 @@
  * - a bulk insert with one refused record answers for all, export stops at 10,000 documents
  *   or answers a missing collection, or a runner payload of the wrong shape reaches the driver.
  *
- * It uses a scratch database of the MongoDB at MONGO_TEST_URL (default mongodb://127.0.0.1:27017,
- * the `bun run init-db:mongo` container) and drops it after each test. When no MongoDB answers
- * there, the suite is skipped.
+ * It uses a scratch database of the MongoDB at MONGO_TEST_URL (a server URL, such as
+ * mongodb://127.0.0.1:27017 for the `bun run init-db:mongo` container) and drops it after each
+ * test. Without MONGO_TEST_URL it is skipped.
  */
 import {
 	Binary,
@@ -50,16 +50,11 @@ import {
 } from "@/open-connections.js";
 import { pageOf } from "../page.js";
 
-const MONGO_URL = process.env.MONGO_TEST_URL ?? "mongodb://127.0.0.1:27017";
+const MONGO_URL = process.env.MONGO_TEST_URL;
 const DB = "dbstudio_live_test";
 const COLLECTION = "people";
 
-const raw = new MongoClient(MONGO_URL, { serverSelectionTimeoutMS: 1000 });
-
-const available = await raw.connect().then(
-	() => true,
-	() => false,
-);
+let raw: MongoClient;
 
 const collectionOptions = async () => {
 	const [info] = await raw
@@ -73,11 +68,15 @@ const collectionOptions = async () => {
 	};
 };
 
-describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
+describe.skipIf(!MONGO_URL)("MongoAdapter against a real MongoDB", () => {
 	const adapter = new MongoAdapter();
 
-	beforeAll(() => {
-		registerConnection("mongo-live-test", createConnection(`${MONGO_URL}/${DB}`));
+	beforeAll(async () => {
+		raw = await new MongoClient(MONGO_URL ?? "", { serverSelectionTimeoutMS: 5000 }).connect();
+
+		const url = new URL(MONGO_URL ?? "");
+		url.pathname = `/${DB}`;
+		registerConnection("mongo-live-test", createConnection(url.toString()));
 	});
 
 	afterAll(async () => {
