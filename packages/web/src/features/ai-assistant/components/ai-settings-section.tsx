@@ -34,19 +34,20 @@ export const AiSettingsSection = () => {
 
 		if (!nextKey) return;
 
-		try {
-			await toast
-				.promise(aiByok.update(settings.provider, nextKey), {
-					loading: `Saving ${providerOption?.label} key...`,
-					success: `${providerOption?.label} key ready for this tab`,
-					error: (error: Error) =>
-						error.message || `Could not save ${providerOption?.label} key`,
-				})
-				.unwrap();
-			setApiKey("");
-		} catch {
-			// toast.promise already reported the failure.
-		}
+		const saved = await toast
+			.promise(aiByok.update(settings.provider, nextKey), {
+				loading: `Saving ${providerOption?.label} key...`,
+				success: `${providerOption?.label} key ready for this tab`,
+				error: (error: Error) =>
+					error.message || `Could not save ${providerOption?.label} key`,
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
+
+		if (saved) setApiKey("");
 	};
 
 	const removeApiKey = () => {

@@ -30,14 +30,18 @@ export const useCreateTable = () => {
 		},
 	});
 
-	const createTable = async (data: CreateTableSchemaType) =>
+	const createTable = (data: CreateTableSchemaType) =>
 		toast
 			.promise(createTableMutation(data), {
 				loading: "Creating table...",
 				success: (message) => message || "Table created successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to create table"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		createTable,

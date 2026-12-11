@@ -38,14 +38,18 @@ export const useRenameColumn = ({
 		},
 	});
 
-	const renameColumn = async (data: RenameColumnSchemaType) =>
+	const renameColumn = (data: RenameColumnSchemaType) =>
 		toast
 			.promise(renameColumnMutation(data), {
 				loading: "Renaming column...",
 				success: (message) => message || "Column renamed successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to rename column"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		renameColumn,

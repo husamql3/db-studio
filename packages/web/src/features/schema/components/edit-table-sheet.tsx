@@ -132,12 +132,9 @@ const EditTableSheetContent = ({
 
 		if (planned.length === 0) return;
 
-		try {
-			await editTable(planned);
+		if (await editTable(planned)) {
 			reset(values);
 			closeSheet();
-		} catch {
-			// useEditTable already reported the failure through toast.promise.
 		}
 	};
 

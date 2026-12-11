@@ -114,11 +114,8 @@ export const BulkInsertSheet = ({
 			return;
 		}
 
-		try {
-			await bulkInsertRecords(parsedRecords, format === "auto" ? undefined : format);
+		if (await bulkInsertRecords(parsedRecords, format === "auto" ? undefined : format)) {
 			handleClose();
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 

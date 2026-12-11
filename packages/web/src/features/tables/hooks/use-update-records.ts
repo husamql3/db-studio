@@ -58,7 +58,11 @@ export const useUpdateRecords = (tableName: string) => {
 					message || `${updates.length} ${updates.length === 1 ? "change" : "changes"} saved`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to save changes"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return { saveRecords, isSaving, editScope };
 };

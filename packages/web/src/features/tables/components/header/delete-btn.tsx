@@ -48,38 +48,28 @@ export const DeleteBtn = ({
 		const rowData = selectedRows.map((row) => row.original);
 		setIsOpenConfirmDialog(false);
 
-		try {
-			const result = await deleteCells(rowData);
+		const result = await deleteCells(rowData);
 
-			if (result.fkViolation) {
-				setPendingRowData(rowData);
-				setRelatedRecords(result.relatedRecords);
-				setIsOpenFkDialog(true);
-
-				return;
-			}
-
+		if (result?.fkViolation) {
+			setPendingRowData(rowData);
+			setRelatedRecords(result.relatedRecords);
+			setIsOpenFkDialog(true);
+		} else if (result) {
 			setRowSelection({});
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	}, [disabledReason, deleteCells, selectedRows, setRowSelection]);
 
 	const handleForceDelete = async () => {
 		if (disabledReason || pendingRowData.length === 0) return;
 
-		try {
-			const result = await deleteCells(pendingRowData, { force: true });
+		const result = await deleteCells(pendingRowData, { force: true });
 
-			if (result.deletedCount > 0) {
-				setIsOpenFkDialog(false);
-				setPendingRowData([]);
-				setRelatedRecords([]);
-				resetDeleteResult();
-				setRowSelection({});
-			}
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
+		if (result && result.deletedCount > 0) {
+			setIsOpenFkDialog(false);
+			setPendingRowData([]);
+			setRelatedRecords([]);
+			resetDeleteResult();
+			setRowSelection({});
 		}
 	};
 

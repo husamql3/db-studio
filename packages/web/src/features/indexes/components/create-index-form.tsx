@@ -75,12 +75,7 @@ const CreateIndexFormContent = ({ tableName, schemaName }: TableProps) => {
 	};
 
 	const onSubmit = async (data: CreateIndexSchemaType) => {
-		try {
-			await createIndex(data);
-			closeOverlay("indexes.create-index");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await createIndex(data)) closeOverlay("indexes.create-index");
 	};
 
 	const addFieldPath = () => {

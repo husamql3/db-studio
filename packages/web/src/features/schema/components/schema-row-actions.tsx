@@ -56,12 +56,7 @@ export const SchemaRowActions = ({
 	};
 
 	const handleRenameColumn = async (name: string) => {
-		try {
-			await renameColumn({ newColumnName: name });
-			handleRenameDialogChange(false);
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await renameColumn({ newColumnName: name })) handleRenameDialogChange(false);
 	};
 
 	return (

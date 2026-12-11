@@ -39,12 +39,9 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 			return;
 		}
 
-		try {
-			await createRecord(read.values);
+		if (await createRecord(read.values)) {
 			methods.reset();
 			closeOverlay("records.add-record");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 

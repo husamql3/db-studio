@@ -35,11 +35,8 @@ const TableBuilderForm = () => {
 	});
 
 	const onSubmit = async (data: AddTableFormData) => {
-		try {
-			await createTable(toCreateTablePayload(data));
+		if (await createTable(toCreateTablePayload(data))) {
 			closeOverlay("table-builder.create-table");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 

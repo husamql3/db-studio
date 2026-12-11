@@ -46,10 +46,7 @@ export const RedisCreateKeySheet = () => {
 		if (key === null || first === null || pairValue === null) return;
 		const value = info.initialValue({ first, second: pairValue, score: Number(score) });
 
-		try {
-			await createKey({ key, type: value.kind, value, ttlMs: ttlMsFromSeconds(ttl) });
-		} catch {
-			// toast.promise in the mutation hook already surfaced the failure.
+		if (!(await createKey({ key, type: value.kind, value, ttlMs: ttlMsFromSeconds(ttl) }))) {
 			return;
 		}
 

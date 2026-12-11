@@ -59,7 +59,11 @@ export const useBulkInsertRecords = ({
 						: result.message,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to insert records"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		bulkInsertRecords,

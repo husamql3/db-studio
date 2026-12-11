@@ -49,12 +49,7 @@ const EditColumnFormContent = ({
 	});
 
 	const onSubmit = async (data: EditColumnFormValues) => {
-		try {
-			await alterColumn(data);
-			closeOverlay("schema.edit-column");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await alterColumn(data)) closeOverlay("schema.edit-column");
 	};
 
 	return (

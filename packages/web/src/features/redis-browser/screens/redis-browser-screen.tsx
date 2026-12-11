@@ -21,7 +21,7 @@ import { DatabaseZap, Plus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { type ApiError, getRedisStringChunk } from "@/shared/api";
+import { getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
@@ -89,27 +89,25 @@ export const RedisBrowserScreen = () => {
 	const act: RedisAct = async (operation, force = false) => {
 		if (!selectedKey || !detail) return false;
 
-		try {
-			const result = await applyAction(selectedKey, {
-				expectedRevision: detail.revision,
-				force,
-				operation,
-			});
+		const result = await applyAction(selectedKey, {
+			expectedRevision: detail.revision,
+			force,
+			operation,
+		});
 
-			setConflictOperation(null);
-
-			if (result.deleted) setSelectedKey(null);
-			else if (redisKeyParam(result.key.base64) !== selectedKey)
-				setSelectedKey(redisKeyParam(result.key.base64));
-
-			return true;
-		} catch (error) {
-			// toast.promise in the mutation hook already surfaced the failure.
-			// SAFETY: `applyAction` is an API request, and every failed request rejects with ApiError.
-			if ((error as ApiError).status === 409) setConflictOperation(operation);
+		if (result instanceof Error) {
+			if (result.status === 409) setConflictOperation(operation);
 
 			return false;
 		}
+
+		setConflictOperation(null);
+
+		if (result.deleted) setSelectedKey(null);
+		else if (redisKeyParam(result.key.base64) !== selectedKey)
+			setSelectedKey(redisKeyParam(result.key.base64));
+
+		return true;
 	};
 
 	const downloadOriginalString = async () => {
@@ -240,12 +238,7 @@ export const RedisBrowserScreen = () => {
 							onClick={async () => {
 								setConfirmingDelete(false);
 
-								try {
-									await deleteKey(selectedKey, detail.revision);
-									setSelectedKey(null);
-								} catch {
-									// toast.promise in the mutation hook already surfaced the failure.
-								}
+								if (await deleteKey(selectedKey, detail.revision)) setSelectedKey(null);
 							}}
 						>
 							Delete

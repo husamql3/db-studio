@@ -44,7 +44,11 @@ export const useRenameTable = ({
 				success: (message) => message || "Table renamed successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to rename table"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		renameTable,

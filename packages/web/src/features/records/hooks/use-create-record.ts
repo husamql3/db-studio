@@ -45,7 +45,11 @@ export const useCreateRecord = ({
 				success: (message) => message || "Record created successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to create record"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		createRecord,

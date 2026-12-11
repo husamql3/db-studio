@@ -486,7 +486,7 @@ const addColumn = async (data: AddColumnSchemaType) =>
 **Rules**:
 - Always use `toast.promise` — never call `toast.success` / `toast.error` manually around mutations
 - `success` callback receives the mutation return value; prefer server message with a fallback string
-- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap()`, and those callers catch the rejection (the toast already reported it)
+- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap().then(() => true, () => false)`, or `.unwrap().catch(() => undefined)` when callers read the result, so it never rejects (the toast already reported the failure) and callers branch on it: `if (await createTable(data)) close()`
 - `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`, `requestId`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
 
 ### Client API (`src/shared/api/`)

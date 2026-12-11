@@ -34,14 +34,18 @@ export const useAddColumn = ({
 		},
 	});
 
-	const addColumn = async (data: FieldDataType) =>
+	const addColumn = (data: FieldDataType) =>
 		toast
 			.promise(addColumnMutation(data), {
 				loading: "Adding column...",
 				success: (message) => message || "Column added successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to add column"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		addColumn,

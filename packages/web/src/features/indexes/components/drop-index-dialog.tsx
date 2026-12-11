@@ -25,12 +25,7 @@ export const DropIndexDialog = ({
 	if (!droppingIndex) return null;
 
 	const drop = async (indexName: string) => {
-		try {
-			await dropIndex(indexName);
-			closeOverlay("indexes.drop-index");
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (await dropIndex(indexName)) closeOverlay("indexes.drop-index");
 	};
 
 	return (

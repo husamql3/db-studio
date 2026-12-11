@@ -99,7 +99,7 @@ describe("useUpdateRecords", () => {
 		expect(saved(sent)?.body).not.toHaveProperty("primaryKeys");
 	});
 
-	it("rejects when the save fails, so the caller keeps the selection", async () => {
+	it("resolves false when the save fails, so the caller keeps the selection", async () => {
 		const { result } = await renderUpdateCell([col("id", true), col("name")], {
 			status: 503,
 			data: { error: "connection lost" },
@@ -107,6 +107,6 @@ describe("useUpdateRecords", () => {
 
 		await expect(
 			result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]),
-		).rejects.toThrow("connection lost");
+		).resolves.toBe(false);
 	});
 });

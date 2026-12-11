@@ -86,7 +86,11 @@ export const useEditTable = ({
 				success: (count) => `Updated ${count} ${count === 1 ? "column" : "columns"}`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to update table"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		editTable,

@@ -65,7 +65,8 @@ export const useDeleteCells = ({
 						: `Deleted ${result.deletedCount} records from "${tableName}"`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete records"),
 			})
-			.unwrap();
+			.unwrap()
+			.catch(() => undefined);
 
 	return { deleteCells, isDeletingCells, resetDeleteResult };
 };

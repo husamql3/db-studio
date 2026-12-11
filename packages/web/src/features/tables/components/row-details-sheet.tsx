@@ -155,18 +155,17 @@ export const RowDetailsSheet = ({
 	const doSave = async (values: Record<string, unknown>) => {
 		if (!row) return;
 
-		try {
-			await saveRecords(
-				Object.entries(values).map(([columnName, newValue]) => ({
-					rowData: row,
-					columnName,
-					newValue,
-				})),
-			);
+		const saved = await saveRecords(
+			Object.entries(values).map(([columnName, newValue]) => ({
+				rowData: row,
+				columnName,
+				newValue,
+			})),
+		);
+
+		if (saved) {
 			reset(getValues());
 			closeRowDetails();
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	};
 
@@ -200,15 +199,9 @@ export const RowDetailsSheet = ({
 		if (!row || deleteReason) return;
 		closeOverlay("tables.row-delete-record");
 
-		try {
-			const result = await deleteCells([row]);
+		const result = await deleteCells([row]);
 
-			if (result.deletedCount > 0) {
-				closeRowDetails();
-			}
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		if (result && result.deletedCount > 0) closeRowDetails();
 	};
 
 	const canPrev = rowIndex !== null && rowIndex > 0;

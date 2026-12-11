@@ -25,12 +25,9 @@ export const SaveBtn = ({
 
 		if (updates.length === 0) return;
 
-		try {
-			await saveRecords(updates);
+		if (await saveRecords(updates)) {
 			removeUpdates(updates);
 			setRowSelection({});
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
 	}, [disabledReason, getUpdates, editScope.id, saveRecords, removeUpdates, setRowSelection]);
 
