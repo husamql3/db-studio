@@ -26,6 +26,7 @@ import { RunnerScreen } from "./runner-screen";
  *   only the message and hides the rows.
  * - A SQL read that matched nothing hides its column headers behind a bare "OK".
  * - After a failed run, the toolbar still shows the previous run's duration and row count.
+ * - The scratchpad offers a Favorite button that does nothing.
  * - A run leaves the databases list stale (a query can create or drop a database), or refetches
  *   the connections list, which no query changes.
  */
@@ -132,6 +133,23 @@ describe("RunnerScreen scratchpad", () => {
 		renderRunner();
 
 		expect((await editor()).value).toBe(EDITOR_LANGUAGES.pgsql.placeholder);
+	});
+});
+
+describe("RunnerScreen favorite", () => {
+	it("offers Favorite only for a saved query, and marks it", async () => {
+		const scratchpad = renderRunner();
+		await editor();
+		expect(
+			screen.queryByRole("button", { name: "Favorite the query" }),
+		).not.toBeInTheDocument();
+		scratchpad.unmount();
+
+		const queryId = useQueriesStore.getState().addQuery("SELECT * FROM orders");
+		renderRunner(<RunnerScreen queryId={queryId} />);
+		fireEvent.click(await screen.findByRole("button", { name: "Favorite the query" }));
+
+		expect(useQueriesStore.getState().getQuery(queryId)?.isFavorite).toBe(true);
 	});
 });
 

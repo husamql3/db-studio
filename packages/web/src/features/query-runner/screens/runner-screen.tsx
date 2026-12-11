@@ -44,12 +44,6 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 		toast.success("Query saved");
 	};
 
-	const favorite = () => {
-		if (!queryId) return;
-		toggleFavorite(queryId);
-		toast.success(saved?.isFavorite ? "Query unfavorited" : "Query favorited");
-	};
-
 	return (
 		<QueryRunner
 			// Another saved query is another document, with its own editor and result.
@@ -84,16 +78,21 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 						Save <Save />
 					</Button>
 
-					<Button
-						size="segment"
-						type="button"
-						variant="ghost"
-						className={ACTION_CLASS}
-						aria-label="Favorite the query"
-						onClick={favorite}
-					>
-						<Heart className={cn(saved?.isFavorite && "fill-current")} />
-					</Button>
+					{saved && (
+						<Button
+							size="segment"
+							type="button"
+							variant="ghost"
+							className={ACTION_CLASS}
+							aria-label="Favorite the query"
+							onClick={() => {
+								toggleFavorite(saved.id);
+								toast.success(saved.isFavorite ? "Query unfavorited" : "Query favorited");
+							}}
+						>
+							<Heart className={cn(saved.isFavorite && "fill-current")} />
+						</Button>
+					)}
 
 					{saved && query !== saved.query && (
 						<span className="text-xs px-2 text-muted-foreground">Unsaved changes</span>
