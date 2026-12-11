@@ -58,6 +58,7 @@ export const useGridUrl = () => {
 /** The page of the table the main grid shows. */
 export const useGridPage = ({ tableName, schemaName }: TableRef): TablePageParams => {
 	const { cursor, direction, limit, sort, order, filters } = useGridUrl();
+	const sorts = sort ? [{ columnName: sort, direction: order ?? "asc" }] : [];
 
-	return { tableName, schemaName, cursor, direction, limit, sort, order, filters };
+	return { tableName, schemaName, cursor, direction, limit, sorts, filters };
 };

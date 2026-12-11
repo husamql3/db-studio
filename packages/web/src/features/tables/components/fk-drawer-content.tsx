@@ -36,8 +36,7 @@ export const FkDrawerContent = ({
 		cursor: null,
 		direction: null,
 		limit: null,
-		sort: null,
-		order: null,
+		sorts: [],
 		filters: [filter],
 	});
 
