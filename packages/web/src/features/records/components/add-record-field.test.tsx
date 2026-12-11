@@ -1,4 +1,5 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
+import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,5 +87,33 @@ describe("AddRecordField — DATE columns", () => {
 		);
 
 		expect(screen.getByRole("button", { name: "10/11/2026" })).toBeTruthy();
+	});
+});
+
+describe("AddRecordField — UUID columns", () => {
+	const id = column("id", { dataType: "uuid", dataTypeLabel: "uuid" });
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	// Plain HTTP on a LAN address is not a secure origin, so crypto.randomUUID is missing there.
+	it("generates a UUID where crypto.randomUUID is missing", () => {
+		const { getRandomValues } = crypto;
+		vi.stubGlobal("crypto", { getRandomValues: getRandomValues.bind(crypto) });
+		render(
+			<TooltipProvider>
+				<Harness
+					col={id}
+					defaultValues={{ id: "" }}
+				/>
+			</TooltipProvider>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Generate UUID" }));
+
+		expect(screen.getByRole("status", { name: "form value" }).textContent).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+		);
 	});
 });
