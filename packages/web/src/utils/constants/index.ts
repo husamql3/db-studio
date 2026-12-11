@@ -6,6 +6,7 @@ export const CONSTANTS = {
 	ACTIVE_SCHEMA: "schema", // query state key for selected schema
 	// The ACTIVE_SCHEMA value that selects every schema.
 	ALL_SCHEMAS: "all",
+	REDIS_KEY: "key", // query state key for the Redis key the browser shows
 
 	//* table state keys (cursor-based pagination)
 	TABLE_STATE_KEYS: {

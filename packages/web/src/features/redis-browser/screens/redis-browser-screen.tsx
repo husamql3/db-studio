@@ -25,6 +25,7 @@ import { getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
+import { CONSTANTS } from "@/utils/constants";
 import { downloadBlob } from "@/utils/download-blob";
 import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
 import { RedisKeyHeader } from "../components/redis-key-header";
@@ -71,7 +72,7 @@ export const RedisBrowserScreen = () => (
 const RedisKeyScreen = () => {
 	const { selectedDatabase } = useDatabaseStore();
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const [selectedKey, setSelectedKey] = useQueryState("key");
+	const [selectedKey, setSelectedKey] = useQueryState(CONSTANTS.REDIS_KEY);
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
 
