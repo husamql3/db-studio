@@ -10,10 +10,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createClient } from "@libsql/client";
 import { afterAll, expect, it, vi } from "vitest";
+import { ADAPTERS } from "@/adapters/adapter.registry.js";
+import { createServer } from "@/app.js";
+import {
+	closeAllConnections,
+	createConnection,
+	registerConnection,
+} from "@/open-connections.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "db-studio-connections-"));
 
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(async () => {
+	await closeAllConnections();
+	rmSync(dir, { recursive: true, force: true });
+});
 
 const sqliteFile = async (name: string, table: string) => {
 	const file = path.join(dir, name);
@@ -25,10 +35,6 @@ const sqliteFile = async (name: string, table: string) => {
 };
 
 it("keeps a request without X-Connection-Id on the connection that was latest when it arrived", async () => {
-	vi.resetModules();
-	const { createServer } = await import("@/app.js");
-	const { createConnection, registerConnection } = await import("@/open-connections.js");
-	const { ADAPTERS } = await import("@/adapters/adapter.registry.js");
 	const a = await sqliteFile("a.sqlite", "only_in_a");
 	const b = await sqliteFile("b.sqlite", "only_in_b");
 
