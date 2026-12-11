@@ -10,6 +10,8 @@ export {
 
 export { FormActions } from "./components/column-fields/form-actions";
 
+export { ColumnKeyIcon } from "./components/column-key-icon";
+
 export { EditTableSheet } from "./components/edit-table-sheet";
 
 export { DropColumnDialog } from "./components/drop-column-dialog";

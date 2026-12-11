@@ -6,7 +6,6 @@ import { buildSchemaGraph } from "./schema-graph";
 /*
  * Failure modes:
  * - An FK into `public.accounts` links to a same-named `sales.accounts` instead.
- * - Narrowing to the source's schema keeps an edge into a same-named table there.
  * - A MySQL FK into another database's `accounts` links to the local `accounts`.
  * - An FK into a table listed without a schema stops linking.
  */
@@ -34,8 +33,8 @@ const table = (
 	columns: ColumnInfoSchemaType[],
 ): SchemaGraphTable => ({ tableName, schemaName, rowCount: 0, columns });
 
-const targets = (tables: SchemaGraphTable[], schema = "all") =>
-	buildSchemaGraph(tables, schema).edges.map((edge) => `${edge.source} -> ${edge.target}`);
+const targets = (tables: SchemaGraphTable[]) =>
+	buildSchemaGraph(tables).edges.map((edge) => `${edge.source} -> ${edge.target}`);
 
 describe("buildSchemaGraph", () => {
 	const pgTables = [
@@ -49,10 +48,6 @@ describe("buildSchemaGraph", () => {
 
 	it("links an FK to the referenced schema's table, not a same-named one", () => {
 		expect(targets(pgTables)).toEqual(["sales.orders -> public.accounts"]);
-	});
-
-	it("drops an FK whose referenced schema is filtered out", () => {
-		expect(targets(pgTables, "sales")).toEqual([]);
 	});
 
 	it("drops a MySQL FK into another database", () => {

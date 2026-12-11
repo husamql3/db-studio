@@ -6,9 +6,8 @@
  * - a table is missing from the canvas, or a foreign key draws no edge (an edge whose handle
  *   id does not match a column row is silently dropped by React Flow);
  * - an FK resolves to a same-named table in another schema;
- * - picking a table in the sidebar does not select it, highlight its edges, or pan to it;
+ * - a table named in the URL is not selected, its edges not highlighted, or not panned to;
  * - clicking a table on the canvas pans the view away from where the user clicked;
- * - the schema selector does not narrow the diagram, or keeps edges into hidden tables;
  * - double-clicking a table does not open its data.
  *
  *   DATABASE_URL=postgresql://dbstudio:dbstudio@127.0.0.1:5434/dbstudio \
@@ -155,18 +154,18 @@ try {
 	});
 	await shot(page, "1-all-schemas");
 
-	// Picking a table in the sidebar selects it, highlights its edges and pans to it.
-	await page.getByRole("button", { name: "hr.employees" }).click();
+	// A table named in the URL is selected, its edges highlighted, and the view panned to it.
+	await page.goto(`${BASE}/visualizer?table=hr.employees`);
 	await page.waitForFunction(() =>
 		document.querySelector('.react-flow__node[data-id="hr.employees"] [data-active]'),
 	);
 	await viewportSettled(page);
-	summary.sidebarPick = {
+	summary.urlPick = {
 		url: new URL(page.url()).search,
 		...(await canvasState(page)),
 		offCentre: await offCentre(page, "hr.employees"),
 	};
-	assert.deepEqual(summary.sidebarPick, {
+	assert.deepEqual(summary.urlPick, {
 		url: "?table=hr.employees",
 		tables: (summary.allSchemas as { tables: string[] }).tables,
 		edges: ALL_EDGES,
@@ -181,7 +180,7 @@ try {
 		],
 		offCentre: 0,
 	});
-	await shot(page, "2-sidebar-pick-employees");
+	await shot(page, "2-url-pick-employees");
 
 	// Clicking a table on the canvas selects it without moving the view.
 	const before = await viewport(page);
@@ -201,20 +200,6 @@ try {
 		active: ["hr.departments"],
 	});
 	await shot(page, "3-canvas-click-departments");
-
-	// The schema selector narrows the diagram and drops edges into the hidden schemas.
-	await page.getByRole("combobox").filter({ hasText: "All schemas" }).click();
-	await page.getByRole("option", { name: "hr", exact: true }).click();
-	await page.waitForFunction(
-		() => document.querySelectorAll(".react-flow__node").length === 3,
-	);
-	const hr = await canvasState(page);
-	summary.hrSchema = { tables: hr.tables, edges: hr.edges };
-	assert.deepEqual(summary.hrSchema, {
-		tables: ["hr.departments", "hr.employees", "hr.time_off_requests"],
-		edges: ALL_EDGES.slice(0, 2),
-	});
-	await shot(page, "4-hr-schema");
 
 	// Double-clicking a table opens its data.
 	await page.locator('.react-flow__node[data-id="hr.employees"]').dblclick();
