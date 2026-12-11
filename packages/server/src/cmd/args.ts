@@ -1,8 +1,7 @@
-import path from "node:path";
 import { DEFAULTS, META } from "@db-studio/shared/constants";
 import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import { program } from "commander";
-import { type CliFlags, stateDir } from "@/config.js";
+import type { CliFlags } from "@/config.js";
 
 /** The engines db-studio opens, as the help and status output list them. */
 export const SUPPORTED_DATABASES = Object.values(DATABASE_ENGINES)
@@ -16,7 +15,7 @@ Supported databases:
   ${SUPPORTED_DATABASES}
 
 Without a database URL, open the printed address and choose one in the browser.
-Connections are saved to ${path.join(stateDir(), "connections.json")}.
+Connections are saved to connections.json in DB_STUDIO_CONFIG_DIR, else ~/.dbstudio.
 
 Examples:
   db-studio
