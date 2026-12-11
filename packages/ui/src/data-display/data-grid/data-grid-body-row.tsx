@@ -28,6 +28,7 @@ export const DataGridBodyRow = <TRow,>({
 			key={row.id}
 			className="flex absolute w-fit border-b items-center text-sm hover:bg-accent/20 data-[state=open]:bg-accent/40 [&_svg]:size-4"
 			style={{
+				height: virtualRow.size,
 				transform: `translateY(${virtualRow.start}px)`,
 			}}
 		>
@@ -40,7 +41,7 @@ export const DataGridBodyRow = <TRow,>({
 				return (
 					<td
 						key={cell.id}
-						className="group relative flex border-r border-border h-8 items-center px-3 truncate"
+						className="group relative flex self-stretch border-r border-border items-center px-3 truncate"
 						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}

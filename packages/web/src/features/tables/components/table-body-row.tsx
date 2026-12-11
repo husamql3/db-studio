@@ -55,6 +55,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 					"bg-emerald-500/15 dark:bg-emerald-500/20 transition-colors duration-1000 ease-in-out",
 			)}
 			style={{
+				height: virtualRow.size,
 				transform: `translateY(${virtualRow.start}px)`, //this should always be a `style` as it changes on scroll
 			}}
 		>
@@ -67,7 +68,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 				return (
 					<td
 						key={cell.id}
-						className="group relative flex border-r border-border h-8"
+						className="group relative flex self-stretch border-r border-border"
 						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
