@@ -9,7 +9,7 @@ import { CONSTANTS } from "@/utils/constants";
  * left in the URL from another database, reads as all schemas.
  */
 export const useSchemaFilter = () => {
-	const [selected, setSchema] = useQueryState(CONSTANTS.ACTIVE_SCHEMA, {
+	const [selected, setSchema] = useQueryState("schema", {
 		defaultValue: CONSTANTS.ALL_SCHEMAS,
 	});
 
