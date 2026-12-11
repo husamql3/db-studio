@@ -30,7 +30,7 @@ describe("FkPreviewDrawer", () => {
 					data: [
 						column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
 						column("profile", { dataType: "json", dataTypeLabel: "jsonb" }),
-						column("tags", { dataType: "array", dataTypeLabel: "text[]" }),
+						column("tags", { dataType: "array", dataTypeLabel: "array" }),
 					],
 				},
 			},
@@ -53,7 +53,12 @@ describe("FkPreviewDrawer", () => {
 				<RouterProvider router={router} />
 			</QueryClientProvider>,
 		);
-		openFkPreview({ tableName: "customers", columnName: "id", value: "7" });
+		openFkPreview({
+			tableName: "customers",
+			schemaName: undefined,
+			columnName: "id",
+			value: "7",
+		});
 
 		expect(await screen.findByText('{"tier":"gold"}')).toBeInTheDocument();
 		expect(screen.getByText('["a","b"]')).toBeInTheDocument();

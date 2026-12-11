@@ -48,6 +48,9 @@ describe("SavedQueryItem favorites", () => {
 		);
 
 		expect(await screen.findByText("Query unfavorited")).toBeInTheDocument();
-		expect(useQueriesStore.getState().queries[0].isFavorite).toBe(false);
+		fireEvent.contextMenu(screen.getByText("Top customers"));
+		expect(
+			await screen.findByRole("menuitem", { name: "Add to favorites" }),
+		).toBeInTheDocument();
 	});
 });

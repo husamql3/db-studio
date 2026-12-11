@@ -1,6 +1,6 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import type { SchemaGraphTable } from "@/shared/api";
+import { column } from "../../../../tests/column";
 import { schemaCompletions } from "./schema-completions";
 
 /*
@@ -15,10 +15,6 @@ import { schemaCompletions } from "./schema-completions";
  * - A column shared by several tables (`id`) is suggested once per table outside a dot.
  * - After an alias (`c.`), which names no table or schema, nothing is offered.
  */
-
-const column = (columnName: string, dataTypeLabel = "text") =>
-	// SAFETY: completions read only a column's name and type label.
-	({ columnName, dataTypeLabel }) as ColumnInfoSchemaType;
 
 const table = (
 	tableName: string,

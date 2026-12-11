@@ -12,25 +12,45 @@
  *   reused, or drops a composite key part the user must keep
  * - a duplicate turns a NULL into "", which inserts an empty string instead of the default
  */
-import { DATABASE_ENGINES, type SqlInsertDialect } from "@db-studio/shared/types";
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import { column } from "../../../../tests/column";
 import { toDuplicateValues, toInsertStatement } from "./row-actions";
 
-const dialect = (engine: "pg" | "mysql" | "mssql" | "oracle") =>
-	DATABASE_ENGINES[engine].sqlInsert as SqlInsertDialect;
+const dialect = (engine: "pg" | "mysql" | "mssql" | "oracle") => {
+	const { sqlInsert } = DATABASE_ENGINES[engine];
+
+	if (!sqlInsert) throw new Error(`${engine} writes no SQL inserts`);
+
+	return sqlInsert;
+};
 
 describe("toInsertStatement", () => {
 	it("quotes identifiers per dialect and doubles quotes inside them", () => {
 		const row = { 'a"b': 1 };
-		expect(toInsertStatement({ tableName: 't"x', row, dialect: dialect("pg") })).toBe(
-			'INSERT INTO "t""x" ("a""b") VALUES (1);',
-		);
 		expect(
-			toInsertStatement({ tableName: "t`x", row: { "a`b": 1 }, dialect: dialect("mysql") }),
+			toInsertStatement({
+				tableName: 't"x',
+				schemaName: undefined,
+				row,
+				dialect: dialect("pg"),
+			}),
+		).toBe('INSERT INTO "t""x" ("a""b") VALUES (1);');
+		expect(
+			toInsertStatement({
+				tableName: "t`x",
+				schemaName: undefined,
+				row: { "a`b": 1 },
+				dialect: dialect("mysql"),
+			}),
 		).toBe("INSERT INTO `t``x` (`a``b`) VALUES (1);");
 		expect(
-			toInsertStatement({ tableName: "t]x", row: { "a]b": 1 }, dialect: dialect("mssql") }),
+			toInsertStatement({
+				tableName: "t]x",
+				schemaName: undefined,
+				row: { "a]b": 1 },
+				dialect: dialect("mssql"),
+			}),
 		).toBe("INSERT INTO [t]]x] ([a]]b]) VALUES (1);");
 	});
 
@@ -47,28 +67,49 @@ describe("toInsertStatement", () => {
 
 	it("keeps null, empty string, zero and false apart", () => {
 		const row = { a: null, b: "", c: 0, d: false };
-		expect(toInsertStatement({ tableName: "t", row, dialect: dialect("pg") })).toBe(
-			`INSERT INTO "t" ("a", "b", "c", "d") VALUES (NULL, '', 0, FALSE);`,
-		);
-		expect(toInsertStatement({ tableName: "t", row, dialect: dialect("oracle") })).toBe(
-			`INSERT INTO "t" ("a", "b", "c", "d") VALUES (NULL, '', 0, 0);`,
-		);
+		expect(
+			toInsertStatement({
+				tableName: "t",
+				schemaName: undefined,
+				row,
+				dialect: dialect("pg"),
+			}),
+		).toBe(`INSERT INTO "t" ("a", "b", "c", "d") VALUES (NULL, '', 0, FALSE);`);
+		expect(
+			toInsertStatement({
+				tableName: "t",
+				schemaName: undefined,
+				row,
+				dialect: dialect("oracle"),
+			}),
+		).toBe(`INSERT INTO "t" ("a", "b", "c", "d") VALUES (NULL, '', 0, 0);`);
 	});
 
 	it("escapes quotes and backslashes in strings", () => {
 		const row = { s: "it's C:\\x" };
-		expect(toInsertStatement({ tableName: "t", row, dialect: dialect("pg") })).toBe(
-			`INSERT INTO "t" ("s") VALUES ('it''s C:\\x');`,
-		);
-		expect(toInsertStatement({ tableName: "t", row, dialect: dialect("mysql") })).toBe(
-			"INSERT INTO `t` (`s`) VALUES ('it''s C:\\\\x');",
-		);
+		expect(
+			toInsertStatement({
+				tableName: "t",
+				schemaName: undefined,
+				row,
+				dialect: dialect("pg"),
+			}),
+		).toBe(`INSERT INTO "t" ("s") VALUES ('it''s C:\\x');`);
+		expect(
+			toInsertStatement({
+				tableName: "t",
+				schemaName: undefined,
+				row,
+				dialect: dialect("mysql"),
+			}),
+		).toBe("INSERT INTO `t` (`s`) VALUES ('it''s C:\\\\x');");
 	});
 
 	it("prefixes SQL Server strings with N and writes booleans as bits", () => {
 		expect(
 			toInsertStatement({
 				tableName: "t",
+				schemaName: undefined,
 				row: { s: "café", b: true },
 				dialect: dialect("mssql"),
 			}),
@@ -79,6 +120,7 @@ describe("toInsertStatement", () => {
 		expect(
 			toInsertStatement({
 				tableName: "t",
+				schemaName: undefined,
 				row: { j: { a: [1, "x"] } },
 				dialect: dialect("pg"),
 			}),

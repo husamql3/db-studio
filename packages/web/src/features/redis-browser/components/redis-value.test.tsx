@@ -24,10 +24,7 @@ describe("Redis binary values", () => {
 		rerender(<RedisValue value={encodeTextValue("plain text now")} />);
 
 		expect(screen.getByText("plain text now")).toBeInTheDocument();
-		expect(screen.getByRole("radio", { name: "View value as text" })).toHaveAttribute(
-			"data-state",
-			"on",
-		);
+		expect(screen.getByRole("radio", { name: "View value as text" })).toBeChecked();
 	});
 
 	it("emits encoded text changes without losing unicode", () => {

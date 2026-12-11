@@ -13,12 +13,12 @@ type Answer = { status?: number; data: unknown };
 /**
  * Answers the requests the app sends through `api` from `routes`, keyed "METHOD /path" (the
  * path below the engine prefix), the way the server would, and returns every request sent. A
- * route is a fixed `{ status, data }` answer or a function of the request; an unlisted route
- * answers 404. Statuses from 400 up reject the way a server error does. Pass `rootApi` as
+ * route is a fixed `{ status, data }` answer or a function of the request, which may answer
+ * later; an unlisted route answers 404. Statuses from 400 up reject the way a server error does. Pass `rootApi` as
  * `client` for the routes outside the engine prefix, such as `/connections`.
  */
 export const fakeServer = (
-	routes: Record<string, Answer | ((request: SentRequest) => Answer)>,
+	routes: Record<string, Answer | ((request: SentRequest) => Answer | Promise<Answer>)>,
 	client = api,
 ) => {
 	const sent: SentRequest[] = [];
@@ -34,7 +34,7 @@ export const fakeServer = (
 		sent.push(request);
 
 		const route = routes[`${request.method} ${request.url}`];
-		const answer = typeof route === "function" ? route(request) : route;
+		const answer = typeof route === "function" ? await route(request) : route;
 		const status = answer?.status ?? (answer ? 200 : 404);
 
 		const response: AxiosResponse = {

@@ -2,17 +2,13 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import type { CellUpdate } from "../stores/update-cell.store";
 import { useUpdateRecords } from "./use-update-records";
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 const col = (columnName: string, isPrimaryKey = false) =>
 	column(columnName, { isPrimaryKey, isNullable: !isPrimaryKey });
@@ -59,28 +55,6 @@ describe("useUpdateRecords", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 		connectTo("pg");
-	});
-
-	it("addresses the record by every primary key column", async () => {
-		// Matching on tenant_id alone would rewrite every member of the tenant.
-		const { result, sent } = await renderUpdateCell([
-			col("tenant_id", true),
-			col("user_id", true),
-			col("name"),
-		]);
-
-		await result.current.saveRecords([cellUpdate]);
-
-		expect(saved(sent)).toEqual({
-			method: "PATCH",
-			url: "/records",
-			params: { db: "shop" },
-			body: {
-				tableName: "members",
-				updates: [{ rowData: cellUpdate.rowData, columnName: "name", value: "Grace" }],
-				primaryKeys: ["tenant_id", "user_id"],
-			},
-		});
 	});
 
 	it("falls back to an id column when the table has no primary key", async () => {

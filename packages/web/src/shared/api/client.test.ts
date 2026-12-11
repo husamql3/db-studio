@@ -1,4 +1,4 @@
-import { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestReporter } from "@/lib/sentry";
 import { fakeServer } from "../../../tests/api";
@@ -14,19 +14,13 @@ describe("API error reporting", () => {
 
 	it("does not duplicate server errors in the browser project", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"Request failed",
-				"ERR_BAD_RESPONSE",
-				config as InternalAxiosRequestConfig,
-				undefined,
-				{
-					config: config as InternalAxiosRequestConfig,
-					data: { error: "Database connection failed" },
-					headers: {},
-					status: 503,
-					statusText: "Service Unavailable",
-				},
-			);
+			throw new AxiosError("Request failed", "ERR_BAD_RESPONSE", config, undefined, {
+				config: config,
+				data: { error: "Database connection failed" },
+				headers: {},
+				status: 503,
+				statusText: "Service Unavailable",
+			});
 		};
 
 		await expect(api.get("/pg/tables")).rejects.toMatchObject({
@@ -38,7 +32,7 @@ describe("API error reporting", () => {
 
 	it("records API breadcrumbs without database or table identifiers", async () => {
 		api.defaults.adapter = async (config) => ({
-			config: config as InternalAxiosRequestConfig,
+			config: config,
 			data: {},
 			headers: {},
 			status: 200,
@@ -58,11 +52,7 @@ describe("API error reporting", () => {
 
 	it("reports a network failure that never reached the server", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"connect ECONNREFUSED private-host",
-				"ERR_NETWORK",
-				config as InternalAxiosRequestConfig,
-			);
+			throw new AxiosError("connect ECONNREFUSED private-host", "ERR_NETWORK", config);
 		};
 
 		await expect(api.get("/pg/tables/customer_secrets?db=private_database")).rejects.toThrow();
@@ -90,22 +80,16 @@ describe("API error reporting", () => {
 
 	it("reads the server's error from a blob response body", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"Request failed",
-				"ERR_BAD_RESPONSE",
-				config as InternalAxiosRequestConfig,
-				undefined,
-				{
-					config: config as InternalAxiosRequestConfig,
-					data: new Blob(
-						[JSON.stringify({ error: "Table not found", details: 'No table "ghost"' })],
-						{ type: "application/json" },
-					),
-					headers: {},
-					status: 404,
-					statusText: "Not Found",
-				},
-			);
+			throw new AxiosError("Request failed", "ERR_BAD_RESPONSE", config, undefined, {
+				config: config,
+				data: new Blob(
+					[JSON.stringify({ error: "Table not found", details: 'No table "ghost"' })],
+					{ type: "application/json" },
+				),
+				headers: {},
+				status: 404,
+				statusText: "Not Found",
+			});
 		};
 
 		await expect(

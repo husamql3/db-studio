@@ -1,10 +1,9 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.types";
+import { editScope, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableJsonCell } from "./table-cell-variant";
 
 vi.mock("./json-editor", () => ({
 	JsonEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
@@ -16,31 +15,15 @@ vi.mock("./json-editor", () => ({
 	),
 }));
 
-const editScope = { id: "users", keyColumns: ["id"] };
 const rowData = { id: 1, metadata: { status: 200 } };
 
-const renderJsonCell = (value: unknown = rowData.metadata) => {
-	const cell = {
-		id: "1_metadata",
-		getValue: () => value,
-		row: { id: "1", original: { ...rowData, metadata: value } },
-		column: { id: "metadata" },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
-
-	return render(
-		<TableJsonCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
+const renderJsonCell = (row: TableRecord = rowData) =>
+	render(
+		<GridCell
 			column={column("metadata", { dataType: "json", dataTypeLabel: "jsonb" })}
-			isEditing
-			isFocused
-			isSelected={false}
+			row={row}
 		/>,
 	);
-};
 
 const getUpdate = () =>
 	useUpdateCellStore.getState().getUpdate(rowData, "metadata", editScope);
@@ -85,7 +68,7 @@ describe("TableJsonCell", () => {
 	});
 
 	it("keeps a stored text that is not JSON as that text instead of replacing it", async () => {
-		renderJsonCell("not json");
+		renderJsonCell({ ...rowData, metadata: "not json" });
 
 		expect(await screen.findByLabelText("json editor")).toHaveValue('"not json"');
 
@@ -95,7 +78,7 @@ describe("TableJsonCell", () => {
 
 	// node-postgres parses the jsonb string "hello" to hello; copy and read-only cells show hello.
 	it("shows a JSON string as the other cells do, without quotes", () => {
-		renderJsonCell("hello");
+		renderJsonCell({ ...rowData, metadata: "hello" });
 
 		expect(screen.getByText("hello")).toBeInTheDocument();
 	});

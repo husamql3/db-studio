@@ -1,12 +1,11 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { column } from "../../../../tests/column";
 import { AddRecordField } from "./add-record-field";
-
-vi.mock("nuqs", () => ({ useQueryState: () => [null, vi.fn()] }));
 
 const avatar = (overrides: Partial<ColumnInfoSchemaType> = {}) =>
 	column("avatar", { dataTypeLabel: "bytea", ...overrides });
@@ -21,13 +20,15 @@ const Harness = ({
 	const methods = useForm({ defaultValues });
 
 	return (
-		<FormProvider {...methods}>
-			<AddRecordField
-				{...col}
-				hideLabel
-			/>
-			<output aria-label="form value">{methods.watch(col.columnName)}</output>
-		</FormProvider>
+		<NuqsTestingAdapter>
+			<FormProvider {...methods}>
+				<AddRecordField
+					{...col}
+					hideLabel
+				/>
+				<output aria-label="form value">{methods.watch(col.columnName)}</output>
+			</FormProvider>
+		</NuqsTestingAdapter>
 	);
 };
 
@@ -89,7 +90,7 @@ describe("AddRecordField — DATE columns", () => {
 });
 
 describe("AddRecordField — UUID columns", () => {
-	const id = column("id", { dataType: "uuid", dataTypeLabel: "uuid" });
+	const id = column("id", { dataTypeLabel: "uuid" });
 
 	afterEach(() => {
 		vi.unstubAllGlobals();

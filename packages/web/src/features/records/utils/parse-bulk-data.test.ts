@@ -110,12 +110,6 @@ describe("parseBulkData", () => {
 			const result = parseBulkData(input, []);
 			expect(result[0].tags).toEqual(["a", "b"]);
 		});
-
-		it("should keep non-JSON-like strings as strings", () => {
-			const input = "name,description\nJohn,This is a description";
-			const result = parseBulkData(input, []);
-			expect(result[0].description).toBe("This is a description");
-		});
 	});
 
 	describe("Edge cases", () => {

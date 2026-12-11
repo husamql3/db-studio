@@ -11,7 +11,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rootApi } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../tests/api";
 import { connectTo } from "../../../tests/connection";
@@ -25,24 +24,6 @@ import { SidebarContentTablesList } from "./sidebar-content-tables-list";
 
 /** The sidebar beside a table route, on the browser history and nuqs adapter the app uses. */
 const renderList = (tables: { schemaName: string; tableName: string }[]) => {
-	fakeServer(
-		{
-			"GET /connections": {
-				data: {
-					data: {
-						connections: [],
-						active: {
-							id: null,
-							connectionId: "test-connection",
-							dbType: "pg",
-							readOnly: false,
-						},
-					},
-				},
-			},
-		},
-		rootApi,
-	);
 	fakeServer({
 		"GET /tables": { data: { data: tables.map((table) => ({ ...table, rowCount: 1 })) } },
 	});

@@ -4,17 +4,14 @@
  * - a column whose name has a dot is read as a nested path, so its cells show nothing;
  * - the copy button copies a JSON column's stored text as is, while Ctrl+C copies the value.
  */
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableBodyRow } from "./table-body-row";
@@ -69,11 +66,6 @@ const Grid = () => {
 	);
 };
 
-const connections: ConnectionsStateSchemaType = {
-	connections: [],
-	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
-};
-
 let queryClient: QueryClient;
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -83,10 +75,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
-	fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	connectTo("pg");
 	queryClient = new QueryClient();
-	queryClient.setQueryData(connectionKeys.state(), connections);
 	useUpdateCellStore.getState().clearUpdates();
 	writeText.mockClear();
 	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

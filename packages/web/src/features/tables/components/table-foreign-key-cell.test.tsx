@@ -1,13 +1,11 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { TableRecord } from "@/features/tables/table.types";
+import { editScope, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableForeignKeyCell } from "./table-cell-variant";
 
-const editScope = { id: "users", keyColumns: ["id"] };
 const row = { id: 1, user_id: 7 };
 
 const userId = column("user_id", {
@@ -19,28 +17,14 @@ const userId = column("user_id", {
 	referencedColumn: "id",
 });
 
-const renderForeignKeyCell = (record: TableRecord = row, isEditing = true) => {
-	const cell = {
-		id: "1_user_id",
-		getValue: () => record.user_id,
-		row: { id: "1", original: record },
-		column: { id: "user_id", columnDef: { meta: { column: userId } } },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
-
+const renderForeignKeyCell = (record: TableRecord = row, isEditing = true) =>
 	render(
-		<TableForeignKeyCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
+		<GridCell
 			column={userId}
+			row={record}
 			isEditing={isEditing}
-			isFocused
-			isSelected={false}
 		/>,
 	);
-};
 
 const getUpdate = () => useUpdateCellStore.getState().getUpdate(row, "user_id", editScope);
 

@@ -4,17 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { AddRecordForm } from "./add-record-form";
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 /** Opens the add-record form of `users` with `cols`; returns the requests sent. */
 const openForm = (cols: ColumnInfoSchemaType[]) => {

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -10,8 +10,6 @@ vi.mock("../hooks/use-ai-quota", () => ({
 }));
 
 vi.mock("@/hooks/use-tables-list", () => ({ useTablesList: () => ({ tablesList: [] }) }));
-
-const isOpen = () => useOverlayStore.getState().isOverlayOpen("ai-assistant.chat");
 
 describe("ChatSidebar", () => {
 	beforeEach(() => {
@@ -39,7 +37,6 @@ describe("ChatSidebar", () => {
 		await user.click(screen.getByRole("button", { name: "Editor" }));
 
 		expect(onEdit).toHaveBeenCalledOnce();
-		expect(isOpen()).toBe(true);
 		expect(screen.getByRole("dialog", { name: /AI Assistant/ })).toBeInTheDocument();
 	});
 
@@ -49,6 +46,8 @@ describe("ChatSidebar", () => {
 
 		await user.click(await screen.findByRole("button", { name: "Close AI Assistant" }));
 
-		expect(isOpen()).toBe(false);
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: /AI Assistant/ })).not.toBeInTheDocument(),
+		);
 	});
 });

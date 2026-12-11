@@ -1,48 +1,29 @@
-import { render, screen } from "@testing-library/react";
+import {
+	createBrowserHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	RouterProvider,
+} from "@tanstack/react-router";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
 
-type Location = { pathname: string };
-
-type BlockArgs = { current: Location; next: Location };
-
-const blocker = vi.hoisted(() => ({
-	shouldBlockFn: undefined as undefined | ((args: BlockArgs) => boolean),
-	enableBeforeUnload: undefined as undefined | (() => boolean),
-	status: "idle" as "idle" | "blocked",
-	current: undefined as Location | undefined,
-	next: undefined as Location | undefined,
-	proceed: vi.fn(),
-	reset: vi.fn(),
-}));
-
-vi.mock("@tanstack/react-router", () => ({
-	useBlocker: (opts: {
-		shouldBlockFn: (args: BlockArgs) => boolean;
-		enableBeforeUnload: () => boolean;
-	}) => {
-		blocker.shouldBlockFn = opts.shouldBlockFn;
-		blocker.enableBeforeUnload = opts.enableBeforeUnload;
-
-		return {
-			status: blocker.status,
-			current: blocker.current,
-			next: blocker.next,
-			proceed: blocker.proceed,
-			reset: blocker.reset,
-		};
-	},
-}));
+/*
+ * Failure modes:
+ * - Leaving the table drops an unsaved row draft or staged cell edits without asking.
+ * - "Keep editing" leaves anyway, or closes the row's sheet.
+ * - Discarding leaves the row's own confirmation open, or drops another table's staged edits.
+ * - Paging, sorting or filtering, which keep the staged edits on screen, asks first.
+ * - Closing the tab while edits are staged loses them without the browser asking.
+ */
 
 const SCOPE = { id: "customers", keyColumns: ["id"] };
 const OTHER_SCOPE = { id: "orders", keyColumns: ["id"] };
-const customers = { pathname: "/table/customers" };
-const orders = { pathname: "/table/orders" };
-const nextPage = { pathname: "/table/customers" };
 
 const stageEdit = (scope = SCOPE) =>
 	useUpdateCellStore
@@ -55,130 +36,137 @@ const openDirtyRow = () => {
 	useRowDetailsStore.getState().setDirty(true);
 };
 
-const renderGuard = () => render(<UnsavedRowGuardDialog scopeId={SCOPE.id} />);
+/** The guard on the customers table's page, in the browser's history; resolves to the router. */
+const renderGuard = async () => {
+	window.history.replaceState(null, "", "/table/customers");
+	const rootRoute = createRootRoute();
+
+	const tableRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/table/$table",
+		component: () => (
+			<>
+				<p>Table page</p>
+				<UnsavedRowGuardDialog scopeId={SCOPE.id} />
+			</>
+		),
+	});
+
+	const router = createRouter({
+		routeTree: rootRoute.addChildren([tableRoute]),
+		history: createBrowserHistory(),
+	});
+
+	render(<RouterProvider router={router} />);
+	await screen.findByText("Table page");
+
+	return router;
+};
+
+type Router = Awaited<ReturnType<typeof renderGuard>>;
+
+const openTable = (router: Router, table: string) =>
+	act(() => {
+		void router.navigate({ to: "/table/$table", params: { table } });
+	});
+
+/** Another page of the customers table: the same path, another search, as the grid's URL state. */
+const turnPage = (router: Router) =>
+	act(() => router.history.push("/table/customers?cursor=c2"));
+
+/** Whether the browser would ask before the tab closes. */
+const closingTheTabAsks = () => {
+	const event = new Event("beforeunload", { cancelable: true });
+	window.dispatchEvent(event);
+
+	return event.defaultPrevented;
+};
 
 describe("UnsavedRowGuardDialog", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		blocker.status = "idle";
 		useOverlayStore.setState({ openOverlays: [] });
-		blocker.current = undefined;
-		blocker.next = undefined;
 		useRowDetailsStore.getState().closeRowDetails();
 		useUpdateCellStore.getState().clearUpdates();
 	});
 
-	it("lets navigation through while the row draft is clean", () => {
-		renderGuard();
+	it("lets the user leave without asking while nothing is unsaved", async () => {
+		const router = await renderGuard();
 
-		expect(blocker.shouldBlockFn?.({ current: customers, next: orders })).toBe(false);
-		expect(blocker.enableBeforeUnload?.()).toBe(false);
+		expect(closingTheTabAsks()).toBe(false);
+		openTable(router, "orders");
+
+		await waitFor(() => expect(router.state.location.pathname).toBe("/table/orders"));
 		expect(screen.queryByText("Discard unsaved changes?")).not.toBeInTheDocument();
 	});
 
-	it("blocks navigation once the row draft is dirty", () => {
-		renderGuard();
-
-		useRowDetailsStore.getState().setDirty(true);
-
-		expect(blocker.shouldBlockFn?.({ current: customers, next: orders })).toBe(true);
-		expect(blocker.enableBeforeUnload?.()).toBe(true);
-	});
-
-	it("keeps the draft when the prompt is dismissed", async () => {
-		const user = userEvent.setup();
-		blocker.status = "blocked";
+	it("asks before an unsaved row draft is left, and keeps it when the user keeps editing", async () => {
 		openDirtyRow();
-		renderGuard();
+		const router = await renderGuard();
 
-		await user.click(screen.getByRole("button", { name: "Keep editing" }));
+		expect(closingTheTabAsks()).toBe(true);
+		openTable(router, "orders");
+		await userEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
 
-		expect(blocker.reset).toHaveBeenCalledTimes(1);
-		expect(blocker.proceed).not.toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+		expect(router.state.location.pathname).toBe("/table/customers");
 		expect(useRowDetailsStore.getState().isDirty).toBe(true);
-		expect(useOverlayStore.getState().openOverlays).toContain("tables.row-details");
+		expect(useOverlayStore.getState().openOverlays).toEqual(["tables.row-details"]);
 	});
 
-	it("closes the sheet and resumes navigation when the draft is discarded", async () => {
-		const user = userEvent.setup();
-		blocker.status = "blocked";
-		openDirtyRow();
-		renderGuard();
-
-		await user.click(screen.getByRole("button", { name: "Discard changes" }));
-
-		expect(blocker.proceed).toHaveBeenCalledTimes(1);
-		expect(useRowDetailsStore.getState().isDirty).toBe(false);
-		expect(useOverlayStore.getState().openOverlays).not.toContain("tables.row-details");
-	});
-
-	it("closes the row's open confirmation along with the discarded draft", async () => {
-		// Browser back to the same table's previous filters, while "Change the primary key?" is up.
-		const user = userEvent.setup();
-		blocker.status = "blocked";
-		blocker.current = customers;
-		blocker.next = nextPage;
+	// Browser back to the same table's previous filters, while "Change the primary key?" is up.
+	it("closes the row's sheet and its open confirmation when the draft is discarded", async () => {
 		openDirtyRow();
 		useOverlayStore.getState().openOverlay("tables.row-change-primary-key");
-		renderGuard();
+		const router = await renderGuard();
 
-		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+		turnPage(router);
+		await userEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
 
-		expect(blocker.proceed).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(router.state.location.search).toEqual({ cursor: "c2" }));
+		expect(useRowDetailsStore.getState().isDirty).toBe(false);
 		expect(useOverlayStore.getState().openOverlays).toEqual([]);
 	});
 
-	it("blocks leaving the table while it has staged cell edits", () => {
-		renderGuard();
-
-		stageEdit();
-
-		expect(blocker.shouldBlockFn?.({ current: customers, next: orders })).toBe(true);
-	});
-
-	it("lets paging, sorting and filtering through with staged cell edits", () => {
-		renderGuard();
-
-		stageEdit();
-
-		expect(blocker.shouldBlockFn?.({ current: customers, next: nextPage })).toBe(false);
-	});
-
-	it("asks before closing the tab while any table has staged cell edits", () => {
-		renderGuard();
-
-		stageEdit(OTHER_SCOPE);
-
-		expect(blocker.enableBeforeUnload?.()).toBe(true);
-	});
-
-	it("drops only the left table's staged edits when they are discarded", async () => {
-		const user = userEvent.setup();
-		blocker.status = "blocked";
-		blocker.current = customers;
-		blocker.next = orders;
+	it("asks before leaving the table with staged cell edits, then drops only that table's", async () => {
 		stageEdit();
 		stageEdit(OTHER_SCOPE);
-		renderGuard();
+		const router = await renderGuard();
 
-		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+		openTable(router, "orders");
+		await userEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
 
-		expect(blocker.proceed).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(router.state.location.pathname).toBe("/table/orders"));
 		expect(useUpdateCellStore.getState().getUpdateCount(SCOPE.id)).toBe(0);
 		expect(useUpdateCellStore.getState().getUpdateCount(OTHER_SCOPE.id)).toBe(1);
 	});
 
+	it("lets paging, sorting and filtering through with staged cell edits", async () => {
+		stageEdit();
+		const router = await renderGuard();
+
+		turnPage(router);
+
+		await waitFor(() => expect(router.state.location.search).toEqual({ cursor: "c2" }));
+		expect(screen.queryByText("Discard unsaved changes?")).not.toBeInTheDocument();
+		expect(useUpdateCellStore.getState().getUpdateCount(SCOPE.id)).toBe(1);
+	});
+
+	it("asks before closing the tab while any table has staged cell edits", async () => {
+		stageEdit(OTHER_SCOPE);
+		await renderGuard();
+
+		expect(closingTheTabAsks()).toBe(true);
+	});
+
 	it("keeps staged cell edits when a dirty row draft is discarded on a page change", async () => {
-		const user = userEvent.setup();
-		blocker.status = "blocked";
-		blocker.current = customers;
-		blocker.next = nextPage;
 		openDirtyRow();
 		stageEdit();
-		renderGuard();
+		const router = await renderGuard();
 
-		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+		turnPage(router);
+		await userEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
 
+		await waitFor(() => expect(router.state.location.search).toEqual({ cursor: "c2" }));
 		expect(useRowDetailsStore.getState().isDirty).toBe(false);
 		expect(useUpdateCellStore.getState().getUpdateCount(SCOPE.id)).toBe(1);
 	});

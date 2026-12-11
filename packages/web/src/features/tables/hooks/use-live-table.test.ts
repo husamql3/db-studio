@@ -32,6 +32,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -87,6 +88,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -117,6 +119,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -143,6 +146,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -158,11 +162,11 @@ describe("useLiveTable", () => {
 	});
 
 	it("never overlaps slow polls", async () => {
-		let resolvePoll: ((value: unknown) => void) | undefined;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
 		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
@@ -172,6 +176,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -194,6 +199,7 @@ describe("useLiveTable", () => {
 				keyColumns: ["id"],
 				tableDataRows: rows,
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -220,6 +226,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -240,6 +247,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -281,6 +289,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -301,11 +310,11 @@ describe("useLiveTable", () => {
 	});
 
 	it("ignores in-flight poll completion after editing pauses Live mode", async () => {
-		let resolvePoll: ((value: unknown) => void) | null = null;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
-		const refetch = vi.fn().mockImplementation(
+		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
@@ -328,7 +337,7 @@ describe("useLiveTable", () => {
 		await act(async () => {
 			vi.advanceTimersByTime(1000);
 		});
-		expect(refetch).toHaveBeenCalled();
+		expect(refetch).toHaveBeenCalledTimes(1);
 
 		isEditingCell = true;
 		act(() => {
@@ -345,11 +354,11 @@ describe("useLiveTable", () => {
 	});
 
 	it("ignores in-flight poll completion after database switch", async () => {
-		let resolvePoll: ((value: unknown) => void) | null = null;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
-		const refetch = vi.fn().mockImplementation(
+		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
@@ -359,6 +368,7 @@ describe("useLiveTable", () => {
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -369,7 +379,7 @@ describe("useLiveTable", () => {
 		await act(async () => {
 			vi.advanceTimersByTime(1000);
 		});
-		expect(refetch).toHaveBeenCalled();
+		expect(refetch).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			useDatabaseStore.setState({ selectedDatabase: "other_db" });

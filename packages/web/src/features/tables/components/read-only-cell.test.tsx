@@ -38,7 +38,7 @@ describe("a read-only grid cell", () => {
 					data: [
 						column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
 						column("payload", { dataType: "json", dataTypeLabel: "json" }),
-						column("active", { dataType: "boolean", dataTypeLabel: "tinyint(1)" }),
+						column("active", { dataType: "boolean", dataTypeLabel: "boolean" }),
 					],
 				},
 			},
@@ -54,7 +54,12 @@ describe("a read-only grid cell", () => {
 
 		const router = createRouter({
 			routeTree: createRootRoute({
-				component: () => <TableTabContainer tableName="events" />,
+				component: () => (
+					<TableTabContainer
+						tableName="events"
+						schemaName={undefined}
+					/>
+				),
 			}),
 			history: createMemoryHistory(),
 		});

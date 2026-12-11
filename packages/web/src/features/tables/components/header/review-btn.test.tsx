@@ -8,25 +8,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/shared/api/client";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
 import { fakeServer } from "../../../../../tests/api";
 import { column } from "../../../../../tests/column";
+import { connectTo } from "../../../../../tests/connection";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 import { ClearBtn } from "./clear-btn";
 import { ReviewBtn } from "./review-btn";
 import { SaveBtn } from "./save-btn";
 
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
-
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("note")];
 const row = { id: 1, note: "Ada" };
 const scope = { id: JSON.stringify(["shop", null, "users"]), keyColumns: ["id"] };
-const drafts = () => useUpdateCellStore.getState().getUpdates(scope.id);
 
 const renderHeader = () =>
 	render(
@@ -48,7 +43,8 @@ const renderHeader = () =>
 	);
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	connectTo("pg");
 	useUpdateCellStore.getState().clearUpdates();
 });
 
@@ -65,22 +61,18 @@ describe("ReviewBtn", () => {
 	});
 
 	it("keeps every draft while a save is in flight", async () => {
-		const sent = fakeServer({
-			"GET /tables/users/columns": { data: { data: cols } },
-			"PATCH /records": { data: { data: "Updated 1 record" } },
-		});
-
 		// The save answers only once released.
-		const serve = api.defaults.adapter;
 		let release = () => {};
 		const held = new Promise<void>((resolve) => (release = resolve));
 
-		api.defaults.adapter = async (config) => {
-			if (config.method === "patch") await held;
+		const sent = fakeServer({
+			"GET /tables/users/columns": { data: { data: cols } },
+			"PATCH /records": async () => {
+				await held;
 
-			// SAFETY: fakeServer installed a single adapter function just above.
-			return (serve as (c: typeof config) => ReturnType<typeof api.request>)(config);
-		};
+				return { data: { data: "Updated 1 record" } };
+			},
+		});
 
 		useUpdateCellStore.getState().setUpdate(row, "note", "Grace", "Ada", scope);
 		renderHeader();
@@ -95,9 +87,12 @@ describe("ReviewBtn", () => {
 		await user.keyboard("{Meta>}z{/Meta}");
 		await user.click(screen.getByRole("button", { name: "Review unsaved changes" }));
 		expect(await screen.findByRole("button", { name: "Revert note" })).toBeDisabled();
-		expect(drafts()).toHaveLength(1);
 
 		release();
-		await waitFor(() => expect(drafts()).toHaveLength(0));
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: "Review unsaved changes" }),
+			).not.toBeInTheDocument(),
+		);
 	});
 });

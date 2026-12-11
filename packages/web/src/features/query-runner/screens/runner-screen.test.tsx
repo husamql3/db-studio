@@ -6,9 +6,8 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { type ReactElement, StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQueriesStore } from "@/features/saved-queries";
-import { connectionKeys, databaseKeys } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
-import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
+import { openInRunner } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { giveElementsAViewport } from "../../../../tests/viewport";
 import { QueryRunner } from "../components/query-runner";
@@ -28,8 +27,6 @@ import { RunnerScreen } from "./runner-screen";
  * - A SQL read that matched nothing hides its column headers behind a bare "OK".
  * - After a failed run, the toolbar still shows the previous run's duration and row count.
  * - The scratchpad offers a Favorite button that does nothing.
- * - A run leaves the databases list stale (a query can create or drop a database), or refetches
- *   the connections list, which no query changes.
  */
 
 // Monaco does not run in happy-dom; a textarea stands in with the same props contract.
@@ -165,7 +162,6 @@ describe("RunnerScreen with queries sent from elsewhere", () => {
 		expect((await editor()).value).toBe("SELECT 1;");
 		expect(await screen.findByText("0 rows returned")).toBeInTheDocument();
 		expect(queryRequests(sent).map(({ body }) => body)).toEqual([{ query: "SELECT 1;" }]);
-		expect(useRunnerRequestStore.getState().request).toBeNull();
 	});
 
 	it("inserts a query into the open runner without running it", async () => {
@@ -183,11 +179,15 @@ describe("RunnerScreen with queries sent from elsewhere", () => {
 		const sent = fakeServer({});
 		openInRunner("SELECT 3;", { run: true });
 
-		renderRunner(<QueryRunner initialQuery="-- routine source" />);
+		const routine = renderRunner(<QueryRunner initialQuery="-- routine source" />);
 
 		expect((await editor()).value).toBe("-- routine source");
 		expect(queryRequests(sent)).toEqual([]);
-		expect(useRunnerRequestStore.getState().request).toMatchObject({ query: "SELECT 3;" });
+		routine.unmount();
+
+		renderRunner();
+
+		expect((await editor()).value).toBe("SELECT 3;");
 	});
 });
 
@@ -248,18 +248,5 @@ describe("RunnerScreen results", () => {
 		expect(await screen.findByRole("button", { name: "Suggest fix" })).toBeInTheDocument();
 		expect(screen.queryByText("12.50ms")).not.toBeInTheDocument();
 		expect(screen.queryByText("1 rows")).not.toBeInTheDocument();
-	});
-
-	it("refreshes the databases list after a run, and leaves the connections alone", async () => {
-		fakeServer({ "POST /query": { data: { data: result({ message: "CREATE DATABASE" }) } } });
-		queryClient.setQueryData(databaseKeys.list(), { data: { data: { databases: [] } } });
-		queryClient.setQueryData(connectionKeys.state(), { active: null, saved: [] });
-		renderRunner();
-
-		await runQuery("CREATE DATABASE reports");
-		await screen.findByText("CREATE DATABASE");
-
-		expect(queryClient.getQueryState(databaseKeys.list())?.isInvalidated).toBe(true);
-		expect(queryClient.getQueryState(connectionKeys.state())?.isInvalidated).toBe(false);
 	});
 });

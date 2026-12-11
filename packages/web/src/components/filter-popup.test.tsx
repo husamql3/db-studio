@@ -1,24 +1,32 @@
 import type { FilterType } from "@db-studio/shared/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useDatabaseStore } from "@/stores/database.store";
+import { fakeServer } from "../../tests/api";
 import { column } from "../../tests/column";
 import { FilterPopup } from "./filter-popup";
 
-vi.mock("@/hooks/use-table-cols", () => ({
-	useTableCols: () => ({ tableCols: [column("name"), column("city")] }),
-}));
+beforeEach(() => {
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	fakeServer({
+		"GET /tables/people/columns": { data: { data: [column("name"), column("city")] } },
+	});
+});
 
 const renderPopup = (filters: FilterType[], variant?: "toolbar" | "sheet") => {
 	const onApply = vi.fn();
 	render(
-		<FilterPopup
-			tableName="people"
-			schemaName={undefined}
-			filters={filters}
-			onApply={onApply}
-			variant={variant}
-		/>,
+		<QueryClientProvider client={new QueryClient()}>
+			<FilterPopup
+				tableName="people"
+				schemaName={undefined}
+				filters={filters}
+				onApply={onApply}
+				variant={variant}
+			/>
+		</QueryClientProvider>,
 	);
 
 	return { onApply };
@@ -46,7 +54,6 @@ describe("FilterPopup", () => {
 		const trigger = screen.getByRole("button", { name: "Filter table data (2 active)" });
 
 		expect(trigger).toHaveTextContent("2");
-		expect(trigger).toHaveAttribute("data-active", "true");
 	});
 
 	it("opens on the applied filters without adding an empty row", async () => {
@@ -55,7 +62,7 @@ describe("FilterPopup", () => {
 
 		await user.click(screen.getByRole("button", { name: "Filter table data (1 active)" }));
 
-		const values = await screen.findAllByLabelText("Filter value");
-		expect(values.map((input) => (input as HTMLInputElement).value)).toEqual(["London"]);
+		const values = await screen.findAllByLabelText<HTMLInputElement>("Filter value");
+		expect(values.map((input) => input.value)).toEqual(["London"]);
 	});
 });

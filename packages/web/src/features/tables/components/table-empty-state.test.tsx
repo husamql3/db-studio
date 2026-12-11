@@ -3,13 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { connectTo } from "../../../../tests/connection";
 import { TableEmptyState } from "./table-empty-state";
-
-const connection = vi.hoisted(() => ({ readOnly: false }));
-
-vi.mock("@/features/connections", () => ({
-	useReadOnlyReason: () => (connection.readOnly ? "This connection is read-only" : undefined),
-}));
 
 const renderEmpty = (searchParams: Record<string, string>) => {
 	const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
@@ -27,7 +22,7 @@ const renderEmpty = (searchParams: Record<string, string>) => {
 
 describe("TableEmptyState", () => {
 	beforeEach(() => {
-		connection.readOnly = false;
+		connectTo("pg");
 		useOverlayStore.setState({ openOverlays: [] });
 	});
 
@@ -57,7 +52,7 @@ describe("TableEmptyState", () => {
 	});
 
 	it("offers no Add record on a read-only connection", () => {
-		connection.readOnly = true;
+		connectTo("pg", true);
 		renderEmpty({});
 
 		expect(screen.getByText('No rows in "people"')).toBeInTheDocument();

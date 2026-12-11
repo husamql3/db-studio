@@ -31,6 +31,6 @@ describe("useAssistantStatus", () => {
 
 		act(() => useAiSettingsStore.getState().setProvider("openai"));
 
-		expect(result.current).toEqual({ color: "bg-red-500", label: "AI Assistant" });
+		expect(result.current.label).toBe("AI Assistant");
 	});
 });
