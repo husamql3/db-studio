@@ -6,15 +6,10 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, deleteRecords } from "@/shared/api";
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import { rowKeyColumns } from "../utils/row-identity";
 
-export const useDeleteCells = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useDeleteCells = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { selectedDatabase } = useDatabaseStore();
