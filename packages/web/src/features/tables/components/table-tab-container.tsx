@@ -61,7 +61,6 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	useEffect(() => () => useRowDetailsStore.getState().closeRowDetails(), []);
 
 	useLiveTable({
-		tableName,
 		keyColumns: editScope.keyColumns,
 		tableDataRows,
 		refetchTableData: () => {

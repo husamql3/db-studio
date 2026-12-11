@@ -29,7 +29,6 @@ describe("useLiveTable", () => {
 
 		renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -59,7 +58,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -86,7 +84,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -117,7 +114,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -144,7 +140,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -174,7 +169,6 @@ describe("useLiveTable", () => {
 
 		renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -197,7 +191,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: ["id"],
 				tableDataRows: rows,
 				refetchTableData: refetch,
@@ -224,7 +217,6 @@ describe("useLiveTable", () => {
 
 		const { unmount } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -245,7 +237,6 @@ describe("useLiveTable", () => {
 
 		renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -287,7 +278,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -324,7 +314,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
@@ -367,7 +356,6 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
 				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
