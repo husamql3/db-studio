@@ -1,12 +1,15 @@
 import {
+	type ColumnInfoSchemaType,
 	DATABASE_ENGINES,
+	type DatabaseSchemaType,
+	type DatabaseTypeSchema,
 	EDITOR_LANGUAGES,
 	type EditorLanguage,
 } from "@db-studio/shared/types";
 import type { ChatPromptParts } from "@/adapters/adapter.interface.js";
 import { mongoChatPrompt } from "@/adapters/mongo/mongo.chat-prompt.js";
 import { redisChatPrompt } from "@/adapters/redis/redis.chat-prompt.js";
-import type { DatabaseSchema } from "@/routes/chat/database-schema.js";
+import { tablesWithColumns } from "@/routes/tables-with-columns.js";
 
 const sqlChatPrompt = ({
 	context,
@@ -75,45 +78,56 @@ const CHAT_PROMPTS: Record<EditorLanguage, (parts: ChatPromptParts) => string> =
 	plaintext: redisChatPrompt,
 };
 
-export function generateSystemPrompt(schema: DatabaseSchema | null): string {
-	if (!schema) {
-		return `You are a database assistant for db-studio. Keep answers concise and focused.
+export const NO_SCHEMA_PROMPT = `You are a database assistant for db-studio. Keep answers concise and focused.
 
 The user chose not to share their database schema. Do not claim to know their table or column names. Ask for the minimum missing details needed to answer accurately, generate queries in fenced code blocks, and warn before potentially destructive or expensive operations.`;
+
+/** A table as the prompt names it: schema-qualified where the engine has schemas. */
+const qualifiedName = (schemaName: string | undefined, tableName: string) =>
+	schemaName ? `${schemaName}.${tableName}` : tableName;
+
+const columnLine = (col: ColumnInfoSchemaType) => {
+	const nullable = col.isNullable ? "NULL" : "NOT NULL";
+	const pk = col.isPrimaryKey ? " [PRIMARY KEY]" : "";
+
+	const fk =
+		col.isForeignKey && col.referencedTable && col.referencedColumn
+			? ` [FK -> ${qualifiedName(col.referencedSchema, col.referencedTable)}.${col.referencedColumn}]`
+			: "";
+
+	const enumValues = col.enumValues?.length
+		? `\n    Enum values: ${col.enumValues.join(", ")}`
+		: "";
+
+	return `  - ${col.columnName}: ${col.dataTypeLabel} ${nullable}${pk}${fk}${enumValues}\n`;
+};
+
+/** The system prompt with the tables of `db`, read through the connection's adapter. */
+export async function schemaPrompt(
+	{
+		connection: { dbType },
+		adapter,
+	}: {
+		connection: { dbType: DatabaseTypeSchema };
+		adapter: Parameters<typeof tablesWithColumns>[0];
+	},
+	db: DatabaseSchemaType["db"],
+): Promise<string> {
+	// Structure only: the prompt goes to an external AI provider, and the setting promises table
+	// and column metadata, never row values.
+	const tables = await tablesWithColumns(adapter, db);
+	const { label, editorLanguage } = DATABASE_ENGINES[dbType];
+
+	let context = `Database Type: ${label}\n\n**Tables and Columns:**\n`;
+
+	for (const { schemaName, tableName, columns } of tables) {
+		context += `\n### ${qualifiedName(schemaName, tableName)}\nColumns:\n`;
+		context += columns.map(columnLine).join("");
 	}
 
-	const { label, editorLanguage } = DATABASE_ENGINES[schema.dbType];
-
 	return CHAT_PROMPTS[editorLanguage]({
-		context: formatSchemaForPrompt(schema),
+		context,
 		label,
 		fence: EDITOR_LANGUAGES[editorLanguage].fences[0],
 	});
-}
-
-function formatSchemaForPrompt(schema: DatabaseSchema): string {
-	const dbTypeLabel = DATABASE_ENGINES[schema.dbType].label;
-	let output = `Database Type: ${dbTypeLabel}\n\n`;
-
-	output += "**Tables and Columns:**\n";
-
-	for (const table of schema.tables) {
-		output += `\n### ${table.name}\n`;
-
-		output += "Columns:\n";
-
-		for (const col of table.columns) {
-			const pkIndicator = col.isPrimaryKey ? " [PRIMARY KEY]" : "";
-			const fkIndicator = col.foreignKey ? ` [FK -> ${col.foreignKey}]` : "";
-			const nullable = col.nullable ? "NULL" : "NOT NULL";
-
-			output += `  - ${col.name}: ${col.type} ${nullable}${pkIndicator}${fkIndicator}\n`;
-
-			if (col.description) {
-				output += `    ${col.description}\n`;
-			}
-		}
-	}
-
-	return output;
 }

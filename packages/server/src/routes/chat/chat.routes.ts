@@ -12,8 +12,7 @@ import { requestAdapter } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
 import { writeOperationalLog } from "@/operational-log.js";
 import { currentRequestId } from "@/request-context.js";
-import { generateSystemPrompt } from "@/routes/chat/system-prompt-generator.js";
-import { getDetailedSchema } from "@/routes/chat/table-details-schema.js";
+import { NO_SCHEMA_PROMPT, schemaPrompt } from "@/routes/chat/system-prompt-generator.js";
 
 /** The body is re-framed for the browser, so the upstream framing headers do not apply. */
 const HOP_BY_HOP_HEADERS = new Set([
@@ -102,8 +101,9 @@ export const chatRoutes = (proxyUrl: string) =>
 			async ({ body: { messages, data, provider, model }, headers, set }) => {
 				const { db, conversationId, includeSchema } = data;
 
-				const schema = includeSchema ? await getDetailedSchema(requestAdapter(), db) : null;
-				const systemPrompt = generateSystemPrompt(schema);
+				const systemPrompt = includeSchema
+					? await schemaPrompt(requestAdapter(), db)
+					: NO_SCHEMA_PROMPT;
 
 				const payload: ProxyChatRequestSchemaType = {
 					messages,

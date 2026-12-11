@@ -8,7 +8,7 @@
  */
 import type { ColumnInfoSchemaType, TableInfoSchemaType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
-import { getDetailedSchema } from "@/routes/chat/table-details-schema.js";
+import { schemaPrompt } from "@/routes/chat/system-prompt-generator.js";
 
 const id: ColumnInfoSchemaType = {
 	columnName: "id",
@@ -36,30 +36,23 @@ const adapterWith = (tables: TableInfoSchemaType[]) => ({
 	},
 });
 
-const schemaOf = (tables: TableInfoSchemaType[]) =>
-	getDetailedSchema(
-		{ connection: { dbType: "pg" }, adapter: adapterWith(tables) },
-		"dbstudio",
-	);
+const promptOf = (tables: TableInfoSchemaType[]) =>
+	schemaPrompt({ connection: { dbType: "pg" }, adapter: adapterWith(tables) }, "dbstudio");
 
-describe("getDetailedSchema", () => {
-	it("reads each table's columns in that table's own schema", async () => {
-		expect(
-			await schemaOf([{ schemaName: "analytics", tableName: "events", rowCount: 5 }]),
-		).toEqual({
-			dbType: "pg",
-			tables: [
-				{
-					name: "analytics.events",
-					columns: [{ name: "id", type: "int", nullable: false, isPrimaryKey: true }],
-				},
-			],
-		});
+describe("schemaPrompt", () => {
+	it("lists each table's columns read in that table's own schema", async () => {
+		const prompt = await promptOf([
+			{ schemaName: "analytics", tableName: "events", rowCount: 5 },
+		]);
+
+		expect(prompt).toContain(
+			"### analytics.events\nColumns:\n  - id: int NOT NULL [PRIMARY KEY]\n",
+		);
 	});
 
 	it("fails with the driver's error when a table cannot be introspected", async () => {
 		await expect(
-			schemaOf([{ schemaName: "public", tableName: "projects", rowCount: 2 }]),
+			promptOf([{ schemaName: "public", tableName: "projects", rowCount: 2 }]),
 		).rejects.toBe(missing);
 	});
 });
