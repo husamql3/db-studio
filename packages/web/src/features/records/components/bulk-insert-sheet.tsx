@@ -7,8 +7,8 @@ import { Textarea } from "@db-studio/ui/textarea";
 import { useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useBulkInsertRecords } from "../hooks/use-bulk-insert-records";
 import { type BulkInsertFormat, useBulkInsertStore } from "../stores/bulk-insert.store";
 import { parseBulkData } from "../utils/parse-bulk-data";
@@ -56,21 +56,21 @@ const BULK_INSERT_FORMATS = {
 	},
 } satisfies Record<BulkInsertFormat, Record<string, string>>;
 
-export const BulkInsertSheet = ({ tableName }: { tableName: string }) => {
+export const BulkInsertSheet = (table: TableRef) => {
 	const { format } = useBulkInsertStore();
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 	const close = () => closeOverlay("records.bulk-insert");
 
 	return (
 		<SheetSidebar
-			title={`${BULK_INSERT_FORMATS[format].title}: ${tableName}`}
+			title={`${BULK_INSERT_FORMATS[format].title}: ${table.tableName}`}
 			open={isOverlayOpen("records.bulk-insert")}
 			onOpenChange={(open) => {
 				if (!open) close();
 			}}
 		>
 			<BulkInsertForm
-				tableName={tableName}
+				table={table}
 				format={format}
 				onClose={close}
 			/>
@@ -80,18 +80,17 @@ export const BulkInsertSheet = ({ tableName }: { tableName: string }) => {
 
 /** Rendered inside the sheet, so its text, file and parsed records reset when the sheet closes. */
 const BulkInsertForm = ({
-	tableName,
+	table,
 	format,
 	onClose,
 }: {
-	tableName: string;
+	table: TableRef;
 	format: BulkInsertFormat;
 	onClose: () => void;
 }) => {
 	const config = BULK_INSERT_FORMATS[format];
-	const schemaName = useTableSchemaName();
-	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { bulkInsertRecords, isInserting } = useBulkInsertRecords({ tableName, schemaName });
+	const { tableCols } = useTableCols(table);
+	const { bulkInsertRecords, isInserting } = useBulkInsertRecords(table);
 
 	const [textValue, setTextValue] = useState("");
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);

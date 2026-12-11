@@ -7,6 +7,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { formatCellValue } from "@/utils/format-cell-value";
+import type { TableRef } from "@/utils/table-id";
 
 const INHERIT_TEXT: CSSProperties = { fontSize: "inherit", lineHeight: "inherit" };
 
@@ -96,11 +97,9 @@ const DocumentCard = ({
 
 export const TableDocumentView = ({
 	tableName,
+	schemaName,
 	rows,
-}: {
-	tableName: string;
-	rows: Record<string, unknown>[];
-}) => {
+}: TableRef & { rows: Record<string, unknown>[] }) => {
 	const { isDark } = useTheme();
 	const { editor } = usePersonalPreferencesStore();
 	// Monaco indents by tab size in characters; its monospace fonts advance about 0.6em.
@@ -132,6 +131,7 @@ export const TableDocumentView = ({
 			</div>
 			<TableFooter
 				tableName={tableName}
+				schemaName={schemaName}
 				variant="document"
 			/>
 		</div>

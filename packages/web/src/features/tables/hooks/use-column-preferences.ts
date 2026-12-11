@@ -1,8 +1,8 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useActiveConnection } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import {
 	applyColumnPrefs,
 	type ColumnPrefs,
@@ -17,14 +17,11 @@ import {
 
 export const useColumnPreferences = ({
 	tableName,
+	schemaName,
 	tableCols,
-}: {
-	tableName: string;
-	tableCols?: ColumnInfoSchemaType[];
-}) => {
+}: TableRef & { tableCols?: ColumnInfoSchemaType[] }) => {
 	const { selectedDatabase } = useDatabaseStore();
 	const dbType = useActiveConnection()?.dbType;
-	const schemaName = useTableSchemaName();
 	const { prefsByTable, setColumnPrefs, clearColumnPrefs } = useColumnPreferencesStore();
 
 	const schemaCols = useMemo(() => (tableCols ?? []).map((c) => c.columnName), [tableCols]);

@@ -3,17 +3,12 @@ import { RefreshCw } from "lucide-react";
 import { useCallback } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 import { useGridPage } from "../../hooks/use-grid-url";
 
-export const RefetchBtn = ({ tableName }: { tableName: string }) => {
-	const schemaName = useTableSchemaName();
-
-	const { refetchTableData, isRefetchingTableData } = useTableData(
-		useGridPage(tableName, schemaName),
-	);
-
-	const { refetchTableCols, isRefetchingTableCols } = useTableCols({ tableName, schemaName });
+export const RefetchBtn = (table: TableRef) => {
+	const { refetchTableData, isRefetchingTableData } = useTableData(useGridPage(table));
+	const { refetchTableCols, isRefetchingTableCols } = useTableCols(table);
 
 	const handleRefetch = useCallback(() => {
 		Promise.all([refetchTableData(), refetchTableCols()]);

@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { rootApi } from "@/shared/api/client";
 import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -19,8 +19,6 @@ import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { useGridClipboard } from "./use-grid-clipboard";
 import { useTableModel } from "./use-table-model";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
 
 const cols = [
 	column("id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
@@ -49,6 +47,7 @@ const focusedGrid = (columnId: string) => {
 		() => {
 			const { table } = useTableModel({
 				tableName: "t",
+				schemaName: undefined,
 				tableCols: cols,
 				tableDataRows: rows,
 			});

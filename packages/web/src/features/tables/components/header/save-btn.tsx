@@ -4,20 +4,21 @@ import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { isMac } from "@/lib/platform";
+import type { TableRef } from "@/utils/table-id";
 import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 
 export const SaveBtn = ({
 	tableName,
+	schemaName,
 	setRowSelection,
 	disabledReason,
-}: {
-	tableName: string;
+}: TableRef & {
 	setRowSelection: OnChangeFn<RowSelectionState>;
 	disabledReason?: string;
 }) => {
 	const { getUpdates, getUpdateCount, removeUpdates } = useUpdateCellStore();
-	const { saveRecords, isSaving, editScope } = useUpdateRecords(tableName);
+	const { saveRecords, isSaving, editScope } = useUpdateRecords({ tableName, schemaName });
 
 	const handleSave = useCallback(async () => {
 		if (disabledReason) return;

@@ -1,8 +1,8 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useMemo } from "react";
 import type { EditScope } from "@/features/tables/table.type";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import { rowKeyColumns } from "../utils/row-identity";
 
 /**
@@ -10,10 +10,9 @@ import { rowKeyColumns } from "../utils/row-identity";
  * schema and table; the connection needs no part in it, because switching connections clears them.
  */
 export const useEditScope = (
-	tableName: string,
+	{ tableName, schemaName }: TableRef,
 	tableCols: ColumnInfoSchemaType[] | undefined,
 ): EditScope => {
-	const schemaName = useTableSchemaName();
 	const { selectedDatabase } = useDatabaseStore();
 
 	return useMemo(

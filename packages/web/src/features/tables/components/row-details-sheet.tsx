@@ -25,9 +25,9 @@ import {
 } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { cellMarker, cellText } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecords } from "../hooks/use-update-records";
@@ -102,20 +102,17 @@ const RowDetailsField = ({
 
 export const RowDetailsSheet = ({
 	tableName,
+	schemaName,
 	rows,
-}: {
-	tableName: string;
-	rows: TableRecord[];
-}) => {
+}: TableRef & { rows: TableRecord[] }) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 
 	const { rowIndex, request, discardChanges, keepEditing, closeRowDetails } =
 		useRowDetailsStore();
 
-	const schemaName = useTableSchemaName();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
-	const { saveRecords, isSaving } = useUpdateRecords(tableName);
+	const { saveRecords, isSaving } = useUpdateRecords({ tableName, schemaName });
 
 	// The values a save waiting for the primary key confirmation writes.
 	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);

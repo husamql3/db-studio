@@ -8,6 +8,7 @@ import { parseAsJson, parseAsString, parseAsStringLiteral, useQueryStates } from
 import { z } from "zod";
 import type { PageCursor, TablePageParams } from "@/hooks/use-table-data";
 import { CONSTANTS } from "@/utils/constants";
+import type { TableRef } from "@/utils/table-id";
 
 const KEYS = CONSTANTS.TABLE_STATE_KEYS;
 const filterList = z.array(filterSchema);
@@ -54,11 +55,8 @@ export const useGridUrl = () => {
 	};
 };
 
-/** The page of `tableName` the main grid shows. */
-export const useGridPage = (
-	tableName: string,
-	schemaName: string | undefined,
-): TablePageParams => {
+/** The page of the table the main grid shows. */
+export const useGridPage = ({ tableName, schemaName }: TableRef): TablePageParams => {
 	const { cursor, direction, limit, sort, order, filters } = useGridUrl();
 
 	return { tableName, schemaName, cursor, direction, limit, sort, order, filters };

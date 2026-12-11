@@ -12,8 +12,6 @@ import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { AddRecordForm } from "./add-record-form";
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
@@ -39,7 +37,10 @@ const openForm = (cols: ColumnInfoSchemaType[]) => {
 		<NuqsTestingAdapter>
 			<QueryClientProvider client={queryClient}>
 				<TooltipProvider>
-					<AddRecordForm tableName="users" />
+					<AddRecordForm
+						tableName="users"
+						schemaName={undefined}
+					/>
 				</TooltipProvider>
 			</QueryClientProvider>
 		</NuqsTestingAdapter>,

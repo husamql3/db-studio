@@ -12,13 +12,12 @@ import { Label } from "@db-studio/ui/label";
 import { useState } from "react";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useDeleteColumn } from "../hooks/use-delete-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 
-type Table = { tableName: string; schemaName: string | undefined };
-
 /** The drop confirmation for the column `openDropColumn` names, in `table`. */
-export const DropColumnDialog = (table: Table) => {
+export const DropColumnDialog = (table: TableRef) => {
 	const { droppingColumn } = useSchemaEditStore();
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 
@@ -48,7 +47,7 @@ const DropColumnConfirm = ({
 	schemaName,
 	columnName,
 	onClose,
-}: Table & { columnName: string; onClose: () => void }) => {
+}: TableRef & { columnName: string; onClose: () => void }) => {
 	const { deleteColumn, isDeletingColumn } = useDeleteColumn();
 	const [cascade, setCascade] = useState(false);
 	const cascadeOffered = useDatabaseEngine()?.dropColumnCascade;

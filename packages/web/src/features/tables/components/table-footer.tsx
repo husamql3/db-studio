@@ -10,23 +10,21 @@ import { Pagination, PaginationContent, PaginationItem } from "@db-studio/ui/pag
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { useRef } from "react";
 import { adjacentPages, DEFAULT_PAGE_LIMIT, useTableData } from "@/hooks/use-table-data";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 import { useGridPage, useGridUrl } from "../hooks/use-grid-url";
 
 const PRESET_SIZES = [5, 10, 25, 50, 100, 500];
 
 export const TableFooter = ({
 	tableName,
+	schemaName,
 	variant = "row",
-}: {
-	tableName: string;
+}: TableRef & {
 	variant?: "row" | "document";
 }) => {
 	const { limit, setLimit, goToPage } = useGridUrl();
 
-	const { tableData, prefetchPage } = useTableData(
-		useGridPage(tableName, useTableSchemaName()),
-	);
+	const { tableData, prefetchPage } = useTableData(useGridPage({ tableName, schemaName }));
 
 	const totalRows = tableData?.meta?.total ?? 0;
 	const dataLength = tableData?.data?.length ?? 0;

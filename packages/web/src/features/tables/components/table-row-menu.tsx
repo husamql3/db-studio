@@ -11,7 +11,7 @@ import { openAddRecord } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { toDuplicateValues, toInsertStatement } from "../utils/row-actions";
 
@@ -24,16 +24,15 @@ const copy = (text: string, success: string) =>
 /** Right-click actions for the row under the pointer; `row` is undefined until one is chosen. */
 export const TableRowMenu = ({
 	tableName,
+	schemaName,
 	row,
 	onOpenChange,
 	children,
-}: {
-	tableName: string;
+}: TableRef & {
 	row: TableRecord | undefined;
 	onOpenChange: (open: boolean) => void;
 	children: ReactNode;
 }) => {
-	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const dialect = useDatabaseEngine()?.sqlInsert;
 	const { insertReason } = useTableCapabilities();

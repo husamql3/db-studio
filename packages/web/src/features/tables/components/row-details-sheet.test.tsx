@@ -78,9 +78,6 @@ let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 /** The record saves the sheet sent, as the server received them. */
 const saves = () => sent.filter((request) => request.method === "PATCH");
 
-// The sheet reads the open table's schema from the router; these tests render it without one.
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
@@ -91,6 +88,7 @@ const renderSheet = (rowIndex = 0) => {
 		<>
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>
 			<DeleteRowsDialogs
@@ -380,6 +378,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -394,6 +393,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows.slice(0, 1)}
 			/>,
 		);
@@ -416,6 +416,7 @@ describe("RowDetailsSheet", () => {
 		const GridRowButton = ({ rowIndex }: { rowIndex: number }) => {
 			const { table } = useTableModel({
 				tableName: "users",
+				schemaName: undefined,
 				tableCols: fixtures.cols,
 				tableDataRows: fixtures.rows,
 			});
@@ -444,6 +445,7 @@ describe("RowDetailsSheet", () => {
 				<GridRowButton rowIndex={1} />
 				<RowDetailsSheet
 					tableName="users"
+					schemaName={undefined}
 					rows={fixtures.rows}
 				/>
 			</>,
@@ -469,6 +471,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -481,6 +484,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={updatedRows}
 			/>,
 		);
@@ -494,6 +498,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -508,6 +513,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={updatedRows}
 			/>,
 		);
@@ -522,6 +528,7 @@ describe("RowDetailsSheet", () => {
 		const { rerender } = render(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={fixtures.rows}
 			/>,
 			{ wrapper },
@@ -535,6 +542,7 @@ describe("RowDetailsSheet", () => {
 		rerender(
 			<RowDetailsSheet
 				tableName="users"
+				schemaName={undefined}
 				rows={reorderedRows}
 			/>,
 		);

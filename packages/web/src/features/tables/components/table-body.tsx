@@ -2,15 +2,15 @@ import type { Table } from "@tanstack/react-table";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type RefObject, useState } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRef } from "@/utils/table-id";
 import { TableBodyRow } from "./table-body-row";
 import { TableRowMenu } from "./table-row-menu";
 
 const ROW_HEIGHT = 33;
 
-interface TableBodyProps {
+interface TableBodyProps extends TableRef {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
 	table: Table<TableRecord>;
-	tableName: string;
 	tableContainerRef: RefObject<HTMLDivElement | null>;
 	virtualPaddingLeft: number | undefined;
 	virtualPaddingRight: number | undefined;
@@ -20,6 +20,7 @@ export const TableBody = ({
 	columnVirtualizer,
 	table,
 	tableName,
+	schemaName,
 	tableContainerRef,
 	virtualPaddingLeft,
 	virtualPaddingRight,
@@ -42,6 +43,7 @@ export const TableBody = ({
 	return (
 		<TableRowMenu
 			tableName={tableName}
+			schemaName={schemaName}
 			row={menuRowIndex === undefined ? undefined : rows[menuRowIndex]?.original}
 			onOpenChange={(open) => {
 				if (!open) setMenuRowIndex(undefined);

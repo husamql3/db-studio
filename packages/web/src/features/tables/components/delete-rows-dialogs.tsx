@@ -17,6 +17,7 @@ import {
 	DialogTitle,
 } from "@db-studio/ui/dialog";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useDeleteCells } from "../hooks/use-delete-cell";
 import { useDeleteRowsStore } from "../stores/delete-rows.store";
 import { RelatedRecordsView } from "./related-records-view";
@@ -29,11 +30,7 @@ export const DeleteRowsDialogs = ({
 	tableName,
 	schemaName,
 	onDeleted,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-	onDeleted: () => void;
-}) => {
+}: TableRef & { onDeleted: () => void }) => {
 	const { rows, relatedRecords } = useDeleteRowsStore();
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });

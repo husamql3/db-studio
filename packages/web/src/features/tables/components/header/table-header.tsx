@@ -4,7 +4,7 @@ import { FilterPopup } from "@/components/filter-popup";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 import { useGridUrl } from "../../hooks/use-grid-url";
 import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 import { AddRecordMenu } from "./add-record-menu";
@@ -20,14 +20,13 @@ export const TableHeader = ({
 	selectedRows,
 	setRowSelection,
 	tableName,
-}: {
+	schemaName,
+}: TableRef & {
 	selectedRows: Row<TableRecord>[];
 	setRowSelection: OnChangeFn<RowSelectionState>;
-	tableName: string;
 }) => {
 	const engine = useDatabaseEngine();
 	const canLiveMode = engine?.liveMode ?? false;
-	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 
@@ -36,7 +35,10 @@ export const TableHeader = ({
 	return (
 		<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center justify-between bg-background sticky top-0 left-0 right-0 z-0">
 			<div className="flex items-center ">
-				<RefetchBtn tableName={tableName} />
+				<RefetchBtn
+					tableName={tableName}
+					schemaName={schemaName}
+				/>
 				{canLiveMode && <LiveModeToggle />}
 				{engine?.filterSort !== false && (
 					<FilterPopup
@@ -46,15 +48,25 @@ export const TableHeader = ({
 						onApply={applyFilters}
 					/>
 				)}
-				<ColumnPreferencesMenu tableName={tableName} />
+				<ColumnPreferencesMenu
+					tableName={tableName}
+					schemaName={schemaName}
+				/>
 				<AddRecordMenu />
 				<SaveBtn
 					tableName={tableName}
+					schemaName={schemaName}
 					setRowSelection={setRowSelection}
 					disabledReason={editReason}
 				/>
-				<ReviewBtn tableName={tableName} />
-				<ClearBtn tableName={tableName} />
+				<ReviewBtn
+					tableName={tableName}
+					schemaName={schemaName}
+				/>
+				<ClearBtn
+					tableName={tableName}
+					schemaName={schemaName}
+				/>
 				<DeleteBtn
 					selectedRows={selectedRows}
 					disabledReason={deleteReason}

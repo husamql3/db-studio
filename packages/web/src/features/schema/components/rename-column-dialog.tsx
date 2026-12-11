@@ -11,14 +11,13 @@ import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { useState } from "react";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useRenameColumn } from "../hooks/use-rename-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 import { columnNameSchema } from "./column-fields/column-field";
 
-type Table = { tableName: string; schemaName: string | undefined };
-
 /** Renames the column `openRenameColumn` names, in `table`. */
-export const RenameColumnDialog = (table: Table) => {
+export const RenameColumnDialog = (table: TableRef) => {
 	const { renamingColumn } = useSchemaEditStore();
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 
@@ -48,7 +47,7 @@ const RenameColumnForm = ({
 	schemaName,
 	columnName,
 	onClose,
-}: Table & { columnName: string; onClose: () => void }) => {
+}: TableRef & { columnName: string; onClose: () => void }) => {
 	const { renameColumn, isRenamingColumn } = useRenameColumn({
 		tableName,
 		schemaName,
