@@ -778,6 +778,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				);
 			}
 
+			// The file is missing or unreadable (class 58), or the server failed to read it (XX000).
+			if (isPgError(e) && (e.code === "XX000" || e.code?.startsWith("58"))) {
+				return logsUnavailable(`PostgreSQL could not read its log file: ${e.message}`);
+			}
+
 			throw e;
 		}
 	}
