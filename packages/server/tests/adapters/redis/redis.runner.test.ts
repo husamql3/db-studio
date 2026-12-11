@@ -1,5 +1,6 @@
+import { quoteRedisArg } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
-import { quoteArg, tokenizeCommands } from "@/adapters/redis/redis.runner.js";
+import { tokenizeCommands } from "@/adapters/redis/redis.runner.js";
 
 describe("tokenizeCommands", () => {
 	it("splits whitespace-separated tokens", () => {
@@ -33,10 +34,10 @@ describe("tokenizeCommands", () => {
 		]);
 	});
 
-	it("reads back every argument quoteArg quotes", () => {
+	it("reads back every argument quoteRedisArg quotes", () => {
 		const args = ["plain", "", "two words", 'quote " and \\ slash', "line\nbreak", "it's"];
 
-		expect(tokenizeCommands(args.map(quoteArg).join(" "))).toEqual([args]);
+		expect(tokenizeCommands(args.map(quoteRedisArg).join(" "))).toEqual([args]);
 	});
 
 	it("throws on unterminated quotes", () => {

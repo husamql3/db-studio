@@ -1,3 +1,4 @@
+import { REDIS_KEY_TYPES, redisKeyParam } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
@@ -19,61 +20,22 @@ import {
 	RefreshCw,
 	Search,
 } from "lucide-react";
-import { useQueryState } from "nuqs";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeys } from "../hooks/use-redis-browser";
+import { formatBytes, formatTtl } from "../lib/redis-format";
+import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
 import { RedisCreateKeySheet } from "./redis-create-key-sheet";
-import { bytesFromBase64Url } from "./redis-value";
-
-const KEY_TYPES = ["string", "hash", "list", "set", "zset", "stream"] as const;
-
-const TYPE_LABELS: Record<string, string> = {
-	string: "STR",
-	hash: "HASH",
-	list: "LIST",
-	set: "SET",
-	zset: "ZSET",
-	stream: "XSTR",
-};
-
-const formatTtl = (ttlMs: number): string => {
-	if (ttlMs === -1) return "∞";
-
-	if (ttlMs < 0) return "gone";
-
-	if (ttlMs < 1_000) return `${ttlMs}ms`;
-
-	if (ttlMs < 60_000) return `${Math.ceil(ttlMs / 1_000)}s`;
-
-	if (ttlMs < 3_600_000) return `${Math.ceil(ttlMs / 60_000)}m`;
-
-	return `${Math.ceil(ttlMs / 3_600_000)}h`;
-};
-
-const formatMemory = (bytes: number | null): string => {
-	if (bytes === null) return "—";
-
-	if (bytes < 1_024) return `${bytes} B`;
-
-	return `${(bytes / 1_024).toFixed(1)} KiB`;
-};
-
-const formatKey = (base64: string, utf8?: string): string => {
-	if (utf8 !== undefined) return utf8 || "(empty key)";
-
-	return `0x${Array.from(bytesFromBase64Url(base64), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("")}`;
-};
+import { redisValueText } from "./redis-value";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();
 	const [selectedKey, setSelectedKey] = useQueryState("key");
 	const [search, setSearch] = useQueryState("search", { defaultValue: "" });
 	const [debouncedSearch, setDebouncedSearch] = useState(search);
-	const [type, setType] = useQueryState("type", { defaultValue: "" });
+	const [type, setType] = useQueryState("type", parseAsStringLiteral(REDIS_KEY_TYPES));
 	const [exact, setExact] = useQueryState("glob", { defaultValue: "false" });
 	const exactPattern = exact === "true";
 	const query = useRedisKeys({ search: debouncedSearch, type, exactPattern });
@@ -156,8 +118,10 @@ export const RedisKeySidebar = () => {
 
 					<div className="flex items-center gap-2">
 						<Select
-							value={type || "all"}
-							onValueChange={(value) => setType(value === "all" ? "" : value)}
+							value={type ?? "all"}
+							onValueChange={(value) =>
+								setType(REDIS_KEY_TYPES.find((item) => item === value) ?? null)
+							}
 						>
 							<SelectTrigger
 								variant="outline"
@@ -168,7 +132,7 @@ export const RedisKeySidebar = () => {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All types</SelectItem>
-								{KEY_TYPES.map((item) => (
+								{REDIS_KEY_TYPES.map((item) => (
 									<SelectItem
 										key={item}
 										value={item}
@@ -226,8 +190,8 @@ export const RedisKeySidebar = () => {
 					>
 						{items.map((item) => {
 							const key = keys[item.index];
-							const keyParam = key.key.base64 || "-";
-							const label = formatKey(key.key.base64, key.key.utf8);
+							const keyParam = redisKeyParam(key.key.base64);
+							const label = redisValueText(key.key) || "(empty key)";
 
 							return (
 								<Button
@@ -250,10 +214,10 @@ export const RedisKeySidebar = () => {
 										variant="outline"
 										className="h-4 w-10 shrink-0 justify-center rounded-sm px-1 text-[8px] font-normal text-muted-foreground"
 									>
-										{TYPE_LABELS[key.type] ?? "?"}
+										{key.type === "unknown" ? "?" : REDIS_KEY_TYPE_INFO[key.type].badge}
 									</Badge>
 									<span className="shrink-0 text-[9px] text-muted-foreground">
-										{formatMemory(key.memoryBytes)} ·{" "}
+										{formatBytes(key.memoryBytes)} ·{" "}
 										{key.ttlMs === -1 ? (
 											<InfinityIcon
 												className="inline size-3 align-[-2px]"

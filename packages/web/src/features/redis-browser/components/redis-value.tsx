@@ -13,10 +13,11 @@ import { cn } from "@db-studio/ui/utils";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { downloadBlob } from "@/utils/download-blob";
 
-export type RedisValueMode = "text" | "json" | "hex" | "base64";
+type RedisValueMode = "text" | "json" | "hex" | "base64";
 
-export const bytesFromBase64Url = (base64: string): Uint8Array => {
+export const bytesFromBase64Url = (base64: string): Uint8Array<ArrayBuffer> => {
 	const normalized = base64.replaceAll("-", "+").replaceAll("_", "/");
 	const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
 
@@ -49,6 +50,10 @@ export const encodeBytesValue = (bytes: Uint8Array): EncodedRedisValueSchemaType
 
 const hexFromBytes = (bytes: Uint8Array): string =>
 	Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** A value as one line of text: its UTF-8, or its bytes in hex. */
+export const redisValueText = (value: EncodedRedisValueSchemaType): string =>
+	value.utf8 ?? `0x${hexFromBytes(bytesFromBase64Url(value.base64))}`;
 
 const bytesFromHex = (hex: string): Uint8Array | null => {
 	const clean = hex.replaceAll(/\s/g, "");
@@ -101,16 +106,6 @@ export const RedisValue = ({
 					? JSON.stringify(JSON.parse(value.utf8), null, 2)
 					: (value.utf8 ?? "Binary value");
 
-	const download = () => {
-		const blob = new Blob([new Uint8Array(bytes).buffer as ArrayBuffer]);
-		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = "redis-value.bin";
-		anchor.click();
-		URL.revokeObjectURL(url);
-	};
-
 	if (compact) {
 		return (
 			<span
@@ -162,7 +157,7 @@ export const RedisValue = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						onClick={onDownload ?? download}
+						onClick={onDownload ?? (() => downloadBlob(new Blob([bytes]), "redis-value.bin"))}
 						aria-label="Download original bytes"
 					>
 						<Download />

@@ -554,7 +554,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			const tags = await details("tags");
 
 			if (tags.value?.kind !== "set") throw new Error("tags is not a set");
-			expect(tags.value.members.map((member) => member.utf8).sort()).toEqual([
+			expect(tags.value.entries.map((member) => member.utf8).sort()).toEqual([
 				"blue",
 				"green",
 			]);

@@ -1,7 +1,8 @@
-import type {
-	EncodedRedisValueSchemaType,
-	KeyActionSchemaType,
-	KeyDetailsResultSchemaType,
+import {
+	type EncodedRedisValueSchemaType,
+	KEY_STRING_FULL_BYTES,
+	type KeyActionSchemaType,
+	type KeyDetailsResultSchemaType,
 } from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
 import { Button } from "@db-studio/ui/button";
@@ -11,7 +12,9 @@ import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { Plus, Save, Search, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { encodeTextValue, RedisValue, RedisValueInput } from "./redis-value";
+import { useSyncedDraft } from "../hooks/use-synced-draft";
+import { formatBytes } from "../lib/redis-format";
+import { encodeTextValue, RedisValue, RedisValueInput, redisValueText } from "./redis-value";
 
 /**
  * Runs one key operation against the server. Resolves `true` on success so
@@ -41,9 +44,6 @@ const emptyValue = encodeTextValue("");
 /** `null` = the input's visible draft is unparseable and MUST NOT be submitted. */
 type DraftValue = EncodedRedisValueSchemaType | null;
 
-const textOf = (value: EncodedRedisValueSchemaType): string =>
-	value.utf8 ?? `base64:${value.base64}`;
-
 const matches = (needle: string, ...haystack: (string | number)[]): boolean =>
 	haystack.some((part) => String(part).toLowerCase().includes(needle));
 
@@ -51,26 +51,32 @@ const matches = (needle: string, ...haystack: (string | number)[]): boolean =>
 const collectionJson = (value: RedisValueUnion): string => {
 	switch (value.kind) {
 		case "string":
-			return JSON.stringify(textOf(value.value), null, 2);
+			return JSON.stringify(redisValueText(value.value), null, 2);
 		case "hash":
 			return JSON.stringify(
 				Object.fromEntries(
-					value.entries.map((entry) => [textOf(entry.field), textOf(entry.value)]),
+					value.entries.map((entry) => [
+						redisValueText(entry.field),
+						redisValueText(entry.value),
+					]),
 				),
 				null,
 				2,
 			);
 		case "list":
 			return JSON.stringify(
-				value.entries.map((entry) => textOf(entry.value)),
+				value.entries.map((entry) => redisValueText(entry.value)),
 				null,
 				2,
 			);
 		case "set":
-			return JSON.stringify(value.members.map(textOf), null, 2);
+			return JSON.stringify(value.entries.map(redisValueText), null, 2);
 		case "zset":
 			return JSON.stringify(
-				value.entries.map((entry) => ({ member: textOf(entry.member), score: entry.score })),
+				value.entries.map((entry) => ({
+					member: redisValueText(entry.member),
+					score: entry.score,
+				})),
 				null,
 				2,
 			);
@@ -79,7 +85,10 @@ const collectionJson = (value: RedisValueUnion): string => {
 				value.entries.map((entry) => ({
 					id: entry.id,
 					fields: Object.fromEntries(
-						entry.fields.map((field) => [textOf(field.field), textOf(field.value)]),
+						entry.fields.map((field) => [
+							redisValueText(field.field),
+							redisValueText(field.value),
+						]),
 					),
 				})),
 				null,
@@ -88,22 +97,6 @@ const collectionJson = (value: RedisValueUnion): string => {
 		default:
 			return "";
 	}
-};
-
-/**
- * Local draft that re-syncs whenever the server value changes (identified by
- * `revision`), without wiping unrelated drafts on every refetch.
- */
-const useSyncedDraft = <T,>(server: T, revision: string): [T, (next: T) => void] => {
-	const [draft, setDraft] = useState(server);
-	const [synced, setSynced] = useState(revision);
-
-	if (synced !== revision) {
-		setSynced(revision);
-		setDraft(server);
-	}
-
-	return [draft, setDraft];
 };
 
 const EmptyRow = ({ filtered }: { filtered: boolean }) => (
@@ -172,20 +165,23 @@ const CollectionShell = ({
 	</div>
 );
 
-const AddPair = ({
-	labels,
-	onSave,
-	pending,
-	score = false,
-}: {
-	labels: [string, string];
-	onSave: (
-		first: EncodedRedisValueSchemaType,
-		second: EncodedRedisValueSchemaType | number,
-	) => Promise<boolean>;
-	pending: boolean;
-	score?: boolean;
-}) => {
+/** The add form under a collection: two encoded values, or a member and its score. */
+type AddPairProps = { labels: [string, string]; pending: boolean } & (
+	| {
+			score?: false;
+			onSave: (
+				first: EncodedRedisValueSchemaType,
+				second: EncodedRedisValueSchemaType,
+			) => Promise<boolean>;
+	  }
+	| {
+			score: true;
+			onSave: (member: EncodedRedisValueSchemaType, score: number) => Promise<boolean>;
+	  }
+);
+
+const AddPair = (props: AddPairProps) => {
+	const { labels, pending, score } = props;
 	const [first, setFirst] = useState<DraftValue>(emptyValue);
 	const [second, setSecond] = useState<DraftValue>(emptyValue);
 	const [numeric, setNumeric] = useState("0");
@@ -194,8 +190,12 @@ const AddPair = ({
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 
-		if (first === null || second === null) return;
-		const saved = await onSave(first, score ? Number(numeric) : second);
+		if (first === null) return;
+		let saved: boolean;
+
+		if (props.score) saved = await props.onSave(first, Number(numeric));
+		else if (second === null) return;
+		else saved = await props.onSave(first, second);
 
 		if (!saved) return;
 		setFirst(emptyValue);
@@ -264,7 +264,7 @@ const StringEditor = ({
 					<Alert
 						variant="warning"
 						title="Preview truncated"
-						message="Load the full value before editing (up to the 8 MiB response cap)."
+						message={`Load the full value before editing (up to the ${formatBytes(KEY_STRING_FULL_BYTES)} response cap).`}
 						className="rounded-sm"
 					/>
 					<Button
@@ -373,7 +373,7 @@ const HashEditor = ({
 
 	const entries = needle
 		? value.entries.filter((entry) =>
-				matches(needle, textOf(entry.field), textOf(entry.value)),
+				matches(needle, redisValueText(entry.field), redisValueText(entry.value)),
 			)
 		: value.entries;
 
@@ -396,9 +396,7 @@ const HashEditor = ({
 				<AddPair
 					labels={["field", "value"]}
 					pending={pending}
-					onSave={(field, next) =>
-						act({ action: "upsertHash", field, value: next as EncodedRedisValueSchemaType })
-					}
+					onSave={(field, value) => act({ action: "upsertHash", field, value })}
 				/>
 			}
 		>
@@ -486,7 +484,9 @@ const ListEditor = ({
 	const needle = filter.trim().toLowerCase();
 
 	const entries = needle
-		? value.entries.filter((entry) => matches(needle, entry.index, textOf(entry.value)))
+		? value.entries.filter((entry) =>
+				matches(needle, entry.index, redisValueText(entry.value)),
+			)
 		: value.entries;
 
 	const push = async (side: "left" | "right") => {
@@ -575,15 +575,15 @@ const SetEditor = ({
 	const needle = filter.trim().toLowerCase();
 
 	const members = needle
-		? value.members.filter((entry) => matches(needle, textOf(entry)))
-		: value.members;
+		? value.entries.filter((entry) => matches(needle, redisValueText(entry)))
+		: value.entries;
 
 	return (
 		<CollectionShell
 			filter={filter}
 			onFilterChange={setFilter}
 			shownCount={members.length}
-			loadedCount={value.members.length}
+			loadedCount={value.entries.length}
 			totalCount={total}
 			copyJson={() => collectionJson(value)}
 			header={
@@ -719,7 +719,9 @@ const ZsetEditor = ({
 	const needle = filter.trim().toLowerCase();
 
 	const entries = needle
-		? value.entries.filter((entry) => matches(needle, textOf(entry.member), entry.score))
+		? value.entries.filter((entry) =>
+				matches(needle, redisValueText(entry.member), entry.score),
+			)
 		: value.entries;
 
 	return (
@@ -742,9 +744,7 @@ const ZsetEditor = ({
 					score
 					labels={["member", "score"]}
 					pending={pending}
-					onSave={(member, score) =>
-						act({ action: "upsertZset", member, score: score as number })
-					}
+					onSave={(member, score) => act({ action: "upsertZset", member, score })}
 				/>
 			}
 		>
@@ -788,7 +788,10 @@ const StreamEditor = ({
 				matches(
 					needle,
 					entry.id,
-					...entry.fields.flatMap((field) => [textOf(field.field), textOf(field.value)]),
+					...entry.fields.flatMap((field) => [
+						redisValueText(field.field),
+						redisValueText(field.value),
+					]),
 				),
 			)
 		: value.entries;
@@ -836,12 +839,8 @@ const StreamEditor = ({
 				<AddPair
 					labels={["field", "value"]}
 					pending={pending}
-					onSave={(field, next) =>
-						act({
-							action: "appendStream",
-							id: "*",
-							fields: [{ field, value: next as EncodedRedisValueSchemaType }],
-						})
+					onSave={(field, value) =>
+						act({ action: "appendStream", id: "*", fields: [{ field, value }] })
 					}
 				/>
 			}

@@ -1,14 +1,14 @@
-import type {
-	ConnectionInfoSchemaType,
-	DatabaseInfoSchemaType,
-	ServerLogEntrySchemaType,
-	ServerLogsResult,
+import {
+	quoteRedisArg,
+	type ConnectionInfoSchemaType,
+	type DatabaseInfoSchemaType,
+	type ServerLogEntrySchemaType,
+	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import { logDetail, logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import { parseInfo } from "@/connectors/redis.js";
 import { connector } from "@/open-connections.js";
 import { readClient } from "./redis.keyspace.js";
-import { quoteArg } from "./redis.runner.js";
 
 /** One SLOWLOG GET reply: id, unix seconds, microseconds, argv, client address, client name. */
 type SlowlogEntry = [number, number, number, string[], string?, string?];
@@ -110,7 +110,7 @@ export const serverLogs = async (db: string): Promise<ServerLogsResult> => {
 				ts: new Date(Number(seconds) * 1000).toISOString(),
 				level: "info" as const,
 				rawLevel: "slowlog",
-				message: args.map(quoteArg).join(" "),
+				message: args.map(quoteRedisArg).join(" "),
 				durationMs: Number(micros) / 1000,
 				detail: logDetail({ id, client: clientAddr, client_name: clientName }),
 			})),
