@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { log } from "@clack/prompts";
+import { log, outro } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerOptions } from "@/app.js";
@@ -164,6 +164,23 @@ describe("main configuration resolution", () => {
 		});
 		expect(log.success).not.toHaveBeenCalledWith(expect.stringContaining("Using"));
 		expect(log.warn).not.toHaveBeenCalled();
+	});
+
+	// --status said "using DATABASE_URL" for a URL that came from --database-url.
+	it("--status names where the database URL came from", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Error("exited");
+		});
+
+		try {
+			await expect(run("", ["--status", "--database-url", STALE_URL])).rejects.toThrow(
+				"exited",
+			);
+		} finally {
+			exit.mockRestore();
+		}
+
+		expect(vi.mocked(outro)).toHaveBeenCalledWith(expect.stringContaining("--database-url"));
 	});
 
 	it("refuses to start when the --database-url is unreachable", async () => {

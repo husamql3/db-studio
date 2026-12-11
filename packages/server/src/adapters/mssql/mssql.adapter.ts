@@ -1,14 +1,10 @@
 import {
-	type AlterColumnParamsSchemaType,
 	type ColumnInfoSchemaType,
 	connectionInfoSchema,
 	type ConnectionInfoSchemaType,
-	type CreateIndexParamsSchemaType,
 	DATABASE_ENGINES,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteColumnParamsSchemaType,
-	type DeleteTableParams,
 	type FieldDataType,
 	type ForeignKeyDataType,
 	type IndexInfoSchemaType,
@@ -17,7 +13,13 @@ import {
 	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Request } from "mssql";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AlterColumnParams,
+	DbParams,
+	DeleteColumnParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
 import {
@@ -161,7 +163,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected readonly engine = "mssql";
 	protected readonly placeholder = mssqlPlaceholder;
 	protected readonly filterDialect = mssqlFilters;
-	// ORDER BY has no NULLS LAST, which a keyset predicate relies on.
+	// Keyset paging puts NULLs last, and T-SQL has neither NULLS LAST nor ORDER BY `col IS NULL`.
 	protected readonly paging = "offset";
 
 	/** In SCHEMA unless another is named, as a referencing table's foreign key may be. */
@@ -324,7 +326,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return counts;
 	}
 
-	protected columnType(_conn: MssqlConn, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: MssqlConn,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToMssql(columnType, isArray);
 	}
 
@@ -535,7 +540,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		tableName,
 		columnName,
 		db,
-	}: DeleteColumnParamsSchemaType): Promise<void> {
+	}: DeleteColumnParams): Promise<void> {
 		await this.transaction(db, async (conn) => {
 			await this.requireColumn(conn, tableName, columnName);
 			await this.dropDefaultConstraint(conn, tableName, columnName);
@@ -547,7 +552,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	/** The DEFAULT is dropped and re-added in the ALTER's transaction, so a failed ALTER keeps it. */
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 		const table = this.tableRef(tableName);
 		const column = quoteMssqlIdent(columnName);
@@ -727,15 +732,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		);
 
 		return rows.length ? rows.map((row) => row.name) : undefined;
-	}
-
-	protected override createIndexSql({
-		tableName,
-		indexName,
-		columns,
-		isUnique,
-	}: CreateIndexParamsSchemaType) {
-		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON ${this.tableRef(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
 	}
 
 	protected override dropIndexSql(index: IndexInfoSchemaType, tableName: string) {

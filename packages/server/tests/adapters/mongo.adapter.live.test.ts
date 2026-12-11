@@ -21,6 +21,7 @@
  *   type than the field's;
  * - a grid `_id` naming an ObjectId is stored as a string, or a filter value misses the same
  *   value held as text or as a number or ObjectId;
+ * - a document whose `_id` is 0 is inserted and then answered as a failed insert;
  * - paging ignores the requested order or skips and repeats documents on ties, or a large
  *   collection's count is not flagged as an estimate;
  * - a bulk insert with one refused record answers for all, export stops at 10,000 documents
@@ -352,7 +353,8 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 
 		await adapter.addRecord({
 			db: DB,
-			params: { tableName: "things", data: { _id: id.toHexString(), name: "a" } },
+			tableName: "things",
+			data: { _id: id.toHexString(), name: "a" },
 		});
 
 		expect(await raw.db(DB).collection("things").findOne({ _id: id })).toMatchObject({
@@ -365,6 +367,18 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 				primaryKeys: [{ columnName: "_id", value: id.toHexString() }],
 			}),
 		).resolves.toMatchObject({ deletedCount: 1 });
+	});
+
+	it("adds a document whose _id is 0", async () => {
+		await expect(
+			adapter.addRecord({ db: DB, tableName: "things", data: { _id: 0, name: "zero" } }),
+		).resolves.toEqual({ insertedCount: 1 });
+
+		expect(
+			await raw.db(DB).collection<{ _id: number }>("things").findOne({ _id: 0 }),
+		).toMatchObject({
+			name: "zero",
+		});
 	});
 
 	it("matches a filter value as text and as each value it reads as", async () => {

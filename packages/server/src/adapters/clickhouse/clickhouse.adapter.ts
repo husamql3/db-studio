@@ -1,21 +1,12 @@
 import { type ClickHouseClient, ClickHouseError } from "@clickhouse/client";
 import type {
-	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
-	CreateTableSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteTableParams,
 	DeleteTableResult,
 	ExecuteQueryResult,
-	RenameColumnParamsSchemaType,
-	RenameTableParamsSchemaType,
 	ServerLogEntrySchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
@@ -24,19 +15,28 @@ import type {
 } from "@db-studio/shared/types";
 import { isAutoIncrement } from "@db-studio/shared/types";
 import type {
+	AddColumnParams,
+	AddRecordParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateTableParams,
 	DbParams,
+	DeleteColumnParams,
+	DeleteTableParams,
 	GetTableDataParams,
-	RecordWrite,
+	QueryParams,
+	RenameColumnParams,
+	RenameTableParams,
 	TableParams,
 } from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
 	BaseAdapter,
-	bulkInserted,
 	type DriverErrorClass,
 	probeOnce,
 	READ_ONLY_MESSAGE,
 } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -334,10 +334,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		}));
 	}
 
-	async createTable({
-		tableData,
-		db,
-	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
+	async createTable({ tableData, db }: CreateTableParams): Promise<void> {
 		const { tableName, fields, foreignKeys } = tableData;
 
 		assertForeignKeys("clickhouse", foreignKeys);
@@ -385,11 +382,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		return { deletedCount: Number(row?.total ?? 0), fkViolation: false, relatedRecords: [] };
 	}
 
-	async renameTable({
-		tableName,
-		newTableName,
-		db,
-	}: RenameTableParamsSchemaType): Promise<void> {
+	async renameTable({ tableName, newTableName, db }: RenameTableParams): Promise<void> {
 		this.assertDifferentTableName(tableName, newTableName);
 
 		await this.getTable(db, tableName);
@@ -431,7 +424,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		}));
 	}
 
-	async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	async addColumn(params: AddColumnParams): Promise<void> {
 		const { tableName, columnName, db } = params;
 
 		if (params.isUnique) {
@@ -454,11 +447,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		await this.command(db, `ALTER TABLE ${q(tableName)} ADD COLUMN ${def}`);
 	}
 
-	async deleteColumn({
-		tableName,
-		columnName,
-		db,
-	}: DeleteColumnParamsSchemaType): Promise<void> {
+	async deleteColumn({ tableName, columnName, db }: DeleteColumnParams): Promise<void> {
 		const column = await this.getColumn(db, tableName, columnName);
 
 		if (column.is_in_sorting_key) {
@@ -470,7 +459,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		await this.command(db, `ALTER TABLE ${q(tableName)} DROP COLUMN ${q(columnName)}`);
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, db } = params;
 
 		const column = await this.getColumn(db, tableName, columnName);
@@ -488,7 +477,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		columnName,
 		newColumnName,
 		db,
-	}: RenameColumnParamsSchemaType): Promise<void> {
+	}: RenameColumnParams): Promise<void> {
 		const columns = await this.getColumns(db, tableName);
 
 		if (!columns.some((c) => c.name === columnName)) {
@@ -506,14 +495,15 @@ export class ClickhouseAdapter extends BaseAdapter {
 	}
 
 	async addRecord({
+		tableName,
 		db,
-		params,
-	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
-		if (!Object.keys(params.data).length) {
+		data,
+	}: AddRecordParams): Promise<{ insertedCount: number }> {
+		if (!Object.keys(data).length) {
 			throw new HTTPException(400, { message: "No data provided for insert" });
 		}
 
-		await this.insertRows(db, params.tableName, [params.data]);
+		await this.insertRows(db, tableName, [data]);
 
 		return { insertedCount: 1 };
 	}
@@ -528,10 +518,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		return bulkInserted(records.length);
 	}
 
-	async executeQuery({
-		query,
-		db,
-	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
+	async executeQuery({ query, db }: QueryParams): Promise<ExecuteQueryResult> {
 		const client = await connector("clickhouse").client(db);
 
 		return this.runQuery(query, async (statement) => {

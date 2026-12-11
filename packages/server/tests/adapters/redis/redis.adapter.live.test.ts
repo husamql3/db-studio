@@ -76,7 +76,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 	describe("grid records", () => {
 		it("stores each type's value, with its TTL", async () => {
 			const add = (tableName: string, data: AddRecordSchemaType["data"]) =>
-				adapter.addRecord({ db: DB, params: { tableName, data } });
+				adapter.addRecord({ db: DB, tableName, data });
 
 			await add("strings", { key: "s", value: "bar", ttl: 60 });
 			await add("hashes", { key: "h", value: { name: "alice", age: 30 } });
@@ -113,7 +113,8 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await expect(
 				adapter.addRecord({
 					db: DB,
-					params: { tableName: "strings", data: { key: "taken", value: "new" } },
+					tableName: "strings",
+					data: { key: "taken", value: "new" },
 				}),
 			).rejects.toMatchObject({ status: 409 });
 			expect(await raw.get("taken")).toBe("original");
@@ -142,17 +143,15 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			const result = await adapter.updateRecords({
 				db: DB,
-				params: {
-					tableName: "lists",
-					primaryKey: "key",
-					updates: [
-						{
-							rowData: { key: "q", value: ["x", "y", "z"] },
-							columnName: "value",
-							value: ["a", "b"],
-						},
-					],
-				},
+				tableName: "lists",
+				primaryKeys: ["key"],
+				updates: [
+					{
+						rowData: { key: "q", value: ["x", "y", "z"] },
+						columnName: "value",
+						value: ["a", "b"],
+					},
+				],
 			});
 
 			expect(result.updatedCount).toBe(1);
@@ -164,11 +163,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			await adapter.updateRecords({
 				db: DB,
-				params: {
-					tableName: "strings",
-					primaryKey: "key",
-					updates: [{ rowData: { key: "old", value: "v" }, columnName: "key", value: "new" }],
-				},
+				tableName: "strings",
+				primaryKeys: ["key"],
+				updates: [{ rowData: { key: "old", value: "v" }, columnName: "key", value: "new" }],
 			});
 
 			expect(await raw.exists("old")).toBe(0);
@@ -261,17 +258,15 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await expect(
 				adapter.updateRecords({
 					db: DB,
-					params: {
-						tableName: "hashes",
-						primaryKey: "key",
-						updates: [
-							{
-								rowData: { key: "h", value: { name: "alice" } },
-								columnName: "value",
-								value: "not a JSON object",
-							},
-						],
-					},
+					tableName: "hashes",
+					primaryKeys: ["key"],
+					updates: [
+						{
+							rowData: { key: "h", value: { name: "alice" } },
+							columnName: "value",
+							value: "not a JSON object",
+						},
+					],
 				}),
 			).rejects.toMatchObject({ status: 400 });
 			expect(await raw.hgetall("h")).toEqual({ name: "alice" });
@@ -291,17 +286,15 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			await adapter.updateRecords({
 				db: DB,
-				params: {
-					tableName: "zsets",
-					primaryKey: "key",
-					updates: [
-						{
-							rowData: { key: "z", value: row?.value },
-							columnName: "value",
-							value: row?.value,
-						},
-					],
-				},
+				tableName: "zsets",
+				primaryKeys: ["key"],
+				updates: [
+					{
+						rowData: { key: "z", value: row?.value },
+						columnName: "value",
+						value: row?.value,
+					},
+				],
 			});
 
 			expect(await raw.zrange("z", "0", "-1", "WITHSCORES")).toEqual([
@@ -331,7 +324,8 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			await adapter.addRecord({
 				db: DB,
-				params: { tableName: "strings", data: { key: "s2", value: "2" } },
+				tableName: "strings",
+				data: { key: "s2", value: "2" },
 			});
 			expect((await counts()).strings).toBe(2);
 		});

@@ -22,7 +22,7 @@
 import type { SortType } from "@db-studio/shared/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DuckDbAdapter } from "@/adapters/duckdb/duckdb.adapter.js";
-import { duckdbKeyset } from "@/adapters/duckdb/duckdb.query-builder.js";
+import { duckdbKeyset, quoteDuckdbIdent } from "@/adapters/duckdb/duckdb.query-builder.js";
 import { createBinds } from "@/adapters/sql-filters.js";
 import { keysetOrderBy, keysetPredicate, type OrderTerm } from "@/adapters/sql-pagination.js";
 import type { SqlParam } from "@/sqlite-client.js";
@@ -59,10 +59,10 @@ const pageAfter = async (
 	backward = false,
 ) => {
 	const { values, bind } = createBinds(() => "?");
-	const clause = keysetPredicate(terms, cursor, backward, bind, duckdbKeyset);
+	const clause = keysetPredicate(terms, cursor, backward, bind, quoteDuckdbIdent);
 
 	const page = await ids(
-		`SELECT id FROM ${table} WHERE ${clause} ${keysetOrderBy(terms, backward, duckdbKeyset)} LIMIT ${limit}`,
+		`SELECT id FROM ${table} WHERE ${clause} ${keysetOrderBy(terms, backward, duckdbKeyset, quoteDuckdbIdent)} LIMIT ${limit}`,
 		values,
 	);
 
@@ -107,7 +107,9 @@ describe("duckdb keyset predicate", () => {
 
 	it("puts NULLs last when ascending as well", async () => {
 		expect(
-			await ids(`SELECT id FROM nulls ${keysetOrderBy(vAsc, false, duckdbKeyset)}`),
+			await ids(
+				`SELECT id FROM nulls ${keysetOrderBy(vAsc, false, duckdbKeyset, quoteDuckdbIdent)}`,
+			),
 		).toEqual([2, 1, 3, 4]);
 		expect(await pageAfter("nulls", vAsc, { v: 5, id: 1 }, 2)).toEqual([3, 4]);
 	});

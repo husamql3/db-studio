@@ -1,28 +1,16 @@
 import {
 	DATABASE_ENGINES,
-	type AddColumnParamsSchemaType,
-	type AddRecordSchemaType,
-	type AlterColumnParamsSchemaType,
-	type BulkInsertRecordsParams,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
-	type CreateIndexParamsSchemaType,
-	type CreateTableSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
 	type DatabaseTypeSchema,
-	type DeleteColumnParamsSchemaType,
-	type DeleteRecordParams,
 	type DeleteRecordResult,
-	type DeleteTableParams,
 	type DeleteTableResult,
-	type DropIndexParamsSchemaType,
 	type ExecuteQueryResult,
 	type ForeignKeyDataType,
 	type IndexInfoSchemaType,
-	type RenameColumnParamsSchemaType,
-	type RenameTableParamsSchemaType,
 	type RoutineInfoSchemaType,
 	type ServerLogsResult,
 	type TableDataResultSchemaType,
@@ -30,11 +18,24 @@ import {
 	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type {
+	AddColumnParams,
+	AddRecordParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	CreateTableParams,
 	DbParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	DropIndexParams,
 	GetTableDataParams,
 	IDbAdapter,
-	RecordWrite,
+	QueryParams,
+	RenameColumnParams,
+	RenameTableParams,
 	TableParams,
+	UpdateRecordsParams,
 } from "@/adapters/adapter.interface.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
@@ -121,14 +122,6 @@ export const probeOnce = <K extends object, V>(probe: (client: K) => Promise<V>)
 		return answer;
 	};
 };
-
-/** The answer to a bulk insert that wrote every record. */
-export const bulkInserted = (count: number): BulkInsertResult => ({
-	success: true,
-	message: `Successfully inserted ${count} record${count !== 1 ? "s" : ""}`,
-	successCount: count,
-	failureCount: 0,
-});
 
 /** 400 when a foreign key asks for an action `engine` cannot take, or `engine` has none. */
 export const assertForeignKeys = (
@@ -229,14 +222,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 	}
 
 	/**
-	 * Resolve the key columns a record update must match on. `primaryKeys` carries
-	 * every component of a composite key; `primaryKey` is the single-column form.
-	 */
-	protected resolveKeyColumns(params: UpdateRecordsSchemaType): string[] {
-		return params.primaryKeys?.length ? params.primaryKeys : [params.primaryKey];
-	}
-
-	/**
 	 * Group updates by the record they target so each row is written once, matched
 	 * on every key column. Throws 400 when a key column is absent from the row.
 	 */
@@ -320,45 +305,43 @@ export abstract class BaseAdapter implements IDbAdapter {
 
 	abstract getTableColumns(params: TableParams): Promise<ColumnInfoSchemaType[]>;
 
-	abstract addRecord(
-		params: RecordWrite<AddRecordSchemaType>,
-	): Promise<{ insertedCount: number }>;
+	abstract addRecord(params: AddRecordParams): Promise<{ insertedCount: number }>;
 
 	abstract bulkInsertRecords(params: BulkInsertRecordsParams): Promise<BulkInsertResult>;
 
-	abstract executeQuery(params: DbParams & { query: string }): Promise<ExecuteQueryResult>;
+	abstract executeQuery(params: QueryParams): Promise<ExecuteQueryResult>;
 
 	// Unreachable defaults: the routes refuse these operations, by the engine's DATABASE_ENGINES
 	// traits, for the engines that do not implement them.
 
-	createTable(_params: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
+	createTable(_params: CreateTableParams): Promise<void> {
 		return notImplemented("createTable");
 	}
 	deleteTable(_params: DeleteTableParams): Promise<DeleteTableResult> {
 		return notImplemented("deleteTable");
 	}
-	renameTable(_params: RenameTableParamsSchemaType): Promise<void> {
+	renameTable(_params: RenameTableParams): Promise<void> {
 		return notImplemented("renameTable");
 	}
-	addColumn(_params: AddColumnParamsSchemaType): Promise<void> {
+	addColumn(_params: AddColumnParams): Promise<void> {
 		return notImplemented("addColumn");
 	}
-	deleteColumn(_params: DeleteColumnParamsSchemaType): Promise<void> {
+	deleteColumn(_params: DeleteColumnParams): Promise<void> {
 		return notImplemented("deleteColumn");
 	}
-	alterColumn(_params: AlterColumnParamsSchemaType): Promise<void> {
+	alterColumn(_params: AlterColumnParams): Promise<void> {
 		return notImplemented("alterColumn");
 	}
-	renameColumn(_params: RenameColumnParamsSchemaType): Promise<void> {
+	renameColumn(_params: RenameColumnParams): Promise<void> {
 		return notImplemented("renameColumn");
 	}
 	getTableIndexes(_params: TableParams): Promise<IndexInfoSchemaType[]> {
 		return notImplemented("index operations");
 	}
-	createIndex(_params: CreateIndexParamsSchemaType): Promise<void> {
+	createIndex(_params: CreateIndexParams): Promise<void> {
 		return notImplemented("index operations");
 	}
-	dropIndex(_params: DropIndexParamsSchemaType): Promise<void> {
+	dropIndex(_params: DropIndexParams): Promise<void> {
 		return notImplemented("index operations");
 	}
 	getServerLogs(_params: DbParams): Promise<ServerLogsResult> {
@@ -367,9 +350,7 @@ export abstract class BaseAdapter implements IDbAdapter {
 	getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
 		return notImplemented("getRoutines");
 	}
-	updateRecords(
-		_params: RecordWrite<UpdateRecordsSchemaType>,
-	): Promise<{ updatedCount: number }> {
+	updateRecords(_params: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		return notImplemented("updateRecords");
 	}
 	deleteRecords(_params: DeleteRecordParams): Promise<DeleteRecordResult> {

@@ -10,7 +10,7 @@ export const sqliteFilters: FilterDialect = {
 	ilike: "nocase",
 };
 
-export const sqliteKeyset: KeysetDialect = { quote: quoteSqliteIdent, nulls: "keyword" };
+export const sqliteKeyset: KeysetDialect = { nulls: "keyword" };
 
 const CLOSING_QUOTE: Record<string, string> = { "'": "'", '"': '"', "`": "`", "[": "]" };
 

@@ -1,4 +1,5 @@
-import type { DeleteRecordParams, DeleteRecordResult } from "@db-studio/shared/types";
+import type { DeleteRecordResult } from "@db-studio/shared/types";
+import type { DeleteRecordParams } from "@/adapters/adapter.interface.js";
 import { BaseAdapter } from "./base.adapter.js";
 
 /** An engine without foreign keys: no reference keeps a row, so a force delete is a delete. */

@@ -75,20 +75,19 @@ export const keyScanQuerySchema = z.object({
 
 export type KeyScanQuerySchemaType = z.infer<typeof keyScanQuerySchema>;
 
-export const redisKeySummarySchema = z.object({
-	key: encodedRedisValueSchema,
-	type: redisKeyTypeSchema,
-	ttlMs: z.number().int(),
-	memoryBytes: z.number().int().nonnegative().nullable(),
-});
+/** A key as the key browser lists it. */
+type RedisKeySummary = {
+	key: EncodedRedisValueSchemaType;
+	type: RedisKeyTypeSchemaType;
+	ttlMs: number;
+	memoryBytes: number | null;
+};
 
-export const keyScanResultSchema = z.object({
-	keys: z.array(redisKeySummarySchema),
-	nextCursor: z.string().nullable(),
-	hasMore: z.boolean(),
-});
-
-export type KeyScanResultSchemaType = z.infer<typeof keyScanResultSchema>;
+export type KeyScanResultSchemaType = {
+	keys: RedisKeySummary[];
+	nextCursor: string | null;
+	hasMore: boolean;
+};
 
 export const keyDetailsQuerySchema = z.object({
 	db: z.string(),
@@ -111,72 +110,28 @@ export const keyParamSchema = z.object({
 		.regex(/^[A-Za-z0-9_-]+$/),
 });
 
-const redisStringValueSchema = z.object({
-	kind: z.literal("string"),
-	value: encodedRedisValueSchema,
-	truncated: z.boolean(),
-});
+type RedisField = { field: EncodedRedisValueSchemaType; value: EncodedRedisValueSchemaType };
 
-const redisHashValueSchema = z.object({
-	kind: z.literal("hash"),
-	entries: z.array(
-		z.object({ field: encodedRedisValueSchema, value: encodedRedisValueSchema }),
-	),
-});
+/** A key's value as the key browser reads it, by its type. */
+type RedisKeyValue =
+	| { kind: "string"; value: EncodedRedisValueSchemaType; truncated: boolean }
+	| { kind: "hash"; entries: RedisField[] }
+	| { kind: "list"; entries: Array<{ index: number; value: EncodedRedisValueSchemaType }> }
+	| { kind: "set"; entries: EncodedRedisValueSchemaType[] }
+	| {
+			kind: "zset";
+			entries: Array<{ member: EncodedRedisValueSchemaType; score: number | "inf" | "-inf" }>;
+	  }
+	| { kind: "stream"; entries: Array<{ id: string; fields: RedisField[] }> }
+	| { kind: "unknown" };
 
-const redisListValueSchema = z.object({
-	kind: z.literal("list"),
-	entries: z.array(z.object({ index: z.number().int(), value: encodedRedisValueSchema })),
-});
-
-const redisSetValueSchema = z.object({
-	kind: z.literal("set"),
-	entries: z.array(encodedRedisValueSchema),
-});
-
-const redisSortedSetValueSchema = z.object({
-	kind: z.literal("zset"),
-	entries: z.array(
-		z.object({
-			member: encodedRedisValueSchema,
-			score: z.union([z.number(), z.literal("inf"), z.literal("-inf")]),
-		}),
-	),
-});
-
-const redisStreamValueSchema = z.object({
-	kind: z.literal("stream"),
-	entries: z.array(
-		z.object({
-			id: z.string(),
-			fields: z.array(
-				z.object({ field: encodedRedisValueSchema, value: encodedRedisValueSchema }),
-			),
-		}),
-	),
-});
-
-const redisUnknownValueSchema = z.object({ kind: z.literal("unknown") });
-
-export const redisKeyValueSchema = z.discriminatedUnion("kind", [
-	redisStringValueSchema,
-	redisHashValueSchema,
-	redisListValueSchema,
-	redisSetValueSchema,
-	redisSortedSetValueSchema,
-	redisStreamValueSchema,
-	redisUnknownValueSchema,
-]);
-
-export const keyDetailsResultSchema = redisKeySummarySchema.extend({
-	length: z.number().int().nonnegative().nullable(),
-	revision: z.string(),
-	value: redisKeyValueSchema,
-	nextCursor: z.string().nullable(),
-	hasMore: z.boolean(),
-});
-
-export type KeyDetailsResultSchemaType = z.infer<typeof keyDetailsResultSchema>;
+export type KeyDetailsResultSchemaType = RedisKeySummary & {
+	length: number | null;
+	revision: string;
+	value: RedisKeyValue;
+	nextCursor: string | null;
+	hasMore: boolean;
+};
 
 export const keyRawQuerySchema = z.object({
 	db: z.string(),
@@ -187,14 +142,12 @@ export const keyRawQuerySchema = z.object({
 
 export type KeyRawQuerySchemaType = z.infer<typeof keyRawQuerySchema>;
 
-export const keyRawResultSchema = z.object({
-	chunk: encodedRedisValueSchema,
-	length: z.number().int().nonnegative(),
-	nextOffset: z.number().int().nonnegative().nullable(),
-	hasMore: z.boolean(),
-});
-
-export type KeyRawResultSchemaType = z.infer<typeof keyRawResultSchema>;
+export type KeyRawResultSchemaType = {
+	chunk: EncodedRedisValueSchemaType;
+	length: number;
+	nextOffset: number | null;
+	hasMore: boolean;
+};
 
 const createStringValueSchema = z.object({
 	kind: z.literal("string"),
@@ -252,13 +205,11 @@ export const createKeySchema = z
 
 export type CreateKeySchemaType = z.infer<typeof createKeySchema>;
 
-export const keyWriteResultSchema = z.object({
-	key: encodedRedisValueSchema,
-	revision: z.string().nullable(),
-	deleted: z.boolean(),
-});
-
-export type KeyWriteResultSchemaType = z.infer<typeof keyWriteResultSchema>;
+export type KeyWriteResultSchemaType = {
+	key: EncodedRedisValueSchemaType;
+	revision: string | null;
+	deleted: boolean;
+};
 
 const renameKeyActionSchema = z.object({
 	action: z.literal("rename"),
@@ -368,6 +319,4 @@ export const deleteKeyQuerySchema = z.object({
 
 export type DeleteKeyQuerySchemaType = z.infer<typeof deleteKeyQuerySchema>;
 
-export const deleteKeyResultSchema = z.object({ deleted: z.boolean() });
-
-export type DeleteKeyResultSchemaType = z.infer<typeof deleteKeyResultSchema>;
+export type DeleteKeyResultSchemaType = { deleted: boolean };

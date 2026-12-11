@@ -4,8 +4,8 @@ import { encodeCursor, INVALID_CURSOR_MESSAGE, requireCursor } from "@/adapters/
 import { HTTPException } from "@/http-exception.js";
 
 /**
- * One ORDER BY term. `raw` marks an SQL expression, such as Oracle's ROWID or a ClickHouse
- * sorting key, instead of a column name. `sql` is the expression of a column a page selects
+ * One ORDER BY term. `raw` marks an SQL expression, such as a ClickHouse sorting key,
+ * instead of a column name. `sql` is the expression of a column a page selects
  * under the name `column`, such as a hidden row id. `notNull` marks a key column, which holds
  * no NULLs.
  */
@@ -92,7 +92,6 @@ export function offsetPage<T>(fetched: T[], offset: number, limit: number) {
 }
 
 export interface KeysetDialect {
-	quote: (name: string) => string;
 	/** How NULLs are placed: `NULLS LAST`, or ordering by `col IS NULL` first where that syntax is missing (MySQL). */
 	nulls: "keyword" | "is-null";
 }
@@ -104,18 +103,23 @@ const placement = (term: OrderTerm, backward: boolean) => ({
 });
 
 /** "" without terms. */
-export function keysetOrderBy(terms: OrderTerm[], backward: boolean, dialect: KeysetDialect) {
+export function keysetOrderBy(
+	terms: OrderTerm[],
+	backward: boolean,
+	{ nulls }: KeysetDialect,
+	quote: (name: string) => string,
+) {
 	if (!terms.length) return "";
 
 	return `ORDER BY ${terms
 		.map((term) => {
-			const col = sqlOf(term, dialect.quote);
+			const col = sqlOf(term, quote);
 			const { descending, nullsLast } = placement(term, backward);
 			const order = `${col} ${descending ? "DESC" : "ASC"}`;
 
 			if (term.notNull) return order;
 
-			return dialect.nulls === "keyword"
+			return nulls === "keyword"
 				? `${order} NULLS ${nullsLast ? "LAST" : "FIRST"}`
 				: `${col} IS NULL ${nullsLast ? "ASC" : "DESC"}, ${order}`;
 		})
@@ -133,7 +137,7 @@ export function keysetPredicate(
 	cursor: Record<string, unknown>,
 	backward: boolean,
 	bind: (value: unknown) => string,
-	{ quote }: KeysetDialect,
+	quote: (name: string) => string,
 ): string {
 	const branches: string[] = [];
 

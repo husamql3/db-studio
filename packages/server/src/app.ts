@@ -11,7 +11,6 @@ import { BYOK_HEADERS } from "@db-studio/shared/types";
 import { cors } from "@elysiajs/cors";
 import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
-import { DEFAULT_PROXY_URL } from "@/config.js";
 import { HTTPException } from "@/http-exception.js";
 import { isLoopbackHostname } from "@/loopback.js";
 import { handleError } from "@/middlewares/error-handler.js";
@@ -28,7 +27,7 @@ import {
 	currentRequestId,
 	resolveRequestId,
 	runWithRequestContext,
-} from "@/operational-log.js";
+} from "@/request-context.js";
 import { chatRoutes } from "@/routes/chat/chat.routes.js";
 import { connectionsRoutes } from "@/routes/connections.routes.js";
 import { databasesRoutes } from "@/routes/databases.routes.js";
@@ -136,7 +135,7 @@ export type ServerOptions = {
 	loopbackOrigins?: boolean;
 	/** The web build, served for every GET outside the API; without one those answer 404. */
 	webDist?: string;
-	/** The AI proxy the chat routes forward to. */
+	/** The AI proxy the chat routes forward to; by default none, so chat requests fail. */
 	proxyUrl?: string;
 };
 
@@ -206,7 +205,8 @@ export const createServer = ({
 	allowedOrigins = [],
 	loopbackOrigins = false,
 	webDist,
-	proxyUrl = DEFAULT_PROXY_URL,
+	// Nothing listens on the discard port.
+	proxyUrl = "http://127.0.0.1:9",
 }: ServerOptions = {}) => {
 	const isAllowedOrigin = (origin: string | null): boolean => {
 		if (!origin) return false;

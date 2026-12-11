@@ -194,7 +194,7 @@ const probes: Probe[] = [
 		path: `/api/pg/records?db=${DB}`,
 		body: {
 			tableName: "http_pin",
-			primaryKey: "id",
+			primaryKeys: ["id"],
 			updates: [{ rowData: { id: 3 }, columnName: "name", value: "cc" }],
 		},
 	},

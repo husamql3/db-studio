@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { DatabaseSchemaType } from "./database.types.js";
 
 export const deleteRecordSchema = z.object({
 	tableName: z.string("Table name is required"),
@@ -13,10 +12,7 @@ export const deleteRecordSchema = z.object({
 		.min(1, "At least one primary key is required"),
 });
 
-export type DeleteRecordParams = z.infer<typeof deleteRecordSchema> & {
-	schemaName?: string;
-	db: DatabaseSchemaType["db"];
-};
+export type DeleteRecordSchemaType = z.infer<typeof deleteRecordSchema>;
 
 /** What deleting rows or dropping a table removed, or the rows that refer to them. */
 export type DeleteRecordResult = {

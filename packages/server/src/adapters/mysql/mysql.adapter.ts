@@ -1,11 +1,9 @@
 import {
-	type AlterColumnParamsSchemaType,
 	type ColumnInfoSchemaType,
 	connectionInfoSchema,
 	type ConnectionInfoSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteTableParams,
 	type FieldDataType,
 	type IndexInfoSchemaType,
 	type RoutineInfoSchemaType,
@@ -14,7 +12,12 @@ import {
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection } from "mysql2/promise";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AlterColumnParams,
+	DbParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -272,7 +275,10 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	protected columnType(_conn: Connection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: Connection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToMysql(columnType, isArray);
 	}
 
@@ -323,10 +329,6 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		const { errno } = e as { errno?: number };
 
 		return errno === MYSQL_FK_DEPENDENCY || errno === MYSQL_FK_VIOLATION;
-	}
-
-	protected override renameTableSql(tableName: string, newTableName: string) {
-		return `RENAME TABLE ${quoteMysqlIdent(tableName)} TO ${quoteMysqlIdent(newTableName)}`;
 	}
 
 	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
@@ -439,18 +441,21 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 
 		await this.connect(db, async (conn) => {
-			await this.requireColumn(conn, tableName, columnName);
-
 			// MODIFY COLUMN rewrites the whole definition, so an AUTO_INCREMENT the column has is kept.
-			const [column] = await this.rows<{ EXTRA: string | null }>(
+			const columns = await this.rows<{ name: string; EXTRA: string | null }>(
 				conn,
-				"SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
-				[tableName, columnName],
+				"SELECT COLUMN_NAME AS name, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+				[tableName],
 			);
+
+			if (!columns.length) throw this.tableMissing(tableName);
+			const column = columns.find((c) => c.name === columnName);
+
+			if (!column) throw this.columnMissing(tableName, columnName);
 
 			const definition = this.columnDefinition(
 				conn,
@@ -462,7 +467,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 					isNullable,
 					isPrimaryKey: false,
 					isUnique: false,
-					isIdentity: column?.EXTRA?.toLowerCase().includes("auto_increment") === true,
+					isIdentity: column.EXTRA?.toLowerCase().includes("auto_increment") === true,
 					isArray: false,
 				},
 				{ inlineKey: false, inlineUnique: false },

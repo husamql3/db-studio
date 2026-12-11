@@ -86,7 +86,7 @@ try {
 		`/records?${new URLSearchParams({ db })}`,
 		{
 			tableName: TABLE,
-			primaryKey: "id",
+			primaryKeys: ["id"],
 			updates: [{ rowData: { id: 1 }, columnName: "label", value: "changed" }],
 		},
 	);

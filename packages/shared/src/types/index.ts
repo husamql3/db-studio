@@ -1,5 +1,3 @@
-export * from "./add-column.types.js";
-
 export * from "./add-record.types.js";
 
 export * from "./ai-provider.types.js";

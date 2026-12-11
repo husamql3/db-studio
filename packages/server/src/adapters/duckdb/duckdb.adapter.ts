@@ -1,7 +1,4 @@
 import type {
-	AddColumnParamsSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
@@ -9,8 +6,6 @@ import type {
 	FieldDataType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteRecordParams,
-	DeleteTableParams,
 	IndexInfoSchemaType,
 } from "@db-studio/shared/types";
 import { isAutoIncrement } from "@db-studio/shared/types";
@@ -22,13 +17,20 @@ import type {
 	DuckDBValue,
 	Json,
 } from "@duckdb/node-api";
+import type {
+	AddColumnParams,
+	BulkInsertRecordsParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
-	bulkInserted,
 	type DriverErrorClass,
 	NO_STATEMENT_MESSAGE,
 	READ_ONLY_MESSAGE,
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
@@ -266,7 +268,10 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		);
 	}
 
-	protected columnType(_conn: DuckDBConnection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: DuckDBConnection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToDuckdb(columnType, isArray);
 	}
 
@@ -310,7 +315,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		}
 	}
 
-	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
+	async getTableSchema({ tableName }: TableParams): Promise<string> {
 		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ sql: string }>(
 				conn,
@@ -324,11 +329,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		});
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
@@ -366,7 +367,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	override async addColumn(params: AddColumnParams): Promise<void> {
 		const { tableName, columnName, isNullable, isUnique, isPrimaryKey } = params;
 
 		if (isUnique || isPrimaryKey)
@@ -401,23 +402,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 								message: `Column "${columnName}" needs a default value to be NOT NULL, because "${tableName}" already has rows.`,
 							});
 						});
-			});
-		});
-	}
-
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
-		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
-		const alter = `ALTER TABLE ${ident(tableName)} ALTER COLUMN ${ident(columnName)}`;
-		await this.connect("", async (conn) => {
-			await this.requireColumn(conn, tableName, columnName);
-			await inTransaction(conn, async () => {
-				await conn.run(`${alter} TYPE ${mapColumnTypeToDuckdb(columnType, false)}`);
-				await conn.run(`${alter} ${isNullable ? "DROP" : "SET"} NOT NULL`);
-				await conn.run(
-					defaultValue?.trim()
-						? `${alter} SET DEFAULT ${defaultValue.trim()}`
-						: `${alter} DROP DEFAULT`,
-				);
 			});
 		});
 	}

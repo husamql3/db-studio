@@ -1,20 +1,22 @@
 import type {
-	AlterColumnParamsSchemaType,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteTableParams,
 	FieldDataType,
 	IndexInfoSchemaType,
-	RenameTableParamsSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool, QueryResult } from "pg";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	CreateIndexParams,
+	DbParams,
+	DeleteTableParams,
+	RenameTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
@@ -27,6 +29,7 @@ import {
 	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
+	isJsonObject,
 	sqlStateStatus,
 	type TableEstimate,
 	type TransactionControl,
@@ -36,7 +39,7 @@ import type { ServerAddress } from "@/connection-url.js";
 import { pgUserSchema } from "@/connectors/pg.js";
 import { loadedDriver } from "@/drivers.js";
 import { connector } from "@/open-connections.js";
-import { pgConnectionFailureCode } from "./pg.errors.js";
+import { pgConnectionFailureCode } from "@/operational-log.js";
 import { type PgLogFormat, parsePgLog } from "./pg.log-parser.js";
 import {
 	pgFilters,
@@ -114,7 +117,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 	/**
 	 * An array goes to an array column as is, which node-postgres sends as an array literal;
-	 * any other object or array is sent as JSON text, as a JSON column takes it.
+	 * any other JSON object or array is sent as JSON text, as a JSON column takes it.
 	 */
 	protected override async writeTarget(
 		conn: PgQueryable,
@@ -137,9 +140,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			primaryKey,
 			bindValue: (column: string, value: unknown, bind: (value: unknown) => string) =>
 				bind(
-					value !== null &&
-						typeof value === "object" &&
-						!(Array.isArray(value) && arrays.has(column))
+					isJsonObject(value) && !(Array.isArray(value) && arrays.has(column))
 						? JSON.stringify(value)
 						: value,
 				),
@@ -310,7 +311,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		);
 	}
 
-	protected columnType(_conn: PgQueryable, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: PgQueryable,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return isArray ? `${columnType}[]` : columnType;
 	}
 
@@ -358,7 +362,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	/** The new name must be free in the table's own schema, so a bare name resolves first. */
-	override async renameTable(params: RenameTableParamsSchemaType): Promise<void> {
+	override async renameTable(params: RenameTableParams): Promise<void> {
 		if (params.schemaName) return super.renameTable(params);
 
 		const [row] = await this.connect(params.db, (conn) =>
@@ -523,26 +527,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		});
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
-		const { tableName, schemaName, columnName, columnType, isNullable, defaultValue, db } =
-			params;
-
-		const table = qualifiedTable(tableName, schemaName);
-
-		const column = `ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)}`;
-		const value = defaultValue?.trim();
-
-		await this.transaction(db, async (conn) => {
-			await this.requireColumn(conn, tableName, columnName, schemaName);
-			await this.execute(conn, `${column} TYPE ${columnType}`);
-			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
-			await this.execute(
-				conn,
-				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
-			);
-		});
-	}
-
 	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		return this.connect(db, async (conn) => {
 			try {
@@ -647,7 +631,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		columns,
 		isUnique,
 		method = "btree",
-	}: CreateIndexParamsSchemaType) {
+	}: CreateIndexParams) {
 		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quotePgIdent(indexName)} ON ${qualifiedTable(tableName, schemaName)} USING ${method} (${columns.map(quotePgIdent).join(", ")})`;
 	}
 

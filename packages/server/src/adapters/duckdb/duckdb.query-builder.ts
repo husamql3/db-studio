@@ -10,7 +10,7 @@ export const duckdbFilters: FilterDialect = {
 	ilike: "keyword",
 };
 
-export const duckdbKeyset: KeysetDialect = { quote: quoteDuckdbIdent, nulls: "keyword" };
+export const duckdbKeyset: KeysetDialect = { nulls: "keyword" };
 
 /** Translate a PostgreSQL type name from the web form into a DuckDB column type. */
 export function mapColumnTypeToDuckdb(columnType: string, isArray: boolean): string {

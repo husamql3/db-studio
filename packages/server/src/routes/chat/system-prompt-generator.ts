@@ -1,14 +1,13 @@
 import {
 	DATABASE_ENGINES,
-	type DatabaseTypeSchema,
 	EDITOR_LANGUAGES,
+	type EditorLanguage,
 } from "@db-studio/shared/types";
 import type { ChatPromptParts } from "@/adapters/adapter.interface.js";
 import { mongoChatPrompt } from "@/adapters/mongo/mongo.chat-prompt.js";
 import { redisChatPrompt } from "@/adapters/redis/redis.chat-prompt.js";
 import type { DatabaseSchema } from "@/routes/chat/database-schema.js";
 
-/** The SQL engines share one prompt; the others write their own. */
 const sqlChatPrompt = ({
 	context,
 	label,
@@ -69,11 +68,12 @@ This will return the 5 customers with the highest total order value. You might a
 - Revenue trends over time for these customers
 - Their most frequently ordered products"`;
 
-const ENGINE_PROMPTS: Partial<Record<DatabaseTypeSchema, (parts: ChatPromptParts) => string>> =
-	{
-		mongodb: mongoChatPrompt,
-		redis: redisChatPrompt,
-	};
+/** Each prompt teaches the language the runner runs. */
+const CHAT_PROMPTS: Record<EditorLanguage, (parts: ChatPromptParts) => string> = {
+	pgsql: sqlChatPrompt,
+	json: mongoChatPrompt,
+	plaintext: redisChatPrompt,
+};
 
 export function generateSystemPrompt(schema: DatabaseSchema | null): string {
 	if (!schema) {
@@ -83,9 +83,8 @@ The user chose not to share their database schema. Do not claim to know their ta
 	}
 
 	const { label, editorLanguage } = DATABASE_ENGINES[schema.dbType];
-	const enginePrompt = ENGINE_PROMPTS[schema.dbType] ?? sqlChatPrompt;
 
-	return enginePrompt({
+	return CHAT_PROMPTS[editorLanguage]({
 		context: formatSchemaForPrompt(schema),
 		label,
 		fence: EDITOR_LANGUAGES[editorLanguage].fences[0],

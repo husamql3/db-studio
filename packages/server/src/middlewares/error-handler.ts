@@ -5,12 +5,8 @@ import { ADAPTERS } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
 import { captureServerError } from "@/observability.js";
 import { findRequestConnection } from "@/open-connections.js";
-import {
-	currentRequestContext,
-	currentRequestId,
-	errorFields,
-	writeOperationalLog,
-} from "@/operational-log.js";
+import { errorFields, writeOperationalLog } from "@/operational-log.js";
+import { currentRequestContext, currentRequestId } from "@/request-context.js";
 import { sanitizeErrorMessage } from "@/sanitize-error.js";
 
 const toApiError = (

@@ -1,7 +1,6 @@
 import type { Client, Value } from "@libsql/client";
 import { fileSize } from "@/file-size.js";
 
-/** Exactly what the adapter's toSqliteValue produces. */
 export type SqlParam = null | string | number | bigint;
 
 export interface SqlStatement {

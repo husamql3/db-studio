@@ -1,26 +1,29 @@
 import {
-	type AddColumnParamsSchemaType,
-	type AlterColumnParamsSchemaType,
-	type BulkInsertRecordsParams,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
-	type CreateIndexParamsSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteColumnParamsSchemaType,
-	type DeleteRecordParams,
-	type DropIndexParamsSchemaType,
 	type FieldDataType,
 	type IndexInfoSchemaType,
 	isAutoIncrement,
 	isSerialType,
-	type RenameColumnParamsSchemaType,
-	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
-import type { RecordWrite, TableParams } from "@/adapters/adapter.interface.js";
-import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
+import type {
+	AddColumnParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DropIndexParams,
+	RenameColumnParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
+import type { DriverErrorClass } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type InlineConstraints,
 	type ReferencingKey,
@@ -265,7 +268,10 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	/** A serial type is no SQLite type name; INTEGER gives the column integer affinity. */
-	protected columnType(_client: SqliteClient, { columnType }: FieldDataType) {
+	protected columnType(
+		_client: SqliteClient,
+		{ columnType }: Pick<FieldDataType, "columnType">,
+	) {
 		return isSerialType(columnType) ? "INTEGER" : columnType;
 	}
 
@@ -310,12 +316,9 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect(db, async (client) => {
-			await this.requireTable(client, tableName);
+			const columns = await this.tableInfo(client, tableName);
 
-			const columns = await this.rows<TableInfoRow>(
-				client,
-				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-			);
+			if (!columns.length) throw this.tableMissing(tableName);
 
 			const fks = await this.rows<FkRow>(
 				client,
@@ -351,7 +354,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	override async addColumn(params: AddColumnParams): Promise<void> {
 		if (params.isPrimaryKey || isAutoIncrement(params))
 			throw new HTTPException(400, {
 				message: `SQLite cannot add ${params.isPrimaryKey ? "a PRIMARY KEY" : "an auto-increment"} column to an existing table. Add the column without it, or recreate the table.`,
@@ -360,22 +363,20 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return this.serializeSchemaChange(() => super.addColumn(params));
 	}
 
-	override deleteColumn(params: DeleteColumnParamsSchemaType): Promise<void> {
+	override deleteColumn(params: DeleteColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.deleteColumn(params));
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		return this.serializeSchemaChange(async (client) => {
 			const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 
-			await this.requireColumn(client, tableName, columnName);
+			const colInfo = await this.tableInfo(client, tableName);
 
-			const colInfo = await this.rows<TableInfoRow>(
-				client,
-				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-			);
-
+			if (!colInfo.length) throw this.tableMissing(tableName);
 			const target = colInfo.find((c) => c.name === columnName);
+
+			if (!target) throw this.columnMissing(tableName, columnName);
 
 			// SQLite has no ALTER COLUMN, so the table is recreated from its own CREATE TABLE.
 			// Rebuilding it from PRAGMA output instead would drop UNIQUE, CHECK, COLLATE,
@@ -390,7 +391,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			const createTemp = recreateTableWithColumn(table?.sql ?? "", tempName, columnName, {
 				type: columnType,
-				notNull: !isNullable && !target?.pk,
+				notNull: !isNullable && !target.pk,
 				defaultValue: defaultValue?.trim() || null,
 			});
 
@@ -450,18 +451,17 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the columns it read.
-	override renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
+	override renameColumn(params: RenameColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.renameColumn(params));
 	}
 
 	async updateRecords({
+		tableName,
 		db,
-		params,
-	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
-		const { tableName } = params;
-
-		const keyColumns = this.resolveKeyColumns(params);
-		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
+		primaryKeys: keyColumns,
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
+		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
 		const where = keyColumns.map((column) => `${quoteSqliteIdent(column)} = ?`).join(" AND ");
 
@@ -591,22 +591,30 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return bulkInserted(records.length);
 	}
 
-	protected async columnNames(client: SqliteClient, tableName: string) {
-		const rows = await this.rows<{ name: string }>(
+	/**
+	 * The columns of the table `tableName`, as PRAGMA table_info reports them; none when there is
+	 * no such table. The name matches without case, as SQLite matches table names.
+	 */
+	private tableInfo(client: SqliteClient, tableName: string) {
+		return this.rows<TableInfoRow>(
 			client,
-			"SELECT c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? ORDER BY c.cid",
+			"SELECT c.* FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? COLLATE NOCASE ORDER BY c.cid",
 			[tableName],
 		);
+	}
+
+	protected async columnNames(client: SqliteClient, tableName: string) {
+		const rows = await this.tableInfo(client, tableName);
 
 		return rows.length ? rows.map((row) => row.name) : undefined;
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the indexes it read.
-	override createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
+	override createIndex(params: CreateIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.createIndex(params));
 	}
 
-	override dropIndex(params: DropIndexParamsSchemaType): Promise<void> {
+	override dropIndex(params: DropIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.dropIndex(params));
 	}
 
@@ -662,12 +670,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	protected async primaryKey(client: SqliteClient, tableName: string) {
-		const cols = await this.rows<TableInfoRow>(
-			client,
-			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-		);
-
-		return cols
+		return (await this.tableInfo(client, tableName))
 			.filter((c) => c.pk > 0)
 			.sort((a, b) => a.pk - b.pk)
 			.map((c) => c.name);

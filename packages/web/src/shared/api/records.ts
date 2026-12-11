@@ -1,5 +1,4 @@
 import type {
-	ApiError as ApiErrorBody,
 	BaseResponse,
 	BulkInsertResult,
 	DeleteRecordResult,
@@ -30,7 +29,6 @@ export const updateRecords = ({
 	tableName,
 	schemaName,
 	updates,
-	primaryKey,
 	primaryKeys,
 	db,
 }: {
@@ -42,19 +40,12 @@ export const updateRecords = ({
 		value: unknown;
 		useDefault?: boolean;
 	}>;
-	primaryKey?: string;
-	primaryKeys?: string[];
+	primaryKeys: string[];
 	db?: string | null;
 }) =>
 	api.patch<BaseResponse<string>>(
 		"/records",
-		{
-			tableName,
-			updates,
-			// JSON drops undefined keys, so a missing or empty key hint is not sent.
-			primaryKey: primaryKey || undefined,
-			primaryKeys: primaryKeys?.length ? primaryKeys : undefined,
-		},
+		{ tableName, updates, primaryKeys },
 		{ params: { db, schemaName } },
 	);
 
@@ -88,13 +79,7 @@ export const deleteRecords = ({
 	force?: boolean;
 	db?: string | null;
 }) =>
-	api.delete<BaseResponse<DeleteRecordResult> | ApiErrorBody>(
-		force ? "/records/force" : "/records",
-		{
-			data: { tableName, primaryKeys },
-			params: { db, schemaName },
-			// Rows that other rows reference answer 409 with `fkViolation` and `relatedRecords`;
-			// any other conflict answers 409 with an error body.
-			validateStatus: (status) => (status >= 200 && status < 300) || status === 409,
-		},
-	);
+	api.delete<BaseResponse<DeleteRecordResult>>(force ? "/records/force" : "/records", {
+		data: { tableName, primaryKeys },
+		params: { db, schemaName },
+	});

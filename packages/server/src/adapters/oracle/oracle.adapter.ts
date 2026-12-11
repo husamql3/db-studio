@@ -1,6 +1,4 @@
 import type {
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
@@ -8,20 +6,21 @@ import type {
 	ForeignKeyDataType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteRecordParams,
-	DeleteTableParams,
 	IndexInfoSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Connection, Metadata, Results } from "oracledb";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
-import {
-	bulkInserted,
-	type DriverErrorClass,
-	type StatementResult,
-} from "@/adapters/base.adapter.js";
+import type {
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	DbParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
+import { type DriverErrorClass, type StatementResult } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -32,8 +31,6 @@ import {
 import { createBinds } from "@/adapters/sql-filters.js";
 import {
 	groupKeyColumns,
-	RELATED_SAMPLE,
-	type ReferencingKey,
 	SqlAdapter,
 	safeNumber,
 	type TableEstimate,
@@ -172,30 +169,6 @@ const formatColumnType = (c: ColumnRow) => {
 			return c.DATA_TYPE;
 	}
 };
-
-type RowSelection = { columns: string[]; keys: unknown[][] };
-
-const columnRef = (column: string, alias?: string) =>
-	`${alias ? `${alias}.` : ""}${column === "ROWID" ? "ROWID" : ident(column)}`;
-
-const joinOn = (fk: ReferencingKey) =>
-	fk.columns
-		.map((column, index) => `c.${ident(column)} = p.${ident(fk.referencedColumns[index])}`)
-		.join(" AND ");
-
-const matchesAny = (
-	selection: RowSelection,
-	alias: string | undefined,
-	bind: (value: unknown, column: string) => string,
-) =>
-	`(${selection.keys
-		.map(
-			(key) =>
-				`(${selection.columns
-					.map((column, index) => `${columnRef(column, alias)} = ${bind(key[index], column)}`)
-					.join(" AND ")})`,
-		)
-		.join(" OR ")})`;
 
 const isTemporalMetadata = <T>(meta: Metadata<T>) => {
 	const oracledb = loadedDriver("oracle");
@@ -431,19 +404,14 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return `${orderBy} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
 	}
 
-	override async exportTableData({
-		tableName,
-	}: TableParams): Promise<{ cols: string[]; rows: Row[] }> {
-		return this.connect("", async (conn) => {
-			const columns = await this.requireColumns(conn, tableName);
-
-			const rows = await this.rows(
-				conn,
-				`SELECT ${buildOracleSelectList(columns)} FROM ${ident(tableName)}`,
-			);
-
-			return { cols: columns.map((column) => column.COLUMN_NAME), rows };
-		});
+	/** Dates and timestamps read as text, as a page does: a Date would keep milliseconds only. */
+	protected override async selectList(
+		conn: Connection,
+		tableName: string,
+		_schemaName?: string,
+		alias?: string,
+	) {
+		return buildOracleSelectList(await this.requireColumns(conn, tableName), alias);
 	}
 
 	/**
@@ -583,7 +551,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		);
 	}
 
-	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
+	async getTableSchema({ tableName }: TableParams): Promise<string> {
 		return this.connect("", async (conn) => {
 			await this.requireTable(conn, tableName);
 			await this.execute(
@@ -604,11 +572,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
@@ -656,25 +620,24 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * (ORA-01451/ORA-01442), so NULL/NOT NULL is only written when it changes, and it has no
 	 * DROP DEFAULT: `DEFAULT NULL` clears an existing default.
 	 */
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		await this.connect("", async (conn) => {
 			const native = supportsNativeTypes(conn);
 
-			await this.requireColumn(conn, tableName, columnName);
-
-			const column = (await this.columns(conn, tableName)).find(
+			const column = (await this.requireColumns(conn, tableName)).find(
 				(c) => c.COLUMN_NAME === columnName,
 			);
+
+			if (!column) throw this.columnMissing(tableName, columnName);
 
 			let definition = `${ident(columnName)} ${mapColumnTypeToOracle(columnType, false, native)}`;
 
 			if (defaultValue?.trim())
 				definition += ` DEFAULT ${formatOracleDefault(defaultValue, native)}`;
-			else if (column && !column.GENERATION_TYPE && defaultOf(column))
-				definition += " DEFAULT NULL";
+			else if (!column.GENERATION_TYPE && defaultOf(column)) definition += " DEFAULT NULL";
 
-			if ((column?.NULLABLE === "Y") !== isNullable)
+			if ((column.NULLABLE === "Y") !== isNullable)
 				definition += isNullable ? " NULL" : " NOT NULL";
 			await this.execute(conn, `ALTER TABLE ${ident(tableName)} MODIFY (${definition})`);
 		});
@@ -724,74 +687,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				throw e;
 			}
 		});
-	}
-
-	/** Deletes referencing rows children-first, then the rows themselves, in one transaction. */
-	override async forceDeleteRecords({
-		tableName,
-		primaryKeys,
-		db,
-	}: DeleteRecordParams): Promise<{ deletedCount: number }> {
-		const purge = async (
-			conn: Connection,
-			table: string,
-			selection: RowSelection,
-			path: string[],
-		): Promise<number> => {
-			if (!selection.keys.length) return 0;
-
-			if (path.includes(table))
-				throw new HTTPException(400, {
-					message: `Cannot force delete: the foreign keys ${[...path, table].map((t) => `"${t}"`).join(" -> ")} form a cycle.`,
-				});
-			const types = await this.columnTypes(conn, table);
-
-			const keyBind = (bind: (value: unknown) => string) => (value: unknown, column: string) =>
-				column === "ROWID"
-					? `CHARTOROWID(${bind(value)})`
-					: typedBind(types, bind)(value, column);
-
-			let deleted = 0;
-
-			for (const fk of await this.foreignKeys(conn, "referenced", table)) {
-				const { values, bind } = createBinds(oraclePlaceholder);
-				const where = matchesAny(selection, "p", keyBind(bind));
-
-				const referenced = await this.rows<{ __rowid: string }>(
-					conn,
-					`SELECT DISTINCT ROWIDTOCHAR(c.ROWID) AS "__rowid" FROM ${ident(fk.table)} c JOIN ${ident(table)} p ON ${joinOn(fk)} WHERE ${where}`,
-					values,
-				);
-
-				deleted += await purge(
-					conn,
-					fk.table,
-					{ columns: ["ROWID"], keys: referenced.map((row) => [row.__rowid]) },
-					[...path, table],
-				);
-			}
-
-			const { values, bind } = createBinds(oraclePlaceholder);
-			const where = matchesAny(selection, undefined, keyBind(bind));
-
-			return (
-				deleted +
-				(await this.execute(conn, `DELETE FROM ${ident(table)} WHERE ${where}`, values))
-			);
-		};
-
-		const deletedCount = await this.transaction(db, async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName));
-
-			return purge(
-				conn,
-				tableName,
-				{ columns: [primaryKeys[0].columnName], keys: primaryKeys.map((key) => [key.value]) },
-				[],
-			);
-		});
-
-		return { deletedCount };
 	}
 
 	async bulkInsertRecords({
@@ -897,7 +792,10 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		}
 	}
 
-	protected columnType(conn: Connection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		conn: Connection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToOracle(columnType, isArray, supportsNativeTypes(conn));
 	}
 
@@ -1080,20 +978,5 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 	protected referencingKeys(conn: Connection, tableName: string) {
 		return this.foreignKeys(conn, "referenced", tableName);
-	}
-
-	protected override async sampleRows(
-		conn: Connection,
-		fk: ReferencingKey,
-		rest: string,
-		values: unknown[],
-	) {
-		const columns = await this.requireColumns(conn, fk.table);
-
-		return this.rows(
-			conn,
-			`SELECT ${buildOracleSelectList(columns, "c")} FROM ${ident(fk.table)} c ${rest} FETCH FIRST ${RELATED_SAMPLE} ROWS ONLY`,
-			values,
-		);
 	}
 }

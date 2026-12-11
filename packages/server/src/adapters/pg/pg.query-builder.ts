@@ -12,7 +12,7 @@ export const pgFilters: FilterDialect = {
 
 export const pgPlaceholder = (position: number) => `$${position}`;
 
-export const pgKeyset: KeysetDialect = { quote: quotePgIdent, nulls: "keyword" };
+export const pgKeyset: KeysetDialect = { nulls: "keyword" };
 
 /**
  * Postgres resolves a bare table name through search_path, but catalog queries
@@ -93,33 +93,6 @@ export function mapPostgresToDataType(pgType: string): DataTypes {
 
 	if (normalized === "json" || normalized === "jsonb") {
 		return DataTypes.json;
-	}
-
-	if (normalized === "text" || normalized === "xml") {
-		return DataTypes.text;
-	}
-
-	if (
-		normalized === "character varying" ||
-		normalized.startsWith("varchar") ||
-		normalized.startsWith("character varying(") ||
-		normalized === "character" ||
-		normalized.startsWith("char") ||
-		normalized.startsWith("character(") ||
-		normalized === "bpchar" ||
-		normalized === "uuid" ||
-		normalized === "interval" ||
-		normalized.startsWith("interval") ||
-		normalized === "bytea" ||
-		normalized === "point" ||
-		normalized === "line" ||
-		normalized === "polygon" ||
-		normalized === "inet" ||
-		normalized === "cidr" ||
-		normalized === "macaddr" ||
-		normalized === "macaddr8"
-	) {
-		return DataTypes.text;
 	}
 
 	return DataTypes.text;
