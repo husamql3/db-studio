@@ -10,6 +10,7 @@ case "${DB_PATH}" in
 esac
 
 DATABASE_URL="${DATABASE_URL:-duckdb://${DB_PATH}}"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if ! command -v bun >/dev/null 2>&1; then
   echo "[init-db] bun is not installed or not in PATH"
@@ -150,15 +151,6 @@ JS
 
 (cd "${ROOT_DIR}/packages/server" && DB_PATH="${DB_PATH}" bun -e "${SEED_SCRIPT}")
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db] done. DATABASE_URL=${DATABASE_URL}"

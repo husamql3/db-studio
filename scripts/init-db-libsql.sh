@@ -10,6 +10,7 @@ DATABASE_URL="${DATABASE_URL:-libsql://${DB_HOST}:${DB_PORT}?tls=0}"
 HTTP_URL="http://${DB_HOST}:${DB_PORT}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
   if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
@@ -73,5 +74,7 @@ if echo "${RESPONSE}" | grep -q '"type":"error"'; then
   echo "[init-db-libsql] seeding failed: ${RESPONSE}"
   exit 1
 fi
+
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-libsql] done. DATABASE_URL=${DATABASE_URL}"

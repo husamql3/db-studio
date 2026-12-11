@@ -9,6 +9,7 @@ DB_IMAGE="${DB_IMAGE:-redis:7}"
 DATABASE_URL="${DATABASE_URL:-redis://${DB_HOST}:${DB_PORT}/0}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
   if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
@@ -76,6 +77,8 @@ SET hello "world"
 SET note "this key lives in db1"
 HSET prefs:1 lang en color blue
 REDIS
+
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-redis] done. Connection string:"
 echo "  ${DATABASE_URL}"

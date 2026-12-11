@@ -28,6 +28,7 @@ Examples:
 
 For more information, visit: ${META.SITE_DOCS_LINK}`;
 
+// The flag tables in README.md and www/content/docs/getting-started.mdx list these options.
 export const args = (): Args =>
 	program
 		.name("db-studio")

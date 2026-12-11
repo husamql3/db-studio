@@ -26,21 +26,10 @@ bun run lint
 # Type checking
 bun run typecheck
 
-# Initialize database schema
-bun run init-db:pgsql   # PostgreSQL
-bun run init-db:mysql   # MySQL
-bun run init-db:mssql   # SQL Server
-bun run init-db:mongo   # MongoDB
-bun run init-db:sqlite  # SQLite
-bun run init-db:libsql  # libSQL server (sqld) on OrbStack
-bun run init-db:d1      # Cloudflare D1 (remote, via wrangler; D1_DATABASE, default db-studio-e2e)
-bun run init-db:redis   # Redis
-bun run init-db:mariadb # MariaDB
-bun run init-db:cockroach  # CockroachDB
-bun run init-db:tidb    # TiDB
-bun run init-db:duckdb  # DuckDB
-bun run init-db:oracle  # Oracle
-bun run init-db:clickhouse  # ClickHouse
+# Seed a local database of one engine (the scripts are listed in the root package.json
+# and in CONTRIBUTING.md)
+bun run init-db:<engine>  # e.g. init-db:pgsql
+bun run init-db:d1        # Cloudflare D1 is remote, via wrangler (D1_DATABASE, default db-studio-e2e)
 ```
 
 ### Running a single test (server package)
@@ -77,8 +66,8 @@ This is a **Bun + Turbo monorepo** with these packages:
 - **DB connections**: `src/connection-url.ts` parses a connection URL once (engine, host, port, credentials, database, file path) from the `DATABASE_ENGINES` protocol traits. `src/connectors/<engine>.ts` holds each engine's connection code: a connector opens its clients lazily, one per database where the engine has several, and has `ping()` and `close()`; concurrent first calls share one connect attempt. Connect and startup timeouts and pool sizing live in `src/connectors/limits.ts`; `closeClients()` in `src/open-connections.ts` closes a connector and logs `db_pool_closed`. Adapters reach their database only through `connector("<engine>")` from `src/open-connections.ts`, e.g. `connector("pg").pool(db)`.
 - **Open connections**: the server can start without a database URL; until one opens, database routes answer 409 and the web app shows `/connect`. Several connections stay open at once, one per browser tab: a tab keeps its `connectionId` in `sessionStorage` and sends it as `X-Connection-Id` on every request, and `src/open-connections.ts`, the registry of open connections (each with its URL, read-only flag and connector), answers from that connection (a request without one gets the latest opened; one naming a closed connection gets 409). The connection is fixed once per request; code outside `/:dbType` routes reads it with its adapter through `requestAdapter()` from `src/adapters/adapter.registry.ts`. Adapters stay connection-agnostic, so keep any per-connection cache keyed by the client, not a module or adapter field. `src/connection.ts` tests a URL before it opens it (the connector's `ping()`, bounded by `STARTUP_TIMEOUT_MS`), reuses an already open URL, and saves it through `src/connections-store.ts` to `~/.dbstudio/connections.json` (`DB_STUDIO_CONFIG_DIR` overrides; owner-only file). Saved URLs never reach the browser: `/connections` returns masked URLs and takes ids. The server listens on `127.0.0.1` (`HOST` or `--host` changes it; a non-loopback address requires a password) and refuses requests whose `Host` header is neither loopback nor listed in `ALLOWED_HOSTS`.
 - **Adapters**: `src/adapters/` — one strategy class per engine. PostgreSQL, MySQL, SQL Server, MongoDB, SQLite, Redis, DuckDB, Oracle, and ClickHouse each route through their adapter.
-- **Adapter contract**: `src/adapters/adapter.interface.ts` defines `IDbAdapter`, the single interface routes depend on.
-- **Adapters map**: `src/adapters/adapter.registry.ts` exports `ADAPTERS`, one instance per engine (`satisfies Record<DatabaseTypeSchema, IDbAdapter>`, so typecheck fails until a new engine has one), and `isDatabaseType`.
+- **Adapter contract**: `src/adapters/adapter.interface.ts` defines `IDbAdapter`, the interface the routes depend on; the key browser's routes (`keys.routes.ts`) depend on `IKeyValueAdapter` from `src/adapters/key-value-adapter.interface.ts` instead.
+- **Adapters map**: `src/adapters/adapter.registry.ts` exports `ADAPTERS`, one instance per engine (`satisfies Record<DatabaseTypeSchema, IDbAdapter> & Record<KeyValueEngine, IKeyValueAdapter>`, so typecheck fails until a new engine has one, and until a key-value engine's adapter also browses keys), `isDatabaseType`, `requestAdapter()` (the adapter of the request's connection) and `keyValueAdapter(dbType)` (400 for an engine that is not key-value).
 - **Routes**: `src/routes/` — each route file is an Elysia plugin (`new Elysia({ prefix })`). Routes under `/:dbType` `.use(adapterPlugin)` from `src/routes/adapter.plugin.ts`, which validates `:dbType` against `ADAPTERS`, checks it against the request's connection, and adds `dbType` and `adapter` to the context.
 - **Errors**: adapters throw `HTTPException(status, { message, cause })` from `src/http-exception.ts` for their own refusals and let driver errors escape to `handleError`, which classifies them with the engine's adapter (see Adapter Pattern). `HTTPException` has no framework dependency; never import Elysia into adapters.
 
@@ -87,7 +76,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 ### Frontend (`packages/web`)
 
 - TanStack Router with file-based routing in `src/routes/`
-- TanStack Query for server state; Zustand for client state (`src/stores/`)
+- TanStack Query for server state; Zustand for client state (see [Zustand Stores](#zustand-stores))
 - shadcn/ui primitives live in `packages/ui`; Monaco editor for JSON/query editing
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
@@ -123,6 +112,10 @@ src/
   stores/           — app-wide Zustand: database, overlay registry, preferences, and the
                       runner and assistant requests other features send
   hooks/            — cross-cutting hooks (databases list, engine, theme)
+  lib/              — app-wide modules with setup or state: sections, query client, telemetry,
+                      Sentry, PostHog, Monaco and theme
+  utils/            — React-free helpers more than one feature uses (cell codec, clipboard,
+                      TSV, table ids) and app constants
   routes/           — file-based routes; each renders a feature screen only
   components/       — shell components (sidebar, nav rail, command palette)
 ```
@@ -134,6 +127,8 @@ features/[name]/
   components/   — feature-specific React components
   hooks/        — query + mutation hooks scoped to this feature
   stores/       — feature-local Zustand state (if any)
+  utils/        — React-free helpers (parsers, codecs, diffs) and their tests; a feature with
+                  a single helper may keep it at its root
   screens/      — entry-point component rendered by the matching route
   index.ts      — public barrel; only export what routes or other features need
 ```
@@ -178,14 +173,14 @@ Two export paths:
 ## Tooling
 
 - **Formatter**: oxfmt (`.oxfmtrc.json`: tabs, 95-char width, sorted imports), JS/TS only.
-- **Linter**: oxlint (`.oxlintrc.json`) with the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (ours to edit; `UPSTREAM.md` records the source commit). Rules set to `warn` are being worked down; turn one to `error` once it reaches zero. `bun run format` formats and applies lint fixes.
+- **Linter**: oxlint (`.oxlintrc.json`) with the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (ours to edit; `UPSTREAM.md` records the source commit; `bun run test:lint-rules` runs their tests). Rules set to `warn` are being worked down; turn one to `error` once it reaches zero. `bun run format` formats and applies lint fixes.
 - **Tests**: Vitest (`server`, `web`, `www`). Deliberately minimal — see [Testing](#testing) before adding any.
 - **Pre-commit hook**: runs `bun run format && bun run typecheck && bun run test && bun run build` via Husky.
-- **CI**: `check.yml` on pushes to `stage` and on PRs to `stage` and `main` (except the `stage` → `main` PR, whose commit the push already checked) — build (without desktop) → oxfmt check, oxlint, typecheck, knip, web and www tests, server tests with coverage.
+- **CI**: `check.yml` on pushes to `stage` and on PRs to `stage` and `main` (except the `stage` → `main` PR, whose commit the push already checked) — build (without desktop) → oxfmt check, oxlint, typecheck, knip, web and www tests, the lint rule tests, server tests with coverage.
 
 ## Conventions
 
-- **Commit format**: `<type>(<scope>): <message>` (e.g., `feat(server): add mysql row insert`); scopes as listed in CONTRIBUTING.md
+- **Commit format**: `<type>(<scope>): <message>` (e.g., `feat(server): add mysql row insert`); scopes: `server`, `web`, `shared`, `ui`, `www`, `desktop`, `proxy`, `e2e`, `ci`, `deps`, `release` (CONTRIBUTING.md says what each covers)
 - **Branch format**: `<type>/<issue-number>/<description>` (e.g., `feat/123/support-mysql`)
 - **Release scope**: bump the app version and add a versioned changelog entry only when changes affect the desktop app or db-studio CLI/server, including their bundled web app, shared code, runtime dependencies, or packaging. Website-only changes in `www/`, documentation, and unrelated files do not require an app release; keep the app version unchanged and omit a new versioned changelog entry.
 - **App releases (`stage` → `main`)**: before merging app changes, confirm that every user-facing app change since the last release has an entry in `www/src/lib/content/changelog.ts` and that `version` in `packages/server/package.json` matches the new changelog version. Keep entries brief: one short sentence per change, written for users, with no implementation details.
@@ -198,7 +193,7 @@ Two export paths:
 - **SQLite / libSQL specifics**: one `SqliteAdapter` on `@libsql/client` (`intMode: "bigint"`, rows normalized in `toRows`) serves `sqlite://` files (opened as `file:` URLs) and remote `libsql://` / Turso URLs (`?authToken=`, `?tls=0` for local sqld) under dbType `sqlite`; `PRAGMA foreign_keys` does not persist between requests on a remote server and is a no-op inside a transaction, so the table rebuild in `alterColumn` goes through `client.migrate()`. The adapter only sees the `SqliteClient` interface in `src/sqlite-client.ts` (`fromLibsql` wraps the libSQL client), which answers for what differs between libSQL and D1: `canSuspendForeignKeys`, `SqliteAuthRefused` for a refused token (503), and a failed batch's `statementIndex`. Cloudflare D1 is a third protocol of the same engine: `d1://<account_id>/<database_id>?authToken=<api token>` (or `CLOUDFLARE_API_TOKEN`) goes through `src/d1-client.ts`, which calls the REST `/raw` endpoint, where one batch is one transaction and interactive transactions do not exist. So `updateRecords` is one write batch with a guard after each UPDATE that fails the batch when the UPDATE matched no row. D1 always enforces foreign keys and cannot suspend them, so `alterColumn` returns 400 for a table that other tables, or the table itself, reference. D1's internal `_cf_*` tables refuse every access and are hidden. D1 serializes integers as JSON doubles, so values past 2^53 arrive rounded; select them with `CAST(x AS TEXT)` to read them exactly.
 - **Redis specifics**: schemaless key-value store mapped onto six fixed type-tables (`strings`, `hashes`, `lists`, `sets`, `zsets`, `streams`) — one row per key with type-specific value column; logical DBs `0..N-1` (from `CONFIG GET databases`) appear as db-studio databases; pagination is forward-only via `SCAN` (no `prev`: the adapter answers 400; sort and filters: the route answers 400 through its `filterSort: false` trait); cluster mode is rejected at connect time; `executeQuery` runs one redis-cli style command per call (quote-aware tokenizer; input of several lines answers 400) on a connection of its own, lets a reply error escape, and shapes replies via a command-name dispatch table with single-cell JSON fallback; per-type row counts are cached for 30s, estimated past `EXACT_COUNT_LIMIT` keys, and dropped by `writeTo`, the one write path; implemented in `RedisAdapter` using `ioredis`, which delegates to `redis.key-types.ts` (the per-type table), `redis.keyspace.ts` (clients, counts, cursors, writes), `redis.key-browser.ts`, `redis.runner.ts` and `redis.server-info.ts`. Schema mutations (create, rename, drop, column changes) return 400 through its `schemaMutation: false` trait.
 - **DuckDB specifics**: file-based like SQLite (`duckdb:///abs/path.duckdb` or `duckdb://./rel.duckdb`); one `DuckDBInstance` + connection per file via `@duckdb/node-api`, and every call goes through the connector's `withConnection()`, which serializes access so transactions cannot interleave; the instance checkpoints on every commit (`checkpoint_threshold: "0b"`) because DuckDB cannot replay an `ALTER TABLE` on a table with a `nextval()` default from the WAL; a file locked by another process surfaces as 503; `"ident"` quoting, `?` placeholders; rows go through one boundary (`getRowObjectsJson()`, then safe-range BIGINT/HUGEINT to numbers); keyset pagination as described under the Adapter Pattern; only the current schema (`main`) is listed; identity/serial columns become a `<table>_<column>_seq` sequence default; FK actions CASCADE/SET NULL/SET DEFAULT, ADD COLUMN with UNIQUE/PRIMARY KEY, and ALTER on tables other tables reference return 400; `forceDeleteRecords` uses the ordinary single-statement delete and refuses 400 when dependent rows exist, because DuckDB cannot delete a parent and its children in one atomic transaction; implemented in `DuckDbAdapter`.
-- **Oracle specifics**: `oracle://user:pass@host:1521/SERVICE` via `oracledb` in Thin mode (no Instant Client), one pool per process; the connected container (`CON_NAME`) is the only database and only the user's own tables (`USER_TABLES`) are listed; every identifier is quoted as stored, so `"ident"` quoting preserves case, and names containing `"` are rejected with 400 because Oracle cannot quote them; `:n` bind placeholders; OFFSET/FETCH pagination with an offset cursor like MSSQL, ordered by the user sort then the primary key (`ROWID` without one); `text` becomes `VARCHAR2(4000)`, not CLOB, so it stays sortable and comparable; DDL auto-commits, so every schema operation is a single statement that cannot half-apply; `oracleServerVersion >= 23ai` gates native `BOOLEAN` and `JSON` (older releases get `NUMBER(1)` and `CLOB`); array columns, ON UPDATE actions and ON DELETE SET DEFAULT return 400; reads return RAW as lower-case hex and RAW values bind through `HEXTORAW`, so a RAW key round-trips; a bulk insert runs `executeMany` with `batchErrors`, whose offset names the failing record; implemented in `OracleAdapter`. Adapter-owned reads return `DATE` and `TIMESTAMP` columns as strings and preserve nine fractional digits. The query runner returns 400 for native temporal result columns because Thin mode converts them to millisecond-only JavaScript `Date` values. Select those columns with `TO_CHAR` and an explicit Oracle format.
+- **Oracle specifics**: `oracle://user:pass@host:1521/SERVICE` via `oracledb` in Thin mode (no Instant Client), one pool per open connection; the connected container (`CON_NAME`) is the only database and only the user's own tables (`USER_TABLES`) are listed; every identifier is quoted as stored, so `"ident"` quoting preserves case, and names containing `"` are rejected with 400 because Oracle cannot quote them; `:n` bind placeholders; OFFSET/FETCH pagination with an offset cursor like MSSQL, ordered by the user sort then the primary key (`ROWID` without one); `text` becomes `VARCHAR2(4000)`, not CLOB, so it stays sortable and comparable; DDL auto-commits, so every schema operation is a single statement that cannot half-apply; `oracleServerVersion >= 23ai` gates native `BOOLEAN` and `JSON` (older releases get `NUMBER(1)` and `CLOB`); array columns, ON UPDATE actions and ON DELETE SET DEFAULT return 400; reads return RAW as lower-case hex and RAW values bind through `HEXTORAW`, so a RAW key round-trips; a bulk insert runs `executeMany` with `batchErrors`, whose offset names the failing record; implemented in `OracleAdapter`. Adapter-owned reads return `DATE` and `TIMESTAMP` columns as strings and preserve nine fractional digits. The query runner returns 400 for native temporal result columns because Thin mode converts them to millisecond-only JavaScript `Date` values. Select those columns with `TO_CHAR` and an explicit Oracle format.
 - **ClickHouse specifics**: OLAP engine over the HTTP interface via `@clickhouse/client` (`clickhouse://` → http, `clickhouses://` → https, one client per database in `src/connectors/clickhouse.ts`); every request sets `wait_end_of_query = 1` so late server failures reach the API; row counts come from `system.tables.total_rows` (no `count()` scans); `isPrimaryKey` marks sorting-key columns, which are not unique, so pagination is OFFSET-based ordered by user sort, then the sorting key, then `_part`/`_part_offset`; inserts use `JSONEachRow`; grid updates, deletes, and force deletes return 400 because sorting keys cannot identify one row safely, while explicit query-runner mutations remain available and wait with `mutations_sync = 2`; created tables are `MergeTree ORDER BY (<pk>)`, identity/serial columns become `UInt64 DEFAULT generateSnowflakeID()`; no FKs or UNIQUE (400); JSON output quotes 64/128/256-bit integers and decimals so their exact values cross the JavaScript boundary as strings; implemented in `ClickhouseAdapter`.
 
 ## Patterns
@@ -214,8 +209,7 @@ Two export paths:
 | DB adapter | `[db].adapter.ts` | `pg.adapter.ts`, `mysql.adapter.ts` |
 | SQL query builder | `[db].query-builder.ts` | `pg.query-builder.ts`, `mssql.query-builder.ts` |
 | MongoDB pipeline builder | `mongo.pipeline-builder.ts` | `mongo.pipeline-builder.ts` |
-| Shared type | `[feature].types.ts` | `column-info.types.ts` |
-| Core type | `[feature].type.ts` | `table.type.ts` |
+| Type module | `[feature].types.ts` | `column-info.types.ts` |
 | Test | `[file-name].test.ts` | `parse-bulk-data.test.ts` |
 
 ### Types
@@ -243,14 +237,14 @@ export * from "./database.types.js";
 export * from "./column-info.types.js";
 ```
 
-**TanStack Table module augmentation** (in `packages/web`; a merged declaration must repeat the library's type parameter names, so keep `TData`/`TValue`):
+**TanStack Table module augmentation** (in `packages/web/src/features/tables/table.type.ts`; a merged declaration must repeat the library's type parameter names, so keep `TData`/`TValue`):
 ```ts
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TData extends RowData, TValue> {
-    variant?: CellVariant;
-    isPrimaryKey?: boolean;
-    // ...
+    column?: ColumnInfoSchemaType;
+    hasDefault?: boolean;
   }
+  // ...TableMeta
 }
 ```
 
@@ -277,7 +271,7 @@ export const useDatabasesList = () => {
 ```
 
 **Categories**:
-- **Data fetching**: `useQuery` with an endpoint function from `src/shared/api/` and a key from `src/shared/query/`; return the fields under names that say what they hold (`databases`, `isLoadingDatabases`), not the raw query result
+- **Data fetching**: `useQuery` with an endpoint function from `src/shared/api/` and a key from `src/shared/query/`; return the fields under names that say what they hold (`databases`, `isLoadingDatabases`), not the raw query result. An infinite query (`useRedisKeys`, `useRedisKey`) returns its `useInfiniteQuery` result, whose callers page through it
 - **Initialization**: derive "initialized" from store state set in effects, not from a ref
 - **State helpers**: wrap store + derived logic, expose clean API
 
@@ -331,7 +325,7 @@ export const useQueriesStore = create<QueriesStore>()(
 Rules:
 - Updates always produce new objects (immutable pattern via `set`)
 - Use `get()` for reading state inside derived/computed functions
-- No selectors — consumers destructure from the hook directly
+- Consumers destructure from the hook; use a selector where a whole-store subscription would re-render each cell or row on every store change (`table-cell.tsx`)
 - A store holding state of the open connection (selections, edits, open sheets) registers its reset with `onConnectionReset` from `src/stores/connection-reset.ts`; switching connection runs them all
 
 ### UI design
@@ -340,8 +334,9 @@ Rules:
 
 ### Overlay Registry (`src/stores/overlay.store.ts`)
 
-All sheets, drawers, and modal overlays are controlled through a single typed registry.
-Never create a new ad-hoc `isOpen` boolean in a store or component for a named overlay.
+An overlay (sheet, drawer, modal) opened from outside the component that renders it is
+controlled through a single typed registry; never create an ad-hoc `isOpen` boolean in a store
+for one. A dialog that one component both opens and renders may keep local state.
 The `OverlayId` union in `overlay.store.ts` names every overlay as `<feature>.<overlay>`
 (for example `schema.edit-column`, `indexes.drop-index`, `redis-browser.create-key`).
 
@@ -350,13 +345,13 @@ The `OverlayId` union in `overlay.store.ts` names every overlay as `<feature>.<o
 const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 
 // open
-openOverlay("records.add-record");
+openOverlay("settings.app");
 
 // close
-closeOverlay("records.add-record");
+closeOverlay("settings.app");
 
 // check
-isOverlayOpen("records.add-record");
+isOverlayOpen("settings.app");
 ```
 
 To add a new overlay: add its ID to the `OverlayId` union in `overlay.store.ts`, then
@@ -385,7 +380,8 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 
   .post(
     "/",
-    async ({ adapter, query, body }) => {
+    async ({ adapter, dbType, query, body }) => {
+      requireCapability(dbType, "schemaMutation"); // see Unsupported operations
       await adapter.createTable({ tableData: body, db: query.db });
       return { data: `Table ${body.tableName} created successfully` };
     },
@@ -405,16 +401,18 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 
 ### Adapter Pattern
 
-**Architecture**: Strategy. Each database is a single class (`PgAdapter`, `MySqlAdapter`, `MsSqlAdapter`, `MongoAdapter`, …) with one instance in `ADAPTERS`. Every adapter extends `BaseAdapter`. The relational engines (PostgreSQL, MySQL, SQL Server, SQLite, DuckDB, Oracle) extend `SqlAdapter<Conn>`, which writes once what they do alike: the grid page (`getTableData`, keyset or OFFSET by the engine's `paging`), record inserts (one INSERT builder on `writeTarget`, naming only the columns a record has so the rest take their DEFAULT), updates and bulk inserts, deletes and force deletes, table creation and the column definition (name, type, auto-increment or DEFAULT, NOT NULL, keys), column adds, alters and drops, renames and drops, related rows of a refused delete, table and column checks, index listing, create and drop, the table list and its row-count policy (also for an unfiltered page total), the query runner, transactions (`runInTransaction`) and the export. Each engine supplies small hooks and dialect fields (`connect`, `rows`, `execute`, `quoteIdentifier`, `placeholder`, `filterDialect`, `paging`, `primaryKey`, `columnNames`, `referencingKeys`, `writeTarget`, `skippedInsertColumns`, `pageSource`, `selectList`, `columnType`, `autoIncrementSql`, `defaultSql`, `addColumnSql`, `renameTableSql`, `tableRef`, `dropTable`, `listIndexes`, `tableEstimates`, `runStatement`, `queryError`, `indexError`, …) and overrides a template only where its semantics differ (SQLite's one-batch writes and table rebuild, the column alters of MySQL, SQL Server and Oracle, DuckDB's force-delete refusal). Read and write through the hooks: `this.connect(db, (conn) => this.rows(conn, sql, values))`, not the connector's pool. ClickHouse has no row writes, foreign keys or indexes and extends `BaseAdapter` directly, with its own `getTableData()`, as do MongoDB and Redis.
+**Architecture**: Strategy. Each database is a single class (`PgAdapter`, `MySqlAdapter`, `MsSqlAdapter`, `MongoAdapter`, …) with one instance in `ADAPTERS`. Every adapter extends `BaseAdapter`. The relational engines (PostgreSQL, MySQL, SQL Server, SQLite, DuckDB, Oracle) extend `SqlAdapter<Conn>`, which writes once what they do alike: the grid page (`getTableData`, keyset or OFFSET by the engine's `paging`), record inserts (one INSERT builder on `writeTarget`, naming only the columns a record has so the rest take their DEFAULT), updates and bulk inserts, deletes and force deletes, table creation and the column definition (name, type, auto-increment or DEFAULT, NOT NULL, keys), column adds, alters and drops, renames and drops, related rows of a refused delete, table and column checks, index listing, create and drop, the table list and its row-count policy (also for an unfiltered page total), the query runner, transactions (`runInTransaction`) and the export. Each engine supplies small hooks and dialect fields (`connect`, `rows`, `execute`, `quoteIdentifier`, `placeholder`, `filterDialect`, `paging`, `primaryKey`, `columnNames`, `referencingKeys`, `writeTarget`, `skippedInsertColumns`, `pageSource`, `selectList`, `columnType`, `autoIncrementSql`, `defaultSql`, `addColumnSql`, `renameTableSql`, `tableRef`, `dropTable`, `listIndexes`, `tableEstimates`, `runStatement`, `queryError`, `indexError`, …) and overrides a template only where its semantics differ (SQLite's one-batch writes and table rebuild, the column alters of MySQL, SQL Server and Oracle, DuckDB's force-delete refusal). Read and write through the hooks: `this.connect(db, (conn) => this.rows(conn, sql, values))`, not the connector's pool. ClickHouse (no row updates or deletes, foreign keys or indexes) extends `BaseAdapter` directly. MongoDB and Redis extend `ForeignKeyFreeAdapter`, where a force delete is a plain delete through one `deleteRows` hook. All three write their own `getTableData()`.
 
 **Key files**:
 - `src/adapters/adapter.interface.ts` — `IDbAdapter` interface and adapter method contract
-- `src/adapters/adapter.interface.ts` request shapes — `DbParams`, `TableParams`, `ColumnParams`, `GetTableDataParams`, and one `<Method>Params` per write (`TableParams` and its body schema type, e.g. `UpdateRecordsParams`): name these instead of inlining `{ tableName; schemaName?; db }`
-- `src/adapters/base.adapter.ts` — `BaseAdapter`: `classifyError()` (with the `classifyDriverError` and `queryError` hooks), the methods every engine implements as `abstract`, and 501 defaults for the ones a trait can switch off. `EXACT_COUNT_LIMIT`, past which every engine reports an estimate instead of a count, lives here too. Helpers only SQL engines use (`sqlStateStatus`, the key checks) live in `sql.adapter.ts`
+- `src/adapters/adapter.interface.ts` request shapes — `DbParams`, `TableParams`, `GetTableDataParams`, and one `<Method>Params` per write (`TableParams` and its body schema type, e.g. `UpdateRecordsParams`): name these instead of inlining `{ tableName; schemaName?; db }`
+- `src/adapters/key-value-adapter.interface.ts` — `IKeyValueAdapter`, the key browser's methods, which a key-value engine's adapter implements besides `IDbAdapter`
+- `src/adapters/base.adapter.ts` — `BaseAdapter`: `classifyError()` (with the `classifyDriverError` and `queryError` hooks), the methods every engine implements as `abstract`, and 501 defaults for the ones a trait can switch off. `EXACT_COUNT_LIMIT`, past which every engine that counts rows reports an estimate instead of a count, lives here too. Helpers only SQL engines use (`sqlStateStatus`, the key checks) live in `sql.adapter.ts`
 - `src/adapters/cursor.ts` — `encodeCursor()` / `requireCursor(cursor, schema)`: the validated base64url JSON cursors of every engine; `requireCursor()` answers 400 "Invalid or stale page cursor" for one the engine did not make
 - `src/adapters/sql-filters.ts` — the grid's filter conditions for every SQL engine; each builder supplies a `FilterDialect` (quote, LIKE operand, ILIKE strategy) and values bind through a `createBinds()` placeholder closure
 - `src/adapters/sql-pagination.ts` — ORDER BY terms (requested sorts, then key tie-breakers in the leading sort's direction) and cursors. PostgreSQL, MySQL, SQLite and DuckDB page by keyset (`paging` is a `KeysetDialect`), ordered after the sorts by the primary key or a row id (`ctid`, `rowid`; a table with neither pages by OFFSET): NULLs last in both directions (MySQL orders by `col IS NULL` first, having no `NULLS LAST`) and a per-column predicate `(c1 after v1) OR (c1 = v1 AND c2 after v2) …`, never a row-value tuple comparison, which cannot mix directions or match NULL. SQL Server, Oracle, ClickHouse and MongoDB page by OFFSET
 - `src/adapters/sql.adapter.ts` — `SqlAdapter`: the shared relational templates and their engine hooks
+- `src/adapters/foreign-key-free.adapter.ts` — `ForeignKeyFreeAdapter`: deletes and force deletes for an engine without foreign keys (MongoDB, Redis)
 - `src/adapters/adapter.registry.ts` — `ADAPTERS`, the adapter of each engine
 - `src/adapters/[db]/[db].adapter.ts` — concrete adapter per database
 - `src/adapters/[db]/[db].query-builder.ts` — the dialect: its one identifier quote function (every identifier goes through it, escaping the quote character), filter and keyset dialects, type mapping
@@ -446,28 +444,29 @@ protected async listIndexes(conn: PgQueryable, tableName: string, schemaName?: s
 ```
 Answer a request's mistake with `HTTPException` (`this.tableMissing`, `this.columnMissing`, …) and let driver errors escape to `classifyError`.
 
-**Unsupported operations**: the routes refuse, with `requireCapability(dbType, …)` from `src/routes/adapter.plugin.ts`, what an engine's `DATABASE_ENGINES` traits leave out (`indexes: false`, `serverLogs: false`, `schemaMutation: false`, `cellDefault: false`, `filterSort: false`, `rowMutation: false` with its `rowMutationReason`), so an adapter does not stub them. The key browser (`/keys`) serves the engines whose `dataModel` is `"key-value"`; `ADAPTERS` fails to typecheck until such an engine's adapter implements `IKeyValueAdapter`.
+**Unsupported operations**: the routes refuse, with `requireCapability(dbType, …)` from `src/routes/adapter.plugin.ts`, what an engine's `DATABASE_ENGINES` traits leave out (`indexes: false`, `serverLogs: false`, `schemaMutation: false`, `cellDefault: false`, `filterSort: false`, `routines: false`, `rowMutation: false` with its `rowMutationReason`), so an adapter does not stub them. The key browser (`/keys`) serves the engines whose `dataModel` is `"key-value"`; `ADAPTERS` fails to typecheck until such an engine's adapter implements `IKeyValueAdapter`.
 
 **Error handling**: let driver errors escape; `handleError` hands each one to `classifyError(e)` of the request's engine (the path's `:dbType`, else the request's connection), so a driver error gets the same status from every method. Each adapter recognises its own driver's errors in `classifyDriverError(e)` (PostgreSQL: SQLSTATE class 08 → 503, 22 → 400, 23 → 409, 42501 → 403; on every engine a constraint violation (duplicate key, foreign key, NOT NULL, CHECK, a MongoDB validator) → 409 and a value the column cannot hold → 400; a read-only refusal → 403 with `READ_ONLY_MESSAGE`; an engine limitation → 400; `indexError` adds only what index DDL alone raises), and `BaseAdapter` adds the socket errors every driver shares (503) and 500 for the rest. Catch a driver error only to do real work: roll back, or turn a specific error into a specific answer (FK violation → `relatedRecords`, missing table → 404). In the query runner a mistake in the user's SQL (syntax, a missing table or column) is 400 on every SQL engine, through the engine's `queryError(e)`.
 
 ### How To Add A New Database
 
-1. Create `src/adapters/<dbname>/<dbname>.adapter.ts` implementing `IDbAdapter`.
+1. Create `src/adapters/<dbname>/<dbname>.adapter.ts`, extending `SqlAdapter<Conn>` for a relational engine, else `BaseAdapter`, or `ForeignKeyFreeAdapter` for an engine without foreign keys.
 2. Create `src/adapters/<dbname>/<dbname>.query-builder.ts` for SQL databases, or a domain-specific builder like `mongo.pipeline-builder.ts` for non-SQL databases.
-3. Add `src/connectors/<dbname>.ts` (its clients, `ping()` and `close()`) and add it to `CONNECTORS` in `src/connectors/index.ts`; the adapter reads it with `connector("<dbname>")`.
+3. Add `src/connectors/<dbname>.ts` (its clients, `ping()` and `close()`) and add it to `CONNECTORS` in `src/connectors/index.ts`; the adapter reads it with `connector("<dbname>")`. Add the driver's lazy import to `imports` in `src/drivers.ts` (typecheck fails until you do).
 4. Add the adapter to `ADAPTERS` in `src/adapters/adapter.registry.ts`: `<dbname>: new MyAdapter()`.
 5. Add `"<dbname>"` to `DATABASE_TYPES` in `packages/shared/src/types/database.types.ts`.
-6. Add a `DATABASE_ENGINES` entry in `packages/shared/src/types/database-engines.types.ts` (typecheck fails until you do), filling every field the type requires; each is commented there. An engine with `serverLogs: true` implements `getServerLogs`, which answers `{ available: false, reason }` when the server keeps its log out of reach. The server and web read these fields instead of comparing `dbType` to literals, so do not add new `dbType === "<dbname>"` checks.
+6. Add a `DATABASE_ENGINES` entry in `packages/shared/src/types/database-engines.types.ts` (typecheck fails until you do), filling every field the type requires; each is commented there. An engine with `serverLogs: true` implements `getServerLogs`, which answers `{ available: false, reason }` when the server keeps its log out of reach; one with `routines: true` implements `getRoutines`. The server and web read these fields instead of comparing `dbType` to literals, so do not add new `dbType === "<dbname>"` checks.
+7. Add the engine's new URL schemes to `SCHEMES` in `www/src/lib/content/engines.tsx` (typecheck fails until you do).
 
 ### Import Aliases
 
-Configured in each package's `tsconfig.json`:
+`@/` maps to `./src/` in each package's `tsconfig.json` `paths`, which Vite and Vitest read through `resolve.tsconfigPaths` (web's Vitest config repeats it as an alias: its test files sit outside `tsconfig.app.json`). `@db-studio/shared` resolves through the `exports` of `packages/shared/package.json` (a `workspace:*` dependency of every package), so a new subpath goes there and nowhere else:
 
 ```ts
 // packages/web  →  @/ maps to ./src/
 import { useDatabaseStore } from "@/stores/database.store";
 
-// cross-package  →  @db-studio/shared/* maps to ../shared/src/*
+// cross-package  →  one of the shared package's exports
 import type { TableInfoSchemaType } from "@db-studio/shared/types";
 
 // server internal  →  @/ maps to ./src/
@@ -479,14 +478,20 @@ import { PgAdapter } from "@/adapters/pg/pg.adapter.js";     // adapters follow 
 
 Wrap mutation calls with `toast.promise` for consistent loading/success/error feedback.
 
-**Pattern**:
+**Pattern** (`features/schema/hooks/use-add-column.ts`):
 ```ts
-const addColumn = async (data: AddColumnSchemaType) =>
-    toast.promise(addColumnMutation(data), {
-        loading: "Adding column...",
-        success: (message) => message || "Column added successfully",
-        error: (error: ApiError) => apiErrorMessage(error, "Failed to add column"),
-    });
+const addColumn = (data: FieldDataType) =>
+  toast
+    .promise(addColumnMutation(data), {
+      loading: "Adding column...",
+      success: (message) => message || "Column added successfully",
+      error: (error: ApiError) => apiErrorMessage(error, "Failed to add column"),
+    })
+    .unwrap()
+    .then(
+      () => true,
+      () => false,
+    );
 ```
 
 **Rules**:
@@ -601,10 +606,10 @@ this test fail?* If the answer is no, delete it. In particular, never write:
 - Server: `cd packages/server && bunx vitest run tests/path/to/file.test.ts`.
 - Web: `cd packages/web && bunx vitest run src/path/to/file.test.ts` (happy-dom). Helpers in
   `packages/web/tests/`: `fakeServer(routes, client?)` answers `api` (or `rootApi`) requests and
-  returns what was sent, `connectTo(dbType)` opens a connection, `column(name, overrides)` builds
-  a column.
-- Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are set in the server's
-  and web's `vitest.config.ts`; www's reads them from its `tsconfig.json` (`resolve.tsconfigPaths`).
+  returns what was sent, `connectTo(dbType, readOnly?)` opens a connection, `column(name, overrides)`
+  builds a column, `giveElementsAViewport()` gives every element an 800×600 viewport so a
+  virtualized grid renders rows.
+- Path aliases: see [Import Aliases](#import-aliases).
 - Naming: `[file-name].test.ts`, colocated with the source in `packages/web` and `www`;
   under `packages/server/tests/[area]/` for the server.
 

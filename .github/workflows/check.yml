@@ -67,6 +67,9 @@ jobs:
           - name: Web and www tests
             run: bun run test --filter=@db-studio/web --filter=@db-studio/www
 
+          - name: Lint rule tests
+            run: bun run test:lint-rules
+
           - name: Server tests with coverage
             run: bun run --cwd packages/server test:coverage
             env:

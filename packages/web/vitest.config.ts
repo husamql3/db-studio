@@ -13,7 +13,6 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			"@": path.resolve(__dirname, "./src"),
-			"@db-studio/shared": path.resolve(__dirname, "../shared/src"),
 		},
 	},
 });

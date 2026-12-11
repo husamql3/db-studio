@@ -79,7 +79,8 @@ db-studio is organized as a Bun and Turborepo monorepo with the following struct
 
 Copy the checked-in environment template, then set your database connection string in
 `DATABASE_URL`. The template lists an example URL for every engine, and the seed scripts below
-write the URL of the database they seed into `.env` for you.
+write the URL of the database they seed into `.env` for you (the D1 script prints its URL
+instead, since it carries your Cloudflare API token).
 
 ```bash
 cp .env.example .env
@@ -279,17 +280,22 @@ Common types:
 - `chore`: maintenance or dependency updates
 
 Common scopes:
-- `web`: web frontend
-- `server`: API server or CLI
+- `server`: API server or CLI (older commits say `back`)
+- `web`: web frontend (older commits say `front`)
 - `shared`: types and schemas
 - `ui`: shared UI components
+- `www`: marketing and documentation website
+- `desktop`: Electron desktop app
 - `proxy`: Cloudflare proxy
-- `docs`: documentation website
+- `e2e`: end-to-end scripts in `packages/server/e2e`
+- `ci`: GitHub workflows
+- `deps`: dependency updates
+- `release`: version bumps and release notes
 
 Examples:
 - `feat(server): add support for json array filtering`
 - `fix(web): prevent layout shift on table reload`
-- `docs(docs): update setup and testing instructions`
+- `docs(www): update setup and testing instructions`
 
 ### Submitting a Pull Request
 

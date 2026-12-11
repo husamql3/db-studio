@@ -13,6 +13,7 @@ DATABASE_URL="${DATABASE_URL:-clickhouse://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:
 HTTP_URL="http://${DB_HOST}:${DB_PORT}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
   if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
@@ -81,6 +82,8 @@ run_sql "INSERT INTO page_views VALUES
   ('2024-04-01 09:13:02', '/docs', 'US', 'mobile', 15300, '/'),
   ('2024-04-02 17:45:10', '/', 'JP', 'tablet', 2100, NULL),
   ('2024-04-02 17:46:00', '/blog', 'JP', 'tablet', 9100, '/')"
+
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-clickhouse] done. Connection string:"
 echo "  ${DATABASE_URL}"

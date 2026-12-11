@@ -13,9 +13,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@db-studio/shared/*": [
-        "../shared/src/*"
       ]
     }
   }
