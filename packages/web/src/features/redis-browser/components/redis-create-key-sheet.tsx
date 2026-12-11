@@ -37,8 +37,6 @@ export const RedisCreateKeySheet = () => {
 				if (!nextOpen) close();
 			}}
 			size="sm:max-w-md!"
-			headerClassName="border-b border-border p-4"
-			titleClassName="text-sm font-medium"
 			contentClassName="space-y-4 px-4 py-4"
 		>
 			<CreateKeyForm onClose={close} />
