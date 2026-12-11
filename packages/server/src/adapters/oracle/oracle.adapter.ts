@@ -15,7 +15,7 @@ import type {
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
-import type { Connection, Metadata } from "oracledb";
+import type { Connection, Metadata, Results } from "oracledb";
 import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
@@ -795,44 +795,52 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		records,
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const successCount = await this.transaction(db, async (conn) => {
+		await this.transaction(db, async (conn) => {
 			const types = await this.columnTypes(conn, tableName);
-			let inserted = 0;
+			let first = 0;
 
 			for (const run of columnRuns(records)) {
-				if (!run.columns.length) {
-					const sql = `INSERT INTO ${ident(tableName)} ${await this.insertDefaultsSql(conn, tableName)}`;
-					const result = await conn.executeMany(sql, run.records.length);
-					inserted += result.rowsAffected ?? run.records.length;
-					continue;
+				// batchErrors reports which row failed; a thrown error does not.
+				const options = { batchErrors: true };
+				let result: Results<unknown>;
+
+				if (run.columns.length) {
+					let expressions: string[] = [];
+
+					const rows = run.records.map((record, index) => {
+						const { values, bind } = createBinds(oraclePlaceholder);
+
+						const rowExpressions = run.columns.map((column) =>
+							typedBind(types, bind)(record[column] ?? null, column),
+						);
+
+						if (index === 0) expressions = rowExpressions;
+
+						return values;
+					});
+
+					result = await conn.executeMany(
+						`INSERT INTO ${ident(tableName)} (${run.columns.map(ident).join(", ")}) VALUES (${expressions.join(", ")})`,
+						rows,
+						options,
+					);
+				} else {
+					result = await conn.executeMany(
+						`INSERT INTO ${ident(tableName)} ${await this.insertDefaultsSql(conn, tableName)}`,
+						run.records.length,
+						options,
+					);
 				}
 
-				let expressions: string[] = [];
+				const [failure] = result.batchErrors ?? [];
 
-				const rows = run.records.map((record, index) => {
-					const { values, bind } = createBinds(oraclePlaceholder);
+				if (failure) throw this.recordInsertFailure(failure, first + (failure.offset ?? 0));
 
-					const rowExpressions = run.columns.map((column) =>
-						typedBind(types, bind)(record[column] ?? null, column),
-					);
-
-					if (index === 0) expressions = rowExpressions;
-
-					return values;
-				});
-
-				const result = await conn.executeMany(
-					`INSERT INTO ${ident(tableName)} (${run.columns.map(ident).join(", ")}) VALUES (${expressions.join(", ")})`,
-					rows,
-				);
-
-				inserted += result.rowsAffected ?? run.records.length;
+				first += run.records.length;
 			}
-
-			return inserted;
 		});
 
-		return bulkInserted(successCount);
+		return bulkInserted(records.length);
 	}
 
 	/**

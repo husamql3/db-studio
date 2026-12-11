@@ -442,6 +442,49 @@ await run(
 		),
 );
 
+await run(
+	"a failing bulk insert names its record and keeps none",
+	async () => {
+		await dropTable("oracle_review_bulk");
+		await query(
+			`CREATE TABLE "oracle_review_bulk" ("id" NUMBER PRIMARY KEY, "label" VARCHAR2(40))`,
+		);
+		await query(`INSERT INTO "oracle_review_bulk" VALUES (3, 'existing')`);
+
+		// Three runs of columns, so the failing record is not the first of its INSERT.
+		const refused = await api(
+			"POST",
+			"/records/bulk",
+			{
+				tableName: "oracle_review_bulk",
+				records: [
+					{ id: 1, label: "one" },
+					{ id: 2 },
+					{ id: 4, label: "four" },
+					{ id: 3, label: "three" },
+				],
+			},
+			409,
+		);
+
+		const rows = rowsOf(await query('SELECT "id" FROM "oracle_review_bulk" ORDER BY "id"'));
+
+		return { refused, rows };
+	},
+	({ refused, rows }) => {
+		const { error } = recordOf(refused);
+		assert(
+			String(error).startsWith("Failed to insert record 4:"),
+			`error names record 4: ${String(error)}`,
+		);
+		assertEqual(
+			rows.map((row) => row.id),
+			[3],
+			"remaining rows",
+		);
+	},
+);
+
 for (const table of [
 	"oracle_review_child",
 	"oracle_review_parent",
@@ -449,6 +492,7 @@ for (const table of [
 	"oracle_review_temporal",
 	"oracle_review_tz_sort",
 	"oracle_review_composite_pk",
+	"oracle_review_bulk",
 ]) {
 	await dropTable(table).catch(() => {});
 }
