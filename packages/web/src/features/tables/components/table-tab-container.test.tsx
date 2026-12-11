@@ -1,4 +1,4 @@
-import type { ConnectionsStateSchemaType, DatabaseTypeSchema } from "@db-studio/shared/types";
+import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -13,8 +13,6 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
@@ -23,11 +21,6 @@ import { connectTo } from "../../../../tests/connection";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableTabContainer } from "./table-tab-container";
-
-const connections: ConnectionsStateSchemaType = {
-	connections: [],
-	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
-};
 
 const rows = [
 	{ id: 1, name: "Ada" },
@@ -57,10 +50,7 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
-	const state = { ...connections, active: { ...connections.active, dbType } };
 	connectTo(dbType);
-	fakeServer({ "GET /connections": { data: { data: state } } }, rootApi);
-	queryClient.setQueryData(connectionKeys.state(), state);
 
 	const rootRoute = createRootRoute({ component: Outlet });
 
