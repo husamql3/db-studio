@@ -1,15 +1,34 @@
 import { HOSTED_AI_PROVIDER, type RateLimitResponse } from "@db-studio/shared/types";
 import { useByok } from "@tanstack/ai-react";
 import { useQuery } from "@tanstack/react-query";
-import { aiByok, useAiByokReady, useAiSettingsStore } from "@/features/settings";
+import { useEffect, useState } from "react";
 import { getRateLimit } from "@/shared/api";
 import { chatKeys } from "@/shared/query/keys";
+import { aiByok } from "../byok";
+import { useAiSettingsStore } from "../stores/ai-settings.store";
+
+const useByokReady = () => {
+	const [isReady, setIsReady] = useState(false);
+
+	useEffect(() => {
+		let active = true;
+		void aiByok.ready().then(() => {
+			if (active) setIsReady(true);
+		});
+
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	return isReady;
+};
 
 /** Whether the assistant can send: with a personal key, or on the hosted provider's quota. */
 export const useAiQuota = () => {
 	const { provider } = useAiSettingsStore();
 	const byok = useByok(aiByok);
-	const isByokReady = useAiByokReady();
+	const isByokReady = useByokReady();
 	const keyStatus = byok.status[provider];
 	const hasPersonalKey = keyStatus?.state === "set" || keyStatus?.state === "locked";
 	const usesHostedQuota = provider === HOSTED_AI_PROVIDER && !hasPersonalKey;

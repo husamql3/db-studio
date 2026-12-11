@@ -6,6 +6,7 @@ import { lazy, Suspense, useState } from "react";
 import { openAssistant } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useAiQuota } from "../hooks/use-ai-quota";
+import { aiProviderOption } from "../stores/ai-settings.store";
 
 // The chat, its markdown renderer and its model client are a large share of the app's code, so
 // they load when the assistant first opens instead of with every page.
@@ -77,7 +78,7 @@ export const Chat = () => {
 					className="text-xs"
 				>
 					{hasPersonalKey ? (
-						<p>AI Assistant · personal {provider} key</p>
+						<p>AI Assistant · personal {aiProviderOption(provider)?.label} key</p>
 					) : !isLoadingRateLimit && !errorRateLimit ? (
 						remaining > 0 ? (
 							<p>

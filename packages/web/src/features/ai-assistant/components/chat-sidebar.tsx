@@ -6,14 +6,15 @@ import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { aiByok, useAiSettingsStore } from "@/features/settings";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { chatUrl, requestHeaders } from "@/shared/api";
 import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { aiByok } from "../byok";
 import { useAiQuota } from "../hooks/use-ai-quota";
+import { aiProviderOption, useAiSettingsStore } from "../stores/ai-settings.store";
 import { starterSuggestions } from "../utils/starter-suggestions";
 import { Conversation, ConversationContent, ConversationScrollButton } from "./conversation";
 import { Message, MessageContent, MessageResponse } from "./message";
@@ -46,6 +47,7 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 
 	const { includeSchemaInAiContext, model } = useAiSettingsStore();
 	const { provider, isByokReady, usesHostedQuota, refetchRateLimit, canSend } = useAiQuota();
+	const providerLabel = aiProviderOption(provider)?.label;
 
 	const { messages, sendMessage, isLoading, error, stop } = useChat({
 		connection: fetchServerSentEvents(chatUrl(), () => ({ headers: requestHeaders() })),
@@ -152,8 +154,8 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 					<div className="mx-4 rounded-lg border p-3 text-sm">
 						<p className="text-muted-foreground">
 							{provider === HOSTED_AI_PROVIDER
-								? "The hosted AI limit is exhausted. Add a personal Gemini key to continue."
-								: `Add a ${provider} API key to use this provider.`}
+								? `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`
+								: `Add a ${providerLabel} API key to use this provider.`}
 						</p>
 						<Button
 							type="button"

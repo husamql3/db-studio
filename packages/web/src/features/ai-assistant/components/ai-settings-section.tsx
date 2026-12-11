@@ -1,6 +1,6 @@
 import {
 	AI_PROVIDER_OPTIONS,
-	type AiProvider,
+	aiProviderSchema,
 	HOSTED_AI_PROVIDER,
 } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
@@ -18,13 +18,13 @@ import { useByok } from "@tanstack/ai-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { aiByok } from "../byok";
-import { useAiSettingsStore } from "../stores/ai-settings.store";
+import { aiProviderOption, useAiSettingsStore } from "../stores/ai-settings.store";
 
 export const AiSettingsSection = () => {
 	const [apiKey, setApiKey] = useState("");
 	const snapshot = useByok(aiByok);
 	const settings = useAiSettingsStore();
-	const providerOption = AI_PROVIDER_OPTIONS.find((option) => option.id === settings.provider);
+	const providerOption = aiProviderOption(settings.provider);
 	const status = snapshot.status[settings.provider];
 	const maskedKey = status && "masked" in status ? status.masked : null;
 	const hasHostedFallback = settings.provider === HOSTED_AI_PROVIDER;
@@ -52,7 +52,9 @@ export const AiSettingsSection = () => {
 	const removeApiKey = async () => {
 		await toast.promise(aiByok.clear(settings.provider), {
 			loading: `Removing ${providerOption?.label} key...`,
-			success: hasHostedFallback ? "Using the hosted Gemini key" : "API key removed",
+			success: hasHostedFallback
+				? `Using the hosted ${providerOption?.label} key`
+				: "API key removed",
 			error: (error: Error) =>
 				error.message || `Could not remove ${providerOption?.label} key`,
 		});
@@ -66,7 +68,7 @@ export const AiSettingsSection = () => {
 					value={settings.provider}
 					onValueChange={(value) => {
 						setApiKey("");
-						settings.setProvider(value as AiProvider);
+						settings.setProvider(aiProviderSchema.parse(value));
 					}}
 				>
 					<SelectTrigger id="ai-provider">
@@ -116,7 +118,7 @@ export const AiSettingsSection = () => {
 				/>
 				<p className="text-xs text-muted-foreground">
 					Kept in memory for this tab only and cleared when the page reloads.
-					{hasHostedFallback && " Leave empty to use the hosted Gemini key."}
+					{hasHostedFallback && ` Leave empty to use the hosted ${providerOption?.label} key.`}
 				</p>
 				{snapshot.storageError && (
 					<p className="text-xs text-destructive">{snapshot.storageError}</p>
