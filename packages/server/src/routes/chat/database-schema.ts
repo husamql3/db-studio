@@ -1,7 +1,6 @@
 import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 
 /** The schema the chat assistant is shown: structure only, never row values. */
-
 export type DatabaseSchema = {
 	dbType: DatabaseTypeSchema;
 	tables: Table[];

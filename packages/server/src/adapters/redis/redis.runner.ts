@@ -210,7 +210,6 @@ function shapeReply(
 		return zrangeWithScoresShape(reply);
 	}
 
-	// Two-word commands like CONFIG GET
 	if (subcmd) {
 		const compound = `${cmd} ${subcmd}`;
 		const shaper = COMMAND_SHAPES[compound];
@@ -222,7 +221,6 @@ function shapeReply(
 
 	if (shaper) return shaper(reply);
 
-	// Heuristic for unknown commands
 	if (typeof reply === "string" || typeof reply === "number" || reply === null) {
 		return scalarShape(reply);
 	}

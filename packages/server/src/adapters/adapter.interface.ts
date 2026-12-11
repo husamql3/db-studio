@@ -49,7 +49,6 @@ export interface TableParams extends DbParams {
 	schemaName?: string;
 }
 
-/** A column of a table. */
 export interface ColumnParams extends TableParams {
 	columnName: string;
 }

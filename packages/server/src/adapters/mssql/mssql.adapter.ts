@@ -163,7 +163,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected readonly engine = "mssql";
 	protected readonly placeholder = mssqlPlaceholder;
 	protected readonly filterDialect = mssqlFilters;
-	// ORDER BY has no NULLS LAST, which a keyset predicate relies on.
+	// Keyset paging puts NULLs last, and T-SQL has neither NULLS LAST nor ORDER BY `col IS NULL`.
 	protected readonly paging = "offset";
 
 	/** In SCHEMA unless another is named, as a referencing table's foreign key may be. */

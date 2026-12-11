@@ -4,8 +4,8 @@ import { encodeCursor, INVALID_CURSOR_MESSAGE, requireCursor } from "@/adapters/
 import { HTTPException } from "@/http-exception.js";
 
 /**
- * One ORDER BY term. `raw` marks an SQL expression, such as Oracle's ROWID or a ClickHouse
- * sorting key, instead of a column name. `sql` is the expression of a column a page selects
+ * One ORDER BY term. `raw` marks an SQL expression, such as a ClickHouse sorting key,
+ * instead of a column name. `sql` is the expression of a column a page selects
  * under the name `column`, such as a hidden row id. `notNull` marks a key column, which holds
  * no NULLs.
  */
