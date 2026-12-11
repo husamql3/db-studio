@@ -50,16 +50,12 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 	render(
 		<>
 			<RunnerHeader
-				isExecutingQuery={false}
-				handleButtonClick={vi.fn()}
-				handleFormatQuery={vi.fn()}
-				handleSaveQuery={vi.fn()}
-				handleFavorite={vi.fn()}
-				isFavorite={false}
-				queryId=""
-				hasUnsavedChanges={false}
-				queryResult={null}
-				currentQuery={currentQuery}
+				query={currentQuery}
+				isExecuting={false}
+				result={undefined}
+				view="table"
+				onViewChange={vi.fn()}
+				onRun={vi.fn()}
 			/>
 			<ChatSidebar />
 		</>,

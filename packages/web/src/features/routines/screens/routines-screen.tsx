@@ -5,7 +5,7 @@ import { useSearch } from "@tanstack/react-router";
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { RunnerScreen } from "@/features/query-runner";
+import { QueryRunner } from "@/features/query-runner";
 import { useDatabaseStore } from "@/stores/database.store";
 import { RoutineTypeIcon } from "../components/routine-type-icon";
 import { useRoutines } from "../hooks/use-routines";
@@ -111,13 +111,12 @@ export const RoutinesScreen = () => {
 					</Button>
 				)}
 			</header>
-			<RunnerScreen
+			<QueryRunner
 				key={`${selectedDatabase}\u0000${routine.schemaName ?? ""}\u0000${routine.routineName}\u0000${routine.signature ?? ""}\u0000${routine.routineType}`}
 				initialQuery={
 					definition ??
 					`-- The database does not expose the source of ${routine.routineName}.\n-- Call it here.\n`
 				}
-				embedded
 			/>
 		</div>
 	);
