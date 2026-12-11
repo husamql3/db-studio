@@ -2,7 +2,6 @@ import { z } from "zod";
 
 export type BaseResponse<T> = {
 	data: T;
-	message?: string;
 };
 
 /** The body of every failed response, from the server and from the AI proxy. */
