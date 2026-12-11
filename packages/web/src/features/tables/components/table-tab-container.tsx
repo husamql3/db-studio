@@ -80,70 +80,62 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	const hasInitialLoadError =
 		(!tableData && !!errorTableData) || (!tableCols && !!errorTableCols);
 
-	// The toolbar stays mounted while a page loads, fails or comes back empty, so filters can
-	// still be changed or cleared. Remounting it on an error would add observers to the failed
-	// query, and React Query retries a failed query when an observer mounts.
-	if (isLoading || hasInitialLoadError || !tableData?.data.length) {
-		return (
-			<div className="size-full flex flex-col">
-				<TableHeader
-					selectedRows={selectedRows}
-					setRowSelection={setRowSelection}
-					tableName={tableName}
-					schemaName={schemaName}
-				/>
-				{isLoading && <TableLoadingState />}
-				{!isLoading && hasInitialLoadError && (
-					<TableErrorState
-						tableName={tableName}
-						errorTableData={errorTableData}
-						errorTableCols={errorTableCols}
-						onRetry={() => {
-							void refetchTableData();
-							void refetchTableCols();
-						}}
-					/>
-				)}
-				{!isLoading && !hasInitialLoadError && <TableEmptyState tableName={tableName} />}
-			</div>
-		);
-	}
-
-	if (engine?.dataModel === "document") {
-		return (
-			<TableDocumentView
-				tableName={tableName}
-				schemaName={schemaName}
-				rows={tableDataRows}
-			/>
-		);
-	}
-
+	// One toolbar above every body, so it stays mounted while a page loads, fails or comes back
+	// empty, and filters can still be changed or cleared. Remounting it on an error would add
+	// observers to the failed query, and React Query retries a failed query when an observer mounts.
 	return (
-		<>
-			<TableGrid
-				table={table}
-				tableName={tableName}
-				schemaName={schemaName}
-				pageKey={pageKey}
+		<div className="flex-1 w-full flex flex-col overflow-hidden">
+			<TableHeader
 				selectedRows={selectedRows}
 				setRowSelection={setRowSelection}
-			/>
-			<RowDetailsSheet
 				tableName={tableName}
 				schemaName={schemaName}
-				rows={visibleRows}
 			/>
-			<DeleteRowsDialogs
-				tableName={tableName}
-				schemaName={schemaName}
-				onDeleted={() => {
-					setRowSelection({});
-					useRowDetailsStore.getState().closeRowDetails();
-				}}
-			/>
-			<UnsavedRowGuardDialog scopeId={editScope.id} />
-			<FkPreviewDrawer />
-		</>
+			{isLoading ? (
+				<TableLoadingState />
+			) : hasInitialLoadError ? (
+				<TableErrorState
+					tableName={tableName}
+					errorTableData={errorTableData}
+					errorTableCols={errorTableCols}
+					onRetry={() => {
+						void refetchTableData();
+						void refetchTableCols();
+					}}
+				/>
+			) : !tableData?.data.length ? (
+				<TableEmptyState tableName={tableName} />
+			) : engine?.dataModel === "document" ? (
+				<TableDocumentView
+					tableName={tableName}
+					schemaName={schemaName}
+					rows={tableDataRows}
+				/>
+			) : (
+				<>
+					<TableGrid
+						table={table}
+						tableName={tableName}
+						schemaName={schemaName}
+						pageKey={pageKey}
+					/>
+					<RowDetailsSheet
+						tableName={tableName}
+						schemaName={schemaName}
+						rows={visibleRows}
+					/>
+					<DeleteRowsDialogs
+						tableName={tableName}
+						schemaName={schemaName}
+						onDeleted={() => {
+							setRowSelection({});
+							useRowDetailsStore.getState().closeRowDetails();
+						}}
+					/>
+					<UnsavedRowGuardDialog scopeId={editScope.id} />
+					<FkPreviewDrawer />
+				</>
+			)}
+		</div>
 	);
 };
