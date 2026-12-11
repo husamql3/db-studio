@@ -4,9 +4,9 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunnerHeader } from "@/features/query-runner/components/runner-header";
+import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { useAssistantRequestStore } from "../stores/assistant-request.store";
 import { ChatSidebar } from "./chat-sidebar";
 
 const sendMessage = vi.fn();

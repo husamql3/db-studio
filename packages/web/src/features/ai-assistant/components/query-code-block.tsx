@@ -1,18 +1,13 @@
 import { RUNNABLE_FENCES } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check, Copy, Play, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CodeBlock, type CustomRenderer, type CustomRendererProps } from "streamdown";
-import { sendToRunner } from "@/features/query-runner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { openInRunner, useRunnerOpen } from "@/stores/runner-request.store";
 
 const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) => {
-	const navigate = useNavigate();
-
-	const onRunner = useRouterState({
-		select: (state) => state.location.pathname.startsWith("/runner"),
-	});
+	const onRunner = useRunnerOpen();
 
 	const engine = useDatabaseEngine();
 	const runnable = !!engine && RUNNABLE_FENCES[engine.editorLanguage].includes(language);
@@ -25,12 +20,6 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 
 		return () => clearTimeout(timer);
 	}, [copied]);
-
-	const send = (run: boolean) => {
-		sendToRunner(query, { run });
-
-		if (!onRunner) void navigate({ to: "/runner" });
-	};
 
 	return (
 		<CodeBlock
@@ -56,7 +45,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 						variant="ghost"
 						size="sm"
 						disabled={isIncomplete}
-						onClick={() => send(false)}
+						onClick={() => openInRunner(query)}
 					>
 						<SquareTerminal />
 						{onRunner ? "Insert into Runner" : "Open in Runner"}
@@ -66,7 +55,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 						variant="ghost"
 						size="sm"
 						disabled={isIncomplete}
-						onClick={() => send(true)}
+						onClick={() => openInRunner(query, { run: true })}
 					>
 						<Play />
 						Run

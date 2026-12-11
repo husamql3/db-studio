@@ -6,7 +6,7 @@ import { vscodeTheme } from "@uiw/react-json-view/vscode";
 import { X } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
-import { askAssistant } from "@/features/ai-assistant";
+import { askAssistant } from "@/stores/assistant-request.store";
 import { RUNNER_STATE_KEYS } from "../constants";
 import { TableView } from "./table-view";
 

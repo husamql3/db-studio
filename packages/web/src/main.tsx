@@ -3,11 +3,13 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import { history } from "@/lib/history";
 import { queryClient } from "@/lib/query-client";
 import { routeTree } from "./routeTree.gen";
 
 const router = createRouter({
 	routeTree,
+	history,
 	defaultPreload: "intent",
 	scrollRestoration: true,
 	defaultStructuralSharing: true,

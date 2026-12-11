@@ -33,7 +33,10 @@ vi.mock("../components/code-editor", () => ({
 	),
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
+	...(await importOriginal()),
+	useNavigate: () => vi.fn(),
+}));
 
 const renderRunner = (props: Parameters<typeof RunnerScreen>[0] = {}) =>
 	render(

@@ -12,7 +12,7 @@ import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
 import { PLACEHOLDER_QUERIES } from "../placeholders";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
-import { type RunnerRequest, useRunnerRequestStore } from "../stores/runner-request.store";
+import { type RunnerRequest, useRunnerRequestStore } from "@/stores/runner-request.store";
 
 const CodeEditor = lazy(() =>
 	import("../components/code-editor").then((module) => ({

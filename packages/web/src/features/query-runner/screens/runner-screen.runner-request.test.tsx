@@ -3,7 +3,7 @@ import { act, render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
-import { sendToRunner, useRunnerRequestStore } from "../stores/runner-request.store";
+import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
 import { RunnerScreen } from "./runner-screen";
 
 const executeQuery = vi.hoisted(() => vi.fn());
@@ -12,7 +12,10 @@ const executeQuery = vi.hoisted(() => vi.fn());
 const render = (ui: ReactElement) =>
 	rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
+	...(await importOriginal()),
+	useNavigate: () => vi.fn(),
+}));
 
 vi.mock("../hooks/use-execute-query", () => ({
 	useExecuteQuery: () => ({ executeQuery, isExecutingQuery: false, executeQueryError: null }),
@@ -37,7 +40,7 @@ describe("RunnerScreen with queries sent from the assistant", () => {
 	});
 
 	it("loads and runs a query sent before the runner opened", async () => {
-		sendToRunner("SELECT 1;", { run: true });
+		openInRunner("SELECT 1;", { run: true });
 		render(<RunnerScreen />);
 
 		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 1;");
@@ -49,14 +52,14 @@ describe("RunnerScreen with queries sent from the assistant", () => {
 		render(<RunnerScreen initialQuery="SELECT 'old';" />);
 		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 'old';");
 
-		act(() => sendToRunner("SELECT 2;"));
+		act(() => openInRunner("SELECT 2;"));
 
 		expect(await screen.findByLabelText("Query editor")).toHaveTextContent("SELECT 2;");
 		expect(executeQuery).not.toHaveBeenCalled();
 	});
 
 	it("leaves the query for the runner page when embedded in another screen", async () => {
-		sendToRunner("SELECT 3;", { run: true });
+		openInRunner("SELECT 3;", { run: true });
 		render(
 			<RunnerScreen
 				initialQuery="-- routine source"

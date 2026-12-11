@@ -35,7 +35,6 @@ import {
 	Table2,
 	Upload,
 } from "lucide-react";
-import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useExportFile } from "@/features/tables";
@@ -44,6 +43,11 @@ import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
 import { posthogAnalytics } from "@/lib/posthog";
+import {
+	askAssistant,
+	draftQueryWithAssistant,
+	openAssistant,
+} from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -307,7 +311,7 @@ export function CommandPalette() {
 
 						<CommandGroup heading="AI Assistant">
 							<CommandItem
-								onSelect={() => handleAction(() => openOverlay("chat.assistant"))}
+								onSelect={() => handleAction(openAssistant)}
 								keywords={["ai", "assistant", "chat", "help"]}
 							>
 								<MessageSquare className="mr-2 size-4" />

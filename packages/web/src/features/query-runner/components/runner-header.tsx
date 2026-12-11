@@ -14,7 +14,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
+import { askAssistant, draftQueryWithAssistant } from "@/stores/assistant-request.store";
 import { RUNNER_STATE_KEYS } from "../constants";
 
 export const RunnerHeader = ({
