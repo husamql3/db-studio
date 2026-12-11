@@ -306,6 +306,22 @@ describe("RowDetailsSheet", () => {
 		});
 	});
 
+	// The sheet kept a serial id read-only while the grid edited it; the engine accepts the write.
+	it("edits a column the database fills by default, as the grid does", async () => {
+		renderSheet();
+
+		const idInput = await screen.findByDisplayValue("1");
+		await user.clear(idInput);
+		await user.type(idInput, "10");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await user.click(await screen.findByRole("button", { name: "Change primary key" }));
+
+		await waitFor(() => expect(saves()).toHaveLength(1));
+		expect(saves()[0]?.body).toMatchObject({
+			updates: [{ columnName: "id", value: 10 }],
+		});
+	});
+
 	// A keyless table's rows are addressed by `id`, but only a primary key asked first.
 	it("asks for confirmation before changing the id of a table without a primary key", async () => {
 		fixtures.cols = [column("id", { dataType: "number" }), column("name")];

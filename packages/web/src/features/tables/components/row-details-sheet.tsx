@@ -33,7 +33,6 @@ import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecords } from "../hooks/use-update-records";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import { isGeneratedColumn } from "../utils/row-details-utils";
 
 const RowDetailsField = ({
 	column,
@@ -276,7 +275,7 @@ export const RowDetailsSheet = ({
 										key={col.columnName}
 										column={col}
 										value={row[col.columnName]}
-										readOnly={Boolean(editReason) || isGeneratedColumn(col)}
+										readOnly={Boolean(editReason)}
 									/>
 								))}
 							</div>
