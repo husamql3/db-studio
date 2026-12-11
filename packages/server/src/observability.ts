@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEFAULTS, operationName, sentryRelease } from "@db-studio/shared/constants";
+import { DEFAULTS, operationName, POSTHOG, sentryRelease } from "@db-studio/shared/constants";
 import {
 	DATABASE_TYPES,
 	type DatabaseTypeSchema,
@@ -106,7 +106,6 @@ let options: TelemetryOptions = { enabled: false };
 const OFFICIAL_SENTRY_DSN =
 	"https://a1e890d1105f1f27fcb1dbead71c30dd@o4509725125181440.ingest.de.sentry.io/4512040493383760";
 
-const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 const currentState = (): TelemetryState => (state ??= readState());
 
 const isTelemetryEnabled = (): boolean => options.enabled && currentState().enabled;
@@ -207,11 +206,11 @@ export const initServerObservability = (telemetry: TelemetryOptions): void => {
 		});
 	}
 
-	const posthogKey = telemetry.posthogKey ?? OFFICIAL_POSTHOG_KEY;
+	const posthogKey = telemetry.posthogKey ?? POSTHOG.key;
 
 	if (posthogKey && !posthog) {
 		posthog = new PostHog(posthogKey, {
-			host: telemetry.posthogHost ?? "https://eu.i.posthog.com",
+			host: telemetry.posthogHost ?? POSTHOG.host,
 			flushAt: 20,
 			flushInterval: 10_000,
 			requestTimeout: 2_000,
