@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
@@ -12,6 +12,13 @@ import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
 import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisBrowserScreen } from "./redis-browser-screen";
+
+// The delete dialog a test leaves open would hide the next test's page behind it.
+beforeEach(() => {
+	useDatabaseStore.setState({ selectedDatabase: "0" });
+	useOverlayStore.setState({ openOverlays: [] });
+	connectTo("redis");
+});
 
 describe("Open in runner", () => {
 	// The runner reads a backslash inside quotes as "take the next character as is", so
@@ -21,8 +28,6 @@ describe("Open in runner", () => {
 		["a control character", "a\u0001b", "HGETALL a\u0001b"],
 	])("loads a key with %s as the runner reads it back", async (_, name, command) => {
 		const key = encodeTextValue(name);
-		useDatabaseStore.setState({ selectedDatabase: "0" });
-		connectTo("redis");
 
 		const detail: KeyDetailsResultSchemaType = {
 			key,
@@ -77,10 +82,6 @@ describe("Delete key", () => {
 	const openDeleteDialog = async (
 		deleteAnswer: (request: SentRequest) => { status?: number; data: unknown },
 	) => {
-		useDatabaseStore.setState({ selectedDatabase: "0" });
-		useOverlayStore.setState({ openOverlays: [] });
-		connectTo("redis");
-
 		const sent = fakeServer({
 			[`GET /keys/${key.base64}`]: { data: { data: detail } },
 			[`DELETE /keys/${key.base64}`]: deleteAnswer,
@@ -142,9 +143,6 @@ describe("Rename key", () => {
 	// would fail the same way.
 	it("does not offer to overwrite a rename onto a key that exists", async () => {
 		const key = encodeTextValue("a");
-		useDatabaseStore.setState({ selectedDatabase: "0" });
-		useOverlayStore.setState({ openOverlays: [] });
-		connectTo("redis");
 
 		const detail: KeyDetailsResultSchemaType = {
 			key,
