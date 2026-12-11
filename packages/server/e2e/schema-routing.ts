@@ -156,7 +156,9 @@ try {
 
 	// The Schema and Indexes tabs keep the schema and show the hr table's own columns and index.
 	await page.getByRole("link", { name: "Schema", exact: true }).click();
-	await page.getByText("hr_only").first().waitFor();
+	// The grid's header also reads "hr_only", so wait for the schema route before reading it.
+	await page.waitForURL(new RegExp(`/schema/${TABLE}`));
+	await page.getByRole("columnheader", { name: "Nullable" }).waitFor();
 	summary.schemaTab = {
 		tableSchema: new URL(page.url()).searchParams.get("tableSchema"),
 		hasHrOnlyColumn: (await page.getByText("hr_only").count()) > 0,
