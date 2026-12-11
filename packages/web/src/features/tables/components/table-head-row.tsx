@@ -1,4 +1,5 @@
 import { Button } from "@db-studio/ui/button";
+import { DataGridColumnResizer } from "@db-studio/ui/data-grid";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -31,7 +32,6 @@ import { openDropColumn } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useGridUrl } from "../hooks/use-grid-url";
-import { TableColumnResizer } from "./table-col-resizer";
 import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableHeadRowProps {
@@ -202,7 +202,7 @@ export const TableHeadRow = ({
 										</DropdownMenu>
 
 										{header.column.getCanResize() && (
-											<TableColumnResizer
+											<DataGridColumnResizer
 												header={header}
 												table={table}
 												label={header.column.id}
