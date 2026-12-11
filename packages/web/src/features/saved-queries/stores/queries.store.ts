@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { randomUuid } from "@/utils/random-uuid";
 
 const STORAGE_KEY = "dbstudio-queries";
 
@@ -23,7 +24,8 @@ type QueriesStore = {
 	folders: QueryFolder[];
 	queries: Query[];
 
-	addFolder: (folder: QueryFolder) => void;
+	/** Adds an expanded folder and returns its id. */
+	addFolder: (name: string) => string;
 	updateFolder: (id: string, updates: Partial<QueryFolder>) => void;
 	deleteFolder: (id: string) => void;
 	toggleFolder: (id: string) => void;
@@ -46,7 +48,14 @@ export const useQueriesStore = create<QueriesStore>()(
 			folders: [],
 			queries: [],
 
-			addFolder: (folder) => set((state) => ({ folders: [...state.folders, folder] })),
+			addFolder: (name) => {
+				const id = randomUuid();
+				set((state) => ({
+					folders: [...state.folders, { id, name, isExpanded: true, isFavorite: false }],
+				}));
+
+				return id;
+			},
 
 			updateFolder: (id, updates) =>
 				set((state) => ({
@@ -67,7 +76,7 @@ export const useQueriesStore = create<QueriesStore>()(
 				})),
 
 			addQuery: (query = "", { name, folderId } = {}) => {
-				const newId = Math.random().toString(36).substring(2, 15);
+				const newId = randomUuid();
 
 				const newQuery: Query = {
 					id: newId,

@@ -5,10 +5,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Plus, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef } from "react";
-import { useQueriesStore } from "@/stores/queries.store";
 import { CONSTANTS } from "@/utils/constants";
+import { useQueriesStore } from "../stores/queries.store";
 
-export const SidebarSearchQueriesList = () => {
+export const SavedQueriesSearch = () => {
 	const { addQuery, addFolder } = useQueriesStore();
 	const navigate = useNavigate();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -26,16 +26,6 @@ export const SidebarSearchQueriesList = () => {
 		navigate({ to: "/runner/$queryId", params: { queryId } });
 	};
 
-	const handleAddFolder = () => {
-		const folderId = Math.random().toString(36).substring(2, 15);
-		addFolder({
-			id: folderId,
-			name: "New Folder",
-			isExpanded: true,
-			isFavorite: false,
-		});
-	};
-
 	return (
 		<div className="p-3 space-y-2 border-b border-sidebar-border">
 			<div className="flex gap-2">
@@ -48,7 +38,7 @@ export const SidebarSearchQueriesList = () => {
 				</Button>
 				<Button
 					className="flex-1 justify-start h-8"
-					onClick={handleAddFolder}
+					onClick={() => addFolder("New Folder")}
 				>
 					<FolderPlus className="size-4" />
 					Add Folder

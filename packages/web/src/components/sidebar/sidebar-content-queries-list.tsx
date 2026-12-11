@@ -1,9 +1,8 @@
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { useState } from "react";
+import { SavedQueriesList, SavedQueriesSearch } from "@/features/saved-queries";
 import { useIsKeyValue } from "@/hooks/use-is-key-value";
 import { SidebarContentSchemaTree } from "./sidebar-content-schema-tree";
-import { SidebarListQueries } from "./sidebar-list-queries";
-import { SidebarSearchQueriesList } from "./sidebar-search-queries-list";
 
 type View = "queries" | "tables";
 
@@ -15,8 +14,8 @@ export const SidebarContentQueriesList = () => {
 	if (isKeyValue) {
 		return (
 			<>
-				<SidebarSearchQueriesList />
-				<SidebarListQueries />
+				<SavedQueriesSearch />
+				<SavedQueriesList />
 			</>
 		);
 	}
@@ -52,8 +51,8 @@ export const SidebarContentQueriesList = () => {
 				<SidebarContentSchemaTree />
 			) : (
 				<>
-					<SidebarSearchQueriesList />
-					<SidebarListQueries />
+					<SavedQueriesSearch />
+					<SavedQueriesList />
 				</>
 			)}
 		</>
