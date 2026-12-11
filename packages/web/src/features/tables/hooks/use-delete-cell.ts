@@ -19,11 +19,7 @@ export const useDeleteCells = ({
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { selectedDatabase } = useDatabaseStore();
 
-	const {
-		mutateAsync,
-		isPending: isDeletingCells,
-		reset: resetDeleteResult,
-	} = useMutation({
+	const { mutateAsync, isPending: isDeletingCells } = useMutation({
 		mutationFn: async ({ rows, force }: { rows: TableRecord[]; force: boolean }) => {
 			// useTableCapabilities refuses a delete unless exactly one column identifies a row.
 			const [keyColumn] = rowKeyColumns(tableCols ?? []);
@@ -68,5 +64,5 @@ export const useDeleteCells = ({
 			.unwrap()
 			.catch(() => undefined);
 
-	return { deleteCells, isDeletingCells, resetDeleteResult };
+	return { deleteCells, isDeletingCells };
 };

@@ -28,7 +28,6 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { cellMarker, cellText } from "@/utils/cell-codec";
-import { useDeleteCells } from "../hooks/use-delete-cell";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecords } from "../hooks/use-update-records";
@@ -117,14 +116,13 @@ export const RowDetailsSheet = ({
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 	const { saveRecords, isSaving } = useUpdateRecords(tableName);
-	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });
 
 	// The values a save waiting for the primary key confirmation writes.
 	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);
 
 	const open = isOverlayOpen("tables.row-details");
 	const row = rowIndex === null ? undefined : rows[rowIndex];
-	const isBusy = isSaving || isDeletingCells;
+	const isBusy = isSaving;
 
 	const { methods, isDirty, pkDirty } = useRowDetailsForm({
 		tableName,
@@ -149,7 +147,7 @@ export const RowDetailsSheet = ({
 	};
 
 	const requestDelete = () => {
-		if (!isBusy && !deleteReason) request("delete");
+		if (row && !isBusy && !deleteReason) request({ delete: row });
 	};
 
 	const doSave = async (values: Record<string, unknown>) => {
@@ -193,15 +191,6 @@ export const RowDetailsSheet = ({
 		}
 
 		void doSave(read.values);
-	};
-
-	const confirmDelete = async () => {
-		if (!row || deleteReason) return;
-		closeOverlay("tables.row-delete-record");
-
-		const result = await deleteCells([row]);
-
-		if (result && result.deletedCount > 0) closeRowDetails();
 	};
 
 	const canPrev = rowIndex !== null && rowIndex > 0;
@@ -397,34 +386,6 @@ export const RowDetailsSheet = ({
 							}}
 						>
 							Change primary key
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-
-			<AlertDialog
-				open={isOverlayOpen("tables.row-delete-record")}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) closeOverlay("tables.row-delete-record");
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete record</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to delete this record from "{tableName}"? This action
-							cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={() => {
-								void confirmDelete();
-							}}
-						>
-							Delete
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

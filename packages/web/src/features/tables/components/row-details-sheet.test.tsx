@@ -16,6 +16,7 @@ import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import type { TableRecord } from "../table.type";
+import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { RowDetailsSheet } from "./row-details-sheet";
 
 const makeCols = () => [
@@ -87,10 +88,17 @@ vi.mock("@/lib/logger", () => ({
 const renderSheet = (rowIndex = 0) => {
 	useRowDetailsStore.getState().request(rowIndex);
 	render(
-		<RowDetailsSheet
-			tableName="users"
-			rows={fixtures.rows}
-		/>,
+		<>
+			<RowDetailsSheet
+				tableName="users"
+				rows={fixtures.rows}
+			/>
+			<DeleteRowsDialogs
+				tableName="users"
+				schemaName={undefined}
+				onDeleted={() => useRowDetailsStore.getState().closeRowDetails()}
+			/>
+		</>,
 		{ wrapper },
 	);
 };
@@ -311,13 +319,13 @@ describe("RowDetailsSheet", () => {
 
 		// The dirty draft is confirmed first; deleting is the queued action.
 		expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
-		expect(screen.queryByText("Delete record")).not.toBeInTheDocument();
+		expect(screen.queryByText("Delete Record")).not.toBeInTheDocument();
 		expect(sent.filter((request) => request.method === "DELETE")).toEqual([]);
 
 		await user.click(screen.getByRole("button", { name: "Discard changes" }));
 
-		expect(await screen.findByText("Delete record")).toBeInTheDocument();
-		expect(useOverlayStore.getState().openOverlays).toContain("tables.row-delete-record");
+		expect(await screen.findByText("Delete Record")).toBeInTheDocument();
+		expect(useOverlayStore.getState().openOverlays).toContain("tables.delete-rows");
 	});
 
 	it("refuses to delete a composite-key record, and says why", async () => {

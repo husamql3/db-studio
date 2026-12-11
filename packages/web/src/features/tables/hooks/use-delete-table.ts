@@ -14,11 +14,7 @@ export const useDeleteTable = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const {
-		mutateAsync: deleteTableAsync,
-		isPending: isDeletingTable,
-		reset: resetDeleteResult,
-	} = useMutation({
+	const { mutateAsync: deleteTableAsync, isPending: isDeletingTable } = useMutation({
 		mutationFn: async ({
 			tableName,
 			schemaName,
@@ -75,6 +71,5 @@ export const useDeleteTable = () => {
 		deleteTable,
 		forceDeleteTable,
 		isDeletingTable,
-		resetDeleteResult,
 	};
 };

@@ -13,7 +13,7 @@ import { Label } from "@db-studio/ui/label";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { create } from "zustand";
-import { RelatedRecordsView } from "@/features/tables/components/header/force-delete-dialog";
+import { RelatedRecordsView } from "@/features/tables/components/related-records-view";
 import { useDeleteTable } from "@/features/tables/hooks/use-delete-table";
 import { useRenameTable } from "@/features/tables/hooks/use-rename-table";
 import { tableLink, tableViewOf, useOpenTable, useSection } from "@/lib/sections";

@@ -56,9 +56,7 @@ export const TableHeader = ({
 				<ReviewBtn tableName={tableName} />
 				<ClearBtn tableName={tableName} />
 				<DeleteBtn
-					tableName={tableName}
 					selectedRows={selectedRows}
-					setRowSelection={setRowSelection}
 					disabledReason={deleteReason}
 				/>
 			</div>

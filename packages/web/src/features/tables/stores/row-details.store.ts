@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRecord } from "../table.type";
+import { openDeleteRows } from "./delete-rows.store";
 
-/** What the sheet does next: show a row, close, or ask to delete the row. */
-type RowDetailsAction = number | "close" | "delete";
+/** What the sheet does next: show a row, close, or ask to delete a row. */
+type RowDetailsAction = number | "close" | { delete: TableRecord };
 
 /**
  * The row-details sheet's row, draft state and pending discard. The sheet and its dialogs open
@@ -30,8 +32,8 @@ export const useRowDetailsStore = create<RowDetailsStore>()((set, get) => {
 	const run = (action: RowDetailsAction) => {
 		if (action === "close") {
 			get().closeRowDetails();
-		} else if (action === "delete") {
-			overlays().openOverlay("tables.row-delete-record");
+		} else if (typeof action === "object") {
+			openDeleteRows([action.delete]);
 		} else {
 			set({ rowIndex: action, isDirty: false });
 			overlays().openOverlay("tables.row-details");
@@ -72,7 +74,6 @@ export const useRowDetailsStore = create<RowDetailsStore>()((set, get) => {
 			closeOverlay("tables.row-details");
 			closeOverlay("tables.row-discard-changes");
 			closeOverlay("tables.row-change-primary-key");
-			closeOverlay("tables.row-delete-record");
 		},
 
 		setDirty: (isDirty) => set({ isDirty }),

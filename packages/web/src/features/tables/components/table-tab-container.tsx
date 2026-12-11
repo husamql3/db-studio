@@ -12,6 +12,7 @@ import { useGridPage } from "../hooks/use-grid-url";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
 import { TableDocumentView } from "./table-document-view";
@@ -130,6 +131,14 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 			<RowDetailsSheet
 				tableName={tableName}
 				rows={visibleRows}
+			/>
+			<DeleteRowsDialogs
+				tableName={tableName}
+				schemaName={schemaName}
+				onDeleted={() => {
+					setRowSelection({});
+					useRowDetailsStore.getState().closeRowDetails();
+				}}
 			/>
 			<UnsavedRowGuardDialog scopeId={editScope.id} />
 		</>
