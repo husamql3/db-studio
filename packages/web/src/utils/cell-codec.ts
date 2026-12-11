@@ -1,4 +1,4 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
+import type { ColumnInfoSchemaType, StandardizedDataType } from "@db-studio/shared/types";
 import { stableStringify } from "./stable-stringify";
 
 /**
@@ -57,7 +57,13 @@ export const readCellValue = (value: unknown, column: CellColumn) => {
 	}
 };
 
-const INTEGER_LABELS = new Set(["int", "bigint", "smallint", "tinyint", "mediumint"]);
+const INTEGER_LABELS = new Set<StandardizedDataType>([
+	"int",
+	"bigint",
+	"smallint",
+	"tinyint",
+	"mediumint",
+]);
 
 const BOOLEAN_WORDS = new Map([
 	["true", true],

@@ -4,9 +4,9 @@ import type { CSSProperties } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { TableFooter } from "@/features/tables/components/table-footer";
 import { useTheme } from "@/hooks/use-theme";
-import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { cellText } from "@/utils/cell-codec";
+import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/utils/json-view-theme";
 import type { TableRef } from "@/utils/table-id";
 
 const INHERIT_TEXT: CSSProperties = { fontSize: "inherit", lineHeight: "inherit" };

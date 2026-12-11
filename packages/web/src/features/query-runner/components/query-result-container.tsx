@@ -9,10 +9,10 @@ import { X } from "lucide-react";
 import { useMemo } from "react";
 import { copyCellAccessory } from "@/components/copy-button";
 import { useTheme } from "@/hooks/use-theme";
-import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
 import { cellText } from "@/utils/cell-codec";
+import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/utils/json-view-theme";
 import type { useExecuteQuery } from "../hooks/use-execute-query";
 import type { ResultView } from "../utils/result-view";
 

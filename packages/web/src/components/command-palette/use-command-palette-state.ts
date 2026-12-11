@@ -82,11 +82,9 @@ export const useCommandPaletteState = () => {
 		[inputValue, mode, switchToAllMode],
 	);
 
-	// Global toggle. Enabled on form tags and content-editables so the palette
-	// also opens while another editor is focused. Events from inside the Monaco
-	// surface are ignored so its Ctrl/Cmd+K chord prefix keeps working; the
-	// query editor binds Ctrl/Cmd+Enter, Ctrl/Cmd+Shift+F and Ctrl/Cmd+S, so
-	// there is nothing else to collide with.
+	// Global toggle. Enabled on form tags and content-editables so the palette also opens while
+	// another editor is focused. Events from inside the Monaco surface are ignored so its
+	// Ctrl/Cmd+K chord prefix keeps working.
 	useHotkeys(
 		"ctrl+k, meta+k",
 		(event) => {
