@@ -2,6 +2,7 @@ import type { ClickHouseClient } from "@clickhouse/client";
 import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
+import { REQUEST_TIMEOUT_MS } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 /** `clickhouse://` speaks HTTP and `clickhouses://` HTTPS; one client per database. */
@@ -14,7 +15,7 @@ export const clickhouseConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			username: url.user || "default",
 			password: url.password,
 			database,
-			request_timeout: 30_000,
+			request_timeout: REQUEST_TIMEOUT_MS,
 			clickhouse_settings: {
 				output_format_json_quote_64bit_integers: 1,
 				output_format_json_quote_decimals: 1,
