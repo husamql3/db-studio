@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
+	createRoute,
 	createRouter,
+	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +21,7 @@ import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableTabContainer } from "./table-tab-container";
 
 const connections: ConnectionsStateSchemaType = {
@@ -48,6 +51,7 @@ const referencedBy = {
 	},
 };
 
+/** The users table at `/`, beside another page at `/other`; returns the router. */
 const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -58,28 +62,58 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	fakeServer({ "GET /connections": { data: { data: state } } }, rootApi);
 	queryClient.setQueryData(connectionKeys.state(), state);
 
-	const rootRoute = createRootRoute({
-		component: () => <TableTabContainer tableName="users" />,
-	});
+	const rootRoute = createRootRoute({ component: Outlet });
+
+	const routeTree = rootRoute.addChildren([
+		createRoute({
+			getParentRoute: () => rootRoute,
+			path: "/",
+			component: () => <TableTabContainer tableName="users" />,
+		}),
+		createRoute({
+			getParentRoute: () => rootRoute,
+			path: "/other",
+			component: () => <p>Other page</p>,
+		}),
+	]);
+
+	const router = createRouter({ routeTree, history: createMemoryHistory() });
 
 	render(
 		<NuqsTestingAdapter>
 			<QueryClientProvider client={queryClient}>
 				<TooltipProvider>
-					<RouterProvider
-						router={createRouter({ routeTree: rootRoute, history: createMemoryHistory() })}
-					/>
+					<RouterProvider router={router} />
 				</TooltipProvider>
 			</QueryClientProvider>
 		</NuqsTestingAdapter>,
 	);
+
+	return router;
 };
+
+const page = (data: Record<string, unknown>[]) => ({
+	data: {
+		data: {
+			data,
+			meta: {
+				limit: 50,
+				total: data.length,
+				hasNextPage: false,
+				hasPreviousPage: false,
+				nextCursor: null,
+				prevCursor: null,
+			},
+		},
+	},
+});
 
 describe("TableTabContainer", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 		useOverlayStore.setState({ openOverlays: [] });
 		useRowDetailsStore.getState().closeRowDetails();
+		useUpdateCellStore.getState().clearUpdates();
 	});
 
 	// Row details only toasted "Other records reference..." and left no way to delete the row.
@@ -167,5 +201,35 @@ describe("TableTabContainer", () => {
 		expect(
 			screen.getByRole("button", { name: "Refetch table data and columns" }),
 		).toBeInTheDocument();
+	});
+
+	// The guard was mounted with the grid only, so staged edits behind a filter that matched no
+	// row were dropped without a word.
+	it("asks before leaving a table with staged edits while its page shows no rows", async () => {
+		fakeServer({
+			"GET /tables/users/columns": {
+				data: {
+					data: [column("id", { dataType: "number", isPrimaryKey: true }), column("name")],
+				},
+			},
+			"GET /tables/users/data": page([]),
+		});
+
+		useUpdateCellStore.getState().setUpdate({ id: 1, name: "Ada" }, "name", "Grace", "Ada", {
+			id: JSON.stringify(["shop", null, "users"]),
+			keyColumns: ["id"],
+		});
+
+		const router = renderTable();
+		await screen.findByText(/no rows/i);
+
+		act(() => {
+			void router.navigate({ to: "/other" });
+		});
+
+		expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+			"Discard unsaved changes?",
+		);
+		expect(screen.queryByText("Other page")).not.toBeInTheDocument();
 	});
 });
