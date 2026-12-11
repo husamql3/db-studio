@@ -18,6 +18,7 @@ import {
 } from "@/connections-store.js";
 import { checkConnection } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
+import { captureServerEvent } from "@/observability.js";
 import {
 	assertCanOpenReadOnly,
 	closeConnection,
@@ -65,8 +66,36 @@ const reason = (error: unknown): string => {
 	return error.message || error.name;
 };
 
+/**
+ * What to check next, by the driver's error code: its text alone rarely says. `connect_failed`
+ * reports the codes that get no hint, so the common ones can be added here.
+ */
+const CONNECT_HINTS: Array<[codes: string[], hint: string]> = [
+	[
+		["ECONNREFUSED"],
+		"Nothing is listening at that host and port: check that the database is running and the port is right.",
+	],
+	[["ENOTFOUND", "EAI_AGAIN"], "That host name does not resolve: check it for typos."],
+	[
+		["ETIMEDOUT", "ETIMEOUT", "CONNECT_TIMEOUT"],
+		"The host did not answer: check the host, the port, and any firewall or VPN in between.",
+	],
+	[
+		// PostgreSQL, MySQL, SQL Server, Oracle, Redis, MongoDB, ClickHouse
+		["28P01", "ER_ACCESS_DENIED_ERROR", "ELOGIN", "ORA-01017", "WRONGPASS", "18", "516"],
+		"Check the user name and password.",
+	],
+	[["3D000", "ER_BAD_DB_ERROR"], "Check the database name at the end of the URL."],
+];
+
 /** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
-export const connectFailureMessage = (error: unknown) => sanitizeErrorMessage(reason(error));
+export const connectFailureMessage = (error: unknown) => {
+	const message = sanitizeErrorMessage(reason(error));
+	const code = errorFields(error).error_code;
+	const hint = code && CONNECT_HINTS.find(([codes]) => codes.includes(code))?.[1];
+
+	return hint ? `${message.replace(/\.$/, "")}. ${hint}` : message;
+};
 
 /** Already open: a second client on the same DuckDB file would fail to lock it. */
 const reuseOpen = (url: string, readOnly: boolean) =>
@@ -80,6 +109,10 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 		await checkConnection(candidate.connector);
 	} catch (error) {
 		await candidate.connector.close().catch(() => {});
+		captureServerEvent({
+			event: "connect_failed",
+			properties: { db_type: candidate.parsed.dbType, ...errorFields(error) },
+		});
 		throw new HTTPException(400, {
 			message: `Could not connect: ${connectFailureMessage(error)}`,
 			cause: error,
