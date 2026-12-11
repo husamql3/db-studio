@@ -1,12 +1,16 @@
 import { z } from "zod";
 
+/** In the order the form offers them. */
 export const FOREIGN_KEY_ACTIONS = [
+	"NO ACTION",
+	"RESTRICT",
 	"CASCADE",
 	"SET NULL",
 	"SET DEFAULT",
-	"RESTRICT",
-	"NO ACTION",
 ] as const;
+
+/** The action a foreign key takes when none is chosen; every engine with foreign keys has it. */
+export const DEFAULT_FOREIGN_KEY_ACTION = "NO ACTION" satisfies (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export const foreignKeyActionSchema = z.enum(FOREIGN_KEY_ACTIONS);
 
@@ -27,8 +31,8 @@ export const foreignKeyDataSchema = z.object({
 	columnName: z.string("Column name is required"),
 	referencedTable: z.string("Referenced table is required"),
 	referencedColumn: z.string("Referenced column is required"),
-	onUpdate: foreignKeyActionSchema.default("NO ACTION"),
-	onDelete: foreignKeyActionSchema.default("NO ACTION"),
+	onUpdate: foreignKeyActionSchema.default(DEFAULT_FOREIGN_KEY_ACTION),
+	onDelete: foreignKeyActionSchema.default(DEFAULT_FOREIGN_KEY_ACTION),
 });
 
 export type ForeignKeyDataType = z.infer<typeof foreignKeyDataSchema>;

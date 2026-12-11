@@ -26,7 +26,11 @@ export const AdvancedOptions = ({
 	onChange: (option: ColumnOptionName, checked: boolean) => void;
 }) => {
 	const dataModel = useDatabaseEngine()?.dataModel;
-	const options = COLUMN_OPTIONS.filter((option) => optionApplies(option.name, values, dataModel));
+
+	const options = COLUMN_OPTIONS.filter((option) =>
+		optionApplies(option.name, values, dataModel),
+	);
+
 	const checkedCount = options.filter((option) => values[option.name]).length;
 
 	return (

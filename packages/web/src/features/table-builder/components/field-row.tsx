@@ -4,6 +4,7 @@ import { LinkIcon, XIcon } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { ColumnFieldsRow } from "@/features/schema";
 import type { AddTableFormData } from "@/features/table-builder/types";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { AddForeignKeyForm } from "./add-foreign-key/add-foreign-key-form";
 
@@ -18,6 +19,7 @@ export const FieldRow = ({
 }) => {
 	const { openOverlay } = useOverlayStore();
 	const { control } = useFormContext<AddTableFormData>();
+	const hasForeignKeys = Boolean(useDatabaseEngine()?.foreignKeys);
 
 	const referencedTable = useWatch({
 		control,
@@ -28,6 +30,7 @@ export const FieldRow = ({
 		<ColumnFieldsRow
 			index={index}
 			nameAddon={
+				hasForeignKeys && (
 				<button
 					aria-label="Generate column name"
 					className={cn(
@@ -42,6 +45,7 @@ export const FieldRow = ({
 						className="size-3"
 					/>
 				</button>
+				)
 			}
 			actions={
 				<>
@@ -57,7 +61,7 @@ export const FieldRow = ({
 						</Button>
 					</div>
 
-					<AddForeignKeyForm index={index} />
+					{hasForeignKeys && <AddForeignKeyForm index={index} />}
 				</>
 			}
 		/>
