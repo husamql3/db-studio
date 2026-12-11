@@ -1,4 +1,5 @@
 import { BrowserWindow, dialog, type OpenDialogOptions, ipcMain } from "electron";
+import { PICK_DATABASE_FILE } from "./ipc";
 
 const OPTIONS: OpenDialogOptions = {
 	title: "Open a database file",
@@ -17,7 +18,7 @@ const OPTIONS: OpenDialogOptions = {
  * chosen file's absolute path, or `null`. Only pages served from `origin` may ask.
  */
 export const handleFileDialog = (origin: string) =>
-	ipcMain.handle("db-studio:pick-database-file", async (event) => {
+	ipcMain.handle(PICK_DATABASE_FILE, async (event) => {
 		if (!event.senderFrame?.url.startsWith(`${origin}/`)) return null;
 		const window = BrowserWindow.fromWebContents(event.sender);
 

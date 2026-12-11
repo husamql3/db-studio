@@ -90,7 +90,7 @@ await build({
 	bundle: true,
 	platform: "node",
 	format: "esm",
-	// Electron's own Node runs this bundle (ELECTRON_RUN_AS_NODE): Electron 45 ships Node 24.
+	// Electron's own Node runs this bundle (ELECTRON_RUN_AS_NODE): the target of tsup.config.ts.
 	target: "node24",
 	external: ["*.node"],
 	logLevel: "error",
