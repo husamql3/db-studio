@@ -189,7 +189,6 @@ By default, Portless binds to port 443, which may prompt for administrator permi
 
    ```bash
    VITE_API_URL=https://api.db-studio.localhost:1355 \
-   VITE_API_PROXY_TARGET=https://api.db-studio.localhost:1355 \
    DB_STUDIO_PROXY_URL=https://proxy.db-studio.localhost:1355 \
    bun run dev
    ```
