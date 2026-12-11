@@ -200,7 +200,7 @@ await run(
 		assert(target, "target row missing from table data");
 		await api("PATCH", "/records", {
 			tableName: "oracle_review_timestamp",
-			primaryKey: "stamp",
+			primaryKeys: ["stamp"],
 			updates: [{ rowData: target, columnName: "label", value: "target-edited" }],
 		});
 
@@ -274,7 +274,7 @@ await run(
 		const rowData = { id: 1 };
 		await api("PATCH", "/records", {
 			tableName: "oracle_review_temporal",
-			primaryKey: "id",
+			primaryKeys: ["id"],
 			updates: [
 				{ rowData, columnName: "date_value", value: "2026-10-07T12:34:56" },
 				{
@@ -503,7 +503,7 @@ await run(
 
 		await api("PATCH", "/records", {
 			tableName: "oracle_review_raw_key",
-			primaryKey: "id",
+			primaryKeys: ["id"],
 			updates: [{ rowData: first, columnName: "label", value: "edited" }],
 		});
 		await api("DELETE", "/records", {

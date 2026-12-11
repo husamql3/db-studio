@@ -229,14 +229,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 	}
 
 	/**
-	 * Resolve the key columns a record update must match on. `primaryKeys` carries
-	 * every component of a composite key; `primaryKey` is the single-column form.
-	 */
-	protected resolveKeyColumns(params: UpdateRecordsSchemaType): string[] {
-		return params.primaryKeys?.length ? params.primaryKeys : [params.primaryKey];
-	}
-
-	/**
 	 * Group updates by the record they target so each row is written once, matched
 	 * on every key column. Throws 400 when a key column is absent from the row.
 	 */

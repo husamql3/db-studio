@@ -30,7 +30,7 @@ try {
 	// Editing a cell and bulk-inserting rows run in a transaction, which rolls back and rethrows.
 	evidence.updateBadDate = await call("PATCH", "/records", {
 		tableName: TABLE,
-		primaryKey: "id",
+		primaryKeys: ["id"],
 		updates: [{ rowData: { id: 3 }, columnName: "born", value: "29/10/2026" }],
 	});
 	evidence.bulkTooLong = await call("POST", "/records/bulk", {

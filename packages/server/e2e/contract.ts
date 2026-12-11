@@ -496,7 +496,7 @@ const buildScenario = (dbType: DatabaseTypeSchema, overrides: EngineOverrides): 
 			path: records,
 			body: (ctx) => ({
 				tableName: TABLE,
-				primaryKey: "id",
+				primaryKeys: ["id"],
 				updates: [{ rowData: row07(ctx), columnName: "amount", value: 999 }],
 			}),
 			expect: canMutateRows ? undefined : 400,
@@ -723,7 +723,7 @@ const buildScenario = (dbType: DatabaseTypeSchema, overrides: EngineOverrides): 
 			path: records,
 			body: () => ({
 				tableName: PAIRS,
-				primaryKey: "tenant",
+				primaryKeys: ["tenant"],
 				updates: [{ rowData: PAIR_ROWS[1], columnName: "name", value: "every-tenant-row" }],
 			}),
 			expect: 400,

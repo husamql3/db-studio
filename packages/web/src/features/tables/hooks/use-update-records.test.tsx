@@ -90,13 +90,12 @@ describe("useUpdateRecords", () => {
 		expect(saved(sent)?.body).toMatchObject({ primaryKeys: ["id"] });
 	});
 
-	it("sends no key hint when the schema offers nothing to address the record with", async () => {
+	it("sends no key columns when the schema offers nothing to address the record with", async () => {
 		const { result, sent } = await renderUpdateCell([col("name")]);
 
 		await result.current.saveRecords([cellUpdate]);
 
-		expect(saved(sent)?.body).not.toHaveProperty("primaryKey");
-		expect(saved(sent)?.body).not.toHaveProperty("primaryKeys");
+		expect(saved(sent)?.body).toMatchObject({ primaryKeys: [] });
 	});
 
 	it("rejects when the save fails, so the caller keeps the selection", async () => {

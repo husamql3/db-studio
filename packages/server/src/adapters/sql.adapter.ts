@@ -1104,7 +1104,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
 		const q = this.quoteIdentifier;
-		const keyColumns = this.resolveKeyColumns(params);
+		const keyColumns = params.primaryKeys;
 		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
 
 		const updatedCount = await this.transaction(db, async (conn) => {

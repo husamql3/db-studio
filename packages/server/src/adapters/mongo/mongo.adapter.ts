@@ -798,8 +798,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		const collection = mongoDb.collection(tableName);
 
 		let totalUpdated = 0;
-		const keyColumns = this.resolveKeyColumns(params).map((column) => column || "_id");
-
+		const keyColumns = params.primaryKeys;
 		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
 
 		for (const { keyValues, rowUpdates } of groups) {
@@ -839,7 +838,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		db,
 	}: DeleteRecordParams): Promise<number> {
 		const collection = (await connector("mongodb").db(db)).collection(tableName);
-		const pkColumn = primaryKeys[0]?.columnName ?? "_id";
+		const pkColumn = primaryKeys[0].columnName;
 
 		const { deletedCount } = await collection.deleteMany(
 			withObjectIds({ [pkColumn]: { $in: primaryKeys.map((pk) => pk.value) } }),

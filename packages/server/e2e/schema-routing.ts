@@ -181,7 +181,7 @@ try {
 	});
 	await api("PATCH", "/records", "hr", {
 		tableName: TABLE,
-		primaryKey: "id",
+		primaryKeys: ["id"],
 		updates: [{ rowData: { id: 2 }, columnName: "origin", value: "from-hr-edited" }],
 	});
 	await api("POST", "/records/bulk", "hr", {

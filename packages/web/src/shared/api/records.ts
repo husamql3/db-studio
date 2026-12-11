@@ -29,7 +29,6 @@ export const updateRecords = ({
 	tableName,
 	schemaName,
 	updates,
-	primaryKey,
 	primaryKeys,
 	db,
 }: {
@@ -41,19 +40,12 @@ export const updateRecords = ({
 		value: unknown;
 		useDefault?: boolean;
 	}>;
-	primaryKey?: string;
-	primaryKeys?: string[];
+	primaryKeys: string[];
 	db?: string | null;
 }) =>
 	api.patch<BaseResponse<string>>(
 		"/records",
-		{
-			tableName,
-			updates,
-			// JSON drops undefined keys, so a missing or empty key hint is not sent.
-			primaryKey: primaryKey || undefined,
-			primaryKeys: primaryKeys?.length ? primaryKeys : undefined,
-		},
+		{ tableName, updates, primaryKeys },
 		{ params: { db, schemaName } },
 	);
 

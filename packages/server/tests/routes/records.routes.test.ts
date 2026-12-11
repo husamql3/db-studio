@@ -30,7 +30,7 @@ describe("Records Routes", () => {
 	it("refuses a PATCH with an empty updates array", async () => {
 		const res = await sqlite.request("/sqlite/records?db=main", {
 			method: "PATCH",
-			body: { tableName: "users", primaryKey: "id", updates: [] },
+			body: { tableName: "users", primaryKeys: ["id"], updates: [] },
 		});
 
 		expect(res.status).toBe(400);

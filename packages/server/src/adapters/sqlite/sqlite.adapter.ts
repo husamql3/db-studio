@@ -460,7 +460,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
 
-		const keyColumns = this.resolveKeyColumns(params);
+		const keyColumns = params.primaryKeys;
 		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
 
 		const where = keyColumns.map((column) => `${quoteSqliteIdent(column)} = ?`).join(" AND ");

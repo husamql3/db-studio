@@ -15,7 +15,6 @@ import { openEngine } from "../engine.js";
 
 const compositeParams = {
 	tableName: "members",
-	primaryKey: "tenant_id",
 	primaryKeys: ["tenant_id", "user_id"],
 	updates: [
 		{
@@ -106,7 +105,7 @@ for (const engine of engines) {
 			await expect(
 				update({
 					tableName: "users",
-					primaryKey: "id",
+					primaryKeys: ["id"],
 					updates: [{ columnName: "name", value: "Grace", rowData: { id: 1 } }],
 				}),
 			).resolves.toEqual({ updatedCount: 1 });

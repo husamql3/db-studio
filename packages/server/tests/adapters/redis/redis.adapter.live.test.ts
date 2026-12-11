@@ -144,7 +144,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 				db: DB,
 				params: {
 					tableName: "lists",
-					primaryKey: "key",
+					primaryKeys: ["key"],
 					updates: [
 						{
 							rowData: { key: "q", value: ["x", "y", "z"] },
@@ -166,7 +166,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 				db: DB,
 				params: {
 					tableName: "strings",
-					primaryKey: "key",
+					primaryKeys: ["key"],
 					updates: [{ rowData: { key: "old", value: "v" }, columnName: "key", value: "new" }],
 				},
 			});
@@ -263,7 +263,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 					db: DB,
 					params: {
 						tableName: "hashes",
-						primaryKey: "key",
+						primaryKeys: ["key"],
 						updates: [
 							{
 								rowData: { key: "h", value: { name: "alice" } },
@@ -293,7 +293,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 				db: DB,
 				params: {
 					tableName: "zsets",
-					primaryKey: "key",
+					primaryKeys: ["key"],
 					updates: [
 						{
 							rowData: { key: "z", value: row?.value },

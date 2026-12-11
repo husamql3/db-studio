@@ -64,7 +64,7 @@ describe("PostgreSQL transaction whose rollback fails", () => {
 			db: "appdb",
 			params: {
 				tableName: "users",
-				primaryKey: "id",
+				primaryKeys: ["id"],
 				updates: [{ columnName: "email", value: "a@b.c", rowData: { id: 1 } }],
 			},
 		});

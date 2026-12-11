@@ -114,7 +114,6 @@ describe("MongoAdapter.updateRecords", () => {
 				db: "appdb",
 				params: {
 					tableName: "members",
-					primaryKey: "tenant_id",
 					primaryKeys: ["tenant_id", "user_id"],
 					updates: [
 						{
@@ -139,7 +138,7 @@ describe("MongoAdapter.updateRecords", () => {
 				db: "appdb",
 				params: {
 					tableName: "users",
-					primaryKey: "_id",
+					primaryKeys: ["_id"],
 					updates: [
 						{
 							columnName: "_id",
