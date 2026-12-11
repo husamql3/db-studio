@@ -59,6 +59,14 @@ describe("Redis binary values", () => {
 		// 0xFF is not valid UTF-8: no utf8 representation.
 		expect(encodeBytesValue(Uint8Array.from([255, 0]))).toEqual({ base64: "_wA" });
 	});
+
+	// The text of bytes that start with a BOM dropped it, so saving that text wrote other bytes.
+	it("keeps a leading BOM in the text, so the text encodes back to the same bytes", () => {
+		const bytes = encodeBytesValue(Uint8Array.from([0xef, 0xbb, 0xbf, 0x61]));
+
+		expect(bytes.utf8).toBe("\uFEFFa");
+		expect(encodeTextValue(bytes.utf8 ?? "").base64).toBe(bytes.base64);
+	});
 });
 
 describe("RedisValueInput invalid drafts", () => {

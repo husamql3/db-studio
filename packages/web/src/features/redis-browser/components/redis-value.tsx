@@ -1,4 +1,4 @@
-import type { EncodedRedisValueSchemaType } from "@db-studio/shared/types";
+import { type EncodedRedisValueSchemaType, redisBytesText } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import {
@@ -37,16 +37,10 @@ export const encodeTextValue = (value: string): EncodedRedisValueSchemaType => (
 	utf8: value,
 });
 
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-
-/** Encodes raw bytes, keeping `utf8` whenever the bytes are clean UTF-8 text. */
-export const encodeBytesValue = (bytes: Uint8Array): EncodedRedisValueSchemaType => {
-	try {
-		return { base64: base64UrlFromBytes(bytes), utf8: utf8Decoder.decode(bytes) };
-	} catch {
-		return { base64: base64UrlFromBytes(bytes) };
-	}
-};
+export const encodeBytesValue = (bytes: Uint8Array): EncodedRedisValueSchemaType => ({
+	base64: base64UrlFromBytes(bytes),
+	utf8: redisBytesText(bytes),
+});
 
 const hexFromBytes = (bytes: Uint8Array): string =>
 	Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
