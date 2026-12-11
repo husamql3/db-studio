@@ -1,4 +1,4 @@
-import { RUNNABLE_FENCES } from "@db-studio/shared/types";
+import { EDITOR_LANGUAGES } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Check, Copy, Play, SquareTerminal } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -10,7 +10,10 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 	const onRunner = useRunnerOpen();
 
 	const engine = useDatabaseEngine();
-	const runnable = !!engine && RUNNABLE_FENCES[engine.editorLanguage].includes(language);
+
+	const runnable =
+		!!engine && EDITOR_LANGUAGES[engine.editorLanguage].fences.includes(language);
+
 	const [copied, setCopied] = useState(false);
 	const query = code.trimEnd();
 
@@ -67,5 +70,8 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 };
 
 export const queryCodeRenderers: CustomRenderer[] = [
-	{ language: Object.values(RUNNABLE_FENCES).flat(), component: QueryCodeBlock },
+	{
+		language: Object.values(EDITOR_LANGUAGES).flatMap(({ fences }) => fences),
+		component: QueryCodeBlock,
+	},
 ];

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { posthogAnalytics } from "@/lib/posthog";
-import { askAssistant, draftQueryWithAssistant, openAssistant } from "./assistant-request.store";
+import {
+	askAssistant,
+	draftQueryWithAssistant,
+	openAssistant,
+} from "./assistant-request.store";
 import { useDatabaseStore } from "./database.store";
 import { useOverlayStore } from "./overlay.store";
 

@@ -202,6 +202,7 @@ export const SUGGESTIONS = [
 	"LIMIT",
 ];
 
+// The completions serve every SQL engine, so they keep to what most of them share.
 export const FUNCTIONS = [
 	"COUNT(*)",
 	"SUM()",
@@ -210,24 +211,8 @@ export const FUNCTIONS = [
 	"MAX()",
 	"COALESCE()",
 	"CONCAT()",
-	"NOW()",
 	"CURRENT_DATE",
 	"CURRENT_TIMESTAMP",
-	"STRING_AGG()",
-	"ARRAY_AGG()",
-	"JSON_AGG()",
 ];
 
-export const DATA_TYPES = [
-	"INTEGER",
-	"VARCHAR",
-	"TEXT",
-	"BOOLEAN",
-	"TIMESTAMP",
-	"DATE",
-	"JSON",
-	"JSONB",
-	"UUID",
-	"SERIAL",
-	"BIGSERIAL",
-];
+export const DATA_TYPES = ["INTEGER", "VARCHAR", "TEXT", "BOOLEAN", "TIMESTAMP", "DATE"];

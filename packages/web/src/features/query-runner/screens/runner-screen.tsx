@@ -1,18 +1,16 @@
-import type { ExecuteQueryResult } from "@db-studio/shared/types";
+import { EDITOR_LANGUAGES, type ExecuteQueryResult } from "@db-studio/shared/types";
 import { useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useIsKeyValue } from "@/hooks/use-is-key-value";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { useQueriesStore } from "@/stores/queries.store";
+import { type RunnerRequest, useRunnerRequestStore } from "@/stores/runner-request.store";
 import type { CodeEditorHandle } from "../components/code-editor";
 import { QueryResultContainer } from "../components/query-result-container";
 import { RunnerHeader } from "../components/runner-header";
 import { useExecuteQuery } from "../hooks/use-execute-query";
-import { PLACEHOLDER_QUERIES } from "../placeholders";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
-import { type RunnerRequest, useRunnerRequestStore } from "@/stores/runner-request.store";
 
 const CodeEditor = lazy(() =>
 	import("../components/code-editor").then((module) => ({
@@ -48,7 +46,6 @@ export const RunnerScreen = ({
 	const [isResultsOpen, setIsResultsOpen] = useState(false);
 	const engine = useDatabaseEngine();
 	const editorLanguage = engine?.editorLanguage ?? "pgsql";
-	const isKeyValue = useIsKeyValue();
 	const runnerRequest = useRunnerRequestStore((state) => state.request);
 
 	// Tagged with the query it was sent to, so opening another saved query shows that one again.
@@ -68,7 +65,7 @@ export const RunnerScreen = ({
 		if (insertedQuery) return insertedQuery.query;
 
 		if (initialQuery) return initialQuery;
-		const placeholder = PLACEHOLDER_QUERIES[editorLanguage];
+		const { placeholder } = EDITOR_LANGUAGES[editorLanguage];
 
 		if (!query) return (isScratchpad && restoredDraft) || placeholder;
 
@@ -92,14 +89,15 @@ export const RunnerScreen = ({
 				return;
 			}
 
-			const command = query.trim().match(/^\S+/)?.[0]?.toUpperCase();
+			const command = query.trim().match(/^\S+/)?.[0]?.toUpperCase() ?? "";
 
-			if (isKeyValue && (command === "FLUSHDB" || command === "FLUSHALL")) {
-				const confirmation = window.prompt(
-					`This permanently deletes Redis data. Type ${command} to continue.`,
-				);
-
-				if (confirmation !== command) return;
+			if (
+				EDITOR_LANGUAGES[editorLanguage].confirmCommands.includes(command) &&
+				window.prompt(
+					`This permanently deletes ${engine?.label} data. Type ${command} to continue.`,
+				) !== command
+			) {
+				return;
 			}
 
 			setLastExecutedQuery(query);
@@ -110,7 +108,7 @@ export const RunnerScreen = ({
 				{ onSuccess: (data) => setQueryResult({ data, queryId: queryId ?? "" }) },
 			);
 		},
-		[isKeyValue, executeQuery, queryId],
+		[editorLanguage, engine?.label, executeQuery, queryId],
 	);
 
 	useEffect(() => {

@@ -1,7 +1,7 @@
 import {
 	DATABASE_ENGINES,
 	type DatabaseTypeSchema,
-	RUNNABLE_FENCES,
+	EDITOR_LANGUAGES,
 } from "@db-studio/shared/types";
 import { mongoChatPrompt } from "@/adapters/mongo/mongo.chat-prompt.js";
 import { redisChatPrompt } from "@/adapters/redis/redis.chat-prompt.js";
@@ -94,7 +94,7 @@ The user chose not to share their database schema. Do not claim to know their ta
 	return enginePrompt({
 		context: formatSchemaForPrompt(schema),
 		label,
-		fence: RUNNABLE_FENCES[editorLanguage][0],
+		fence: EDITOR_LANGUAGES[editorLanguage].fences[0],
 	});
 }
 

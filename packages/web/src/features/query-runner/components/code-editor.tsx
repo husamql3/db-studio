@@ -1,3 +1,4 @@
+import type { EditorLanguage } from "@db-studio/shared/types";
 import * as monaco from "monaco-editor";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { toast } from "sonner";
@@ -27,7 +28,7 @@ interface CodeEditorProps {
 	initialQuery: string;
 	queryId?: string;
 	savedQuery: string;
-	language: "pgsql" | "json" | "plaintext";
+	language: EditorLanguage;
 	/** Tables and columns the SQL completion suggests; read at suggestion time. */
 	schemaTables?: SchemaGraphTable[];
 	onQueryChange: (query: string) => void;
@@ -290,9 +291,8 @@ export const CodeEditor = ({
 								kind: monaco.languages.CompletionItemKind.Snippet,
 								insertText: [
 									"CREATE TABLE ${1:table_name} (",
-									"    ${2:id} SERIAL PRIMARY KEY,",
-									"    ${3:column_name} ${4:VARCHAR(255)} ${5:NOT NULL},",
-									"    created_at TIMESTAMP DEFAULT NOW()",
+									"    ${2:id} INTEGER PRIMARY KEY,",
+									"    ${3:column_name} ${4:VARCHAR(255)} ${5:NOT NULL}",
 									");",
 								].join("\n"),
 								insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
@@ -304,8 +304,7 @@ export const CodeEditor = ({
 								kind: monaco.languages.CompletionItemKind.Snippet,
 								insertText: [
 									"INSERT INTO ${1:table} (${2:columns})",
-									"VALUES (${3:values})",
-									"RETURNING *;",
+									"VALUES (${3:values});",
 								].join("\n"),
 								insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
 								documentation: "INSERT statement template",

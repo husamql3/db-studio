@@ -1,3 +1,4 @@
+import { EDITOR_LANGUAGES } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -5,7 +6,6 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetConnectionState } from "@/stores/connection-reset";
 import { useQueriesStore } from "@/stores/queries.store";
-import { PLACEHOLDER_QUERIES } from "../placeholders";
 import { RunnerScreen } from "./runner-screen";
 
 /*
@@ -97,6 +97,6 @@ describe("RunnerScreen scratchpad", () => {
 		resetConnectionState();
 		renderRunner();
 
-		expect((await editor()).value).toBe(PLACEHOLDER_QUERIES.pgsql);
+		expect((await editor()).value).toBe(EDITOR_LANGUAGES.pgsql.placeholder);
 	});
 });
