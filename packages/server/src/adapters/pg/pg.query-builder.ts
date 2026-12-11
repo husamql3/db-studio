@@ -95,33 +95,6 @@ export function mapPostgresToDataType(pgType: string): DataTypes {
 		return DataTypes.json;
 	}
 
-	if (normalized === "text" || normalized === "xml") {
-		return DataTypes.text;
-	}
-
-	if (
-		normalized === "character varying" ||
-		normalized.startsWith("varchar") ||
-		normalized.startsWith("character varying(") ||
-		normalized === "character" ||
-		normalized.startsWith("char") ||
-		normalized.startsWith("character(") ||
-		normalized === "bpchar" ||
-		normalized === "uuid" ||
-		normalized === "interval" ||
-		normalized.startsWith("interval") ||
-		normalized === "bytea" ||
-		normalized === "point" ||
-		normalized === "line" ||
-		normalized === "polygon" ||
-		normalized === "inet" ||
-		normalized === "cidr" ||
-		normalized === "macaddr" ||
-		normalized === "macaddr8"
-	) {
-		return DataTypes.text;
-	}
-
 	return DataTypes.text;
 }
 
