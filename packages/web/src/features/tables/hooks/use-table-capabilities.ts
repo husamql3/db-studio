@@ -1,12 +1,10 @@
+import { COMPOSITE_KEY_DELETE_REASON } from "@db-studio/shared/constants";
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useReadOnlyReason } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { rowKeyColumns } from "../utils/row-identity";
 
 const NO_KEY_REASON = "Editing requires a primary key column";
-
-const COMPOSITE_KEY_REASON =
-	"Deleting rows from tables with a composite primary key is not supported yet.";
 
 /**
  * What can be done to the open table, each as the reason it is refused, undefined when allowed.
@@ -27,7 +25,8 @@ export const useTableCapabilities = (tableCols?: ColumnInfoSchemaType[]) => {
 	return {
 		editReason,
 		deleteReason:
-			editReason ?? (keyColumns && keyColumns.length > 1 ? COMPOSITE_KEY_REASON : undefined),
+			editReason ??
+			(keyColumns && keyColumns.length > 1 ? COMPOSITE_KEY_DELETE_REASON : undefined),
 		insertReason: readOnly,
 	};
 };
