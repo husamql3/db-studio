@@ -12,9 +12,9 @@ import type {
 	RoutineInfoSchemaType,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
-import { connectionInfoSchema } from "@db-studio/shared/types";
-import type { DatabaseError, Pool as PgPool, PoolClient } from "pg";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
+import type { DatabaseError, Pool as PgPool } from "pg";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
@@ -23,19 +23,20 @@ import {
 } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries, SERVER_LOGS_MARKER } from "@/adapters/server-logs.js";
 import {
-	type InlineConstraints,
 	fullForeignKeyName,
-	PAGE_ROW_ID,
+	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
+	sqlStateStatus,
 	type TableEstimate,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { pgUserSchema } from "@/connectors/pg.js";
 import { loadedDriver } from "@/drivers.js";
-import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
-import { errorFields } from "@/operational-log.js";
+import { pgConnectionFailureCode } from "./pg.errors.js";
 import { type PgLogFormat, parsePgLog } from "./pg.log-parser.js";
 import {
 	pgFilters,
@@ -51,46 +52,9 @@ import {
 /** A pool, or one connection checked out of it for a transaction. */
 type PgQueryable = Pick<PgPool, "query">;
 
-/**
- * Runs `work` inside BEGIN/COMMIT on one checked-out connection. `pool.query` may hand each
- * statement a different connection, so BEGIN, the writes and ROLLBACK could land apart.
- */
-const inTransaction = async <T>(pool: PgPool, work: (client: PoolClient) => Promise<T>) => {
-	const client = await pool.connect();
-
-	try {
-		await client.query("BEGIN");
-		const result = await work(client);
-		await client.query("COMMIT");
-
-		return result;
-	} catch (error) {
-		await client.query("ROLLBACK");
-		throw error;
-	} finally {
-		client.release();
-	}
-};
-
 /** A PostgreSQL server error; it carries the SQLSTATE `code`. */
 const isPgError = (error: unknown): error is DatabaseError =>
 	error instanceof loadedDriver("pg").DatabaseError;
-
-/** SQLSTATE classes that answer with another status than 500. */
-const STATUS_BY_SQLSTATE_CLASS: Record<string, number> = {
-	"08": 503, // connection exception
-	"22": 400, // data exception: invalid date, text in a number column, value too long
-	"23": 409, // integrity constraint violation: foreign key, unique, not null, check
-	"2B": 409, // dependent objects still exist: a view or constraint uses what a DROP removes
-};
-
-/** The codes `errorFields` gives node-postgres's codeless connection failures. */
-const UNREACHABLE = new Set([
-	"CONNECT_TIMEOUT",
-	"CONNECTION_TERMINATED",
-	"CONNECTION_BROKEN",
-	"POOL_ACQUIRE_TIMEOUT",
-]);
 
 /** Bytes read from the end of the log file; enough for several hundred entries. */
 const LOG_TAIL_BYTES = 1024 * 1024;
@@ -108,6 +72,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	protected readonly quoteIdentifier = quotePgIdent;
 	protected readonly engine = "pg";
 	protected readonly placeholder = pgPlaceholder;
+	protected readonly filterDialect = pgFilters;
+	protected readonly paging = pgKeyset;
 
 	protected async connect<T>(db: string, work: (conn: PgQueryable) => Promise<T>) {
 		return work(await connector("pg").pool(db));
@@ -121,8 +87,24 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return (await conn.query(sql, values)).rowCount ?? 0;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: PgQueryable) => Promise<T>) {
-		return inTransaction(await connector("pg").pool(db), work);
+	/**
+	 * One connection checked out of the pool: `pool.query` may hand each statement a different
+	 * one, so BEGIN, the writes and ROLLBACK could land apart.
+	 */
+	protected override async session<T>(
+		db: string,
+		work: (conn: PgQueryable, control: TransactionControl) => Promise<T>,
+	) {
+		const client = await (await connector("pg").pool(db)).connect();
+
+		try {
+			return await work(
+				client,
+				transactionStatements((sql) => client.query(sql)),
+			);
+		} finally {
+			client.release();
+		}
 	}
 
 	protected isFkViolation(e: unknown) {
@@ -135,7 +117,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	 */
 	protected override async writeTarget(
 		conn: PgQueryable,
-		_db: string,
 		tableName: string,
 		schemaName: string | undefined,
 	) {
@@ -164,19 +145,13 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		};
 	}
 
-	protected override dropColumnSql(columnName: string, cascade: boolean | undefined) {
-		return `DROP COLUMN ${quotePgIdent(columnName)} ${cascade ? "CASCADE" : "RESTRICT"}`;
-	}
-
 	protected override tableRef(tableName: string, schemaName?: string) {
 		return qualifiedTable(tableName, schemaName);
 	}
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		// A connect or pool checkout timeout and a dropped socket are plain errors, which the log
-		// recognises by their fixed messages.
-		if (!isPgError(e))
-			return UNREACHABLE.has(errorFields(e).error_code ?? "") ? { status: 503 } : undefined;
+		// A connect or pool checkout timeout and a dropped socket are plain errors.
+		if (!isPgError(e)) return pgConnectionFailureCode(e.message) ? { status: 503 } : undefined;
 
 		if (e.code === "25006") return { status: 403, message: READ_ONLY_MESSAGE };
 
@@ -189,45 +164,42 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		// invalid_catalog_name: the database was dropped while open, or a stale ?db= names it.
 		if (e.code === "3D000") return { status: 404 };
 
-		const status = STATUS_BY_SQLSTATE_CLASS[e.code?.slice(0, 2) ?? ""];
+		const status = sqlStateStatus(e.code);
 
 		return status ? { status } : undefined;
 	}
 
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: pgFilters, keyset: pgKeyset });
-	}
-
-	protected override async pageKey(conn: PgQueryable, tableName: string, schemaName?: string) {
-		const keys = await this.primaryKey(conn, tableName, schemaName);
-
-		return keys.length ? { keys } : { keys, rowId: "ctid" };
+	/** Class 42 (syntax error, missing table or column), but for 42501, a permission refusal. */
+	protected override queryError(e: Error) {
+		return isPgError(e) && e.code?.startsWith("42") && e.code !== "42501"
+			? { status: 400 }
+			: undefined;
 	}
 
 	/**
-	 * SELECT * omits ctid and CockroachDB's hidden rowid primary key, so the key columns are
-	 * selected by name too. ctid is a reserved system column name, so it cannot shadow a user
-	 * column.
+	 * SELECT * omits CockroachDB's hidden rowid primary key, so the key columns are selected by
+	 * name too. ctid is a reserved system column name, so no user column hides it.
 	 */
-	protected override pageColumns(keys: string[], rowId: string | undefined) {
-		return [
-			"*",
-			...keys.map(quotePgIdent),
-			...(rowId ? [`${rowId} AS ${quotePgIdent(PAGE_ROW_ID)}`] : []),
-		].join(", ");
+	protected override async pageSource(
+		conn: PgQueryable,
+		tableName: string,
+		schemaName: string | undefined,
+	) {
+		const keys = await this.primaryKey(conn, tableName, schemaName);
+		const columns = ["*", ...keys.map(quotePgIdent)].join(", ");
+
+		return keys.length ? { keys, columns } : { keys, columns, rowId: "ctid" };
 	}
 
-	/** Unfiltered, the planner's estimate and the count are one query. */
 	protected override async pageTotal(
 		conn: PgQueryable,
-		db: string,
 		tableName: string,
 		schemaName: string | undefined,
 		filterWhere: string,
 		filterValues: unknown[],
 	) {
 		if (filterWhere)
-			return super.pageTotal(conn, db, tableName, schemaName, filterWhere, filterValues);
+			return super.pageTotal(conn, tableName, schemaName, filterWhere, filterValues);
 
 		const table = qualifiedTable(tableName, schemaName);
 
@@ -262,59 +234,34 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				ORDER BY d.datname;
 			`);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No databases returned from database" });
-
 		return rows;
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("pg").pool();
-		const { rows } = await pool.query<DatabaseSchemaType>("SELECT current_database() AS db;");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT current_database() AS db"),
+		);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No current database returned from database" });
-
-		return rows[0];
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("pg").pool();
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					version() AS version,
+					current_database() AS database,
+					current_user AS user,
+					(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()) AS active_connections,
+					(SELECT setting::int FROM pg_settings WHERE name = 'max_connections') AS max_connections`,
+			),
+		);
 
-		const { rows } = await pool.query(`
-			SELECT
-				version() as version,
-				current_database() as database,
-				current_user as user,
-				inet_server_addr() as host,
-				inet_server_port()::int4 as port,
-				(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()) as active_connections,
-				(SELECT setting::int FROM pg_settings WHERE name = 'max_connections') as max_connections;
-		`);
-
-		if (!rows[0])
-			throw new HTTPException(500, {
-				message: "No connection information returned from database",
-			});
-
-		const result = connectionInfoSchema.parse(rows[0]);
-
-		return {
-			host: result.host || server.host,
-			port: result.port || server.port,
-			user: result.user,
-			database: result.database,
-			version: result.version.toString(),
-			active_connections: result.active_connections,
-			max_connections: result.max_connections,
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("pg").pool(db);
 
 		const { rows } = await pool.query<RoutineInfoSchemaType>(`
@@ -348,12 +295,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	 * before PostgreSQL 14) for a table never analyzed. Without `schemaName`, `tableName`
 	 * resolves through search_path.
 	 */
-	protected tableEstimates(
-		conn: PgQueryable,
-		_db: string,
-		tableName?: string,
-		schemaName?: string,
-	) {
+	protected tableEstimates(conn: PgQueryable, tableName?: string, schemaName?: string) {
 		return this.rows<TableEstimate>(
 			conn,
 			`SELECT t.table_schema as "schemaName", t.table_name as "tableName", c.reltuples as "estimate"
@@ -368,28 +310,13 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: PgQueryable,
-		_tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	) {
-		let def = `${quotePgIdent(field.columnName)} ${field.columnType}`;
+	protected columnType(_conn: PgQueryable, { columnType, isArray }: FieldDataType) {
+		return isArray ? `${columnType}[]` : columnType;
+	}
 
-		if (field.isArray) def += "[]";
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable) def += " NOT NULL";
-
-		if (field.isIdentity) def += " GENERATED ALWAYS AS IDENTITY";
-
-		if (field.defaultValue?.trim() && !field.isIdentity)
-			def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+	/** A serial type numbers its column itself. */
+	protected autoIncrementSql(_tableName: string, { columnType }: FieldDataType) {
+		return isSerialType(columnType) ? "" : "GENERATED ALWAYS AS IDENTITY";
 	}
 
 	protected override readonly foreignKeyName = fullForeignKeyName;
@@ -433,24 +360,17 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	override async renameTable(params: RenameTableParamsSchemaType): Promise<void> {
 		if (params.schemaName) return super.renameTable(params);
 
-		const [row] = await this.rows<{ schema: string | null }>(
-			await connector("pg").pool(params.db),
-			`SELECT ${schemaOf("$1", "$2")} AS schema`,
-			[params.tableName, null],
+		const [row] = await this.connect(params.db, (conn) =>
+			this.rows<{ schema: string | null }>(conn, `SELECT ${schemaOf("$1", "$2")} AS schema`, [
+				params.tableName,
+				null,
+			]),
 		);
 
 		return super.renameTable({ ...params, schemaName: row?.schema ?? undefined });
 	}
 
-	async getTableSchema({
-		tableName,
-		schemaName,
-		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, schemaName, db }: TableParams): Promise<string> {
 		const pool = await connector("pg").pool(db);
 		const schema = schemaOf("$1", "$2");
 		const values = [tableName, schemaName ?? null];
@@ -619,16 +539,24 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		tableName,
 		db,
 		schemaName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("pg").pool(db);
+	}: TableParams): Promise<ColumnInfoSchemaType[]> {
 		const schema = schemaOf("$1", "$2");
 
-		const { rows } = await pool.query(
-			`SELECT
+		const rows = await this.connect(db, (conn) =>
+			this.rows<{
+				columnName: string;
+				dataType: string;
+				isNullable: boolean;
+				columnDefault: string | null;
+				isPrimaryKey: boolean;
+				isForeignKey: boolean;
+				referencedSchema: string | null;
+				referencedTable: string | null;
+				referencedColumn: string | null;
+				enumValues: string[] | string | null;
+			}>(
+				conn,
+				`SELECT
 				c.column_name as "columnName", c.data_type as "dataType", c.udt_name as "udtName",
 				c.is_nullable = 'YES' as "isNullable", c.column_default as "columnDefault",
 				CASE WHEN pk.column_name IS NOT NULL THEN true ELSE false END as "isPrimaryKey",
@@ -652,10 +580,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
 			) fk ON c.column_name = fk.column_name
 			WHERE c.table_schema = ${schema} AND c.table_name = $1 ORDER BY c.ordinal_position;`,
-			[tableName, schemaName ?? null],
+				[tableName, schemaName ?? null],
+			),
 		);
 
-		if (!rows || rows.length === 0) throw this.tableMissing(tableName);
+		if (rows.length === 0) throw this.tableMissing(tableName);
 
 		return rows.map((r) => {
 			let parsedEnumValues: string[] | null = null;
@@ -670,8 +599,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 			return {
 				columnName: r.columnName,
-				dataType: mapPostgresToDataType(r.dataType),
-				dataTypeLabel: standardizeDataTypeLabel(r.dataType),
+				...listedOrTyped(
+					parsedEnumValues,
+					mapPostgresToDataType(r.dataType),
+					standardizeDataTypeLabel(r.dataType),
+				),
 				isNullable: r.isNullable,
 				columnDefault: r.columnDefault,
 				isPrimaryKey: r.isPrimaryKey,
@@ -679,7 +611,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				referencedTable: r.referencedTable,
 				...(r.referencedSchema && { referencedSchema: r.referencedSchema }),
 				referencedColumn: r.referencedColumn,
-				enumValues: parsedEnumValues,
 			};
 		});
 	}
@@ -688,12 +619,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		const { tableName, schemaName, columnName, columnType, isNullable, defaultValue, db } =
 			params;
 
-		const pool = await connector("pg").pool(db);
-
-		await this.requireColumn(pool, tableName, columnName, schemaName);
 		const table = qualifiedTable(tableName, schemaName);
 
-		await inTransaction(pool, async (client) => {
+		await this.transaction(db, async (client) => {
+			await this.requireColumn(client, tableName, columnName, schemaName);
 			await client.query(
 				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} TYPE ${columnType}`,
 			);
@@ -713,7 +642,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		});
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("pg").pool(db);
 
 		try {
@@ -782,13 +711,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	protected async runStatement(conn: PgQueryable, statement: string) {
-		const result = await conn.query(statement).catch((e: unknown) => {
-			// Class 42 (syntax error, missing table or column) is a mistake in the user's SQL.
-			// 42501 is a permission refusal, which classifyDriverError answers with 403.
-			if (isPgError(e) && e.code?.startsWith("42") && e.code !== "42501")
-				throw new HTTPException(400, { message: e.message, cause: e });
-			throw e;
-		});
+		const result = await conn.query(statement);
 
 		// A statement that returns rows reports its columns even when no row matches.
 		return result.fields.length
@@ -849,8 +772,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		tableName: string,
 		schemaName: string | undefined,
 	): Promise<Array<IndexInfoSchemaType & { schemaName: string }>> {
-		await this.requireTable(pool, tableName, schemaName);
-
 		const { rows } = await pool.query(
 			`SELECT
 				ic.relname AS "indexName",

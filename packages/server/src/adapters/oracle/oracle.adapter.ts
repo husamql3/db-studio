@@ -9,18 +9,19 @@ import type {
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
 	DeleteRecordParams,
-	DeleteRecordResult,
 	DeleteTableParams,
 	IndexInfoSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
-	TableDataResultSchemaType,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
-import type { Connection, Metadata } from "oracledb";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
+import type { Connection, Metadata, Results } from "oracledb";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import {
+	bulkInserted,
+	type DriverErrorClass,
+	type StatementResult,
+} from "@/adapters/base.adapter.js";
 import {
 	logDetail,
 	logsUnavailable,
@@ -28,17 +29,15 @@ import {
 	SERVER_LOGS_LIMIT,
 	SERVER_LOGS_MARKER,
 } from "@/adapters/server-logs.js";
-import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
-import { offsetOf, offsetOrderBy, offsetPage, orderTerms } from "@/adapters/sql-pagination.js";
+import { createBinds } from "@/adapters/sql-filters.js";
 import {
-	type InlineConstraints,
 	groupKeyColumns,
 	RELATED_SAMPLE,
 	type ReferencingKey,
 	SqlAdapter,
 	safeNumber,
-	type StatementResult,
 	type TableEstimate,
+	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { loadedDriver } from "@/drivers.js";
@@ -136,7 +135,10 @@ const toOracleValue = (
 	return JSON.stringify(value);
 };
 
-/** Binds a value of `column` by the column's type, so a date or timestamp gets an explicit format. */
+/**
+ * Binds a value of `column` by the column's type: a date or timestamp gets an explicit format
+ * and a RAW key goes through HEXTORAW.
+ */
 const typedBind =
 	(types: Map<string, string>, bind: (value: unknown) => string) =>
 	(value: unknown, column: string) =>
@@ -270,6 +272,14 @@ const INVALID_VALUES = [
 	"ORA-40441",
 ];
 
+/**
+ * A mistake in the SQL itself: an invalid statement, identifier, table name or data type, a
+ * missing keyword, parenthesis, comma or expression, a table or view that does not exist (or
+ * that the user may not see), a column outside GROUP BY, and PL/SQL that does not compile.
+ */
+const SQL_MISTAKES =
+	/^ORA-(0090[0-7]|00911|0091[78]|0092[13]|00933|0093[67]|00942|00979|06550):/;
+
 /** The new index repeats an existing one: same column list, or duplicate keys. */
 const INDEX_CONFLICTS = ["ORA-01408", "ORA-01452"];
 
@@ -305,6 +315,9 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	protected readonly quoteIdentifier = ident;
 	protected readonly engine = "oracle";
 	protected readonly placeholder = oraclePlaceholder;
+	// Unused: every page reads the filter dialect of its table's column types from pageSource.
+	protected readonly filterDialect = oracleFilters(new Map());
+	protected readonly paging = "offset";
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
 		const firstLine = e.message.split("\n")[0];
@@ -321,30 +334,41 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return undefined;
 	}
 
-	protected connect<T>(_db: string, work: (conn: Connection) => Promise<T>) {
-		return this.withConnection(work);
+	protected override queryError(e: Error) {
+		return SQL_MISTAKES.test(e.message)
+			? { status: 400, message: e.message.split("\n")[0] }
+			: undefined;
 	}
 
-	private async withConnection<T>(fn: (conn: Connection) => Promise<T>): Promise<T> {
+	protected async connect<T>(_db: string, work: (conn: Connection) => Promise<T>) {
 		const conn = await (await connector("oracle").pool()).getConnection();
 
 		try {
-			return await fn(conn);
+			return await work(conn);
 		} finally {
 			await conn.close();
 		}
 	}
 
-	protected transaction<T>(_db: string, fn: (conn: Connection) => Promise<T>): Promise<T> {
-		return this.withConnection(async (conn) => {
-			try {
-				const result = await fn(conn);
-				await conn.commit();
+	/** Connections inside a transaction; every other statement commits on its own. */
+	private transacting = new WeakSet<Connection>();
 
-				return result;
-			} catch (e) {
-				await conn.rollback().catch(() => {});
-				throw e;
+	/** Oracle begins a transaction with the first write; `execute` stops committing each one. */
+	protected override session<T>(
+		_db: string,
+		work: (conn: Connection, control: TransactionControl) => Promise<T>,
+	) {
+		return this.connect("", async (conn) => {
+			this.transacting.add(conn);
+
+			try {
+				return await work(conn, {
+					begin: async () => {},
+					commit: () => conn.commit(),
+					rollback: () => conn.rollback(),
+				});
+			} finally {
+				this.transacting.delete(conn);
 			}
 		});
 	}
@@ -362,8 +386,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return e instanceof Error && e.message.startsWith("ORA-02292");
 	}
 
-	/** Values bind by their column's type, so a date or timestamp gets an explicit format. */
-	protected override async writeTarget(conn: Connection, _db: string, tableName: string) {
+	protected override async writeTarget(conn: Connection, tableName: string) {
 		const types = await this.columnTypes(conn, tableName);
 
 		return {
@@ -386,67 +409,32 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	protected async execute(conn: Connection, sql: string, values: unknown[] = []) {
-		return (await conn.execute(sql, values)).rowsAffected ?? 0;
+		const autoCommit = !this.transacting.has(conn);
+
+		return (await conn.execute(sql, values, { autoCommit })).rowsAffected ?? 0;
 	}
 
-	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, limit = 50, sort = [], order = "asc", cursor, filters = [] } = params;
+	/** Columns are selected by type, so dates read as text; filters bind by the column's type. */
+	protected override async pageSource(conn: Connection, tableName: string) {
+		const columns = await this.requireColumns(conn, tableName);
+		const keys = await this.primaryKey(conn, tableName);
 
-		return this.withConnection(async (conn) => {
-			const columns = await this.requireColumns(conn, tableName);
+		return {
+			keys,
+			...(!keys.length && { rowId: "ROWID" }),
+			columns: buildOracleSelectList(columns),
+			filters: oracleFilters(new Map(columns.map((c) => [c.COLUMN_NAME, c.DATA_TYPE]))),
+		};
+	}
 
-			const columnTypes = new Map(
-				columns.map((column) => [column.COLUMN_NAME, column.DATA_TYPE]),
-			);
-
-			const primaryKey = await this.primaryKey(conn, tableName);
-			const tableAlias = "t";
-
-			// ROWID breaks ties for a table without a key.
-			const terms = orderTerms(
-				sort,
-				order,
-				primaryKey.length ? primaryKey : [{ raw: `${tableAlias}.ROWID` }],
-			);
-
-			const offset = offsetOf(cursor);
-			const { values, bind } = createBinds(oraclePlaceholder);
-
-			const where = whereSql(
-				buildFilterConditions(filters, bind, oracleFilters(columnTypes, bind)),
-			);
-
-			const { total, estimated } = await this.pageTotal(
-				conn,
-				params.db,
-				tableName,
-				undefined,
-				where,
-				[...values],
-			);
-
-			const fetched = await this.rows(
-				conn,
-				`SELECT ${buildOracleSelectList(columns, tableAlias)} FROM ${ident(tableName)} ${tableAlias} ${where} ${offsetOrderBy(terms, (name) => `${tableAlias}.${ident(name)}`)} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(limit + 1)} ROWS ONLY`,
-				values,
-			);
-
-			const { rows, ...page } = offsetPage(fetched, offset, limit);
-
-			return {
-				data: rows,
-				meta: { limit, total, ...(estimated && { totalEstimated: true }), ...page },
-			};
-		});
+	protected override limitSql(orderBy: string, take: number, offset: number) {
+		return `${orderBy} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
 	}
 
 	override async exportTableData({
 		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Row[] }> {
-		return this.withConnection(async (conn) => {
+	}: TableParams): Promise<{ cols: string[]; rows: Row[] }> {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 
 			const rows = await this.rows(
@@ -463,7 +451,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * (CON_NAME). Tables are the connected user's own schema.
 	 */
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{
 				NAME: string;
 				OWNER: string;
@@ -491,13 +479,13 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return this.withConnection(async (conn) => ({ db: await this.containerName(conn) }));
+		return this.connect("", async (conn) => ({ db: await this.containerName(conn) }));
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
 		const pool = await connector("oracle").pool();
 
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ U: string }>(conn, "SELECT USER AS u FROM dual");
 
 			return {
@@ -511,10 +499,8 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async getRoutines(_params: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+	async getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
+		return this.connect("", async (conn) => {
 			const rows = await this.rows<{
 				ROUTINE_NAME: string;
 				ROUTINE_TYPE: "function" | "procedure";
@@ -533,8 +519,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				WHERE type IN ('FUNCTION', 'PROCEDURE')
 				ORDER BY name, type, line`,
 			);
-			// USER_SOURCE starts at "FUNCTION name …"; the prefix makes it a statement the runner
-			// recognises as PL/SQL and that replaces the routine when run.
 
 			const sources = new Map<string, string>();
 
@@ -555,6 +539,8 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 					signature: null,
 					returnType: null,
 					language: "PL/SQL",
+					// USER_SOURCE starts at "FUNCTION name …"; the prefix makes it a statement the
+					// runner recognises as PL/SQL and that replaces the routine when run.
 					definition: source ? `CREATE OR REPLACE ${source}` : null,
 				};
 			});
@@ -568,7 +554,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * USER_TABLES.NUM_ROWS is an estimate as of the last statistics gathering, and NULL for a
 	 * table never analyzed, which is then counted.
 	 */
-	protected tableEstimates(conn: Connection, _db: string, tableName?: string) {
+	protected tableEstimates(conn: Connection, tableName?: string) {
 		return this.rows<TableEstimate>(
 			conn,
 			`SELECT table_name AS "tableName", num_rows AS "estimate" FROM user_tables
@@ -597,7 +583,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			await this.requireTable(conn, tableName);
 			await conn.execute(
 				`BEGIN
@@ -621,7 +607,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}: {
 		tableName: string;
 	}): Promise<ColumnInfoSchemaType[]> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
 
@@ -670,7 +656,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 */
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
-		await this.withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			const native = supportsNativeTypes(conn);
 
 			await this.requireColumn(conn, tableName, columnName);
@@ -693,7 +679,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	}
 
 	async getServerLogs(): Promise<ServerLogsResult> {
-		return this.withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			try {
 				const rows = await this.rows<{
 					TS: string;
@@ -738,55 +724,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	/** Overrides the shared delete: key values bind by their column's type. */
-	override async deleteRecords({
-		tableName,
-		primaryKeys,
-	}: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const selection: RowSelection = {
-			columns: [primaryKeys[0].columnName],
-			keys: primaryKeys.map((key) => [key.value]),
-		};
-
-		return this.withConnection(async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName));
-			const types = await this.columnTypes(conn, tableName);
-
-			try {
-				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, undefined, typedBind(types, bind));
-
-				const deletedCount = await this.execute(
-					conn,
-					`DELETE FROM ${ident(tableName)} WHERE ${where}`,
-					values,
-				);
-
-				await conn.commit();
-
-				return { deletedCount, fkViolation: false, relatedRecords: [] };
-			} catch (e) {
-				await conn.rollback().catch(() => {});
-
-				if (!this.isFkViolation(e)) throw e;
-				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, "p", typedBind(types, bind));
-
-				const relatedRecords = await this.rowsReferencingRows(
-					conn,
-					tableName,
-					undefined,
-					where,
-					values,
-				);
-
-				return { deletedCount: 0, fkViolation: true, relatedRecords };
-			}
-		});
-	}
-
 	/** Deletes referencing rows children-first, then the rows themselves, in one transaction. */
 	override async forceDeleteRecords({
 		tableName,
@@ -806,16 +743,17 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 					message: `Cannot force delete: the foreign keys ${[...path, table].map((t) => `"${t}"`).join(" -> ")} form a cycle.`,
 				});
 			const types = await this.columnTypes(conn, table);
+
+			const keyBind = (bind: (value: unknown) => string) => (value: unknown, column: string) =>
+				column === "ROWID"
+					? `CHARTOROWID(${bind(value)})`
+					: typedBind(types, bind)(value, column);
+
 			let deleted = 0;
 
 			for (const fk of await this.foreignKeys(conn, "referenced", table)) {
 				const { values, bind } = createBinds(oraclePlaceholder);
-
-				const where = matchesAny(selection, "p", (value, column) =>
-					column === "ROWID"
-						? `CHARTOROWID(${bind(value)})`
-						: typedBind(types, bind)(value, column),
-				);
+				const where = matchesAny(selection, "p", keyBind(bind));
 
 				const referenced = await this.rows<{ __rowid: string }>(
 					conn,
@@ -832,12 +770,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 			}
 
 			const { values, bind } = createBinds(oraclePlaceholder);
-
-			const where = matchesAny(selection, undefined, (value, column) =>
-				column === "ROWID"
-					? `CHARTOROWID(${bind(value)})`
-					: typedBind(types, bind)(value, column),
-			);
+			const where = matchesAny(selection, undefined, keyBind(bind));
 
 			return (
 				deleted +
@@ -864,44 +797,52 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		records,
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const successCount = await this.transaction(db, async (conn) => {
+		await this.transaction(db, async (conn) => {
 			const types = await this.columnTypes(conn, tableName);
-			let inserted = 0;
+			let first = 0;
 
 			for (const run of columnRuns(records)) {
-				if (!run.columns.length) {
-					const sql = `INSERT INTO ${ident(tableName)} ${await this.insertDefaultsSql(conn, tableName)}`;
-					const result = await conn.executeMany(sql, run.records.length);
-					inserted += result.rowsAffected ?? run.records.length;
-					continue;
+				// batchErrors reports which row failed; a thrown error does not.
+				const options = { batchErrors: true };
+				let result: Results<unknown>;
+
+				if (run.columns.length) {
+					let expressions: string[] = [];
+
+					const rows = run.records.map((record, index) => {
+						const { values, bind } = createBinds(oraclePlaceholder);
+
+						const rowExpressions = run.columns.map((column) =>
+							typedBind(types, bind)(record[column] ?? null, column),
+						);
+
+						if (index === 0) expressions = rowExpressions;
+
+						return values;
+					});
+
+					result = await conn.executeMany(
+						`INSERT INTO ${ident(tableName)} (${run.columns.map(ident).join(", ")}) VALUES (${expressions.join(", ")})`,
+						rows,
+						options,
+					);
+				} else {
+					result = await conn.executeMany(
+						`INSERT INTO ${ident(tableName)} ${await this.insertDefaultsSql(conn, tableName)}`,
+						run.records.length,
+						options,
+					);
 				}
 
-				let expressions: string[] = [];
+				const [failure] = result.batchErrors ?? [];
 
-				const rows = run.records.map((record, index) => {
-					const { values, bind } = createBinds(oraclePlaceholder);
+				if (failure) throw this.recordInsertFailure(failure, first + (failure.offset ?? 0));
 
-					const rowExpressions = run.columns.map((column) =>
-						typedBind(types, bind)(record[column] ?? null, column),
-					);
-
-					if (index === 0) expressions = rowExpressions;
-
-					return values;
-				});
-
-				const result = await conn.executeMany(
-					`INSERT INTO ${ident(tableName)} (${run.columns.map(ident).join(", ")}) VALUES (${expressions.join(", ")})`,
-					rows,
-				);
-
-				inserted += result.rowsAffected ?? run.records.length;
+				first += run.records.length;
 			}
-
-			return inserted;
 		});
 
-		return bulkInserted(successCount);
+		return bulkInserted(records.length);
 	}
 
 	/**
@@ -919,7 +860,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				trimmed,
 			);
 
-		return isPlsql ? trimmed : trimmed.replace(/;\s*$/, "");
+		return isPlsql ? trimmed : super.prepareQuery(trimmed);
 	}
 
 	/**
@@ -954,26 +895,16 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		}
 	}
 
-	protected columnDefinition(
-		conn: Connection,
-		_tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	): string {
-		const native = supportsNativeTypes(conn);
-		let def = `${ident(field.columnName)} ${mapColumnTypeToOracle(field.columnType, field.isArray, native)}`;
+	protected columnType(conn: Connection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToOracle(columnType, isArray, supportsNativeTypes(conn));
+	}
 
-		if (field.isIdentity || isSerialType(field.columnType)) def += ` ${IDENTITY_CLAUSE}`;
-		else if (field.defaultValue?.trim())
-			def += ` DEFAULT ${formatOracleDefault(field.defaultValue, native)}`;
+	protected autoIncrementSql() {
+		return IDENTITY_CLAUSE;
+	}
 
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		return def;
+	protected override defaultSql(conn: Connection, value: string) {
+		return formatOracleDefault(value, supportsNativeTypes(conn));
 	}
 
 	private async containerName(conn: Connection): Promise<string> {
@@ -1032,8 +963,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		conn: Connection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(conn, tableName);
-
 		// LOB indexes are the storage of a CLOB, BLOB or JSON column: Oracle creates them with
 		// the column and refuses to drop them, so they are not listed.
 		const rows = await this.rows<IndexKeyRow>(

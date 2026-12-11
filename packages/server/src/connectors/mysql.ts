@@ -53,15 +53,19 @@ export const mysqlConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			ssl: mysqlSsl(url),
 		});
 
-		// mysql2 queues commands per connection, so this runs before the connection's first
-		// query; a connection that cannot be made read-only is dropped instead of writing.
-		if (readOnly) {
-			pool.pool.on("connection", (connection) =>
+		// mysql2 queues commands per connection, so these run before the connection's first query.
+		pool.pool.on("connection", (connection) => {
+			// MySQL 8 serves table sizes from a cache refreshed once a day, so a table emptied this
+			// morning would still report its old size. MariaDB and TiDB keep no such cache and
+			// reject the variable, which is harmless.
+			connection.query("SET SESSION information_schema_stats_expiry = 0", () => {});
+
+			// A connection that cannot be made read-only is dropped instead of writing.
+			if (readOnly)
 				connection.query("SET SESSION TRANSACTION READ ONLY", (error) => {
 					if (error) connection.destroy();
-				}),
-			);
-		}
+				});
+		});
 
 		return pool;
 	});

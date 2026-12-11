@@ -11,16 +11,21 @@ export interface FilterDialect {
 	 */
 	ilike: "keyword" | "nocase" | "upper" | "like";
 	/** The placeholder for a comparison value; Oracle converts it by the column's type. */
-	bindComparison?: (value: string, columnName: string) => string;
+	bindComparison?: (
+		value: string,
+		columnName: string,
+		bind: (value: unknown) => string,
+	) => string;
 }
 
 /** One condition per filter. Values go through `bind`. */
 export function buildFilterConditions(
 	filters: FilterType[],
-	bind: (value: string) => string,
+	bind: (value: unknown) => string,
 	dialect: FilterDialect,
 ): string[] {
-	const bindComparison = dialect.bindComparison ?? bind;
+	const bindComparison = (value: string, columnName: string) =>
+		dialect.bindComparison?.(value, columnName, bind) ?? bind(value);
 
 	return filters.map(({ columnName, operator, value }) => {
 		const col = dialect.quote(columnName);

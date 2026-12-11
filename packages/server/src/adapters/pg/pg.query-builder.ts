@@ -16,9 +16,8 @@ export const pgKeyset: KeysetDialect = { quote: quotePgIdent, nulls: "keyword" }
 
 /**
  * Postgres resolves a bare table name through search_path, but catalog queries
- * filter on a literal schema and would otherwise disagree with the data queries
- * — the reason a table outside "public" used to list yet 404 on its columns.
- * The helpers below mirror Postgres' own resolution.
+ * filter on a literal schema. The helpers below resolve the schema the way
+ * Postgres does, so catalog and data queries agree on the table.
  */
 
 /**
@@ -96,12 +95,7 @@ export function mapPostgresToDataType(pgType: string): DataTypes {
 		return DataTypes.json;
 	}
 
-	if (
-		normalized.startsWith("user-defined") ||
-		normalized === "enum" ||
-		normalized === "text" ||
-		normalized === "xml"
-	) {
+	if (normalized === "text" || normalized === "xml") {
 		return DataTypes.text;
 	}
 
@@ -289,15 +283,8 @@ export function standardizeDataTypeLabel(
 		return StandardizedDataType.polygon;
 	}
 
-	// todo: handle array types
-	if (normalized.startsWith("array") || normalized.includes("[]")) {
-		return StandardizedDataType.text;
-	}
-
-	// User-defined types (enums)
-	if (normalized.startsWith("user-defined") || normalized === "enum") {
-		return StandardizedDataType.enum;
-	}
+	// information_schema reports every array column as `ARRAY`
+	if (normalized === "array" || normalized.includes("[]")) return StandardizedDataType.array;
 
 	return StandardizedDataType.text;
 }

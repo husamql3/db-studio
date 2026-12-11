@@ -22,7 +22,7 @@ vi.mock("mysql2/promise", () => ({
 	createPool: (config: Received) => {
 		received.push(config);
 
-		return {};
+		return { pool: { on: () => {} } };
 	},
 }));
 

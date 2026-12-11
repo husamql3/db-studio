@@ -1,6 +1,6 @@
 import {
 	DataTypes,
-	isSerialType,
+	isAutoIncrement,
 	StandardizedDataType,
 	type FormColumnType,
 } from "@db-studio/shared/types";
@@ -22,7 +22,11 @@ export const clickhouseFilters: FilterDialect = {
 	ilike: "keyword",
 };
 
+/** `{p0:String}`, `{p1:String}`, …: ClickHouse binds each by name from {@link clickhouseParams}. */
 export const clickhousePlaceholder = (position: number) => `{p${position - 1}:String}`;
+
+export const clickhouseParams = (values: unknown[]) =>
+	Object.fromEntries(values.map((value, i) => [`p${i}`, value]));
 
 /** Postgres types (from the web form) to ClickHouse. Unknown names pass through as native ClickHouse types. */
 function mapColumnTypeToClickhouse(
@@ -121,7 +125,7 @@ export function buildClickhouseColumnDefinition(
 ): string {
 	const name = q(field.columnName);
 
-	if (field.isIdentity || isSerialType(field.columnType)) {
+	if (isAutoIncrement(field)) {
 		return `${name} UInt64 DEFAULT generateSnowflakeID()`;
 	}
 

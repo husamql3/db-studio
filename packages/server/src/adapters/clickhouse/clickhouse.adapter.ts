@@ -22,14 +22,20 @@ import type {
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import { isAutoIncrement } from "@db-studio/shared/types";
+import type {
+	DbParams,
+	GetTableDataParams,
+	RecordWrite,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
 	BaseAdapter,
 	bulkInserted,
 	type DriverErrorClass,
 	probeOnce,
+	READ_ONLY_MESSAGE,
 } from "@/adapters/base.adapter.js";
 import {
 	logDetail,
@@ -46,6 +52,7 @@ import { connector } from "@/open-connections.js";
 import {
 	buildClickhouseColumnDefinition,
 	clickhouseFilters,
+	clickhouseParams,
 	clickhousePlaceholder,
 	quoteClickhouseIdentifier as q,
 	unwrapClickhouseType,
@@ -67,12 +74,45 @@ interface TableRow {
 
 type Params = Record<string, unknown>;
 
+// ClickHouse error codes (src/Common/ErrorCodes.cpp), which the client reports as text.
+const READONLY = "164";
+const ACCESS_DENIED = "497";
+
+/**
+ * A value the column cannot hold: text (6), JSON input (27), a date (38), date and time (41) or
+ * number (72) that does not parse, a conversion that fails (70), incorrect data (117), a value
+ * out of the type's range (321).
+ */
+const INVALID_VALUES = new Set(["6", "27", "38", "41", "70", "72", "117", "321"]);
+
+/**
+ * A mistake in the SQL itself: a syntax error (62), an unknown table (60), column (16, 47),
+ * function (46, 63) or database (81), wrong arguments (42, 43), a missing aggregate (215), an
+ * ambiguous column (352).
+ */
+const SQL_MISTAKES = new Set([
+	"16",
+	"42",
+	"43",
+	"46",
+	"47",
+	"60",
+	"62",
+	"63",
+	"81",
+	"215",
+	"352",
+]);
+
+/** The first server versions with the JSON column type, and with generateSnowflakeID. */
+const JSON_TYPE_SINCE = [25, 3] as const;
+const SNOWFLAKE_ID_SINCE = [24, 6] as const;
+
 /** Wait for ALTER ... UPDATE/DELETE mutations to finish on every replica before returning. */
 const MUTATION_SETTINGS = { mutations_sync: "2" } as const;
 
 const isNullableType = (type: string) => /^(LowCardinality\()?Nullable\(/.test(type);
 
-/** Shapes a client value for a JSONEachRow insert into a column of `type`. */
 const toClickhouseValue = <T>(value: T, type: string): T | string | boolean | null => {
 	if (value === undefined || value === null) return null;
 	const base = unwrapClickhouseType(type);
@@ -149,20 +189,26 @@ export class ClickhouseAdapter extends BaseAdapter {
 		)
 			return { status: 503 };
 
+		if (!(e instanceof ClickHouseError)) return undefined;
+
+		if (e.code === READONLY) return { status: 403, message: READ_ONLY_MESSAGE };
+
+		if (e.code === ACCESS_DENIED) return { status: 403 };
+
+		if (INVALID_VALUES.has(e.code)) return { status: 400 };
+
 		return undefined;
+	}
+
+	protected override queryError(e: Error) {
+		return e instanceof ClickHouseError && SQL_MISTAKES.has(e.code)
+			? { status: 400 }
+			: undefined;
 	}
 
 	/** Offset pagination: the sorting key is not unique, so keyset paging could skip rows. */
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const {
-			db,
-			tableName,
-			filters = [],
-			sort = [],
-			order = "asc",
-			limit = 50,
-			cursor,
-		} = params;
+		const { db, tableName, filters = [], sort = [], order = "asc", limit, cursor } = params;
 
 		const table = await this.getTable(db, tableName);
 		const tieBreakers = table.sorting_key ? [`(${table.sorting_key})`] : [];
@@ -179,21 +225,17 @@ export class ClickhouseAdapter extends BaseAdapter {
 		);
 
 		const offset = offsetOf(cursor);
-		const n = values.length;
-
-		const bindAll = (bound: unknown[]) =>
-			Object.fromEntries(bound.map((value, i) => [`p${i}`, value]));
 
 		const [countRows, fetched] = await Promise.all([
 			this.select<{ total: string | number }>(
 				db,
 				`SELECT count() AS total FROM ${q(tableName)} ${where}`,
-				bindAll(values),
+				clickhouseParams(values),
 			),
 			this.select(
 				db,
-				`SELECT * FROM ${q(tableName)} ${where} ${offsetOrderBy(terms, q)} LIMIT {p${n + 1}:UInt64} OFFSET {p${n}:UInt64}`,
-				bindAll([...values, offset, limit + 1]),
+				`SELECT * FROM ${q(tableName)} ${where} ${offsetOrderBy(terms, q)} LIMIT ${limit + 1} OFFSET ${offset}`,
+				clickhouseParams(values),
 			),
 		]);
 
@@ -208,10 +250,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async exportTableData({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		await this.getTable(db, tableName);
 		const rows = await this.select(db, `SELECT * FROM ${q(tableName)}`);
 
@@ -270,10 +309,6 @@ export class ClickhouseAdapter extends BaseAdapter {
 					(SELECT value FROM system.server_settings WHERE name = 'max_connections') AS max_connections`,
 		);
 
-		if (!info) {
-			throw new HTTPException(500, { message: "No connection information returned" });
-		}
-
 		return {
 			...server,
 			user: info.user,
@@ -302,10 +337,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async createTable({
 		tableData,
 		db,
-	}: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
 		const { tableName, fields, foreignKeys } = tableData;
 
 		assertForeignKeys("clickhouse", foreignKeys);
@@ -322,10 +354,10 @@ export class ClickhouseAdapter extends BaseAdapter {
 			throw this.tableExists(tableName);
 		}
 
-		const supportsJson = await this.isAtLeast(db, 25, 3);
+		const supportsJson = await this.isAtLeast(db, JSON_TYPE_SINCE);
 
-		if (fields.some((f) => f.isIdentity || isSerialType(f.columnType))) {
-			if (!(await this.isAtLeast(db, 24, 6))) {
+		if (fields.some(isAutoIncrement)) {
+			if (!(await this.isAtLeast(db, SNOWFLAKE_ID_SINCE))) {
 				throw new HTTPException(400, {
 					message: "Auto-generated ids need ClickHouse 24.6 or newer (generateSnowflakeID)",
 				});
@@ -369,13 +401,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		await this.command(db, `RENAME TABLE ${q(tableName)} TO ${q(newTableName)}`);
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		await this.getTable(db, tableName);
 
 		const [row] = await this.select<{ statement: string }>(
@@ -386,13 +412,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 		return row?.statement ?? "";
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		await this.getTable(db, tableName);
 		const columns = await this.getColumns(db, tableName);
 
@@ -430,7 +450,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 		const def = buildClickhouseColumnDefinition(
 			{ ...params, isPrimaryKey: false },
-			await this.isAtLeast(db, 25, 3),
+			await this.isAtLeast(db, JSON_TYPE_SINCE),
 		);
 
 		await this.command(db, `ALTER TABLE ${q(tableName)} ADD COLUMN ${def}`);
@@ -459,7 +479,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 		const def = buildClickhouseColumnDefinition(
 			{ ...params, columnName, isPrimaryKey: column.is_in_sorting_key === 1 },
-			await this.isAtLeast(db, 25, 3),
+			await this.isAtLeast(db, JSON_TYPE_SINCE),
 		);
 
 		await this.command(db, `ALTER TABLE ${q(tableName)} MODIFY COLUMN ${def}`);
@@ -487,10 +507,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async addRecord({
 		db,
 		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
+	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
 		if (!Object.keys(params.data).length) {
 			throw new HTTPException(400, { message: "No data provided for insert" });
 		}
@@ -513,55 +530,34 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async executeQuery({
 		query,
 		db,
-	}: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult> {
-		const cleaned = query.trim().replace(/;+\s*$/, "");
-
-		if (!cleaned) throw new HTTPException(400, { message: "Query is required" });
-
-		const start = performance.now();
-
+	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
 		const client = await connector("clickhouse").client(db);
 
-		const firstKeyword = cleaned
-			.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, "")
-			.match(/^\s*(\w+)/)?.[1]
-			?.toUpperCase();
+		return this.runQuery(query, async (statement) => {
+			const firstKeyword = statement
+				.replace(/^(\s*(--[^\n]*\n|\/\*[\s\S]*?\*\/))*/, "")
+				.match(/^\s*(\w+)/)?.[1]
+				?.toUpperCase();
 
-		if (
-			firstKeyword &&
-			["SELECT", "WITH", "SHOW", "DESC", "DESCRIBE", "EXPLAIN", "EXISTS"].includes(
-				firstKeyword,
-			)
-		) {
-			const result = await client.query({ query: cleaned, format: "JSON" });
-			const { meta = [], data } = await result.json<Record<string, unknown>>();
+			if (
+				firstKeyword &&
+				["SELECT", "WITH", "SHOW", "DESC", "DESCRIBE", "EXPLAIN", "EXISTS"].includes(
+					firstKeyword,
+				)
+			) {
+				const result = await client.query({ query: statement, format: "JSON" });
+				const { meta = [], data } = await result.json<Record<string, unknown>>();
 
-			return {
-				columns: meta.map((m) => m.name),
-				rows: data,
-				rowCount: data.length,
-				duration: performance.now() - start,
-				message: data.length === 0 ? "OK" : undefined,
-			};
-		}
+				return { columns: meta.map((m) => m.name), rows: data };
+			}
 
-		const { summary } = await client.command({
-			query: cleaned,
-			clickhouse_settings: MUTATION_SETTINGS,
+			const { summary } = await client.command({
+				query: statement,
+				clickhouse_settings: MUTATION_SETTINGS,
+			});
+
+			return { affected: Number(summary?.written_rows ?? 0) };
 		});
-
-		const rowCount = Number(summary?.written_rows ?? 0);
-
-		return {
-			columns: [],
-			rows: [],
-			rowCount,
-			duration: performance.now() - start,
-			message: `OK (${rowCount} rows affected)`,
-		};
 	}
 
 	/**
@@ -569,7 +565,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 	 * and errors from system.text_log when the server config enables it. text_log lines from
 	 * the query handlers are left out: they repeat the query_log exceptions.
 	 */
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const client = await connector("clickhouse").client(db);
 
 		// log_queries = 0 keeps these reads out of the query_log they read.
@@ -754,7 +750,10 @@ export class ClickhouseAdapter extends BaseAdapter {
 		});
 	}
 
-	private async isAtLeast(db: string, major: number, minor: number): Promise<boolean> {
+	private async isAtLeast(
+		db: string,
+		[major, minor]: readonly [number, number],
+	): Promise<boolean> {
 		const [actualMajor = 0, actualMinor = 0] = await this.serverVersion(
 			await connector("clickhouse").client(db),
 		);

@@ -1,4 +1,5 @@
 import type { Pool } from "oracledb";
+import { ORACLE_SESSION_FORMATS } from "@/adapters/oracle/oracle.query-builder.js";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
 import { CONNECT_TIMEOUT_MS, POOL_MAX } from "./limits.js";
@@ -24,11 +25,7 @@ export const oracleConnector = (url: ConnectionUrl) => {
 			sessionCallback: (connection, _tag, done) => {
 				connection
 					.execute("ALTER SESSION SET TIME_ZONE = '+00:00'")
-					.then(() =>
-						connection.execute(
-							`ALTER SESSION SET NLS_DATE_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS' NLS_TIMESTAMP_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.FF9' NLS_TIMESTAMP_TZ_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS.FF9TZH:TZM' NLS_NUMERIC_CHARACTERS = '.,'`,
-						),
-					)
+					.then(() => connection.execute(ORACLE_SESSION_FORMATS))
 					.then(() => done(), done);
 			},
 		});

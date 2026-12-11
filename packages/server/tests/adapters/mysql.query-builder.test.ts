@@ -1,7 +1,6 @@
 import type { FilterType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import {
-	buildMysqlColumnDefinition,
 	formatMysqlDefaultValue,
 	mapColumnTypeToMysql,
 	mysqlFilters,
@@ -46,8 +45,8 @@ describe("MySQL query builder", () => {
 	});
 
 	it("maps portable column definitions to MySQL syntax", () => {
-		expect(mapColumnTypeToMysql("serial", false)).toBe("INT AUTO_INCREMENT");
-		expect(mapColumnTypeToMysql("bigserial", false)).toBe("BIGINT AUTO_INCREMENT");
+		expect(mapColumnTypeToMysql("serial", false)).toBe("INT");
+		expect(mapColumnTypeToMysql("bigserial", false)).toBe("BIGINT");
 		expect(mapColumnTypeToMysql("int2", false)).toBe("SMALLINT");
 		expect(mapColumnTypeToMysql("double precision", false)).toBe("DOUBLE");
 		expect(mapColumnTypeToMysql("boolean", false)).toBe("TINYINT(1)");
@@ -66,29 +65,5 @@ describe("MySQL query builder", () => {
 		expect(formatMysqlDefaultValue("null", "TEXT")).toBe("NULL");
 		expect(formatMysqlDefaultValue("true", "BOOLEAN")).toBe("1");
 		expect(formatMysqlDefaultValue("false", "BOOLEAN")).toBe("0");
-		expect(
-			buildMysqlColumnDefinition(
-				{
-					columnName: "email",
-					columnType: "varchar",
-					isNullable: false,
-					isUnique: true,
-					defaultValue: "'n/a'",
-				},
-				{ inlineKey: false, inlineUnique: true },
-			),
-		).toBe("`email` VARCHAR(255) NOT NULL DEFAULT 'n/a' UNIQUE");
-		expect(
-			buildMysqlColumnDefinition(
-				{
-					columnName: "id",
-					columnType: "int",
-					isPrimaryKey: true,
-					isIdentity: true,
-				},
-				{ inlineKey: true, inlineUnique: false },
-				true,
-			),
-		).toBe("`id` INT AUTO_INCREMENT PRIMARY KEY");
 	});
 });

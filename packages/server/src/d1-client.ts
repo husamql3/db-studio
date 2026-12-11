@@ -1,7 +1,7 @@
 import type { ConnectionUrl } from "@/connection-url.js";
 import { formatFileSize } from "@/file-size.js";
-import { HTTPException } from "@/http-exception.js";
 import {
+	SqliteAuthRefused,
 	type SqliteClient,
 	type SqlParam,
 	type SqlResult,
@@ -32,9 +32,6 @@ export const d1Target = ({ host, database, params }: ConnectionUrl): D1Target =>
 
 	return { accountId: host, databaseId: database, token };
 };
-
-/** Cloudflare answered 401 or 403: the API token is wrong or may not reach this database. */
-export class D1TokenRefused extends Error {}
 
 interface D1Response<T> {
 	success: boolean;
@@ -102,8 +99,9 @@ export const createD1Client = ({ accountId, databaseId, token }: D1Target): Sqli
 
 		const message = parsed?.errors?.[0]?.message;
 
+		// The API token is wrong or may not reach this database.
 		if (res.status === 401 || res.status === 403)
-			throw new D1TokenRefused(message ?? "Cloudflare D1 refused the API token");
+			throw new SqliteAuthRefused(message ?? "Cloudflare D1 refused the API token");
 
 		if (!parsed?.success || parsed.result === null)
 			throw new Error(
@@ -125,15 +123,8 @@ export const createD1Client = ({ accountId, databaseId, token }: D1Target): Sqli
 			toResult((await request<D1RawResult[]>("/raw", toD1Statement(stmt)))[0]),
 		// D1 runs every batch as one transaction; there is no read-only mode to ask for.
 		batch,
-		rebuildTable: async (statements, referencedBy) => {
-			if (referencedBy.length) {
-				const tables = referencedBy.map((t) => `"${t}"`).join(", ");
-				const verb = referencedBy.length === 1 ? "references" : "reference";
-				throw new HTTPException(400, {
-					message: `Cloudflare D1 always enforces foreign keys, so changing a column of a table that ${tables} ${verb} would delete or block their rows`,
-				});
-			}
-
+		canSuspendForeignKeys: false,
+		rebuildTable: async (statements) => {
 			await batch(statements);
 		},
 		info: async () => {

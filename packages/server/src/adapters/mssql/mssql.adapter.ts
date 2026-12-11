@@ -1,46 +1,46 @@
-import type {
-	AlterColumnParamsSchemaType,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteTableParams,
-	FieldDataType,
-	ForeignKeyDataType,
-	IndexInfoSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogEntrySchemaType,
-	ServerLogsResult,
-	TableDataResultSchemaType,
+import {
+	type AlterColumnParamsSchemaType,
+	type ColumnInfoSchemaType,
+	connectionInfoSchema,
+	type ConnectionInfoSchemaType,
+	type CreateIndexParamsSchemaType,
+	DATABASE_ENGINES,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DeleteColumnParamsSchemaType,
+	type DeleteTableParams,
+	type FieldDataType,
+	type ForeignKeyDataType,
+	type IndexInfoSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogEntrySchemaType,
+	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Request } from "mssql";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import type { DriverErrorClass } from "@/adapters/base.adapter.js";
 import { logsUnavailable, newestEntries } from "@/adapters/server-logs.js";
-import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
-import { offsetOf, offsetPage } from "@/adapters/sql-pagination.js";
 import {
-	type InlineConstraints,
 	flagOrJsonTarget,
 	groupKeyColumns,
-	RELATED_SAMPLE,
+	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
 	type TableEstimate,
+	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
-	buildMssqlColumnDefinition,
-	buildOrderByClause,
+	formatMssqlDefaultValue,
+	mapColumnTypeToMssql,
 	mssqlFilters,
 	mssqlPlaceholder,
 	quoteMssqlIdent,
 	mapMssqlToDataType,
 	standardizeMssqlDataTypeLabel,
+	mssqlString,
 } from "./mssql.query-builder.js";
 
 const MSSQL_FK_VIOLATION = 547;
@@ -82,6 +82,13 @@ const MSSQL_CANNOT_INDEX = new Set([1919, 1978]);
 /** The index enforces a constraint, or a foreign key references it. */
 const MSSQL_INDEX_IN_USE = 3723;
 
+/**
+ * A mistake in the SQL itself: incorrect syntax (102, 156), an unclosed quote (105), an unknown
+ * function (195), column (207, 4104), table (208) or procedure (2812, also a misspelt first
+ * keyword), an ambiguous column (209), a column outside GROUP BY (8120).
+ */
+const MSSQL_SQL_MISTAKES = new Set([102, 105, 156, 195, 207, 208, 209, 2812, 4104, 8120]);
+
 interface IndexColumnRow {
 	indexName: string;
 	isUnique: boolean;
@@ -95,11 +102,17 @@ interface IndexColumnRow {
 }
 
 /**
- * The object id of the dbo table whose name `param` binds. Each part is quoted, so a name with a
- * dot is not read as `schema.table`.
+ * The schema of the tables db-studio lists and edits. Every statement names it, as a login whose
+ * default schema is another would otherwise resolve a bare name there first.
  */
-const dboObjectId = (param: string) =>
-	`OBJECT_ID(QUOTENAME('dbo') + '.' + QUOTENAME(${param}))`;
+const SCHEMA = DATABASE_ENGINES.mssql.defaultSchema;
+
+/**
+ * The object id of the SCHEMA table whose name `param` binds. Each part is quoted, so a name with
+ * a dot is not read as `schema.table`.
+ */
+const objectIdOf = (param: string) =>
+	`OBJECT_ID(QUOTENAME('${SCHEMA}') + '.' + QUOTENAME(${param}))`;
 
 /** A pool, or a transaction: either hands out requests. */
 type MssqlConn = { request(): Request };
@@ -126,9 +139,31 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return undefined;
 	}
 
+	protected override queryError(e: Error) {
+		// SAFETY: the field is optional; mssql sets it on every RequestError, the only kind read.
+		const { number = 0 } = e as { number?: number };
+
+		return e.name === "RequestError" && MSSQL_SQL_MISTAKES.has(number)
+			? { status: 400 }
+			: undefined;
+	}
+
 	protected readonly quoteIdentifier = quoteMssqlIdent;
 	protected readonly engine = "mssql";
 	protected readonly placeholder = mssqlPlaceholder;
+	protected readonly filterDialect = mssqlFilters;
+	// ORDER BY has no NULLS LAST, which a keyset predicate relies on.
+	protected readonly paging = "offset";
+
+	/** In SCHEMA unless another is named, as a referencing table's foreign key may be. */
+	protected override tableRef(tableName: string, schemaName = SCHEMA) {
+		return `${quoteMssqlIdent(schemaName)}.${quoteMssqlIdent(tableName)}`;
+	}
+
+	// OFFSET needs an ORDER BY.
+	protected override limitSql(orderBy: string, take: number, offset: number) {
+		return `${orderBy || "ORDER BY (SELECT NULL)"} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
+	}
 
 	protected async connect<T>(db: string, work: (conn: MssqlConn) => Promise<T>) {
 		return work(await connector("mssql").pool(db));
@@ -154,87 +189,39 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return (await this.request(conn, values).query(sql)).rowsAffected[0] ?? 0;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: MssqlConn) => Promise<T>) {
+	/** The driver's transaction holds its connection from begin() to commit() or rollback(). */
+	protected override async session<T>(
+		db: string,
+		work: (conn: MssqlConn, control: TransactionControl) => Promise<T>,
+	) {
 		const transaction = (await connector("mssql").pool(db)).transaction();
-		await transaction.begin();
 
-		try {
-			const result = await work(transaction);
-			await transaction.commit();
-
-			return result;
-		} catch (error) {
-			await transaction.rollback().catch(() => {});
-			throw error;
-		}
+		return work(transaction, {
+			begin: async () => {
+				await transaction.begin();
+			},
+			commit: () => transaction.commit(),
+			rollback: () => transaction.rollback(),
+		});
 	}
 
 	protected isFkViolation(e: unknown) {
 		return (e as { number?: number }).number === MSSQL_FK_VIOLATION;
 	}
 
-	protected override async writeTarget(_conn: MssqlConn, db: string, tableName: string) {
-		return flagOrJsonTarget(await this.getTableColumns({ tableName, db }));
+	protected override async writeTarget(conn: MssqlConn, tableName: string) {
+		return flagOrJsonTarget(await this.columnInfo(conn, tableName));
 	}
 
 	/** SQL Server refuses an explicit value for an identity column, so an INSERT skips it. */
 	protected override async skippedInsertColumns(conn: MssqlConn, tableName: string) {
 		const identity = await this.rows<{ name: string }>(
 			conn,
-			`SELECT name FROM sys.columns WHERE object_id = ${dboObjectId("@p0")} AND is_identity = 1`,
+			`SELECT name FROM sys.columns WHERE object_id = ${objectIdOf("@p0")} AND is_identity = 1`,
 			[tableName],
 		);
 
 		return identity.map(({ name }) => name);
-	}
-
-	protected override sampleRows(
-		conn: MssqlConn,
-		fk: ReferencingKey,
-		rest: string,
-		values: unknown[],
-	) {
-		return this.rows<Record<string, unknown>>(
-			conn,
-			`SELECT TOP ${RELATED_SAMPLE} c.* FROM ${quoteMssqlIdent(fk.table)} c ${rest}`,
-			values,
-		);
-	}
-
-	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const {
-			tableName,
-			db,
-			limit = 50,
-			sort = [],
-			order = "asc",
-			cursor,
-			filters = [],
-		} = params;
-
-		const pool = await connector("mssql").pool(db);
-
-		const offset = offsetOf(cursor);
-		const { values, bind } = createBinds(mssqlPlaceholder);
-		const filterWhere = whereSql(buildFilterConditions(filters, bind, mssqlFilters));
-
-		const [pkColumns, { total, estimated }] = await Promise.all([
-			this.primaryKey(pool, tableName),
-			this.pageTotal(pool, db, tableName, undefined, filterWhere, [...values]),
-		]);
-
-		const sql = `SELECT * FROM ${quoteMssqlIdent(tableName)} ${filterWhere} ${buildOrderByClause(sort, order, pkColumns)} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(limit + 1)} ROWS ONLY`;
-
-		const { rows, ...page } = offsetPage(
-			await this.rows<Record<string, unknown>>(pool, sql, values),
-			offset,
-			limit,
-		);
-
-		return {
-			data: rows,
-			meta: { limit, total, ...(estimated && { totalEstimated: true }), ...page },
-		};
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
@@ -255,62 +242,34 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				ORDER BY d.name
 			`);
 
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, { message: "No databases returned from server" });
-		}
-
 		return result.recordset as DatabaseInfoSchemaType[];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("mssql").pool();
-		const result = await pool.request().query("SELECT DB_NAME() AS db");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT DB_NAME() AS db"),
+		);
 
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, { message: "No current database returned from server" });
-		}
-
-		return result.recordset[0] as DatabaseSchemaType;
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("mssql").pool();
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					@@VERSION AS version,
+					DB_NAME() AS [database],
+					SUSER_NAME() AS [user],
+					(SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS active_connections,
+					@@MAX_CONNECTIONS AS max_connections`,
+			),
+		);
 
-		const result = await pool.request().query(`
-			SELECT
-			  @@VERSION AS version,
-			  DB_NAME() AS database_name,
-			  SUSER_NAME() AS [user],
-			  @@SERVERNAME AS host,
-			  CONNECTIONPROPERTY('local_tcp_port') AS port,
-			  @@MAX_CONNECTIONS AS max_connections,
-			  (SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE is_user_process = 1) AS active_connections
-		`);
-
-		if (!result.recordset[0]) {
-			throw new HTTPException(500, {
-				message: "No connection information returned from server",
-			});
-		}
-
-		const info = result.recordset[0] as Record<string, string | number>;
-
-		return {
-			host: String(info.host || server.host),
-			port: Number(info.port || server.port),
-			user: String(info.user),
-			database: String(info.database_name ?? ""),
-			version: String(info.version),
-			active_connections: Number(info.active_connections ?? 0),
-			max_connections: Number(info.max_connections),
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("mssql").pool(db);
 
 		const result = await pool.request().query<RoutineInfoSchemaType>(`
@@ -356,13 +315,16 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return counts;
 	}
 
-	protected columnDefinition(
-		_conn: MssqlConn,
-		_tableName: string,
-		field: FieldDataType,
-		inline: InlineConstraints,
-	) {
-		return buildMssqlColumnDefinition(field, inline);
+	protected columnType(_conn: MssqlConn, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToMssql(columnType, isArray);
+	}
+
+	protected autoIncrementSql() {
+		return "IDENTITY(1,1)";
+	}
+
+	protected override defaultSql(_conn: MssqlConn, value: string, type: string) {
+		return formatMssqlDefaultValue(value, type);
 	}
 
 	protected override readonly keysAsTableConstraints = true;
@@ -377,7 +339,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		} catch (e) {
 			if (!isSelectDenied(e)) throw e;
 
-			return (await this.tableEstimates(conn, "", tableName))[0]?.estimate ?? 0;
+			return (await this.tableEstimates(conn, tableName))[0]?.estimate ?? 0;
 		}
 	}
 
@@ -394,10 +356,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			for (const fk of referencing)
 				await this.execute(
 					tx,
-					`ALTER TABLE ${quoteMssqlIdent(fk.table)} DROP CONSTRAINT ${quoteMssqlIdent(fk.constraintName)}`,
+					`ALTER TABLE ${this.tableRef(fk.table, fk.schema)} DROP CONSTRAINT ${quoteMssqlIdent(fk.constraintName)}`,
 				);
 
-			await this.execute(tx, `DROP TABLE ${quoteMssqlIdent(tableName)}`);
+			await this.execute(tx, `DROP TABLE ${this.tableRef(tableName)}`);
 		});
 	}
 
@@ -406,27 +368,25 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	// sp_rename parses the old name, so it is quoted; the new name is taken as written.
-	protected override renameTableSql(
-		tableName: string,
-		newTableName: string,
-		_schemaName: string | undefined,
-		bind: (value: unknown) => string,
-	) {
-		return `EXEC sp_rename ${bind(quoteMssqlIdent(tableName))}, ${bind(newTableName)}`;
+	protected override renameTableSql(tableName: string, newTableName: string) {
+		return `EXEC sp_rename ${mssqlString(this.tableRef(tableName))}, ${mssqlString(newTableName)}`;
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
-		const pool = await connector("mssql").pool(db);
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
+		const schemaResult = await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName);
 
-		await this.requireTable(pool, tableName);
-
-		const schemaResult = await pool.request().input("tableName", tableName).query(`
+			return this.rows<{
+				COLUMN_NAME: string;
+				DATA_TYPE: string;
+				CHARACTER_MAXIMUM_LENGTH: number | null;
+				NUMERIC_PRECISION: number | null;
+				NUMERIC_SCALE: number | null;
+				IS_NULLABLE: string;
+				COLUMN_DEFAULT: string | null;
+			}>(
+				conn,
+				`
 				SELECT
 				  c.COLUMN_NAME,
 				  c.DATA_TYPE,
@@ -459,28 +419,21 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.TABLE_NAME = fk.TABLE_NAME
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @tableName
-				  AND c.TABLE_SCHEMA = 'dbo'
+				  AND c.TABLE_NAME = @p0
+				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
-			`);
+			`,
+				[tableName],
+			);
+		});
 
-		if (!schemaResult.recordset || schemaResult.recordset.length === 0) {
+		if (schemaResult.length === 0) {
 			throw new HTTPException(500, {
 				message: `Failed to retrieve schema for table "${tableName}"`,
 			});
 		}
 
-		const columns = (
-			schemaResult.recordset as Array<{
-				COLUMN_NAME: string;
-				DATA_TYPE: string;
-				CHARACTER_MAXIMUM_LENGTH: number | null;
-				NUMERIC_PRECISION: number | null;
-				NUMERIC_SCALE: number | null;
-				IS_NULLABLE: string;
-				COLUMN_DEFAULT: string | null;
-			}>
-		).map((col) => {
+		const columns = schemaResult.map((col) => {
 			let colDef = `  ${quoteMssqlIdent(col.COLUMN_NAME)} ${col.DATA_TYPE}`;
 
 			if (col.CHARACTER_MAXIMUM_LENGTH) {
@@ -502,16 +455,26 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return `CREATE TABLE ${quoteMssqlIdent(tableName)} (\n${columns.join(",\n")}\n)`;
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("mssql").pool(db);
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
+		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
+	}
 
-		const result = await pool.request().input("tableName", tableName).query(`
+	private async columnInfo(
+		conn: MssqlConn,
+		tableName: string,
+	): Promise<ColumnInfoSchemaType[]> {
+		const result = await this.rows<{
+			columnName: string;
+			dataType: string;
+			isNullable: number;
+			columnDefault: string | null;
+			isPrimaryKey: number;
+			isForeignKey: number;
+			referencedTable: string | null;
+			referencedColumn: string | null;
+		}>(
+			conn,
+			`
 				SELECT
 				  c.COLUMN_NAME AS columnName,
 				  c.DATA_TYPE AS dataType,
@@ -546,58 +509,51 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.TABLE_NAME = fk.TABLE_NAME
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @tableName
-				  AND c.TABLE_SCHEMA = 'dbo'
+				  AND c.TABLE_NAME = @p0
+				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
-			`);
+			`,
+			[tableName],
+		);
 
-		if (!result.recordset || result.recordset.length === 0) {
+		if (result.length === 0) {
 			throw this.tableMissing(tableName);
 		}
 
-		const checkResult = await pool.request().input("tableName", tableName).query(`
+		const checkResult = await this.rows<{ columnName: string; checkClause: string }>(
+			conn,
+			`
 				SELECT cc.COLUMN_NAME AS columnName, chk.CHECK_CLAUSE AS checkClause
 				FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS chk
 				JOIN INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE cc
-				  ON chk.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND cc.TABLE_SCHEMA = 'dbo'
-				WHERE cc.TABLE_NAME = @tableName AND cc.TABLE_CATALOG = DB_NAME()
-			`);
+				  ON chk.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND cc.TABLE_SCHEMA = '${SCHEMA}'
+				WHERE cc.TABLE_NAME = @p0 AND cc.TABLE_CATALOG = DB_NAME()
+			`,
+			[tableName],
+		);
 
 		const checkEnumMap = new Map<string, string[]>();
 
-		for (const row of checkResult.recordset as { columnName: string; checkClause: string }[]) {
+		for (const row of checkResult) {
 			const values = this.parseCheckConstraintValues(row.checkClause);
 
 			if (values) checkEnumMap.set(row.columnName, values);
 		}
 
-		return (
-			result.recordset as Array<{
-				columnName: string;
-				dataType: string;
-				isNullable: number;
-				columnDefault: string | null;
-				isPrimaryKey: number;
-				isForeignKey: number;
-				referencedTable: string | null;
-				referencedColumn: string | null;
-			}>
-		).map((r) => {
-			const enumValues = checkEnumMap.get(r.columnName) ?? null;
-
-			return {
-				columnName: r.columnName,
-				dataType: enumValues ? "enum" : mapMssqlToDataType(r.dataType),
-				dataTypeLabel: enumValues ? "enum" : standardizeMssqlDataTypeLabel(r.dataType),
-				isNullable: Boolean(r.isNullable),
-				columnDefault: r.columnDefault ?? null,
-				isPrimaryKey: Boolean(r.isPrimaryKey),
-				isForeignKey: Boolean(r.isForeignKey),
-				referencedTable: r.referencedTable ?? null,
-				referencedColumn: r.referencedColumn ?? null,
-				enumValues,
-			};
-		});
+		return result.map((r) => ({
+			columnName: r.columnName,
+			...listedOrTyped(
+				checkEnumMap.get(r.columnName) ?? null,
+				mapMssqlToDataType(r.dataType),
+				standardizeMssqlDataTypeLabel(r.dataType),
+			),
+			isNullable: Boolean(r.isNullable),
+			columnDefault: r.columnDefault ?? null,
+			isPrimaryKey: Boolean(r.isPrimaryKey),
+			isForeignKey: Boolean(r.isForeignKey),
+			referencedTable: r.referencedTable ?? null,
+			referencedColumn: r.referencedColumn ?? null,
+		}));
 	}
 
 	/**
@@ -609,14 +565,14 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			conn,
 			`SELECT dc.name FROM sys.default_constraints dc
 			 JOIN sys.columns c ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
-			 WHERE dc.parent_object_id = ${dboObjectId("@p0")} AND c.name = @p1`,
+			 WHERE dc.parent_object_id = ${objectIdOf("@p0")} AND c.name = @p1`,
 			[tableName, columnName],
 		);
 
 		if (constraint)
 			await this.execute(
 				conn,
-				`ALTER TABLE ${quoteMssqlIdent(tableName)} DROP CONSTRAINT ${quoteMssqlIdent(constraint.name)}`,
+				`ALTER TABLE ${this.tableRef(tableName)} DROP CONSTRAINT ${quoteMssqlIdent(constraint.name)}`,
 			);
 	}
 
@@ -624,7 +580,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	override async deleteColumn({
 		tableName,
 		columnName,
-		cascade,
 		db,
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		await this.transaction(db, async (conn) => {
@@ -632,7 +587,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			await this.dropDefaultConstraint(conn, tableName, columnName);
 			await this.execute(
 				conn,
-				`ALTER TABLE ${quoteMssqlIdent(tableName)} ${this.dropColumnSql(columnName, cascade)}`,
+				`ALTER TABLE ${this.tableRef(tableName)} DROP COLUMN ${quoteMssqlIdent(columnName)}`,
 			);
 		});
 	}
@@ -640,7 +595,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	/** The DEFAULT is dropped and re-added in the ALTER's transaction, so a failed ALTER keeps it. */
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
-		const table = quoteMssqlIdent(tableName);
+		const table = this.tableRef(tableName);
 		const column = quoteMssqlIdent(columnName);
 
 		await this.transaction(db, async (conn) => {
@@ -664,13 +619,11 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		tableName: string,
 		columnName: string,
 		newColumnName: string,
-		_schemaName: string | undefined,
-		bind: (value: unknown) => string,
 	) {
-		return `EXEC sp_rename ${bind(`${quoteMssqlIdent(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${bind(newColumnName)}, 'COLUMN'`;
+		return `EXEC sp_rename ${mssqlString(`${this.tableRef(tableName)}.${quoteMssqlIdent(columnName)}`)}, ${mssqlString(newColumnName)}, 'COLUMN'`;
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("mssql").pool(db);
 
 		try {
@@ -751,6 +704,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	protected async referencingKeys(conn: MssqlConn, tableName: string) {
 		const rows = await this.rows<{
 			constraintName: string;
+			schema: string;
 			table: string;
 			column: string;
 			referencedColumn: string;
@@ -758,12 +712,13 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			conn,
 			`SELECT
 				fk.name AS constraintName,
+				OBJECT_SCHEMA_NAME(fk.parent_object_id) AS [schema],
 				OBJECT_NAME(fk.parent_object_id) AS [table],
 				COL_NAME(fkc.parent_object_id, fkc.parent_column_id) AS [column],
 				COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id) AS referencedColumn
 			FROM sys.foreign_keys fk
 			JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
-			WHERE fk.referenced_object_id = ${dboObjectId("@p0")}
+			WHERE fk.referenced_object_id = ${objectIdOf("@p0")}
 			ORDER BY [table], fk.name, fkc.constraint_column_id`,
 			[tableName],
 		);
@@ -771,37 +726,35 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return groupKeyColumns(rows);
 	}
 
-	/**
-	 * The row count SQL Server keeps for each dbo table (or only `tableName`), in name order. It
-	 * is maintained with every write but documented as approximate.
-	 */
+	/** SQL Server keeps this count with every write, but documents it as approximate. */
 	protected async tableEstimates(
 		conn: MssqlConn,
-		_db: string,
 		tableName?: string,
 	): Promise<TableEstimate[]> {
-		const request = conn.request();
-
-		if (tableName !== undefined) request.input("tableName", tableName);
-
-		const result = await request.query<{ tableName: string; estimate: string | number }>(`
+		const rows = await this.rows<{ tableName: string; estimate: string | number }>(
+			conn,
+			`
 			SELECT t.name AS tableName, SUM(p.rows) AS estimate
 			FROM sys.tables t
 			JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
-			WHERE t.schema_id = SCHEMA_ID('dbo')
-				${tableName === undefined ? "" : "AND t.name = @tableName"}
+			WHERE t.schema_id = SCHEMA_ID('${SCHEMA}')
+				${tableName === undefined ? "" : "AND t.name = @p0"}
 			GROUP BY t.name
 			ORDER BY t.name
-		`);
+		`,
+			tableName === undefined ? [] : [tableName],
+		);
 
-		return result.recordset.map((row) => ({
+		return rows.map((row) => ({
 			tableName: row.tableName,
 			estimate: Number(row.estimate),
 		}));
 	}
 
 	protected async primaryKey(conn: MssqlConn, tableName: string): Promise<string[]> {
-		const result = await conn.request().input("tableName", tableName).query(`
+		const result = await this.rows<{ columnName: string }>(
+			conn,
+			`
 				SELECT ku.COLUMN_NAME AS columnName
 				FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
 				JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
@@ -809,19 +762,21 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
 				  AND tc.TABLE_NAME = ku.TABLE_NAME
 				WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
-				  AND tc.TABLE_NAME = @tableName
-				  AND tc.TABLE_SCHEMA = 'dbo'
+				  AND tc.TABLE_NAME = @p0
+				  AND tc.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY ku.ORDINAL_POSITION
-			`);
+			`,
+			[tableName],
+		);
 
-		return (result.recordset as { columnName: string }[]).map((r) => r.columnName);
+		return result.map((r) => r.columnName);
 	}
 
 	protected async columnNames(conn: MssqlConn, tableName: string) {
 		const rows = await this.rows<{ name: string }>(
 			conn,
 			`SELECT COLUMN_NAME AS name FROM INFORMATION_SCHEMA.COLUMNS
-			WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = 'dbo'
+			WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = '${SCHEMA}'
 			ORDER BY ORDINAL_POSITION`,
 			[tableName],
 		);
@@ -835,11 +790,11 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		columns,
 		isUnique,
 	}: CreateIndexParamsSchemaType) {
-		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON [dbo].${quoteMssqlIdent(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
+		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON ${this.tableRef(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
 	}
 
 	protected override dropIndexSql(index: IndexInfoSchemaType, tableName: string) {
-		return `DROP INDEX ${quoteMssqlIdent(index.indexName)} ON [dbo].${quoteMssqlIdent(tableName)}`;
+		return `DROP INDEX ${quoteMssqlIdent(index.indexName)} ON ${this.tableRef(tableName)}`;
 	}
 
 	protected override indexError(e: Error) {
@@ -860,10 +815,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		pool: MssqlConn,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(pool, tableName);
-
 		// type 0 is the heap, which is the table itself rather than an index.
-		const result = await pool.request().input("tableName", tableName).query<IndexColumnRow>(`
+		const result = await this.rows<IndexColumnRow>(
+			pool,
+			`
 				SELECT
 					i.name AS indexName,
 					i.is_unique AS isUnique,
@@ -877,17 +832,19 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				FROM sys.indexes i
 				LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 				LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-				WHERE i.object_id = ${dboObjectId("@tableName")}
+				WHERE i.object_id = ${objectIdOf("@p0")}
 				  AND i.type > 0 AND i.is_hypothetical = 0
 				ORDER BY i.is_primary_key DESC, i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id
-			`);
+			`,
+			[tableName],
+		);
 
 		const byName = new Map<
 			string,
 			{ index: IndexInfoSchemaType; row: IndexColumnRow; keys: string[]; included: string[] }
 		>();
 
-		for (const row of result.recordset) {
+		for (const row of result) {
 			const entry = byName.get(row.indexName) ?? {
 				index: {
 					indexName: row.indexName,
@@ -927,7 +884,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			definition:
 				row.filterDefinition === null
 					? null
-					: `CREATE ${row.isUnique ? "UNIQUE " : ""}${row.typeDesc} INDEX ${quoteMssqlIdent(row.indexName)} ON ${quoteMssqlIdent(tableName)} (${keys.join(", ")})${included.length ? ` INCLUDE (${included.join(", ")})` : ""} WHERE ${row.filterDefinition}`,
+					: `CREATE ${row.isUnique ? "UNIQUE " : ""}${row.typeDesc} INDEX ${quoteMssqlIdent(row.indexName)} ON ${this.tableRef(tableName)} (${keys.join(", ")})${included.length ? ` INCLUDE (${included.join(", ")})` : ""} WHERE ${row.filterDefinition}`,
 		}));
 	}
 

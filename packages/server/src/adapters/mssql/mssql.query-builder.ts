@@ -1,29 +1,15 @@
-import {
-	DataTypes,
-	type SortDirection,
-	type SortType,
-	StandardizedDataType,
-	type FormColumnType,
-} from "@db-studio/shared/types";
+import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
-import { offsetOrderBy, orderTerms } from "@/adapters/sql-pagination.js";
-import type { InlineConstraints } from "@/adapters/sql.adapter.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
 
 export const mssqlFilters: FilterDialect = { quote: quoteMssqlIdent, ilike: "like" };
 
+/** A Unicode string literal; T-SQL escapes a quote only by doubling it. */
+export const mssqlString = (value: string) => `N'${value.replaceAll("'", "''")}'`;
+
 /** `mssql` binds each value by name: `@p0`, `@p1`, … */
 export const mssqlPlaceholder = (position: number) => `@p${position - 1}`;
-
-/** OFFSET/FETCH requires an ORDER BY, so an unsorted table without a key gets a no-op one. */
-export const buildOrderByClause = (
-	sorts: SortType[],
-	order: SortDirection,
-	keyColumns: string[],
-) =>
-	offsetOrderBy(orderTerms(sorts, order, keyColumns), quoteMssqlIdent) ||
-	"ORDER BY (SELECT NULL)";
 
 export function mapColumnTypeToMssql(columnType: string, isArray: boolean): string {
 	if (isArray) return "NVARCHAR(MAX)";
@@ -32,10 +18,12 @@ export function mapColumnTypeToMssql(columnType: string, isArray: boolean): stri
 
 	const typeMap: Record<string, string | undefined> &
 		Record<FormColumnType, string | undefined> = {
-		serial: "INT IDENTITY(1,1)",
-		serial4: "INT IDENTITY(1,1)",
-		bigserial: "BIGINT IDENTITY(1,1)",
-		serial8: "BIGINT IDENTITY(1,1)",
+		serial: "INT",
+		serial4: "INT",
+		bigserial: "BIGINT",
+		serial8: "BIGINT",
+		smallserial: "SMALLINT",
+		serial2: "SMALLINT",
 		int: "INT",
 		int4: "INT",
 		integer: "INT",
@@ -112,47 +100,6 @@ export function formatMssqlDefaultValue(
 	return defaultValue.trim();
 }
 
-type MssqlColumnDefinitionInput = {
-	columnName: string;
-	columnType: string;
-	defaultValue?: string | null;
-	isPrimaryKey?: boolean;
-	isNullable?: boolean;
-	isUnique?: boolean;
-	isIdentity?: boolean;
-	isArray?: boolean;
-};
-
-export function buildMssqlColumnDefinition(
-	field: MssqlColumnDefinitionInput,
-	{ inlineKey, inlineUnique }: InlineConstraints,
-): string {
-	const mappedType = mapColumnTypeToMssql(field.columnType, field.isArray ?? false);
-	let def = `${quoteMssqlIdent(field.columnName)} ${mappedType}`;
-
-	if (field.isIdentity && !mappedType.includes("IDENTITY")) {
-		def += " IDENTITY(1,1)";
-	}
-
-	if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-	if (field.defaultValue?.trim() && !mappedType.includes("IDENTITY")) {
-		const dv = formatMssqlDefaultValue(field.defaultValue, mappedType);
-
-		if (dv !== null) def += ` DEFAULT ${dv}`;
-	}
-
-	if (inlineUnique) def += " UNIQUE";
-
-	if (inlineKey) def += " PRIMARY KEY";
-
-	return def;
-}
-
-/**
- * Maps SQL Server data types to generic DataType enum (used for cell rendering)
- * @param mssqlDataType - The data type from sys.columns or information_schema.columns
- */
 export function mapMssqlToDataType(mssqlDataType: string): DataTypes {
 	const normalized = mssqlDataType?.toLowerCase().trim() || "";
 
@@ -193,10 +140,6 @@ export function mapMssqlToDataType(mssqlDataType: string): DataTypes {
 	return DataTypes.text;
 }
 
-/**
- * Maps SQL Server data types to standardized display labels
- * @param mssqlDataType - The data type from sys.columns or information_schema.columns
- */
 export function standardizeMssqlDataTypeLabel(mssqlDataType: string): StandardizedDataType {
 	if (!mssqlDataType) {
 		return StandardizedDataType.text;

@@ -35,7 +35,7 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		// The pool awaits onConnect before handing the client out, so the
 		// caller's first query cannot overlap the SET (pg deprecates queuing a
 		// query on a busy client). "public" stays first so it keeps winning a
-		// name collision, as before. A single set_config() rather than a DO
+		// name collision. A single set_config() rather than a DO
 		// block, because CockroachDB does not run PL/pgSQL.
 		const pool = new Pool({
 			connectionString: connectionString(url.driverUrl, database),

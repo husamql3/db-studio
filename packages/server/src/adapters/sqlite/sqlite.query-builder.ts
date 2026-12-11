@@ -56,12 +56,9 @@ export function hasMultipleStatements(sql: string): boolean {
 		}
 
 		if (sawTerminator) return true;
-		const close = CLOSING_QUOTE[ch];
 
-		if (close) {
-			const end = sql.indexOf(close, i + 1);
-			i = end === -1 ? sql.length : end + 1;
-		} else if (/[A-Za-z_]/.test(ch)) {
+		if (CLOSING_QUOTE[ch]) i = skipQuoted(sql, i);
+		else if (/[A-Za-z_]/.test(ch)) {
 			const word = /^[A-Za-z_][A-Za-z0-9_$]*/.exec(sql.slice(i))?.[0] ?? ch;
 			const upper = word.toUpperCase();
 
@@ -102,6 +99,43 @@ function skipQuoted(sql: string, from: number): number {
 	}
 
 	return i;
+}
+
+/**
+ * The key list of a CREATE INDEX statement, split at its top-level commas. PRAGMA index_xinfo
+ * names no expression keys, so their text has to come from the statement itself.
+ */
+export function indexKeyParts(sql: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let start = -1;
+	let i = 0;
+
+	while (i < sql.length) {
+		if (CLOSING_QUOTE[sql[i]]) {
+			i = skipQuoted(sql, i);
+			continue;
+		}
+
+		if (sql.startsWith("--", i) || sql.startsWith("/*", i)) {
+			i = skipTrivia(sql, i);
+			continue;
+		}
+
+		if (sql[i] === "(") {
+			if (depth++ === 0) start = i + 1;
+		} else if (sql[i] === ")" && --depth === 0) {
+			parts.push(sql.slice(start, i).trim());
+			break;
+		} else if (sql[i] === "," && depth === 1) {
+			parts.push(sql.slice(start, i).trim());
+			start = i + 1;
+		}
+
+		i++;
+	}
+
+	return parts;
 }
 
 /** `word` is the upper-cased text of a bare word; quoted names, strings and `(...)` have none. */
@@ -265,8 +299,8 @@ export function recreateTableWithColumn(
 }
 
 /**
- * Maps SQLite type affinity strings to generic DataTypes (used for cell rendering).
- * SQLite has flexible typing — column types are user-declared strings, so we use affinity rules.
+ * SQLite column types are any string the user declared, so numbers are recognised the way
+ * SQLite assigns INTEGER, REAL and NUMERIC affinity: by substrings such as "INT" and "DOUB".
  */
 export function mapSqliteToDataType(sqliteType: string): DataTypes {
 	const normalized = sqliteType?.toLowerCase().trim() || "";
@@ -279,7 +313,6 @@ export function mapSqliteToDataType(sqliteType: string): DataTypes {
 		return DataTypes.date;
 	}
 
-	// SQLite integer affinity: any type name containing "INT"
 	if (
 		normalized.includes("int") ||
 		normalized === "real" ||

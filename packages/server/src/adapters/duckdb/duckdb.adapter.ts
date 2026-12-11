@@ -13,7 +13,7 @@ import type {
 	DeleteTableParams,
 	IndexInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isSerialType } from "@db-studio/shared/types";
+import { isAutoIncrement } from "@db-studio/shared/types";
 import type {
 	DuckDBConnection,
 	DuckDBPreparedStatement,
@@ -22,20 +22,23 @@ import type {
 	DuckDBValue,
 	Json,
 } from "@duckdb/node-api";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
+	NO_STATEMENT_MESSAGE,
 	READ_ONLY_MESSAGE,
+	type StatementResult,
 } from "@/adapters/base.adapter.js";
 import {
-	type InlineConstraints,
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,
 	safeNumber,
-	type StatementResult,
+	runInTransaction,
 	type TableEstimate,
+	TRANSACTION_STATEMENT_MESSAGE,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import { DuckdbFileLocked } from "@/connectors/duckdb.js";
 import { loadedDriver } from "@/drivers.js";
@@ -120,32 +123,18 @@ const toDuckdbValue = (value: unknown): DuckDBValue => {
 	return JSON.stringify(value);
 };
 
-const query = async <T extends Row = Row>(
-	conn: DuckDBConnection,
-	sql: string,
-	values: unknown[] = [],
-): Promise<T[]> => toRows(await conn.runAndReadAll(sql, values.map(toDuckdbValue))) as T[];
+const controlOf = (conn: DuckDBConnection) => transactionStatements((sql) => conn.run(sql));
 
-const inTransaction = async <T>(conn: DuckDBConnection, fn: () => Promise<T>): Promise<T> => {
-	await conn.run("BEGIN TRANSACTION");
-
-	try {
-		const result = await fn();
-		await conn.run("COMMIT");
-
-		return result;
-	} catch (e) {
-		await conn.run("ROLLBACK").catch(() => {});
-		throw e;
-	}
-};
+/** `work` in a transaction on a connection already held: DDL that must apply together. */
+const inTransaction = <T>(conn: DuckDBConnection, work: () => Promise<T>) =>
+	runInTransaction(controlOf(conn), work);
 
 const sequenceNamesIn = (columns: ColumnRow[]) =>
 	columns.flatMap((c) =>
 		[...(c.column_default ?? "").matchAll(/nextval\('([^']+)'\)/g)].map((m) => m[1]),
 	);
 
-/** DuckDB limitations that surface as engine errors; each maps to a 400 with a readable reason. */
+/** DuckDB limitations that surface as engine errors. */
 const LIMITATIONS: Array<[signature: string, reason: string]> = [
 	[
 		"Dependency Error",
@@ -161,31 +150,41 @@ const LIMITATIONS: Array<[signature: string, reason: string]> = [
 	],
 ];
 
-/** The `<table>_<column>_seq` sequence an identity or serial column takes its default from. */
-const sequenceOf = (
-	tableName: string,
-	{ columnName, columnType, isIdentity }: FieldDataType,
-) => (isIdentity || isSerialType(columnType) ? `${tableName}_${columnName}_seq` : null);
+const limitationOf = (e: Error): DriverErrorClass | undefined => {
+	const limitation = LIMITATIONS.find(([signature]) => e.message.includes(signature));
+
+	return limitation && { status: 400, message: `${limitation[1]} (${e.message})` };
+};
+
+/** The sequence an auto-increment column (see isAutoIncrement) takes its default from. */
+const sequenceName = (tableName: string, columnName: string) =>
+	`${tableName}_${columnName}_seq`;
 
 export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	protected readonly quoteIdentifier = ident;
 	protected readonly engine = "duckdb";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = duckdbFilters;
+	protected readonly paging = duckdbKeyset;
+	protected override readonly rowIdNames = ["rowid"];
 
 	protected connect<T>(_db: string, work: (conn: DuckDBConnection) => Promise<T>) {
 		return connector("duckdb").withConnection(work);
 	}
 
-	protected rows<T>(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
-		return query(conn, sql, values) as Promise<T[]>;
+	protected async rows<T = Row>(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
+		return toRows(await conn.runAndReadAll(sql, values.map(toDuckdbValue))) as T[];
 	}
 
 	protected async execute(conn: DuckDBConnection, sql: string, values: unknown[] = []) {
 		return (await conn.runAndReadAll(sql, values.map(toDuckdbValue))).rowsChanged;
 	}
 
-	protected transaction<T>(db: string, work: (conn: DuckDBConnection) => Promise<T>) {
-		return this.connect(db, (conn) => inTransaction(conn, () => work(conn)));
+	protected override session<T>(
+		db: string,
+		work: (conn: DuckDBConnection, control: TransactionControl) => Promise<T>,
+	) {
+		return this.connect(db, (conn) => work(conn, controlOf(conn)));
 	}
 
 	protected isFkViolation(e: unknown) {
@@ -193,9 +192,9 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		const limitation = LIMITATIONS.find(([signature]) => e.message.includes(signature));
+		const limitation = limitationOf(e);
 
-		if (limitation) return { status: 400, message: `${limitation[1]} (${e.message})` };
+		if (limitation) return limitation;
 
 		if (e.message.includes("attached in read-only mode"))
 			return { status: 403, message: READ_ONLY_MESSAGE };
@@ -211,26 +210,9 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		return undefined;
 	}
 
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: duckdbFilters, keyset: duckdbKeyset });
-	}
-
-	protected override async pageKey(conn: DuckDBConnection, tableName: string) {
-		await this.requireTable(conn, tableName);
-		const keys = await this.primaryKey(conn, tableName);
-
-		if (keys.length) return { keys };
-
-		// A column named rowid hides the row id, so such a table pages by OFFSET.
-		const columns = await this.columnNames(conn, tableName);
-		const shadowed = columns?.some((column) => column.toLowerCase() === "rowid");
-
-		return shadowed ? { keys } : { keys, rowId: "rowid" };
-	}
-
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		return connector("duckdb").withConnection(async (conn) => {
-			const rows = await query<{ database_name: string; path: string | null }>(
+		return this.connect("", async (conn) => {
+			const rows = await this.rows<{ database_name: string; path: string | null }>(
 				conn,
 				"SELECT database_name, path FROM duckdb_databases() WHERE database_name = current_database()",
 			);
@@ -245,16 +227,16 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ db: string }>(conn, "SELECT current_database() AS db");
+		return this.connect("", async (conn) => {
+			const [row] = await this.rows<{ db: string }>(conn, "SELECT current_database() AS db");
 
 			return { db: row.db };
 		});
 	}
 
 	async getDatabaseConnectionInfo(): Promise<ConnectionInfoSchemaType> {
-		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ db: string; version: string }>(
+		return this.connect("", async (conn) => {
+			const [row] = await this.rows<{ db: string; version: string }>(
 				conn,
 				"SELECT current_database() AS db, version() AS version",
 			);
@@ -275,7 +257,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	protected readonly countStatements = 1;
 
 	/** DuckDB keeps no row estimates, so every table is counted, and one table has none to read. */
-	protected async tableEstimates(conn: DuckDBConnection, _db: string, tableName?: string) {
+	protected async tableEstimates(conn: DuckDBConnection, tableName?: string) {
 		if (tableName !== undefined) return [];
 
 		return this.rows<TableEstimate>(
@@ -284,25 +266,13 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: DuckDBConnection,
-		tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
-	) {
-		const sequence = sequenceOf(tableName, field);
-		let def = `${ident(field.columnName)} ${mapColumnTypeToDuckdb(field.columnType, field.isArray)}`;
+	protected columnType(_conn: DuckDBConnection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToDuckdb(columnType, isArray);
+	}
 
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (sequence) def += ` DEFAULT nextval('${sequence.replaceAll("'", "''")}')`;
-		else if (field.defaultValue?.trim()) def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+	/** Its `<table>_<column>_seq` sequence, which runCreateTable and addColumn create first. */
+	protected autoIncrementSql(tableName: string, { columnName }: FieldDataType) {
+		return `DEFAULT nextval('${sequenceName(tableName, columnName).replaceAll("'", "''")}')`;
 	}
 
 	protected override runCreateTable(
@@ -311,11 +281,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		{ tableName, fields }: CreateTableSchemaType,
 	) {
 		return inTransaction(conn, async () => {
-			for (const field of fields) {
-				const sequence = sequenceOf(tableName, field);
-
-				if (sequence) await conn.run(`CREATE SEQUENCE ${ident(sequence)}`);
-			}
+			for (const field of fields.filter(isAutoIncrement))
+				await conn.run(`CREATE SEQUENCE ${ident(sequenceName(tableName, field.columnName))}`);
 
 			await conn.run(sql);
 		});
@@ -337,13 +304,15 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 		for (const sequence of sequenceNamesIn(columns)) {
 			// A sequence another table still uses stays; DuckDB refuses with a Dependency Error.
-			await conn.run(`DROP SEQUENCE IF EXISTS ${ident(sequence)}`).catch(() => {});
+			await conn.run(`DROP SEQUENCE IF EXISTS ${ident(sequence)}`).catch((e: Error) => {
+				if (!e.message.startsWith("Dependency Error")) throw e;
+			});
 		}
 	}
 
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
-		return connector("duckdb").withConnection(async (conn) => {
-			const [row] = await query<{ sql: string }>(
+		return this.connect("", async (conn) => {
+			const [row] = await this.rows<{ sql: string }>(
 				conn,
 				`SELECT sql FROM duckdb_tables() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ?`,
 				[tableName],
@@ -360,7 +329,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}: {
 		tableName: string;
 	}): Promise<ColumnInfoSchemaType[]> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
 
@@ -405,9 +374,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 				message: `DuckDB cannot add a ${isPrimaryKey ? "PRIMARY KEY" : "UNIQUE"} column to an existing table. Add the column without it, or recreate the table.`,
 			});
 
-		const sequence = sequenceOf(tableName, params);
-
-		await connector("duckdb").withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			this.assertColumnAbsent(await this.requireTable(conn, tableName), tableName, columnName);
 
 			// DuckDB rejects constraints inside ADD COLUMN, so NOT NULL is applied afterwards.
@@ -419,7 +386,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 			);
 
 			await inTransaction(conn, async () => {
-				if (sequence) await conn.run(`CREATE SEQUENCE ${ident(sequence)}`);
+				if (isAutoIncrement(params))
+					await conn.run(`CREATE SEQUENCE ${ident(sequenceName(tableName, columnName))}`);
 				await conn.run(`ALTER TABLE ${ident(tableName)} ADD COLUMN ${definition}`);
 
 				if (!isNullable)
@@ -440,7 +408,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		const alter = `ALTER TABLE ${ident(tableName)} ALTER COLUMN ${ident(columnName)}`;
-		await connector("duckdb").withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			await this.requireColumn(conn, tableName, columnName);
 			await inTransaction(conn, async () => {
 				await conn.run(`${alter} TYPE ${mapColumnTypeToDuckdb(columnType, false)}`);
@@ -470,62 +438,49 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	async bulkInsertRecords({
 		tableName,
 		records,
+		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const successCount = await connector("duckdb").withConnection((conn) =>
-			inTransaction(conn, async () => {
-				const insert = await this.inserter(conn, "", tableName, undefined);
-				// One prepared statement per INSERT the records need: each names only its own
-				// columns.
-				const statements = new Map<string, DuckDBPreparedStatement>();
+		await this.transaction(db, async (conn) => {
+			const insert = await this.inserter(conn, tableName);
+			// One prepared statement per INSERT the records need: each names only its own
+			// columns.
+			const statements = new Map<string, DuckDBPreparedStatement>();
 
-				for (const [i, record] of records.entries()) {
-					const { sql, values } = await insert(record);
-					const statement = statements.get(sql) ?? (await conn.prepare(sql));
+			for (const [i, record] of records.entries()) {
+				const { sql, values } = await insert(record);
+				const statement = statements.get(sql) ?? (await conn.prepare(sql));
 
-					statements.set(sql, statement);
-					statement.bind(values.map(toDuckdbValue));
+				statements.set(sql, statement);
+				statement.bind(values.map(toDuckdbValue));
 
-					try {
-						await statement.run();
-					} catch (error) {
-						throw this.recordInsertFailure(error, i);
-					}
+				try {
+					await statement.run();
+				} catch (error) {
+					throw this.recordInsertFailure(error, i);
 				}
+			}
+		});
 
-				return records.length;
-			}),
+		return bulkInserted(records.length);
+	}
+
+	/** A limitation keeps its advice; otherwise DuckDB's parser, catalog and binder errors. */
+	protected override queryError(e: Error) {
+		return (
+			limitationOf(e) ??
+			(/^(Failed to extract statements: )?(Parser|Catalog|Binder) Error/.test(e.message)
+				? { status: 400 }
+				: undefined)
 		);
-
-		return bulkInserted(successCount);
 	}
 
 	protected async runStatement(conn: DuckDBConnection, sql: string): Promise<StatementResult> {
-		try {
-			return await this.runOneStatement(conn, sql);
-		} catch (e) {
-			if (!(e instanceof Error) || this.classifyDriverError(e)) throw e;
-
-			// A mistake in the user's SQL: its syntax, or a table or column that does not exist.
-			if (/^(Failed to extract statements: )?(Parser|Catalog|Binder) Error/.test(e.message))
-				throw new HTTPException(400, { message: e.message, cause: e });
-
-			throw e;
-		}
-	}
-
-	private async runOneStatement(
-		conn: DuckDBConnection,
-		sql: string,
-	): Promise<StatementResult> {
 		const { ResultReturnType, StatementType } = loadedDriver("duckdb");
 
 		const statements = await conn.extractStatements(sql).catch((e: unknown) => {
 			// The driver throws this when the query holds no statement, such as a lone comment.
 			if (e instanceof Error && e.message === "Error in native callback")
-				throw new HTTPException(400, {
-					message: "The query has no statement to run.",
-					cause: e,
-				});
+				throw new HTTPException(400, { message: NO_STATEMENT_MESSAGE, cause: e });
 			throw e;
 		});
 
@@ -536,12 +491,8 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		const statement = await statements.prepare(0);
 
 		try {
-			if (statement.statementType === StatementType.TRANSACTION) {
-				throw new HTTPException(400, {
-					message:
-						"Transactions cannot span query-runner requests. BEGIN, COMMIT, and ROLLBACK are not supported.",
-				});
-			}
+			if (statement.statementType === StatementType.TRANSACTION)
+				throw new HTTPException(400, { message: TRANSACTION_STATEMENT_MESSAGE });
 
 			const reader = await statement.runAndReadAll();
 
@@ -557,7 +508,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	private columns(conn: DuckDBConnection, tableName: string): Promise<ColumnRow[]> {
-		return query<ColumnRow>(
+		return this.rows<ColumnRow>(
 			conn,
 			`SELECT column_name, data_type, is_nullable, column_default FROM duckdb_columns() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? ORDER BY column_index`,
 			[tableName],
@@ -582,7 +533,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected override indexError(e: Error) {
-		// The name is taken.
 		return e.message.includes("already exists") ? { status: 409 } : undefined;
 	}
 
@@ -591,9 +541,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		conn: DuckDBConnection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(conn, tableName);
-
-		const rows = await query<IndexRow>(
+		const rows = await this.rows<IndexRow>(
 			conn,
 			`SELECT index_name, is_unique, expressions::VARCHAR[] AS keys, sql FROM duckdb_indexes() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? ORDER BY index_name`,
 			[tableName],
@@ -616,7 +564,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected async primaryKey(conn: DuckDBConnection, tableName: string): Promise<string[]> {
-		const [row] = await query<{ columns: string[] }>(
+		const [row] = await this.rows<{ columns: string[] }>(
 			conn,
 			`SELECT constraint_column_names AS columns FROM duckdb_constraints() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ? AND constraint_type = 'PRIMARY KEY'`,
 			[tableName],

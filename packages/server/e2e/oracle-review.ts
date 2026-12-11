@@ -442,13 +442,98 @@ await run(
 		),
 );
 
+await run(
+	"a failing bulk insert names its record and keeps none",
+	async () => {
+		await dropTable("oracle_review_bulk");
+		await query(
+			`CREATE TABLE "oracle_review_bulk" ("id" NUMBER PRIMARY KEY, "label" VARCHAR2(40))`,
+		);
+		await query(`INSERT INTO "oracle_review_bulk" VALUES (3, 'existing')`);
+
+		// Three runs of columns, so the failing record is not the first of its INSERT.
+		const refused = await api(
+			"POST",
+			"/records/bulk",
+			{
+				tableName: "oracle_review_bulk",
+				records: [
+					{ id: 1, label: "one" },
+					{ id: 2 },
+					{ id: 4, label: "four" },
+					{ id: 3, label: "three" },
+				],
+			},
+			409,
+		);
+
+		const rows = rowsOf(await query('SELECT "id" FROM "oracle_review_bulk" ORDER BY "id"'));
+
+		return { refused, rows };
+	},
+	({ refused, rows }) => {
+		const { error } = recordOf(refused);
+		assert(
+			String(error).startsWith("Failed to insert record 4:"),
+			`error names record 4: ${String(error)}`,
+		);
+		assertEqual(
+			rows.map((row) => row.id),
+			[3],
+			"remaining rows",
+		);
+	},
+);
+
+await run(
+	"a row keyed by RAW is edited and deleted by the key the grid shows",
+	async () => {
+		await dropTable("oracle_review_raw_key");
+		await query(
+			`CREATE TABLE "oracle_review_raw_key" ("id" RAW(4) PRIMARY KEY, "label" VARCHAR2(20))`,
+		);
+		await query(`INSERT ALL
+			INTO "oracle_review_raw_key" VALUES (HEXTORAW('DEADBEEF'), 'first')
+			INTO "oracle_review_raw_key" VALUES (HEXTORAW('0000FFFF'), 'second')
+		SELECT 1 FROM dual`);
+
+		const page = recordOf(
+			dataOf(await api("GET", "/tables/oracle_review_raw_key/data?limit=10&sort=label")),
+		);
+
+		const [first, second] = Array.isArray(page.data) ? page.data.map(recordOf) : [];
+
+		await api("PATCH", "/records", {
+			tableName: "oracle_review_raw_key",
+			primaryKey: "id",
+			updates: [{ rowData: first, columnName: "label", value: "edited" }],
+		});
+		await api("DELETE", "/records", {
+			tableName: "oracle_review_raw_key",
+			primaryKeys: [{ columnName: "id", value: second?.id }],
+		});
+
+		const rows = rowsOf(await query('SELECT "label" FROM "oracle_review_raw_key"'));
+
+		return { shown: [first?.id, second?.id], rows };
+	},
+	({ rows }) =>
+		assertEqual(
+			rows.map((row) => row.label),
+			["edited"],
+			"remaining rows",
+		),
+);
+
 for (const table of [
+	"oracle_review_raw_key",
 	"oracle_review_child",
 	"oracle_review_parent",
 	"oracle_review_timestamp",
 	"oracle_review_temporal",
 	"oracle_review_tz_sort",
 	"oracle_review_composite_pk",
+	"oracle_review_bulk",
 ]) {
 	await dropTable(table).catch(() => {});
 }

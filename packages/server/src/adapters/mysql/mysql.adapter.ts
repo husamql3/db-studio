@@ -1,19 +1,20 @@
-import type {
-	AlterColumnParamsSchemaType,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteTableParams,
-	FieldDataType,
-	IndexInfoSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogLevel,
-	ServerLogsResult,
+import {
+	type AlterColumnParamsSchemaType,
+	type ColumnInfoSchemaType,
+	connectionInfoSchema,
+	type ConnectionInfoSchemaType,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DeleteTableParams,
+	type FieldDataType,
+	type IndexInfoSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogLevel,
+	type ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
-import type { Connection, Pool as MysqlPool } from "mysql2/promise";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type { Connection } from "mysql2/promise";
+import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -27,18 +28,21 @@ import {
 	SERVER_LOGS_MARKER,
 } from "@/adapters/server-logs.js";
 import {
-	type InlineConstraints,
 	fullForeignKeyName,
 	flagOrJsonTarget,
 	groupKeyColumns,
 	SqlAdapter,
-	type TableEstimate,
+	sqlStateStatus,
+	type TransactionControl,
+	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
+import type { ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
-	buildMysqlColumnDefinition,
+	formatMysqlDefaultValue,
+	mapColumnTypeToMysql,
 	mysqlFilters,
 	mysqlKeyset,
 	quoteMysqlIdent,
@@ -61,15 +65,14 @@ const MYSQL_TABLE_ACCESS_DENIED = 1142;
 const MYSQL_NO_SUCH_TABLE = 1146;
 const MYSQL_READ_ONLY = 1792;
 
+/** ER_UNSUPPORTED_PS: the prepared protocol refuses the statement; the text protocol takes it. */
+const MYSQL_UNSUPPORTED_PS = 1295;
+
 /**
- * SQLSTATE class 22, a data exception (value out of range, too long, invalid JSON), is 400; class
- * 23, an integrity constraint violation (duplicate key, foreign key, NULL in a NOT NULL column),
- * is 409, as on PostgreSQL.
+ * The user may not reach a database (1044), table (1142), column (1143) or routine (1370), or
+ * lacks a privilege the statement needs (1227). MySQL files these under SQLSTATE class 42 too.
  */
-const STATUS_BY_SQLSTATE_CLASS = new Map([
-	["22", 400],
-	["23", 409],
-]);
+const MYSQL_ACCESS_DENIED = new Set([1044, 1142, 1143, 1227, 1370]);
 
 /**
  * Errors MySQL files under the general SQLSTATE HY000: a CHECK constraint (3819) or a NOT NULL
@@ -98,10 +101,11 @@ const MYSQL_LOG_LEVELS: Record<string, ServerLogLevel> = {
 };
 
 export class MySqlAdapter extends SqlAdapter<Connection> {
-	private isMariaDb = probeOnce(async (pool: MysqlPool) => {
-		const [rows] = await pool.query<RowDataPacket[]>(
-			"SELECT VERSION() LIKE '%MariaDB%' AS mariadb",
-		);
+	/** Asked once per open connection: every database of a server runs the same software. */
+	private isMariaDb = probeOnce(async (server: ConnectorFor<"mysql">) => {
+		const [rows] = await (
+			await server.pool()
+		).query<RowDataPacket[]>("SELECT VERSION() LIKE '%MariaDB%' AS mariadb");
 
 		return Number(rows[0]?.mariadb) === 1;
 	});
@@ -115,6 +119,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 
 		if (errno === MYSQL_READ_ONLY) return { status: 403, message: READ_ONLY_MESSAGE };
 
+		if (errno !== undefined && MYSQL_ACCESS_DENIED.has(errno)) return { status: 403 };
+
 		// Dropped, renamed, or a stale URL after switching databases.
 		if (errno === MYSQL_NO_SUCH_TABLE) return { status: 404 };
 
@@ -125,15 +131,27 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			return { status: 503 };
 
 		const status =
-			(errno !== undefined && STATUS_BY_ERRNO.get(errno)) ||
-			STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
+			(errno !== undefined && STATUS_BY_ERRNO.get(errno)) || sqlStateStatus(sqlState);
 
 		return status ? { status } : undefined;
+	}
+
+	/** SQLSTATE class 42 (syntax error, missing table or column), but for an access denial. */
+	protected override queryError(e: Error) {
+		// SAFETY: both fields are optional; mysql2 sets them on every error the server sends.
+		const { errno, sqlState } = e as { errno?: number; sqlState?: string };
+
+		return sqlState?.startsWith("42") &&
+			!(errno !== undefined && MYSQL_ACCESS_DENIED.has(errno))
+			? { status: 400 }
+			: undefined;
 	}
 
 	protected readonly quoteIdentifier = quoteMysqlIdent;
 	protected readonly engine = "mysql";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = mysqlFilters;
+	protected readonly paging = mysqlKeyset;
 	// MySQL has no DEFAULT VALUES.
 	protected override async insertDefaultsSql() {
 		return "() VALUES ()";
@@ -155,18 +173,17 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return result.affectedRows;
 	}
 
-	protected async transaction<T>(db: string, work: (conn: Connection) => Promise<T>) {
+	protected override async session<T>(
+		db: string,
+		work: (conn: Connection, control: TransactionControl) => Promise<T>,
+	) {
 		const connection = await (await connector("mysql").pool(db)).getConnection();
 
 		try {
-			await connection.beginTransaction();
-			const result = await work(connection);
-			await connection.commit();
-
-			return result;
-		} catch (error) {
-			await connection.rollback().catch(() => {});
-			throw error;
+			return await work(
+				connection,
+				transactionStatements((sql) => connection.query(sql)),
+			);
 		} finally {
 			connection.release();
 		}
@@ -176,12 +193,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return (e as { errno?: number }).errno === MYSQL_FK_VIOLATION;
 	}
 
-	protected override async writeTarget(_conn: Connection, db: string, tableName: string) {
-		return flagOrJsonTarget(await this.getTableColumns({ tableName, db }));
-	}
-
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: mysqlFilters, keyset: mysqlKeyset });
+	protected override async writeTarget(conn: Connection, tableName: string) {
+		return flagOrJsonTarget(await this.columnInfo(conn, tableName));
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
@@ -200,62 +213,34 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 				ORDER BY s.SCHEMA_NAME
 			`);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No databases returned from server" });
-
 		return rows as DatabaseInfoSchemaType[];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		const pool = await connector("mysql").pool();
-		const [rows] = await pool.execute<RowDataPacket[]>("SELECT DATABASE() AS db");
+		const [current] = await this.connect("", (conn) =>
+			this.rows<DatabaseSchemaType>(conn, "SELECT DATABASE() AS db"),
+		);
 
-		if (!rows[0])
-			throw new HTTPException(500, { message: "No current database returned from server" });
-
-		return (rows as Array<{ db: string }>)[0] as DatabaseSchemaType;
+		return current;
 	}
 
 	async getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType> {
-		const pool = await connector("mysql").pool();
-
-		const [infoRows] = await pool.execute<RowDataPacket[]>(`
-			SELECT
-			  VERSION()        AS version,
-			  DATABASE()       AS database_name,
-			  CURRENT_USER()   AS user,
-			  @@hostname       AS host,
-			  @@port           AS port,
-			  @@max_connections AS max_connections
-		`);
-
-		const [connRows] = await pool.execute<RowDataPacket[]>(
-			"SELECT COUNT(*) AS cnt FROM information_schema.PROCESSLIST",
+		const [info] = await this.connect("", (conn) =>
+			this.rows<Record<string, unknown>>(
+				conn,
+				`SELECT
+					VERSION() AS version,
+					COALESCE(DATABASE(), '') AS \`database\`,
+					CURRENT_USER() AS user,
+					(SELECT COUNT(*) FROM information_schema.PROCESSLIST) AS active_connections,
+					@@max_connections AS max_connections`,
+			),
 		);
 
-		if (!infoRows[0])
-			throw new HTTPException(500, {
-				message: "No connection information returned from server",
-			});
-
-		const info = (infoRows as Array<Record<string, string | number>>)[0];
-
-		return {
-			host: String(info.host || server.host),
-			port: Number(info.port || server.port),
-			user: String(info.user),
-			database: String(info.database_name ?? ""),
-			version: String(info.version),
-			active_connections: Number((connRows as Array<{ cnt: number }>)[0]?.cnt ?? 0),
-			max_connections: Number(info.max_connections),
-		};
+		return connectionInfoSchema.parse({ ...info, ...server });
 	}
 
-	async getRoutines({
-		db,
-	}: {
-		db: DatabaseSchemaType["db"];
-	}): Promise<RoutineInfoSchemaType[]> {
+	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
 		const pool = await connector("mysql").pool(db);
 
 		const [rows] = await pool.execute<RowDataPacket[]>(`
@@ -287,13 +272,16 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		);
 	}
 
-	protected columnDefinition(
-		_conn: Connection,
-		_tableName: string,
-		field: FieldDataType,
-		inline: InlineConstraints,
-	) {
-		return buildMysqlColumnDefinition(field, inline);
+	protected columnType(_conn: Connection, { columnType, isArray }: FieldDataType) {
+		return mapColumnTypeToMysql(columnType, isArray);
+	}
+
+	protected autoIncrementSql() {
+		return "AUTO_INCREMENT";
+	}
+
+	protected override defaultSql(_conn: Connection, value: string, type: string) {
+		return formatMysqlDefaultValue(value, type);
 	}
 
 	protected override readonly keysAsTableConstraints = true;
@@ -341,13 +329,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return `RENAME TABLE ${quoteMysqlIdent(tableName)} TO ${quoteMysqlIdent(newTableName)}`;
 	}
 
-	async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		const pool = await connector("mysql").pool(db);
 
 		await this.requireTable(pool, tableName);
@@ -357,7 +339,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		);
 
 		const row = (rows as Array<Record<string, string>>)[0];
-		const createTableSql = row?.["Create Table"] ?? row?.create_table ?? "";
+		const createTableSql = row?.["Create Table"] ?? "";
 
 		if (!createTableSql) {
 			throw new HTTPException(500, {
@@ -368,17 +350,16 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return createTableSql;
 	}
 
-	async getTableColumns({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
-		const pool = await connector("mysql").pool(db);
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
+		return this.connect(db, (conn) => this.columnInfo(conn, tableName));
+	}
 
+	private async columnInfo(
+		conn: Connection,
+		tableName: string,
+	): Promise<ColumnInfoSchemaType[]> {
 		// MariaDB stores JSON as LONGTEXT guarded by a json_valid() column check.
-		const isJsonCheckedText = (await this.isMariaDb(pool))
+		const isJsonCheckedText = (await this.isMariaDb(connector("mysql")))
 			? `EXISTS (
 			    SELECT 1 FROM information_schema.CHECK_CONSTRAINTS cc
 			    WHERE cc.CONSTRAINT_SCHEMA = c.TABLE_SCHEMA
@@ -387,7 +368,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			  )`
 			: "FALSE";
 
-		const [rows] = await pool.execute<RowDataPacket[]>(
+		const [rows] = await conn.execute<RowDataPacket[]>(
 			`SELECT
 			  c.COLUMN_NAME            AS columnName,
 			  c.DATA_TYPE              AS dataType,
@@ -458,31 +439,38 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 		const pool = await connector("mysql").pool(db);
 
-		await this.requireTable(pool, tableName);
+		await this.requireColumn(pool, tableName, columnName);
 
-		const [colRows] = await pool.execute<RowDataPacket[]>(
-			`SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
+		// MODIFY COLUMN rewrites the whole definition, so an AUTO_INCREMENT the column has is kept.
+		const [column] = await this.rows<{ EXTRA: string | null }>(
+			pool,
+			"SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
 			[tableName, columnName],
 		);
 
-		const colRow = (colRows as Array<{ EXTRA?: string | null }>)[0];
-
-		if (!colRow) {
-			throw this.columnMissing(tableName, columnName);
-		}
-
-		const colDef = buildMysqlColumnDefinition(
-			{ columnName, columnType, defaultValue, isNullable },
+		const definition = this.columnDefinition(
+			pool,
+			tableName,
+			{
+				columnName,
+				columnType,
+				defaultValue: defaultValue ?? undefined,
+				isNullable,
+				isPrimaryKey: false,
+				isUnique: false,
+				isIdentity: column?.EXTRA?.toLowerCase().includes("auto_increment") === true,
+				isArray: false,
+			},
 			{ inlineKey: false, inlineUnique: false },
-			colRow.EXTRA?.toLowerCase().includes("auto_increment"),
 		);
 
-		await pool.execute<ResultSetHeader>(
-			`ALTER TABLE ${quoteMysqlIdent(tableName)} MODIFY COLUMN ${colDef}`,
+		await this.execute(
+			pool,
+			`ALTER TABLE ${quoteMysqlIdent(tableName)} MODIFY COLUMN ${definition}`,
 		);
 	}
 
-	async getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		const pool = await connector("mysql").pool(db);
 
 		try {
@@ -528,12 +516,12 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	}
 
 	protected async runStatement(conn: Connection, statement: string) {
-		// The prepared protocol refuses some statements (CREATE FUNCTION, CREATE PROCEDURE, …,
-		// ER_UNSUPPORTED_PS); those go through the text protocol instead.
+		// The prepared protocol refuses some statements (CREATE FUNCTION, CREATE PROCEDURE, …);
+		// those go through the text protocol instead.
 		const [result, fields] = (await conn
 			.execute(statement)
 			.catch((error: unknown) =>
-				error instanceof Error && "errno" in error && error.errno === 1295
+				error instanceof Error && "errno" in error && error.errno === MYSQL_UNSUPPORTED_PS
 					? conn.query(statement)
 					: Promise.reject(error),
 			)) as [RowDataPacket[] | ResultSetHeader, FieldPacket[]];
@@ -547,39 +535,24 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	}
 
 	/**
-	 * InnoDB's row estimate for each base table of the database (or only `tableName`), in name
-	 * order. MySQL 8 serves these from a cache refreshed once a day, so a table emptied this
-	 * morning would still report its old size; the session reads them fresh instead. MariaDB and
-	 * TiDB keep no such cache and reject the variable, which is harmless.
+	 * InnoDB's row estimates. The connector has each session read them fresh, not from MySQL 8's
+	 * cache.
 	 */
-	protected async tableEstimates(
-		_conn: Connection,
-		db: string,
-		tableName?: string,
-	): Promise<TableEstimate[]> {
-		const connection = await (await connector("mysql").pool(db)).getConnection();
+	protected async tableEstimates(conn: Connection, tableName?: string) {
+		const rows = await this.rows<{ tableName: string; estimate: number | null }>(
+			conn,
+			`SELECT table_name AS tableName, table_rows AS estimate
+			FROM information_schema.tables
+			WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
+				${tableName === undefined ? "" : "AND table_name = ?"}
+			ORDER BY table_name`,
+			tableName === undefined ? [] : [tableName],
+		);
 
-		try {
-			await connection
-				.query("SET SESSION information_schema_stats_expiry = 0")
-				.catch(() => {});
-
-			const [rows] = await connection.query<RowDataPacket[]>(
-				`SELECT table_name AS tableName, table_rows AS estimate
-				FROM information_schema.tables
-				WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-					${tableName === undefined ? "" : "AND table_name = ?"}
-				ORDER BY table_name`,
-				tableName === undefined ? [] : [tableName],
-			);
-
-			return (rows as Array<{ tableName: string; estimate: number | null }>).map((row) => ({
-				tableName: row.tableName,
-				estimate: Number(row.estimate ?? 0),
-			}));
-		} finally {
-			connection.release();
-		}
+		return rows.map((row) => ({
+			tableName: row.tableName,
+			estimate: Number(row.estimate ?? 0),
+		}));
 	}
 
 	protected async primaryKey(pool: Connection, tableName: string): Promise<string[]> {
@@ -645,8 +618,6 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		pool: Connection,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(pool, tableName);
-
 		// SELECT *, because EXPRESSION (a functional key part) exists only on MySQL 8.0.13+ and TiDB.
 		const [rows] = await pool.execute<RowDataPacket[]>(
 			`SELECT * FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX`,

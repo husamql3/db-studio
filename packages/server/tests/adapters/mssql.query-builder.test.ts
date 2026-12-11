@@ -1,8 +1,6 @@
 import type { FilterType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import {
-	buildMssqlColumnDefinition,
-	buildOrderByClause,
 	formatMssqlDefaultValue,
 	mapColumnTypeToMssql,
 	mssqlFilters,
@@ -53,8 +51,8 @@ describe("MSSQL query builder", () => {
 	});
 
 	it("maps portable column definitions to MSSQL syntax", () => {
-		expect(mapColumnTypeToMssql("serial", false)).toBe("INT IDENTITY(1,1)");
-		expect(mapColumnTypeToMssql("bigserial", false)).toBe("BIGINT IDENTITY(1,1)");
+		expect(mapColumnTypeToMssql("serial", false)).toBe("INT");
+		expect(mapColumnTypeToMssql("bigserial", false)).toBe("BIGINT");
 		expect(mapColumnTypeToMssql("int2", false)).toBe("SMALLINT");
 		expect(mapColumnTypeToMssql("double precision", false)).toBe("FLOAT");
 		expect(mapColumnTypeToMssql("boolean", false)).toBe("BIT");
@@ -71,60 +69,5 @@ describe("MSSQL query builder", () => {
 		expect(formatMssqlDefaultValue("null", "NVARCHAR(MAX)")).toBe("NULL");
 		expect(formatMssqlDefaultValue("true", "BIT")).toBe("1");
 		expect(formatMssqlDefaultValue("false", "BIT")).toBe("0");
-		expect(
-			buildMssqlColumnDefinition(
-				{
-					columnName: "email",
-					columnType: "varchar",
-					isNullable: false,
-					isUnique: true,
-					defaultValue: "'n/a'",
-				},
-				{ inlineKey: false, inlineUnique: true },
-			),
-		).toBe("[email] VARCHAR(255) NOT NULL DEFAULT 'n/a' UNIQUE");
-		expect(
-			buildMssqlColumnDefinition(
-				{
-					columnName: "id",
-					columnType: "int",
-					isPrimaryKey: true,
-					isIdentity: true,
-				},
-				{ inlineKey: true, inlineUnique: false },
-			),
-		).toBe("[id] INT IDENTITY(1,1) PRIMARY KEY");
-	});
-});
-
-// Paging and live polling need a total order. Failure modes: a composite key loses a column or
-// its order, a key column already in the sort is repeated (SQL Server rejects duplicate ORDER BY
-// columns), tie-breakers ignore the sort direction, and a keyless unsorted table emits no ORDER BY
-// (OFFSET/FETCH requires one).
-describe("MSSQL buildOrderByClause", () => {
-	it("orders an unsorted table by every key column in key order", () => {
-		expect(buildOrderByClause([], "asc", ["tenant_id", "id"])).toBe(
-			"ORDER BY [tenant_id] ASC, [id] ASC",
-		);
-	});
-
-	it("breaks sort ties by key in the sort's direction", () => {
-		expect(
-			buildOrderByClause([{ columnName: "created_at", direction: "desc" }], "asc", ["id"]),
-		).toBe("ORDER BY [created_at] DESC, [id] DESC");
-		expect(buildOrderByClause([], "desc", ["id"])).toBe("ORDER BY [id] DESC");
-	});
-
-	it("does not repeat a key column that is already sorted", () => {
-		expect(buildOrderByClause([{ columnName: "id", direction: "desc" }], "asc", ["id"])).toBe(
-			"ORDER BY [id] DESC",
-		);
-		expect(
-			buildOrderByClause([{ columnName: "id", direction: "desc" }], "asc", ["id", "sku"]),
-		).toBe("ORDER BY [id] DESC, [sku] DESC");
-	});
-
-	it("falls back to a no-op ORDER BY for an unsorted keyless table", () => {
-		expect(buildOrderByClause([], "asc", [])).toBe("ORDER BY (SELECT NULL)");
 	});
 });

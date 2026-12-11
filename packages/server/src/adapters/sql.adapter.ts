@@ -2,6 +2,7 @@ import {
 	type AddColumnParamsSchemaType,
 	type AddRecordSchemaType,
 	type BulkInsertRecordsParams,
+	type CellValue,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type CreateIndexParamsSchemaType,
@@ -9,6 +10,7 @@ import {
 	DATABASE_ENGINES,
 	type DatabaseSchemaType,
 	type DatabaseTypeSchema,
+	DataTypes,
 	type DeleteColumnParamsSchemaType,
 	type DeleteRecordParams,
 	type DeleteRecordResult,
@@ -19,24 +21,31 @@ import {
 	type FieldDataType,
 	type ForeignKeyDataType,
 	type IndexInfoSchemaType,
+	isAutoIncrement,
 	type RelatedRecord,
 	type RenameColumnParamsSchemaType,
 	type RenameTableParamsSchemaType,
+	StandardizedDataType,
 	type TableDataResultSchemaType,
 	type TableInfoSchemaType,
 	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type {
+	DbParams,
+	GetTableDataParams,
+	RecordWrite,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
+	answering,
 	assertForeignKeys,
 	BaseAdapter,
 	bulkInserted,
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
-	type NormalizedRow,
 	notImplemented,
+	type StatementResult,
 } from "@/adapters/base.adapter.js";
-import { decodeCursor } from "@/adapters/cursor.js";
 import {
 	buildFilterConditions,
 	createBinds,
@@ -46,19 +55,48 @@ import {
 import {
 	type KeysetDialect,
 	keysetOrderBy,
+	keysetCursorValues,
 	keysetPage,
 	keysetPredicate,
 	offsetOf,
+	offsetOrderBy,
 	offsetPage,
 	orderTerms,
-	sqlCursorSchema,
 } from "@/adapters/sql-pagination.js";
 import { HTTPException } from "@/http-exception.js";
+
+
+export type NormalizedRow = Record<string, CellValue>;
+
+/** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */
+const STATUS_BY_SQLSTATE_CLASS = new Map([
+	["08", 503], // connection exception
+	["22", 400], // data exception: invalid date, text in a number column, value too long
+	["23", 409], // integrity constraint violation: foreign key, unique, not null, check
+	["2B", 409], // dependent objects still exist: a view or constraint uses what a DROP removes
+]);
+
+/** The status a driver error's SQLSTATE class answers with, on the engines that report one. */
+export const sqlStateStatus = (sqlState: string | undefined) =>
+	STATUS_BY_SQLSTATE_CLASS.get(sqlState?.slice(0, 2) ?? "");
 
 type Bind = (value: unknown) => string;
 
 /** How a write puts a value into `column`: the SQL for it, binding through `bind`. */
 export type BindValue = (column: string, value: unknown, bind: Bind) => string;
+
+/**
+ * A column limited to a list of values (a PostgreSQL enum, an MSSQL CHECK ... IN list) is an enum
+ * to the grid and to the schema view alike, whatever type stores it.
+ */
+export const listedOrTyped = (
+	enumValues: string[] | null,
+	dataType: DataTypes,
+	dataTypeLabel: StandardizedDataType,
+) =>
+	enumValues
+		? { dataType: DataTypes.enum, dataTypeLabel: StandardizedDataType.enum, enumValues }
+		: { dataType, dataTypeLabel, enumValues };
 
 /**
  * The key of a table and how its values bind, from its columns, for a driver that takes
@@ -67,7 +105,7 @@ export type BindValue = (column: string, value: unknown, bind: Bind) => string;
  */
 export const flagOrJsonTarget = (columns: ColumnInfoSchemaType[]) => {
 	const booleans = new Set(
-		columns.flatMap((c) => (c.dataTypeLabel === "boolean" ? [c.columnName] : [])),
+		columns.flatMap((c) => (c.dataType === DataTypes.boolean ? [c.columnName] : [])),
 	);
 
 	const bindValue: BindValue = (column, value, bind) => {
@@ -99,6 +137,10 @@ export interface ReferencingKey {
 export const ONE_STATEMENT_MESSAGE =
 	"The query runner runs one statement at a time. Run each statement separately.";
 
+/** The query runner's refusal of BEGIN and the like, for the engines that cannot hold one open. */
+export const TRANSACTION_STATEMENT_MESSAGE =
+	"Transaction statements (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE) are not supported in the query runner: each query runs on its own connection, so a transaction cannot span queries.";
+
 /**
  * Integer text as a number when a double holds it exactly; anything else unchanged. Drivers
  * hand wide integers over as text or bigint so no digit is lost on the way to JSON.
@@ -117,7 +159,6 @@ export const PAGE_ROW_ID = "__db_studio_row_id";
 export const fullForeignKeyName = (tableName: string, fk: ForeignKeyDataType) =>
 	`fk_${tableName}_${fk.columnName}_${fk.referencedTable}_${fk.referencedColumn}`;
 
-/** Whether a column definition carries its PRIMARY KEY and UNIQUE. */
 export type InlineConstraints = { inlineKey: boolean; inlineUnique: boolean };
 
 /** Rows shown per foreign key when a delete is refused. */
@@ -152,13 +193,57 @@ export interface TableEstimate {
 	estimate?: number;
 }
 
-/** What one statement of the query runner gave: rows, or how many rows it changed. */
-export type StatementResult =
-	| { columns: string[]; rows: Record<string, unknown>[] }
-	| { affected: number | undefined };
+/** What a page selects and orders by; see SqlAdapter.pageSource. */
+export interface PageSource {
+	/** The primary key, which gives every row one place after the requested sorts. */
+	keys: string[];
+	/** Without a key: the SQL of a row id SELECT * leaves out, which orders the rows instead. */
+	rowId?: string;
+	/** The select list, where SELECT * does not read every column the way the grid shows it. */
+	columns?: string;
+	/** The table's own filter dialect, where filters depend on its column types. */
+	filters?: FilterDialect;
+}
 
 /** An index as an engine lists it; PostgreSQL adds the schema it lives in. */
 type ListedIndex = IndexInfoSchemaType & { schemaName?: string };
+
+export interface TransactionControl {
+	begin(): Promise<void>;
+	commit(): Promise<void>;
+	rollback(): Promise<void>;
+}
+
+export const transactionStatements = <R>(
+	run: (sql: string) => Promise<R>,
+): TransactionControl => {
+	const send = (sql: string) => async () => {
+		await run(sql);
+	};
+
+	return { begin: send("BEGIN"), commit: send("COMMIT"), rollback: send("ROLLBACK") };
+};
+
+/**
+ * `work` between BEGIN and COMMIT. A failure rolls back and is rethrown as it was: a rollback
+ * that fails too, as on a connection already lost, does not take its place.
+ */
+export const runInTransaction = async <T>(
+	{ begin, commit, rollback }: TransactionControl,
+	work: () => Promise<T>,
+): Promise<T> => {
+	await begin();
+
+	try {
+		const result = await work();
+		await commit();
+
+		return result;
+	} catch (error) {
+		await rollback().catch(() => {});
+		throw error;
+	}
+};
 
 /**
  * A relational engine. Each one supplies its connection, quoting and catalog hooks; the
@@ -172,6 +257,34 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract readonly quoteIdentifier: (name: string) => string;
 	/** The n-th bound value's placeholder, counting from 1. */
 	protected abstract readonly placeholder: (position: number) => string;
+	protected abstract readonly filterDialect: FilterDialect;
+	/** How a page continues from the one before: after its cursor row, or by OFFSET. */
+	protected abstract readonly paging: KeysetDialect | "offset";
+
+	/**
+	 * Delete requests carry one key column per row, so on a composite key they would match
+	 * every row sharing that column's value. Refuse until the request addresses whole keys.
+	 */
+	protected assertDeletableKey(pkColumns: string[]): void {
+		if (pkColumns.length > 1)
+			throw new HTTPException(400, {
+				message:
+					"Deleting rows from tables with a composite primary key is not supported yet.",
+			});
+	}
+
+	/**
+	 * An update matched on part of a primary key would write every row sharing those
+	 * values, so the request must name every key column of the table.
+	 */
+	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
+		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
+
+		if (missing.length > 0)
+			throw new HTTPException(400, {
+				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
+			});
+	}
 
 	protected abstract connect<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T>;
 
@@ -185,13 +298,20 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract execute(conn: Conn, sql: string, values?: unknown[]): Promise<number>;
 
 	/**
-	 * Runs `work` on one connection inside a transaction, committed when it resolves.
-	 * SQLite has none to offer (D1 has no interactive transactions; a write batch is its only
-	 * one), so it overrides every template that calls this: addRecord, updateRecords,
-	 * forceDeleteRecords and bulkInsertRecords. A new template that calls it needs a SQLite override too.
+	 * One connection held for `work` and let go after, with its transaction control. SQLite has
+	 * none to offer (D1 has no interactive transactions; a write batch is its only one), so it
+	 * overrides every template that calls `transaction`: updateRecords, forceDeleteRecords and
+	 * bulkInsertRecords. A new template that calls it needs a SQLite override too.
 	 */
-	protected transaction<T>(_db: string, _work: (conn: Conn) => Promise<T>): Promise<T> {
+	protected session<T>(
+		_db: string,
+		_work: (conn: Conn, control: TransactionControl) => Promise<T>,
+	): Promise<T> {
 		return notImplemented("transactions");
+	}
+
+	protected transaction<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T> {
+		return this.session(db, (conn, control) => runInTransaction(control, () => work(conn)));
 	}
 
 	/** The primary key columns of `tableName`, in key order. */
@@ -210,7 +330,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected async writeTarget(
 		conn: Conn,
-		_db: string,
 		tableName: string,
 		schemaName: string | undefined,
 	): Promise<{ primaryKey: string[]; bindValue: BindValue }> {
@@ -227,16 +346,49 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName?: string,
 	): Promise<ReferencingKey[]>;
 
+	/** The type of `field` as the engine writes it. */
+	protected abstract columnType(conn: Conn, field: FieldDataType): string;
+
+	/** What numbers an auto-increment column (see isAutoIncrement); "" where its type does. */
+	protected abstract autoIncrementSql(tableName: string, field: FieldDataType): string;
+
+	/** The DEFAULT expression for `value` in a column of `type`; null where there is none. */
+	protected defaultSql(_conn: Conn, value: string, _type: string): string | null {
+		return value;
+	}
+
 	/**
-	 * A column as CREATE TABLE and ADD COLUMN write it, with PRIMARY KEY and UNIQUE where
-	 * `inline` says (see `inlineConstraints`).
+	 * A column as CREATE TABLE and ADD COLUMN write it: its type, then what numbers it or its
+	 * DEFAULT, then NOT NULL, with PRIMARY KEY and UNIQUE where `inline` says (see
+	 * `inlineConstraints`).
 	 */
-	protected abstract columnDefinition(
+	protected columnDefinition(
 		conn: Conn,
 		tableName: string,
 		field: FieldDataType,
-		inline: InlineConstraints,
-	): string;
+		{ inlineKey, inlineUnique }: InlineConstraints,
+	): string {
+		const type = this.columnType(conn, field);
+
+		const valueSql = () => {
+			if (isAutoIncrement(field)) return this.autoIncrementSql(tableName, field);
+			const value = field.defaultValue?.trim();
+			const expression = value && this.defaultSql(conn, value, type);
+
+			return expression ? `DEFAULT ${expression}` : "";
+		};
+
+		return [
+			this.quoteIdentifier(field.columnName),
+			type,
+			valueSql(),
+			!field.isNullable && !field.isPrimaryKey ? "NOT NULL" : "",
+			inlineKey ? "PRIMARY KEY" : "",
+			inlineUnique ? "UNIQUE" : "",
+		]
+			.filter(Boolean)
+			.join(" ");
+	}
 
 	/** CREATE TABLE writes the key and UNIQUE as table constraints, after the columns. */
 	protected readonly keysAsTableConstraints: boolean = false;
@@ -255,7 +407,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		};
 	}
 
-	/** The constraints after the columns. */
 	private tableConstraints(fields: FieldDataType[], primaryKey: string[]): string[] {
 		const q = this.quoteIdentifier;
 		const key = `PRIMARY KEY (${primaryKey.map(q).join(", ")})`;
@@ -277,7 +428,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const q = this.quoteIdentifier;
 		const name = this.foreignKeyName?.(tableName, fk);
 
-		return `${name ? `CONSTRAINT ${q(name)} ` : ""}FOREIGN KEY (${q(fk.columnName)}) REFERENCES ${q(fk.referencedTable)} (${q(fk.referencedColumn)}) ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete}`;
+		return `${name ? `CONSTRAINT ${q(name)} ` : ""}FOREIGN KEY (${q(fk.columnName)}) REFERENCES ${this.tableRef(fk.referencedTable)} (${q(fk.referencedColumn)}) ON UPDATE ${fk.onUpdate} ON DELETE ${fk.onDelete}`;
 	}
 
 	/** What follows the column list, such as MySQL's storage engine. */
@@ -291,7 +442,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName: string,
 		newTableName: string,
 		schemaName: string | undefined,
-		_bind: Bind,
 	): string {
 		return `ALTER TABLE ${this.tableRef(tableName, schemaName)} RENAME TO ${this.quoteIdentifier(newTableName)}`;
 	}
@@ -301,20 +451,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		columnName: string,
 		newColumnName: string,
 		schemaName: string | undefined,
-		_bind: Bind,
 	): string {
 		const q = this.quoteIdentifier;
 
 		return `ALTER TABLE ${this.tableRef(tableName, schemaName)} RENAME COLUMN ${q(columnName)} TO ${q(newColumnName)}`;
 	}
 
-	/** The ALTER TABLE clause that adds a column with `definition`. */
 	protected addColumnSql(definition: string): string {
 		return `ADD COLUMN ${definition}`;
-	}
-
-	protected dropColumnSql(columnName: string, _cascade: boolean | undefined): string {
-		return `DROP COLUMN ${this.quoteIdentifier(columnName)}`;
 	}
 
 	/** 404 for a missing table, 409 when the column exists. */
@@ -344,9 +488,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}: DeleteColumnParamsSchemaType): Promise<void> {
 		await this.connect(db, async (conn) => {
 			await this.requireColumn(conn, tableName, columnName, schemaName);
+			const dropsDependents = cascade && DATABASE_ENGINES[this.engine].dropColumnCascade;
+
 			await this.execute(
 				conn,
-				`ALTER TABLE ${this.tableRef(tableName, schemaName)} ${this.dropColumnSql(columnName, cascade)}`,
+				`ALTER TABLE ${this.tableRef(tableName, schemaName)} DROP COLUMN ${this.quoteIdentifier(columnName)}${dropsDependents ? " CASCADE" : ""}`,
 			);
 		});
 	}
@@ -366,13 +512,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			if (await this.columnNames(conn, newTableName, schemaName))
 				throw this.tableExists(newTableName);
 
-			const { values, bind } = createBinds(this.placeholder);
-
-			await this.execute(
-				conn,
-				this.renameTableSql(tableName, newTableName, schemaName, bind),
-				values,
-			);
+			await this.execute(conn, this.renameTableSql(tableName, newTableName, schemaName));
 		});
 	}
 
@@ -390,12 +530,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 				tableName,
 				newColumnName,
 			);
-			const { values, bind } = createBinds(this.placeholder);
-
 			await this.execute(
 				conn,
-				this.renameColumnSql(tableName, columnName, newColumnName, schemaName, bind),
-				values,
+				this.renameColumnSql(tableName, columnName, newColumnName, schemaName),
 			);
 		});
 	}
@@ -404,10 +541,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	async createTable({
 		tableData,
 		db,
-	}: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
 		const { tableName, fields, foreignKeys = [] } = tableData;
 		assertForeignKeys(this.engine, foreignKeys);
 		const primaryKey = fields.filter((f) => f.isPrimaryKey).map((f) => f.columnName);
@@ -430,7 +564,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 			await this.runCreateTable(
 				conn,
-				`CREATE TABLE ${this.quoteIdentifier(tableName)} (${definitions.join(", ")})${this.tableOptions}`,
+				`CREATE TABLE ${this.tableRef(tableName)} (${definitions.join(", ")})${this.tableOptions}`,
 				tableData,
 			);
 		});
@@ -448,7 +582,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 */
 	protected abstract tableEstimates(
 		conn: Conn,
-		db: string,
 		tableName?: string,
 		schemaName?: string,
 	): Promise<TableEstimate[]>;
@@ -487,13 +620,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return counts;
 	}
 
-	/**
-	 * Counting a table reads all of it, so only tables estimated below EXACT_COUNT_LIMIT rows
-	 * are counted; larger ones report their estimate.
-	 */
 	async getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]> {
 		return this.connect(db, async (conn) => {
-			const tables = await this.tableEstimates(conn, db);
+			const tables = await this.tableEstimates(conn);
 
 			const counted = tables.filter(
 				({ estimate }) => estimate === undefined || estimate < EXACT_COUNT_LIMIT,
@@ -515,19 +644,17 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 	/**
 	 * Rows matching the filters. Unfiltered, a table estimated at EXACT_COUNT_LIMIT rows or more
-	 * reports that estimate, because an exact count reads the whole table and the total is
-	 * fetched with every page.
+	 * reports that estimate: the total is fetched with every page.
 	 */
 	protected async pageTotal(
 		conn: Conn,
-		db: string,
 		tableName: string,
 		schemaName: string | undefined,
 		filterWhere: string,
 		filterValues: unknown[],
 	): Promise<{ total: number; estimated: boolean }> {
 		if (!filterWhere) {
-			const [table] = await this.tableEstimates(conn, db, tableName, schemaName);
+			const [table] = await this.tableEstimates(conn, tableName, schemaName);
 			const estimate = table?.estimate;
 
 			if (estimate !== undefined && estimate >= EXACT_COUNT_LIMIT)
@@ -544,103 +671,125 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/**
-	 * What gives every row one place after the requested sorts: the primary key, or `rowId`, the
-	 * SQL of a row id SELECT * leaves out, which no column of the table may shadow. With neither,
-	 * pages go by OFFSET.
+	 * Names of a row id SELECT * leaves out, tried in order for a table without a key; a column
+	 * of the same name hides one. With none left, such a table pages by OFFSET.
 	 */
-	protected async pageKey(
+	protected readonly rowIdNames: string[] = [];
+
+	/** What a page of `tableName` selects, and what gives every row one place in its order. */
+	protected async pageSource(
 		conn: Conn,
 		tableName: string,
 		schemaName: string | undefined,
-	): Promise<{ keys: string[]; rowId?: string }> {
-		return { keys: await this.primaryKey(conn, tableName, schemaName) };
+	): Promise<PageSource> {
+		const keys = await this.primaryKey(conn, tableName, schemaName);
+
+		if (keys.length || !this.rowIdNames.length) return { keys };
+
+		// A missing table has no key either, so it answers 404 here.
+		const columns = (await this.requireTable(conn, tableName, schemaName)).map((column) =>
+			column.toLowerCase(),
+		);
+
+		return { keys, rowId: this.rowIdNames.find((name) => !columns.includes(name)) };
 	}
 
-	/** What a page selects: every column, and the row id it is ordered by under PAGE_ROW_ID. */
-	protected pageColumns(_keys: string[], rowId: string | undefined): string {
-		return rowId ? `*, ${rowId} AS ${this.quoteIdentifier(PAGE_ROW_ID)}` : "*";
+	/** A read's ORDER BY and limit: `take` rows after the first `offset`. */
+	protected limitSql(orderBy: string, take: number, offset: number): string {
+		return `${orderBy} LIMIT ${take}${offset ? ` OFFSET ${offset}` : ""}`;
 	}
 
 	/**
-	 * A page after the cursor row, in the order of the sorts and then the key. Without a key or
-	 * row id, ties in the sorts would repeat or skip rows at a page boundary, so such a table
-	 * pages by OFFSET.
+	 * A page in the order of the sorts and then the key or row id. With paging by keyset it
+	 * continues after the cursor row; without a key or row id, ties in the sorts would repeat or
+	 * skip rows at a page boundary, so such a table pages by OFFSET.
 	 */
-	protected keysetTableData(
-		params: GetTableDataParams,
-		dialects: { filters: FilterDialect; keyset: KeysetDialect },
-	): Promise<TableDataResultSchemaType> {
-		const {
-			tableName,
-			schemaName,
-			db,
-			limit = 50,
-			direction = "asc",
-			sort = [],
-			order = "asc",
-			cursor,
-			filters = [],
-		} = params;
-
+	async getTableData({
+		tableName,
+		schemaName,
+		db,
+		limit,
+		direction = "asc",
+		sort = [],
+		order = "asc",
+		cursor,
+		filters = [],
+	}: GetTableDataParams): Promise<TableDataResultSchemaType> {
 		return this.connect(db, async (conn) => {
-			const { values, bind } = createBinds(this.placeholder);
-			const filterConditions = buildFilterConditions(filters, bind, dialects.filters);
+			const {
+				keys,
+				rowId,
+				columns = "*",
+				...source
+			} = await this.pageSource(conn, tableName, schemaName);
 
-			// Counted while the key is read. The key's failure wins, so a missing table answers
-			// the adapter's 404; the count's own failure is held until its await below.
-			const counting = this.pageTotal(
-				conn,
-				db,
-				tableName,
-				schemaName,
-				whereSql(filterConditions),
-				[...values],
+			const q = this.quoteIdentifier;
+			const { values, bind } = createBinds(this.placeholder);
+
+			const filterConditions = buildFilterConditions(
+				filters,
+				bind,
+				source.filters ?? this.filterDialect,
 			);
 
-			counting.catch(() => {});
-			const { keys, rowId } = await this.pageKey(conn, tableName, schemaName);
-			const { total, estimated } = await counting;
-			const tieBreakers = rowId ? [{ column: PAGE_ROW_ID, sql: rowId }] : keys;
-			const terms = orderTerms(sort, order, tieBreakers);
-			const select = `SELECT ${this.pageColumns(keys, rowId)} FROM ${this.tableRef(tableName, schemaName)}`;
-			// Inlined: MySQL refuses a bound LIMIT in a prepared statement.
-			const take = `LIMIT ${Math.floor(limit) + 1}`;
-			const backward = direction === "desc";
+			const filterWhere = whereSql(filterConditions);
+			const filterValues = [...values];
 
-			const { rows, ...page } = await (async () => {
-				if (!keys.length && !rowId) {
+			const terms = orderTerms(
+				sort,
+				order,
+				rowId ? [{ column: PAGE_ROW_ID, sql: rowId }] : keys,
+			);
+
+			const select = `SELECT ${columns}${rowId ? `, ${rowId} AS ${q(PAGE_ROW_ID)}` : ""} FROM ${this.tableRef(tableName, schemaName)} t`;
+			// Through the alias, the order reads the table's own column rather than one the select
+			// list reads converted under its name, so an Oracle date sorts by value, not as text.
+			const column = (name: string) => `t.${q(name)}`;
+			const keyset = this.paging === "offset" ? undefined : { ...this.paging, quote: column };
+
+			const read = async () => {
+				if (!keyset || (!keys.length && !rowId)) {
 					const offset = offsetOf(cursor);
+
+					const orderBy = keyset
+						? keysetOrderBy(terms, false, keyset)
+						: offsetOrderBy(terms, column);
 
 					const fetched = await this.rows<NormalizedRow>(
 						conn,
-						`${select} ${whereSql(filterConditions)} ${keysetOrderBy(terms, false, dialects.keyset)} ${take} OFFSET ${offset}`,
+						`${select} ${filterWhere} ${this.limitSql(orderBy, limit + 1, offset)}`,
 						values,
 					);
 
 					return offsetPage(fetched, offset, limit);
 				}
 
-				const cursorValues = cursor
-					? decodeCursor(cursor, sqlCursorSchema)?.values
-					: undefined;
+				const backward = direction === "desc";
+
+				const cursorValues = cursor ? keysetCursorValues(cursor, terms) : undefined;
 
 				const where = whereSql(
 					cursorValues
 						? [
 								...filterConditions,
-								keysetPredicate(terms, cursorValues, backward, bind, dialects.keyset),
+								keysetPredicate(terms, cursorValues, backward, bind, keyset),
 							]
 						: filterConditions,
 				);
 
 				const fetched = await this.rows<NormalizedRow>(
 					conn,
-					`${select} ${where} ${keysetOrderBy(terms, backward, dialects.keyset)} ${take}`,
+					`${select} ${where} ${this.limitSql(keysetOrderBy(terms, backward, keyset), limit + 1, 0)}`,
 					values,
 				);
 
 				return keysetPage(fetched, { limit, cursor, backward, terms });
-			})();
+			};
+
+			const [{ total, estimated }, { rows, ...page }] = await Promise.all([
+				this.pageTotal(conn, tableName, schemaName, filterWhere, filterValues),
+				read(),
+			]);
 
 			return {
 				data: rows
@@ -657,7 +806,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		});
 	}
 
-	/** The rows a table drop deletes, counted before it. */
 	protected async rowCount(conn: Conn, tableName: string, schemaName?: string) {
 		const [row] = await this.rows<{ total: unknown }>(
 			conn,
@@ -679,8 +827,8 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/**
-	 * Drops the table. `referencing` holds the foreign keys of other tables that reference it,
-	 * left only when `cascade` is set.
+	 * `referencing` holds the foreign keys of other tables that reference it, left only when
+	 * `cascade` is set.
 	 */
 	protected async dropTable(
 		conn: Conn,
@@ -727,45 +875,16 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		});
 	}
 
-	/** The query runner's statement: trimmed, without trailing semicolons. */
-	protected prepareQuery(query: string): string {
-		return query.trim().replace(/;+$/, "");
-	}
-
 	protected abstract runStatement(conn: Conn, statement: string): Promise<StatementResult>;
 
 	/** Runs one statement of the query runner, with autocommit. */
 	async executeQuery({
 		query,
 		db,
-	}: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult> {
-		const statement = this.prepareQuery(query);
-
-		return this.connect(db, async (conn) => {
-			const start = performance.now();
-			const result = await this.runStatement(conn, statement);
-			const duration = performance.now() - start;
-
-			if ("rows" in result)
-				return {
-					...result,
-					rowCount: result.rows.length,
-					duration,
-					message: result.rows.length === 0 ? "OK" : undefined,
-				};
-
-			return {
-				columns: [],
-				rows: [],
-				rowCount: result.affected ?? 0,
-				duration,
-				message:
-					result.affected === undefined ? "OK" : `OK (${result.affected} rows affected)`,
-			};
-		});
+	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
+		return this.connect(db, (conn) =>
+			this.runQuery(query, (statement) => this.runStatement(conn, statement)),
+		);
 	}
 
 	/** The column names of `tableName`, in order, or undefined when there is no such table. */
@@ -807,7 +926,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		if (columns.includes(columnName)) throw this.columnExists(tableName, columnName);
 	}
 
-	/** The indexes of `tableName`, its primary key first; 404 when there is no such table. */
+	/** The indexes of `tableName`, its primary key first; callers check that the table exists. */
 	protected abstract listIndexes(
 		conn: Conn,
 		tableName: string,
@@ -839,30 +958,24 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName,
 		schemaName,
 		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<IndexInfoSchemaType[]> {
-		const indexes = await this.connect(db, (conn) =>
-			this.listIndexes(conn, tableName, schemaName),
-		);
+	}: TableParams): Promise<IndexInfoSchemaType[]> {
+		const indexes = await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName, schemaName);
+
+			return this.listIndexes(conn, tableName, schemaName);
+		});
 
 		return indexes.map(({ schemaName: _schemaName, ...index }) => index);
 	}
 
 	async createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
-		const { tableName, schemaName, columns, method, db } = params;
-		const { indexes } = DATABASE_ENGINES[this.engine];
+		const { tableName, schemaName, columns, db } = params;
 
 		await this.connect(db, async (conn) => {
 			const existing = await this.requireTable(conn, tableName, schemaName);
 			const missing = columns.find((column) => !existing.includes(column));
 
 			if (missing !== undefined) throw this.columnMissing(tableName, missing, 400);
-
-			if (method !== undefined && !indexes.methods.some((offered) => offered === method))
-				throw new HTTPException(400, { message: `Unsupported index method "${method}"` });
 
 			await this.runIndexDdl(conn, this.createIndexSql(params));
 		});
@@ -875,6 +988,8 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 	}: DropIndexParamsSchemaType): Promise<void> {
 		await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName, schemaName);
+
 			const index = (await this.listIndexes(conn, tableName, schemaName)).find(
 				(candidate) => candidate.indexName === indexName,
 			);
@@ -894,17 +1009,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	private async runIndexDdl(conn: Conn, sql: string) {
-		try {
-			await this.execute(conn, sql);
-		} catch (e) {
-			const answer = e instanceof Error ? this.indexError(e) : undefined;
-
-			if (!answer || !(e instanceof Error)) throw e;
-			throw new HTTPException(answer.status, {
-				message: answer.message ?? e.message,
-				cause: e,
-			});
-		}
+		await answering(
+			() => this.execute(conn, sql),
+			(e) => this.indexError(e),
+		);
 	}
 
 	/** `tableName` as SQL: quoted, and schema-qualified on an engine that has schemas. */
@@ -921,7 +1029,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	): Promise<Record<string, unknown>[]> {
 		return this.rows(
 			conn,
-			`SELECT c.* FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} LIMIT ${RELATED_SAMPLE}`,
+			`SELECT c.* FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} ${this.limitSql("", RELATED_SAMPLE, 0)}`,
 			values,
 		);
 	}
@@ -994,23 +1102,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 		schemaName,
 		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
 		const q = this.quoteIdentifier;
 		const keyColumns = this.resolveKeyColumns(params);
 		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
 
 		const updatedCount = await this.transaction(db, async (conn) => {
-			const { primaryKey, bindValue } = await this.writeTarget(
-				conn,
-				db,
-				tableName,
-				schemaName,
-			);
+			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
 
 			this.assertWholeKey(primaryKey, keyColumns);
 			let total = 0;
@@ -1060,14 +1159,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 * The INSERT of a record, with its values bound the way writes bind them. It names only the
 	 * record's own columns, so every other column takes its DEFAULT.
 	 */
-	protected async inserter(
-		conn: Conn,
-		db: string,
-		tableName: string,
-		schemaName: string | undefined,
-	) {
+	protected async inserter(conn: Conn, tableName: string, schemaName?: string) {
 		const q = this.quoteIdentifier;
-		const { bindValue } = await this.writeTarget(conn, db, tableName, schemaName);
+		const { bindValue } = await this.writeTarget(conn, tableName, schemaName);
 		const skipped = await this.skippedInsertColumns(conn, tableName);
 		const table = this.tableRef(tableName, schemaName);
 
@@ -1095,13 +1189,9 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 		schemaName,
 		params: { tableName, data },
-	}: {
-		db: DatabaseSchemaType["db"];
-		schemaName?: string;
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
-		const insertedCount = await this.transaction(db, async (conn) => {
-			const insert = await this.inserter(conn, db, tableName, schemaName);
+	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
+		const insertedCount = await this.connect(db, async (conn) => {
+			const insert = await this.inserter(conn, tableName, schemaName);
 			const { sql, values } = await insert(data);
 
 			return this.execute(conn, sql, values);
@@ -1131,7 +1221,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
 		await this.transaction(db, async (conn) => {
-			const insert = await this.inserter(conn, db, tableName, schemaName);
+			const insert = await this.inserter(conn, tableName, schemaName);
 
 			for (const [i, record] of records.entries()) {
 				const { sql, values } = await insert(record);
@@ -1154,12 +1244,15 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		primaryKeys,
 		db,
 	}: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const column = this.quoteIdentifier(primaryKeys[0].columnName);
+		const { columnName } = primaryKeys[0];
+		const column = this.quoteIdentifier(columnName);
 
 		return this.connect(db, async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName, schemaName));
+			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
+
+			this.assertDeletableKey(primaryKey);
 			const { values, bind } = createBinds(this.placeholder);
-			const list = primaryKeys.map((pk) => bind(pk.value)).join(", ");
+			const list = primaryKeys.map((pk) => bindValue(columnName, pk.value, bind)).join(", ");
 
 			try {
 				const deletedCount = await this.execute(
@@ -1270,11 +1363,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		tableName,
 		schemaName,
 		db,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		return this.connect(db, async (conn) => {
 			const columns = await this.requireTable(conn, tableName, schemaName);
 

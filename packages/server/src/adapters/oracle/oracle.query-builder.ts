@@ -24,6 +24,9 @@ const ORACLE_DATE_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS';
 const ORACLE_TIMESTAMP_FORMAT = `${ORACLE_DATE_FORMAT}.FF9`;
 const ORACLE_TIMESTAMP_TZ_FORMAT = `${ORACLE_TIMESTAMP_FORMAT}TZH:TZM`;
 
+/** Every session reads and writes dates and numbers in the formats this module converts. */
+export const ORACLE_SESSION_FORMATS = `ALTER SESSION SET NLS_DATE_FORMAT = '${ORACLE_DATE_FORMAT}' NLS_TIMESTAMP_FORMAT = '${ORACLE_TIMESTAMP_FORMAT}' NLS_TIMESTAMP_TZ_FORMAT = '${ORACLE_TIMESTAMP_TZ_FORMAT}' NLS_NUMERIC_CHARACTERS = '.,'`;
+
 const ISO_DATE =
 	/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
 
@@ -92,6 +95,9 @@ export const bindOracleValue = (
 	columnType: string | undefined,
 	bind: (boundValue: unknown) => string,
 ) => {
+	// A read returns RAW as lower-case hex; compared as text, Oracle would match upper-case only.
+	if (columnType === "RAW") return `HEXTORAW(${bind(value)})`;
+
 	const temporalType = columnType ? temporalTypeOf(columnType) : null;
 
 	if (!temporalType) return bind(value);
@@ -121,19 +127,13 @@ export const buildOracleSelectList = (
 		})
 		.join(", ");
 
-/**
- * Comparisons bind through `bindOracleValue`, so a temporal value gets an explicit format;
- * LIKE compares the canonical string a table read returns.
- */
-export const oracleFilters = (
-	columnTypes: ReadonlyMap<string, string>,
-	bind: (value: unknown) => string,
-): FilterDialect => ({
+/** LIKE on a date or timestamp matches the string a table read shows. */
+export const oracleFilters = (columnTypes: ReadonlyMap<string, string>): FilterDialect => ({
 	quote: quoteOracleIdent,
 	likeOperand: (column, columnName) =>
 		formatTemporalColumn(column, columnTypes.get(columnName)),
 	ilike: "upper",
-	bindComparison: (value, columnName) =>
+	bindComparison: (value, columnName, bind) =>
 		bindOracleValue(value, columnTypes.get(columnName), bind),
 });
 
