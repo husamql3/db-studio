@@ -11,7 +11,6 @@ void main() {
 }
 `;
 
-// A slow, dark silk for the roadmap header.
 const fragmentShader = `
 varying vec2 vUv;
 

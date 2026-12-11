@@ -3,7 +3,6 @@ import { DATABASE_ENGINES } from "@db-studio/shared/types";
 /** The copy of a product's GUI landing page; the engine's traits add the rest. */
 export type EnginePage = {
 	title: string;
-	/** The date the page's copy last changed, for the sitemap; bump it with substantive edits. */
 	lastmod: string;
 	description: string;
 	headline: string;

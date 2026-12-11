@@ -12,7 +12,6 @@ type HomeStatsData = Awaited<ReturnType<typeof getHomeStats>>;
 const fmtDay = (day: string, opts: Intl.DateTimeFormatOptions) =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en", { ...opts, timeZone: "UTC" });
 
-/** Weekly downloads as an area chart, with the hovered week in a tooltip. */
 function DownloadsChart({ weeks }: { weeks: Week[] }) {
 	const [hover, setHover] = useState<number | null>(null);
 	const W = 600;
@@ -157,7 +156,6 @@ function LinkBadge({
 	);
 }
 
-/** The big download count with its weekly chart, and the GitHub and npm badges. */
 export function BuiltInPublic({ stats }: { stats: HomeStatsData }) {
 	return (
 		<div className="flex flex-col pb-6">

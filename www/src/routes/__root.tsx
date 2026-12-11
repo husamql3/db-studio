@@ -16,7 +16,6 @@ export const Route = createRootRoute({
 			{ name: "viewport", content: "width=device-width, initial-scale=1" },
 			{ name: "description", content: SITE.description },
 			{ name: "robots", content: "index, follow" },
-			// Open Graph for social sharing & AI previews
 			{ property: "og:title", content: SITE.name },
 			{ property: "og:description", content: SITE.description },
 			{ property: "og:type", content: "website" },

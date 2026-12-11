@@ -19,7 +19,6 @@ import { INSTALL_COMMANDS } from "@/lib/content/install-commands";
 // Docs components that render values from code. Each calls asMarkdown(), which opts it in to the
 // Markdown version of its page (src/markdown/docs.tsx) and is false on the HTML page.
 
-/** What an engine leaves out, as a list. */
 const EngineLimits = ({ engine }: { engine: DatabaseTypeSchema }) => {
 	asMarkdown();
 	const limits = engineLimits(engine);
@@ -33,7 +32,6 @@ const EngineLimits = ({ engine }: { engine: DatabaseTypeSchema }) => {
 	) : null;
 };
 
-/** The install command for each package runner. */
 const InstallTabs = () => {
 	if (asMarkdown()) {
 		return (
@@ -95,7 +93,6 @@ const IndexCreateNotes = () => {
 	);
 };
 
-/** The installer for each platform, linked to the latest release. */
 const DesktopDownloads = () => {
 	asMarkdown();
 

@@ -136,7 +136,6 @@ function Hero({ stars }: { stars: number | undefined }) {
 
 	return (
 		<section className="relative overflow-hidden px-5 pt-16 pb-14 md:px-8 md:pt-24 md:pb-20">
-			{/* A faint grid that fades out from the top-left corner, behind the copy. */}
 			<div
 				aria-hidden
 				className="pointer-events-none absolute inset-0 opacity-50"
