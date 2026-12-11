@@ -13,7 +13,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSchemaChoice } from "@/hooks/use-schema-filter";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
@@ -28,21 +28,17 @@ export const SidebarContentRoutinesList = () => {
 
 const RoutinesList = () => {
 	const [search, setSearch] = useState("");
-	const [schemaFilter, setSchemaFilter] = useState<string>(CONSTANTS.ALL_SCHEMAS);
+	const [selectedSchema, setSelectedSchema] = useState<string>(CONSTANTS.ALL_SCHEMAS);
 	const [typeFilter, setTypeFilter] = useState("all");
 	const selectedId = routineId(useSearch({ from: "/_pathlessLayout/routines" }));
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
-	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
-	const schemas = useMemo(
-		() =>
-			[
-				...new Set(
-					routines.flatMap((routine) => (routine.schemaName ? [routine.schemaName] : [])),
-				),
-			].sort(),
-		[routines],
-	);
+	const {
+		schemas,
+		showDropdown,
+		schema: schemaFilter,
+		schemaPrefix,
+	} = useSchemaChoice(routines, selectedSchema);
 
 	const visible = useMemo(() => {
 		const needle = search.trim().toLowerCase();
@@ -60,11 +56,11 @@ const RoutinesList = () => {
 
 	return (
 		<>
-			{schemas.length > 1 && (
+			{showDropdown && (
 				<div className="px-3 pt-3">
 					<Select
 						value={schemaFilter}
-						onValueChange={setSchemaFilter}
+						onValueChange={setSelectedSchema}
 					>
 						<SelectTrigger
 							variant="outline"
@@ -152,9 +148,9 @@ const RoutinesList = () => {
 											title={`${routine.routineName}(${routine.signature ?? ""})`}
 										>
 											<span className="min-w-0 flex-1 truncate">
-												{routine.schemaName && routine.schemaName !== defaultSchema && (
+												{schemaPrefix(routine.schemaName) && (
 													<span className="text-muted-foreground/60">
-														{routine.schemaName}.
+														{schemaPrefix(routine.schemaName)}
 													</span>
 												)}
 												{routine.routineName}

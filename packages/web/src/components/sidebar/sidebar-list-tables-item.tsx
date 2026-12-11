@@ -4,7 +4,6 @@ import { cn } from "@db-studio/ui/utils";
 import { Link, useParams } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableLink, tableViewOf, useSection } from "@/lib/sections";
 
@@ -13,23 +12,20 @@ export const SidebarListTablesItem = ({
 	rowCount,
 	rowCountEstimated,
 	schemaName,
-	showSchemaName,
-}: TableInfoSchemaType & { showSchemaName: boolean }) => {
+	schemaPrefix,
+}: TableInfoSchemaType & { schemaPrefix: string | undefined }) => {
 	const params = useParams({ strict: false });
 	const view = tableViewOf(useSection());
 	const table = params.table;
 	// A link without a schema predates it and matches every same-named table.
 	const openSchema = useTableSchemaName();
-	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
 	const isActive =
 		table === tableName && (openSchema === undefined || openSchema === schemaName);
 
 	const label = (
 		<span className="flex-1 truncate">
-			{showSchemaName && schemaName && schemaName !== defaultSchema && (
-				<span className="text-muted-foreground/60">{schemaName}.</span>
-			)}
+			{schemaPrefix && <span className="text-muted-foreground/60">{schemaPrefix}</span>}
 			{tableName}
 		</span>
 	);

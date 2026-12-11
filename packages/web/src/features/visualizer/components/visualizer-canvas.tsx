@@ -30,6 +30,7 @@ import {
 	neighbourhood,
 	tableWidth,
 } from "@/features/visualizer/lib/schema-graph";
+import { useSchemaChoice } from "@/hooks/use-schema-filter";
 import { useTheme } from "@/hooks/use-theme";
 import { tableLink } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";
@@ -52,7 +53,13 @@ const layoutNodes = ({ tables, edges }: CanvasProps): VisualizerTableNode[] => {
 		type: "table",
 		position: positions.get(table.id) ?? { x: 0, y: 0 },
 		width: sized[i].width,
-		data: { table, active: false, dimmed: false, highlightedColumns: new Set() },
+		data: {
+			table,
+			schemaPrefix: undefined,
+			active: false,
+			dimmed: false,
+			highlightedColumns: new Set(),
+		},
 	}));
 };
 
@@ -81,6 +88,7 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 	const measured = useNodesInitialized();
 	const [focused, setFocused] = useQueryState(CONSTANTS.ACTIVE_TABLE, { defaultValue: "" });
 	const [hovered, setHovered] = useState<string | null>(null);
+	const { schemaPrefix } = useSchemaChoice(tables, CONSTANTS.ALL_SCHEMAS);
 
 	const initial = useMemo(() => layoutNodes({ tables, edges }), [tables, edges]);
 	const [nodes, setNodes, onNodesChange] = useNodesState(initial);
@@ -107,6 +115,7 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 		...node,
 		data: {
 			...node.data,
+			schemaPrefix: schemaPrefix(node.data.table.schemaName),
 			active: node.id === focused,
 			dimmed: near !== null && !near.tables.has(node.id),
 			highlightedColumns: near?.columns ?? new Set<string>(),

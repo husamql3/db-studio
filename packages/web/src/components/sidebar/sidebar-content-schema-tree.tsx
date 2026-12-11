@@ -7,7 +7,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
+import { useSchemaChoice } from "@/hooks/use-schema-filter";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
+import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
 const copyName = (name: string) =>
@@ -21,7 +23,7 @@ export const SidebarContentSchemaTree = () => {
 	const [search, setSearch] = useState("");
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 	const { tables = [], isLoading, error } = useTablesWithColumns();
-	const showSchemaName = new Set(tables.map((table) => table.schemaName)).size > 1;
+	const { schemaPrefix } = useSchemaChoice(tables, CONSTANTS.ALL_SCHEMAS);
 
 	const visible = tables.filter((table) =>
 		table.tableName.toLowerCase().includes(search.trim().toLowerCase()),
@@ -81,8 +83,10 @@ export const SidebarContentSchemaTree = () => {
 												)}
 											/>
 											<span className="truncate">
-												{showSchemaName && table.schemaName && (
-													<span className="text-muted-foreground/60">{table.schemaName}.</span>
+												{schemaPrefix(table.schemaName) && (
+													<span className="text-muted-foreground/60">
+														{schemaPrefix(table.schemaName)}
+													</span>
 												)}
 												{table.tableName}
 											</span>
