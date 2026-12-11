@@ -35,7 +35,7 @@ import {
 import type { ServerAddress } from "@/connection-url.js";
 import { loadedDriver } from "@/drivers.js";
 import { connector } from "@/open-connections.js";
-import { errorFields } from "@/operational-log.js";
+import { pgConnectionFailureCode } from "./pg.errors.js";
 import { type PgLogFormat, parsePgLog } from "./pg.log-parser.js";
 import {
 	pgFilters,
@@ -54,14 +54,6 @@ type PgQueryable = Pick<PgPool, "query">;
 /** A PostgreSQL server error; it carries the SQLSTATE `code`. */
 const isPgError = (error: unknown): error is DatabaseError =>
 	error instanceof loadedDriver("pg").DatabaseError;
-
-/** The codes `errorFields` gives node-postgres's codeless connection failures. */
-const UNREACHABLE = new Set([
-	"CONNECT_TIMEOUT",
-	"CONNECTION_TERMINATED",
-	"CONNECTION_BROKEN",
-	"POOL_ACQUIRE_TIMEOUT",
-]);
 
 /** Bytes read from the end of the log file; enough for several hundred entries. */
 const LOG_TAIL_BYTES = 1024 * 1024;
@@ -157,10 +149,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		// A connect or pool checkout timeout and a dropped socket are plain errors, which the log
-		// recognises by their fixed messages.
-		if (!isPgError(e))
-			return UNREACHABLE.has(errorFields(e).error_code ?? "") ? { status: 503 } : undefined;
+		// A connect or pool checkout timeout and a dropped socket are plain errors.
+		if (!isPgError(e)) return pgConnectionFailureCode(e.message) ? { status: 503 } : undefined;
 
 		if (e.code === "25006") return { status: 403, message: READ_ONLY_MESSAGE };
 
