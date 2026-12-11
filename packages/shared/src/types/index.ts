@@ -58,4 +58,4 @@ export * from "./table-schema.types.js";
 
 export * from "./telemetry.types.js";
 
-export * from "./update-recors.types.js";
+export * from "./update-records.types.js";
