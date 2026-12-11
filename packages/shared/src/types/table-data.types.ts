@@ -37,7 +37,7 @@ export const sortSchema = z.object({
 
 export type SortType = z.infer<typeof sortSchema>;
 
-export const tableDataMetaSchema = z.object({
+const tableDataMetaSchema = z.object({
 	limit: z.number(),
 	total: z.number(),
 	/** True when total is the database's statistics estimate instead of an exact count. */
