@@ -362,10 +362,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	override async renameTable(params: RenameTableParamsSchemaType): Promise<void> {
 		if (params.schemaName) return super.renameTable(params);
 
-		const [row] = await this.rows<{ schema: string | null }>(
-			await connector("pg").pool(params.db),
-			`SELECT ${schemaOf("$1", "$2")} AS schema`,
-			[params.tableName, null],
+		const [row] = await this.connect(params.db, (conn) =>
+			this.rows<{ schema: string | null }>(conn, `SELECT ${schemaOf("$1", "$2")} AS schema`, [
+				params.tableName,
+				null,
+			]),
 		);
 
 		return super.renameTable({ ...params, schemaName: row?.schema ?? undefined });

@@ -211,7 +211,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const rows = await this.rows<{ database_name: string; path: string | null }>(
 				conn,
 				"SELECT database_name, path FROM duckdb_databases() WHERE database_name = current_database()",
@@ -227,7 +227,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ db: string }>(conn, "SELECT current_database() AS db");
 
 			return { db: row.db };
@@ -235,7 +235,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	async getDatabaseConnectionInfo(): Promise<ConnectionInfoSchemaType> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ db: string; version: string }>(
 				conn,
 				"SELECT current_database() AS db, version() AS version",
@@ -311,7 +311,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ sql: string }>(
 				conn,
 				`SELECT sql FROM duckdb_tables() WHERE ${IN_CURRENT_SCHEMA} AND table_name = ?`,
@@ -329,7 +329,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}: {
 		tableName: string;
 	}): Promise<ColumnInfoSchemaType[]> {
-		return connector("duckdb").withConnection(async (conn) => {
+		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
 
@@ -374,7 +374,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 				message: `DuckDB cannot add a ${isPrimaryKey ? "PRIMARY KEY" : "UNIQUE"} column to an existing table. Add the column without it, or recreate the table.`,
 			});
 
-		await connector("duckdb").withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			this.assertColumnAbsent(await this.requireTable(conn, tableName), tableName, columnName);
 
 			// DuckDB rejects constraints inside ADD COLUMN, so NOT NULL is applied afterwards.
@@ -408,7 +408,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		const alter = `ALTER TABLE ${ident(tableName)} ALTER COLUMN ${ident(columnName)}`;
-		await connector("duckdb").withConnection(async (conn) => {
+		await this.connect("", async (conn) => {
 			await this.requireColumn(conn, tableName, columnName);
 			await inTransaction(conn, async () => {
 				await conn.run(`${alter} TYPE ${mapColumnTypeToDuckdb(columnType, false)}`);

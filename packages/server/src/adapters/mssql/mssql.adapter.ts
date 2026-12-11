@@ -373,11 +373,20 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
-		const pool = await connector("mssql").pool(db);
+		const schemaResult = await this.connect(db, async (conn) => {
+			await this.requireTable(conn, tableName);
 
-		await this.requireTable(pool, tableName);
-
-		const schemaResult = await pool.request().input("tableName", tableName).query(`
+			return this.rows<{
+				COLUMN_NAME: string;
+				DATA_TYPE: string;
+				CHARACTER_MAXIMUM_LENGTH: number | null;
+				NUMERIC_PRECISION: number | null;
+				NUMERIC_SCALE: number | null;
+				IS_NULLABLE: string;
+				COLUMN_DEFAULT: string | null;
+			}>(
+				conn,
+				`
 				SELECT
 				  c.COLUMN_NAME,
 				  c.DATA_TYPE,
@@ -410,28 +419,21 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.TABLE_NAME = fk.TABLE_NAME
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @tableName
+				  AND c.TABLE_NAME = @p0
 				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
-			`);
+			`,
+				[tableName],
+			);
+		});
 
-		if (!schemaResult.recordset || schemaResult.recordset.length === 0) {
+		if (schemaResult.length === 0) {
 			throw new HTTPException(500, {
 				message: `Failed to retrieve schema for table "${tableName}"`,
 			});
 		}
 
-		const columns = (
-			schemaResult.recordset as Array<{
-				COLUMN_NAME: string;
-				DATA_TYPE: string;
-				CHARACTER_MAXIMUM_LENGTH: number | null;
-				NUMERIC_PRECISION: number | null;
-				NUMERIC_SCALE: number | null;
-				IS_NULLABLE: string;
-				COLUMN_DEFAULT: string | null;
-			}>
-		).map((col) => {
+		const columns = schemaResult.map((col) => {
 			let colDef = `  ${quoteMssqlIdent(col.COLUMN_NAME)} ${col.DATA_TYPE}`;
 
 			if (col.CHARACTER_MAXIMUM_LENGTH) {
@@ -461,7 +463,18 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		conn: MssqlConn,
 		tableName: string,
 	): Promise<ColumnInfoSchemaType[]> {
-		const result = await conn.request().input("tableName", tableName).query(`
+		const result = await this.rows<{
+			columnName: string;
+			dataType: string;
+			isNullable: number;
+			columnDefault: string | null;
+			isPrimaryKey: number;
+			isForeignKey: number;
+			referencedTable: string | null;
+			referencedColumn: string | null;
+		}>(
+			conn,
+			`
 				SELECT
 				  c.COLUMN_NAME AS columnName,
 				  c.DATA_TYPE AS dataType,
@@ -496,43 +509,38 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND c.TABLE_NAME = fk.TABLE_NAME
 				  AND c.COLUMN_NAME = fk.COLUMN_NAME
 				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @tableName
+				  AND c.TABLE_NAME = @p0
 				  AND c.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY c.ORDINAL_POSITION
-			`);
+			`,
+			[tableName],
+		);
 
-		if (!result.recordset || result.recordset.length === 0) {
+		if (result.length === 0) {
 			throw this.tableMissing(tableName);
 		}
 
-		const checkResult = await conn.request().input("tableName", tableName).query(`
+		const checkResult = await this.rows<{ columnName: string; checkClause: string }>(
+			conn,
+			`
 				SELECT cc.COLUMN_NAME AS columnName, chk.CHECK_CLAUSE AS checkClause
 				FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS chk
 				JOIN INFORMATION_SCHEMA.CONSTRAINT_COLUMN_USAGE cc
 				  ON chk.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND cc.TABLE_SCHEMA = '${SCHEMA}'
-				WHERE cc.TABLE_NAME = @tableName AND cc.TABLE_CATALOG = DB_NAME()
-			`);
+				WHERE cc.TABLE_NAME = @p0 AND cc.TABLE_CATALOG = DB_NAME()
+			`,
+			[tableName],
+		);
 
 		const checkEnumMap = new Map<string, string[]>();
 
-		for (const row of checkResult.recordset as { columnName: string; checkClause: string }[]) {
+		for (const row of checkResult) {
 			const values = this.parseCheckConstraintValues(row.checkClause);
 
 			if (values) checkEnumMap.set(row.columnName, values);
 		}
 
-		return (
-			result.recordset as Array<{
-				columnName: string;
-				dataType: string;
-				isNullable: number;
-				columnDefault: string | null;
-				isPrimaryKey: number;
-				isForeignKey: number;
-				referencedTable: string | null;
-				referencedColumn: string | null;
-			}>
-		).map((r) => ({
+		return result.map((r) => ({
 			columnName: r.columnName,
 			...listedOrTyped(
 				checkEnumMap.get(r.columnName) ?? null,
@@ -726,28 +734,30 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		conn: MssqlConn,
 		tableName?: string,
 	): Promise<TableEstimate[]> {
-		const request = conn.request();
-
-		if (tableName !== undefined) request.input("tableName", tableName);
-
-		const result = await request.query<{ tableName: string; estimate: string | number }>(`
+		const rows = await this.rows<{ tableName: string; estimate: string | number }>(
+			conn,
+			`
 			SELECT t.name AS tableName, SUM(p.rows) AS estimate
 			FROM sys.tables t
 			JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
 			WHERE t.schema_id = SCHEMA_ID('${SCHEMA}')
-				${tableName === undefined ? "" : "AND t.name = @tableName"}
+				${tableName === undefined ? "" : "AND t.name = @p0"}
 			GROUP BY t.name
 			ORDER BY t.name
-		`);
+		`,
+			tableName === undefined ? [] : [tableName],
+		);
 
-		return result.recordset.map((row) => ({
+		return rows.map((row) => ({
 			tableName: row.tableName,
 			estimate: Number(row.estimate),
 		}));
 	}
 
 	protected async primaryKey(conn: MssqlConn, tableName: string): Promise<string[]> {
-		const result = await conn.request().input("tableName", tableName).query(`
+		const result = await this.rows<{ columnName: string }>(
+			conn,
+			`
 				SELECT ku.COLUMN_NAME AS columnName
 				FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
 				JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
@@ -755,12 +765,14 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				  AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
 				  AND tc.TABLE_NAME = ku.TABLE_NAME
 				WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
-				  AND tc.TABLE_NAME = @tableName
+				  AND tc.TABLE_NAME = @p0
 				  AND tc.TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY ku.ORDINAL_POSITION
-			`);
+			`,
+			[tableName],
+		);
 
-		return (result.recordset as { columnName: string }[]).map((r) => r.columnName);
+		return result.map((r) => r.columnName);
 	}
 
 	protected async columnNames(conn: MssqlConn, tableName: string) {
@@ -807,7 +819,9 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
 		// type 0 is the heap, which is the table itself rather than an index.
-		const result = await pool.request().input("tableName", tableName).query<IndexColumnRow>(`
+		const result = await this.rows<IndexColumnRow>(
+			pool,
+			`
 				SELECT
 					i.name AS indexName,
 					i.is_unique AS isUnique,
@@ -821,17 +835,19 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				FROM sys.indexes i
 				LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 				LEFT JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
-				WHERE i.object_id = ${objectIdOf("@tableName")}
+				WHERE i.object_id = ${objectIdOf("@p0")}
 				  AND i.type > 0 AND i.is_hypothetical = 0
 				ORDER BY i.is_primary_key DESC, i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id
-			`);
+			`,
+			[tableName],
+		);
 
 		const byName = new Map<
 			string,
 			{ index: IndexInfoSchemaType; row: IndexColumnRow; keys: string[]; included: string[] }
 		>();
 
-		for (const row of result.recordset) {
+		for (const row of result) {
 			const entry = byName.get(row.indexName) ?? {
 				index: {
 					indexName: row.indexName,
