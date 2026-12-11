@@ -86,6 +86,10 @@ export const useRedisKey = (
 	});
 };
 
+// The server answers 412 when the key changed since the revision the request names.
+const revisionConflict = (error: ApiError) =>
+	error.status === 412 ? ("conflict" as const) : undefined;
+
 export const useRedisKeyMutations = () => {
 	const { selectedDatabase } = useDatabaseStore();
 	const queryClient = useQueryClient();
@@ -136,7 +140,7 @@ export const useRedisKeyMutations = () => {
 					() => true,
 					() => false,
 				),
-		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 412. */
+		/** Never rejects: resolves to the result, "conflict" when the key changed since it was read, or undefined on another failure. */
 		applyAction: (key: string, data: KeyActionSchemaType) =>
 			toast
 				.promise(actionMutation.mutateAsync({ key, data }), {
@@ -145,8 +149,8 @@ export const useRedisKeyMutations = () => {
 					error: (error: ApiError) => apiErrorMessage(error, "Redis operation failed"),
 				})
 				.unwrap()
-				.catch((error: ApiError) => error),
-		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 412. */
+				.catch(revisionConflict),
+		/** Never rejects: resolves to the result, "conflict" when the key changed since it was read, or undefined on another failure. */
 		deleteKey: (key: string, expectedRevision: string, force: boolean) =>
 			toast
 				.promise(deleteMutation.mutateAsync({ key, expectedRevision, force }), {
@@ -155,7 +159,7 @@ export const useRedisKeyMutations = () => {
 					error: (error: ApiError) => apiErrorMessage(error, "Redis operation failed"),
 				})
 				.unwrap()
-				.catch((error: ApiError) => error),
+				.catch(revisionConflict),
 		isPending:
 			createMutation.isPending || actionMutation.isPending || deleteMutation.isPending,
 	};
