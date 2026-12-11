@@ -7,7 +7,7 @@ import {
 import { parseAsJson, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { z } from "zod";
 import type { PageCursor, TablePageParams } from "@/hooks/use-table-data";
-import { GRID_URL_KEYS as KEYS } from "@/lib/sections";
+import { GRID_FILTERS_KEY } from "@/lib/sections";
 import type { TableRef } from "@/utils/table-id";
 
 const filterList = z.array(filterSchema);
@@ -24,14 +24,7 @@ const gridUrlParsers = {
 		.withOptions({ history: "push" }),
 };
 
-const urlKeys = {
-	cursor: KEYS.CURSOR,
-	direction: KEYS.DIRECTION,
-	limit: KEYS.LIMIT,
-	sort: KEYS.SORT,
-	order: KEYS.ORDER,
-	filters: KEYS.FILTERS,
-};
+const urlKeys = { direction: "dir", filters: GRID_FILTERS_KEY };
 
 const FIRST_PAGE = { cursor: null, direction: null };
 

@@ -156,15 +156,8 @@ export const homePath = (engine: DatabaseEngine | undefined) =>
  */
 export const tableSearch = z.object({ tableSchema: z.string().optional().catch(undefined) });
 
-/** The main grid's own search keys, which `useGridUrl` reads. */
-export const GRID_URL_KEYS = {
-	SORT: "sort",
-	ORDER: "order",
-	CURSOR: "cursor",
-	DIRECTION: "dir",
-	LIMIT: "limit",
-	FILTERS: "filters",
-} as const;
+/** The main grid's filters search key, which `tableLink` writes and `useGridUrl` reads. */
+export const GRID_FILTERS_KEY = "filters";
 
 /** A link to `table` in `view`, for `<Link>` and `navigate()`, optionally filtering the grid. */
 export const tableLink = (
@@ -174,7 +167,7 @@ export const tableLink = (
 ) => ({
 	to: `/${view}/$table` as const,
 	params: { table: tableName },
-	search: { tableSchema: schemaName, [GRID_URL_KEYS.FILTERS]: filters },
+	search: { tableSchema: schemaName, [GRID_FILTERS_KEY]: filters },
 });
 
 /**
