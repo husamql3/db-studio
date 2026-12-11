@@ -2,7 +2,7 @@ import type { ExecuteQueryResult } from "@db-studio/shared/types";
 import { flexRender, getCoreRowModel, type Row, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef } from "react";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText } from "@/utils/cell-codec";
 
 export const TableView = ({ results }: { results: ExecuteQueryResult }) => {
 	const columns = useMemo(
@@ -13,7 +13,7 @@ export const TableView = ({ results }: { results: ExecuteQueryResult }) => {
 				header: item,
 				cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
 					<div className="font-medium truncate text-foreground">
-						{formatCellValue(row.getValue(item))}
+						{cellText(row.getValue(item))}
 					</div>
 				),
 			})),

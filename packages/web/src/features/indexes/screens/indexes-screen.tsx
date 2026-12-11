@@ -5,12 +5,11 @@ import { DataGrid } from "@db-studio/ui/data-grid";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
 import { useMemo } from "react";
-import { CopyButton } from "@/components/copy-button";
+import { copyCellAccessory } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
 import { useReadOnlyReason } from "@/features/connections";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
 import { CreateIndexForm } from "../components/create-index-form";
 import { DropIndexDialog } from "../components/drop-index-dialog";
 import { IndexRowActions } from "../components/index-row-actions";
@@ -177,7 +176,7 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 				<DataGrid
 					columns={columns}
 					data={tableIndexes}
-					renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+					renderCellAccessory={copyCellAccessory}
 				/>
 			) : (
 				<div className="flex-1 flex flex-col items-center justify-center gap-3">

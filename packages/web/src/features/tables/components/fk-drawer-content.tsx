@@ -7,12 +7,11 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
-import { CopyButton } from "@/components/copy-button";
+import { copyCellAccessory } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { tableLink } from "@/lib/sections";
-import { formatCellValue } from "@/utils/format-cell-value";
 import { toColumnDef } from "../utils/column-def";
 
 export const FkDrawerContent = ({
@@ -73,7 +72,7 @@ export const FkDrawerContent = ({
 					<DataGrid
 						columns={columns}
 						data={tableData?.data ?? []}
-						renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+						renderCellAccessory={copyCellAccessory}
 					/>
 				)}
 			</div>

@@ -1,6 +1,7 @@
 import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/types";
 import { toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
+import { cellText } from "@/utils/cell-codec";
 import { isGeneratedColumn } from "./row-details-utils";
 
 const quoteIdentifier = (name: string, { quote }: SqlInsertDialect) => {
@@ -21,7 +22,7 @@ const toSqlLiteral = (value: unknown, dialect: SqlInsertDialect) => {
 	}
 
 	if (typeof value === "number") return String(value);
-	let text = typeof value === "object" ? JSON.stringify(value) : String(value);
+	let text = cellText(value);
 
 	if (dialect.backslashEscapes) text = text.replaceAll("\\", "\\\\");
 

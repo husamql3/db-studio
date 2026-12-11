@@ -5,13 +5,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link as LinkIcon } from "lucide-react";
 import { useMemo } from "react";
-import { CopyButton } from "@/components/copy-button";
+import { copyCellAccessory } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
 import { useSchemaLockReason } from "@/features/connections";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
 import { AddColumnForm } from "../components/add-column-form";
 import { DropColumnDialog } from "../components/drop-column-dialog";
 import { EditColumnForm } from "../components/edit-column-form";
@@ -189,7 +188,7 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 			<DataGrid
 				columns={columns}
 				data={tableCols ?? []}
-				renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+				renderCellAccessory={copyCellAccessory}
 			/>
 			<AddColumnForm
 				tableName={tableName}

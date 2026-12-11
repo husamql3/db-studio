@@ -1,5 +1,4 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { formatCellValue } from "./format-cell-value";
 import { stableStringify } from "./stable-stringify";
 
 /**
@@ -24,8 +23,17 @@ export const cellMarker = (value: unknown) => {
 };
 
 /** A value as the text a cell shows, copies and starts editing from; NULL and DEFAULT have none. */
-export const cellText = (value: unknown) =>
-	value === CELL_DEFAULT ? "" : formatCellValue(value);
+export const cellText = (value: unknown): string => {
+	if (value === null || value === undefined || value === CELL_DEFAULT) return "";
+
+	if (typeof value !== "object") return String(value);
+
+	try {
+		return JSON.stringify(value);
+	} catch {
+		return String(value);
+	}
+};
 
 /** Values are the same when they hold the same data, whatever their key order; DEFAULT is only itself. */
 export const sameCellValue = (a: unknown, b: unknown) =>

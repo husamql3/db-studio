@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cellText } from "@/utils/cell-codec";
 
 const VARIANTS = {
 	cell: cn(
@@ -104,3 +105,6 @@ export const CopyButton = ({
 		</Tooltip>
 	);
 };
+
+/** A DataGrid cell's copy button, for `renderCellAccessory`: copies the text the cell shows. */
+export const copyCellAccessory = (value: unknown) => <CopyButton value={cellText(value)} />;

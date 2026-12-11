@@ -99,3 +99,28 @@ describe("cellText and cellMarker", () => {
 		expect(cellMarker(0)).toBeNull();
 	});
 });
+
+describe("cellText", () => {
+	it("shows NULL as no text and keeps falsy values", () => {
+		expect(cellText(null)).toBe("");
+		expect(cellText(undefined)).toBe("");
+		expect(cellText(0)).toBe("0");
+		expect(cellText(false)).toBe("false");
+	});
+
+	it("keeps a bigint's precision", () => {
+		expect(cellText(9007199254740993n)).toBe("9007199254740993");
+	});
+
+	it("shows objects and arrays as JSON, not [object Object]", () => {
+		expect(cellText({ meta: { role: "admin" } })).toBe('{"meta":{"role":"admin"}}');
+		expect(cellText([1, 2, 3])).toBe("[1,2,3]");
+	});
+
+	it("shows a value JSON cannot write without throwing", () => {
+		const circular: Record<string, unknown> = {};
+		circular.self = circular;
+
+		expect(cellText(circular)).toBe("[object Object]");
+	});
+});

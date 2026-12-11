@@ -6,7 +6,7 @@ import { TableFooter } from "@/features/tables/components/table-footer";
 import { useTheme } from "@/hooks/use-theme";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText } from "@/utils/cell-codec";
 import type { TableRef } from "@/utils/table-id";
 
 const INHERIT_TEXT: CSSProperties = { fontSize: "inherit", lineHeight: "inherit" };
@@ -71,7 +71,7 @@ const DocumentCard = ({
 				</span>
 				<CopyButton
 					// The copy button hides empty values; copy null and "" as the header shows them.
-					value={doc._id === null || doc._id === "" ? idLabel : formatCellValue(doc._id)}
+					value={doc._id === null || doc._id === "" ? idLabel : cellText(doc._id)}
 					className="static shrink-0 translate-y-0"
 				/>
 			</div>
