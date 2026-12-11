@@ -52,6 +52,7 @@ import { connector } from "@/open-connections.js";
 import {
 	buildClickhouseColumnDefinition,
 	clickhouseFilters,
+	clickhouseParams,
 	clickhousePlaceholder,
 	quoteClickhouseIdentifier as q,
 	unwrapClickhouseType,
@@ -102,6 +103,10 @@ const SQL_MISTAKES = new Set([
 	"215",
 	"352",
 ]);
+
+/** The first server versions with the JSON column type, and with generateSnowflakeID. */
+const JSON_TYPE_SINCE = [25, 3] as const;
+const SNOWFLAKE_ID_SINCE = [24, 6] as const;
 
 /** Wait for ALTER ... UPDATE/DELETE mutations to finish on every replica before returning. */
 const MUTATION_SETTINGS = { mutations_sync: "2" } as const;
@@ -221,21 +226,17 @@ export class ClickhouseAdapter extends BaseAdapter {
 		);
 
 		const offset = offsetOf(cursor);
-		const n = values.length;
-
-		const bindAll = (bound: unknown[]) =>
-			Object.fromEntries(bound.map((value, i) => [`p${i}`, value]));
 
 		const [countRows, fetched] = await Promise.all([
 			this.select<{ total: string | number }>(
 				db,
 				`SELECT count() AS total FROM ${q(tableName)} ${where}`,
-				bindAll(values),
+				clickhouseParams(values),
 			),
 			this.select(
 				db,
-				`SELECT * FROM ${q(tableName)} ${where} ${offsetOrderBy(terms, q)} LIMIT {p${n + 1}:UInt64} OFFSET {p${n}:UInt64}`,
-				bindAll([...values, offset, limit + 1]),
+				`SELECT * FROM ${q(tableName)} ${where} ${offsetOrderBy(terms, q)} LIMIT ${limit + 1} OFFSET ${offset}`,
+				clickhouseParams(values),
 			),
 		]);
 
@@ -354,10 +355,10 @@ export class ClickhouseAdapter extends BaseAdapter {
 			throw this.tableExists(tableName);
 		}
 
-		const supportsJson = await this.isAtLeast(db, 25, 3);
+		const supportsJson = await this.isAtLeast(db, JSON_TYPE_SINCE);
 
 		if (fields.some(isAutoIncrement)) {
-			if (!(await this.isAtLeast(db, 24, 6))) {
+			if (!(await this.isAtLeast(db, SNOWFLAKE_ID_SINCE))) {
 				throw new HTTPException(400, {
 					message: "Auto-generated ids need ClickHouse 24.6 or newer (generateSnowflakeID)",
 				});
@@ -450,7 +451,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 		const def = buildClickhouseColumnDefinition(
 			{ ...params, isPrimaryKey: false },
-			await this.isAtLeast(db, 25, 3),
+			await this.isAtLeast(db, JSON_TYPE_SINCE),
 		);
 
 		await this.command(db, `ALTER TABLE ${q(tableName)} ADD COLUMN ${def}`);
@@ -479,7 +480,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 		const def = buildClickhouseColumnDefinition(
 			{ ...params, columnName, isPrimaryKey: column.is_in_sorting_key === 1 },
-			await this.isAtLeast(db, 25, 3),
+			await this.isAtLeast(db, JSON_TYPE_SINCE),
 		);
 
 		await this.command(db, `ALTER TABLE ${q(tableName)} MODIFY COLUMN ${def}`);
@@ -750,7 +751,10 @@ export class ClickhouseAdapter extends BaseAdapter {
 		});
 	}
 
-	private async isAtLeast(db: string, major: number, minor: number): Promise<boolean> {
+	private async isAtLeast(
+		db: string,
+		[major, minor]: readonly [number, number],
+	): Promise<boolean> {
 		const [actualMajor = 0, actualMinor = 0] = await this.serverVersion(
 			await connector("clickhouse").client(db),
 		);

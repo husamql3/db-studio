@@ -22,7 +22,12 @@ export const clickhouseFilters: FilterDialect = {
 	ilike: "keyword",
 };
 
+/** `{p0:String}`, `{p1:String}`, …: ClickHouse binds each by name from {@link clickhouseParams}. */
 export const clickhousePlaceholder = (position: number) => `{p${position - 1}:String}`;
+
+/** The named values a query's {@link clickhousePlaceholder}s read, in bind order. */
+export const clickhouseParams = (values: unknown[]) =>
+	Object.fromEntries(values.map((value, i) => [`p${i}`, value]));
 
 /** Postgres types (from the web form) to ClickHouse. Unknown names pass through as native ClickHouse types. */
 function mapColumnTypeToClickhouse(
