@@ -4,11 +4,11 @@ import { SidebarFooter } from "@/components/sidebar/sidebar-footer";
 import { SidebarWrapper } from "@/components/sidebar/sidebar-wrapper";
 import { RedisKeySidebar } from "@/features/redis-browser";
 import { SidebarContentRoutinesList } from "@/features/routines";
-import { useIsKeyValue } from "@/hooks/use-is-key-value";
-import { useSection } from "@/lib/sections";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { isKeyValue, useSection } from "@/lib/sections";
 
 export const Sidebar = () => {
-	const isKeyValue = useIsKeyValue();
+	const engine = useDatabaseEngine();
 	const sidebar = useSection()?.sidebar;
 
 	return (
@@ -17,7 +17,7 @@ export const Sidebar = () => {
 				<SidebarContentQueriesList />
 			) : sidebar === "routines" ? (
 				<SidebarContentRoutinesList />
-			) : isKeyValue ? (
+			) : engine && isKeyValue(engine) ? (
 				<RedisKeySidebar />
 			) : (
 				<SidebarContentTablesList />

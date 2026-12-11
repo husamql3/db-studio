@@ -34,7 +34,7 @@ type Section = {
 	appliesTo: (engine: DatabaseEngine) => boolean;
 };
 
-const isKeyValue = (engine: DatabaseEngine) => engine.dataModel === "key-value";
+export const isKeyValue = (engine: DatabaseEngine) => engine.dataModel === "key-value";
 
 /** Every app section, in nav rail order. The first one an engine has is its home. */
 export const SECTIONS = [
