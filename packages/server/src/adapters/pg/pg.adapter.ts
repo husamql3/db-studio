@@ -1,20 +1,23 @@
 import type {
-	AlterColumnParamsSchemaType,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteTableParams,
 	FieldDataType,
 	IndexInfoSchemaType,
-	RenameTableParamsSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool, QueryResult } from "pg";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AlterColumnParams,
+	CreateIndexParams,
+	DbParams,
+	DeleteTableParams,
+	RenameTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
@@ -358,7 +361,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	/** The new name must be free in the table's own schema, so a bare name resolves first. */
-	override async renameTable(params: RenameTableParamsSchemaType): Promise<void> {
+	override async renameTable(params: RenameTableParams): Promise<void> {
 		if (params.schemaName) return super.renameTable(params);
 
 		const [row] = await this.connect(params.db, (conn) =>
@@ -523,7 +526,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		});
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, schemaName, columnName, columnType, isNullable, defaultValue, db } =
 			params;
 
@@ -647,7 +650,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		columns,
 		isUnique,
 		method = "btree",
-	}: CreateIndexParamsSchemaType) {
+	}: CreateIndexParams) {
 		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quotePgIdent(indexName)} ON ${qualifiedTable(tableName, schemaName)} USING ${method} (${columns.map(quotePgIdent).join(", ")})`;
 	}
 

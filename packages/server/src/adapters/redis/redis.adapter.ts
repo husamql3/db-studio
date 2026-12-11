@@ -1,23 +1,28 @@
 import {
 	REDIS_KEY_TYPES,
-	type AddRecordSchemaType,
-	type BulkInsertRecordsParams,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteRecordParams,
 	type ExecuteQueryResult,
 	type RedisKeyType,
 	type ServerLogsResult,
 	type TableDataResultSchemaType,
 	type TableInfoSchemaType,
-	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Redis } from "ioredis";
 import { z } from "zod";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type {
+	AddRecordParams,
+	BulkInsertRecordsParams,
+	DbParams,
+	DeleteRecordParams,
+	GetTableDataParams,
+	QueryParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
 import { READ_ONLY_MESSAGE, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import { bulkInsertOutcome, type RecordError } from "@/adapters/bulk-insert.js";
 import { ForeignKeyFreeAdapter } from "@/adapters/foreign-key-free.adapter.js";
@@ -152,17 +157,11 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 		return connectionInfo();
 	}
 
-	override getServerLogs({ db }: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	override getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
 		return serverLogs(db);
 	}
 
-	override executeQuery({
-		query,
-		db,
-	}: {
-		query: string;
-		db: string;
-	}): Promise<ExecuteQueryResult> {
+	override executeQuery({ query, db }: QueryParams): Promise<ExecuteQueryResult> {
 		return runCommand(db, query);
 	}
 
@@ -176,7 +175,7 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 		}));
 	}
 
-	override async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
+	override async getTableSchema({ tableName }: TableParams): Promise<string> {
 		const type = this.typeOf(tableName);
 		const { commands, shape } = KEY_TYPES[type];
 
@@ -192,11 +191,7 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 		].join("\n");
 	}
 
-	override async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	override async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return columnsOf(this.typeOf(tableName));
 	}
 
@@ -266,10 +261,7 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 	override async exportTableData({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		const type = this.typeOf(tableName);
 		const client = await readClient(db);
 
@@ -290,12 +282,10 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 	}
 
 	override async addRecord({
+		tableName,
 		db,
-		params: { tableName, data },
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
+		data,
+	}: AddRecordParams): Promise<{ insertedCount: number }> {
 		const type = this.typeOf(tableName);
 		await writeTo(db, (client) => this.createRecord(client, type, data));
 
@@ -370,12 +360,10 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 	}
 
 	override async updateRecords({
+		tableName,
 		db,
-		params: { tableName, updates },
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		const type = this.typeOf(tableName);
 		const rows = this.groupUpdatesByKey(updates, [KEY_COLUMN.columnName]);
 

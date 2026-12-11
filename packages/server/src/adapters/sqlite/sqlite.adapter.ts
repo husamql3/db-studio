@@ -1,25 +1,27 @@
 import {
-	type AddColumnParamsSchemaType,
-	type AlterColumnParamsSchemaType,
-	type BulkInsertRecordsParams,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
-	type CreateIndexParamsSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteColumnParamsSchemaType,
-	type DeleteRecordParams,
-	type DropIndexParamsSchemaType,
 	type FieldDataType,
 	type IndexInfoSchemaType,
 	isAutoIncrement,
 	isSerialType,
-	type RenameColumnParamsSchemaType,
-	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
-import type { RecordWrite, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AddColumnParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DropIndexParams,
+	RenameColumnParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
 import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
 import {
 	type InlineConstraints,
@@ -351,7 +353,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	override async addColumn(params: AddColumnParams): Promise<void> {
 		if (params.isPrimaryKey || isAutoIncrement(params))
 			throw new HTTPException(400, {
 				message: `SQLite cannot add ${params.isPrimaryKey ? "a PRIMARY KEY" : "an auto-increment"} column to an existing table. Add the column without it, or recreate the table.`,
@@ -360,11 +362,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return this.serializeSchemaChange(() => super.addColumn(params));
 	}
 
-	override deleteColumn(params: DeleteColumnParamsSchemaType): Promise<void> {
+	override deleteColumn(params: DeleteColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.deleteColumn(params));
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		return this.serializeSchemaChange(async (client) => {
 			const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 
@@ -450,18 +452,17 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the columns it read.
-	override renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
+	override renameColumn(params: RenameColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.renameColumn(params));
 	}
 
 	async updateRecords({
+		tableName,
 		db,
-		params,
-	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
-		const { tableName } = params;
-
-		const keyColumns = params.primaryKeys;
-		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
+		primaryKeys: keyColumns,
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
+		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
 		const where = keyColumns.map((column) => `${quoteSqliteIdent(column)} = ?`).join(" AND ");
 
@@ -602,11 +603,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the indexes it read.
-	override createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
+	override createIndex(params: CreateIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.createIndex(params));
 	}
 
-	override dropIndex(params: DropIndexParamsSchemaType): Promise<void> {
+	override dropIndex(params: DropIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.dropIndex(params));
 	}
 

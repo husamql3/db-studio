@@ -112,17 +112,15 @@ describe("MongoAdapter.updateRecords", () => {
 		await expect(
 			new MongoAdapter().updateRecords({
 				db: "appdb",
-				params: {
-					tableName: "members",
-					primaryKeys: ["tenant_id", "user_id"],
-					updates: [
-						{
-							columnName: "name",
-							value: "Grace",
-							rowData: { tenant_id: 7, user_id: 42, name: "Ada" },
-						},
-					],
-				},
+				tableName: "members",
+				primaryKeys: ["tenant_id", "user_id"],
+				updates: [
+					{
+						columnName: "name",
+						value: "Grace",
+						rowData: { tenant_id: 7, user_id: 42, name: "Ada" },
+					},
+				],
 			}),
 		).resolves.toEqual({ updatedCount: 1 });
 
@@ -136,17 +134,15 @@ describe("MongoAdapter.updateRecords", () => {
 		await expect(
 			new MongoAdapter().updateRecords({
 				db: "appdb",
-				params: {
-					tableName: "users",
-					primaryKeys: ["_id"],
-					updates: [
-						{
-							columnName: "_id",
-							value: "other",
-							rowData: { _id: "507f1f77bcf86cd799439011" },
-						},
-					],
-				},
+				tableName: "users",
+				primaryKeys: ["_id"],
+				updates: [
+					{
+						columnName: "_id",
+						value: "other",
+						rowData: { _id: "507f1f77bcf86cd799439011" },
+					},
+				],
 			}),
 		).rejects.toMatchObject({ status: 400 });
 		expect(updateOne).not.toHaveBeenCalled();

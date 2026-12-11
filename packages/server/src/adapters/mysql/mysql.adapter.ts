@@ -1,11 +1,9 @@
 import {
-	type AlterColumnParamsSchemaType,
 	type ColumnInfoSchemaType,
 	connectionInfoSchema,
 	type ConnectionInfoSchemaType,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
-	type DeleteTableParams,
 	type FieldDataType,
 	type IndexInfoSchemaType,
 	type RoutineInfoSchemaType,
@@ -14,7 +12,12 @@ import {
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection } from "mysql2/promise";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AlterColumnParams,
+	DbParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
 	probeOnce,
@@ -439,7 +442,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 
 		await this.connect(db, async (conn) => {

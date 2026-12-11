@@ -402,7 +402,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 
 **Key files**:
 - `src/adapters/adapter.interface.ts` — `IDbAdapter` interface and adapter method contract
-- `src/adapters/adapter.interface.ts` request shapes — `DbParams`, `TableParams`, `RecordWrite<T>`, `GetTableDataParams`: name these instead of inlining `{ tableName; schemaName?; db }`
+- `src/adapters/adapter.interface.ts` request shapes — `DbParams`, `TableParams`, `ColumnParams`, `GetTableDataParams`, and one `<Method>Params` per write (`TableParams` and its body schema type, e.g. `UpdateRecordsParams`): name these instead of inlining `{ tableName; schemaName?; db }`
 - `src/adapters/base.adapter.ts` — `BaseAdapter`: `classifyError()` (with the `classifyDriverError` and `queryError` hooks), the methods every engine implements as `abstract`, and 501 defaults for the ones a trait can switch off. Helpers only SQL engines use (`EXACT_COUNT_LIMIT`, `sqlStateStatus`, the key checks) live in `sql.adapter.ts`
 - `src/adapters/cursor.ts` — `encodeCursor()` / `decodeCursor(cursor, schema)`: the validated base64url JSON cursors of every engine; `requireCursor()` answers 400 "Invalid or stale page cursor" for one the engine did not make (the SQL engines; Mongo and Redis decode their own)
 - `src/adapters/sql-filters.ts` — the grid's filter conditions for every SQL engine; each builder supplies a `FilterDialect` (quote, LIKE operand, ILIKE strategy) and values bind through a `createBinds()` placeholder closure

@@ -1,6 +1,4 @@
 import type {
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
@@ -8,15 +6,20 @@ import type {
 	ForeignKeyDataType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteRecordParams,
-	DeleteTableParams,
 	IndexInfoSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import type { Connection, Metadata, Results } from "oracledb";
-import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
+import type {
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	DbParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
@@ -583,7 +586,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		);
 	}
 
-	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
+	async getTableSchema({ tableName }: TableParams): Promise<string> {
 		return this.connect("", async (conn) => {
 			await this.requireTable(conn, tableName);
 			await this.execute(
@@ -604,11 +607,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
@@ -656,7 +655,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	 * (ORA-01451/ORA-01442), so NULL/NOT NULL is only written when it changes, and it has no
 	 * DROP DEFAULT: `DEFAULT NULL` clears an existing default.
 	 */
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		await this.connect("", async (conn) => {
 			const native = supportsNativeTypes(conn);

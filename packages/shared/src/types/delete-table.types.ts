@@ -10,12 +10,5 @@ export const dropQuerySchema = tableQuerySchema.extend({
 		.transform((val) => val === "true"),
 });
 
-export type DeleteTableParams = {
-	tableName: string;
-	schemaName?: string;
-	db: string;
-	cascade?: boolean;
-};
-
 /** A dropped table reports the rows it held, or the rows that refer to them. */
 export type DeleteTableResult = DeleteRecordResult;

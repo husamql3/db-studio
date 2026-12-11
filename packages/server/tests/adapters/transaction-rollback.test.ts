@@ -62,11 +62,9 @@ describe("PostgreSQL transaction whose rollback fails", () => {
 
 		const update = adapter.updateRecords({
 			db: "appdb",
-			params: {
-				tableName: "users",
-				primaryKeys: ["id"],
-				updates: [{ columnName: "email", value: "a@b.c", rowData: { id: 1 } }],
-			},
+			tableName: "users",
+			primaryKeys: ["id"],
+			updates: [{ columnName: "email", value: "a@b.c", rowData: { id: 1 } }],
 		});
 
 		await expect(

@@ -352,7 +352,8 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 
 		await adapter.addRecord({
 			db: DB,
-			params: { tableName: "things", data: { _id: id.toHexString(), name: "a" } },
+			tableName: "things",
+			data: { _id: id.toHexString(), name: "a" },
 		});
 
 		expect(await raw.db(DB).collection("things").findOne({ _id: id })).toMatchObject({

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { tableNameSchema, tableQuerySchema } from "./database.types.js";
 
 export const INDEX_KINDS = ["primary", "unique-constraint", "index"] as const;
 
@@ -30,14 +29,7 @@ export const createIndexSchema = z.object({
 
 export type CreateIndexSchemaType = z.infer<typeof createIndexSchema>;
 
-export type CreateIndexParamsSchemaType = CreateIndexSchemaType &
-	z.infer<typeof tableQuerySchema> &
-	z.infer<typeof tableNameSchema>;
-
 export const dropIndexParamSchema = z.object({
 	tableName: z.string("Table name is required"),
 	indexName: z.string("Index name is required"),
 });
-
-export type DropIndexParamsSchemaType = z.infer<typeof dropIndexParamSchema> &
-	z.infer<typeof tableQuerySchema>;

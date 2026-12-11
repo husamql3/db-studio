@@ -1,7 +1,4 @@
 import type {
-	AddColumnParamsSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
@@ -9,8 +6,6 @@ import type {
 	FieldDataType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteRecordParams,
-	DeleteTableParams,
 	IndexInfoSchemaType,
 } from "@db-studio/shared/types";
 import { isAutoIncrement } from "@db-studio/shared/types";
@@ -22,6 +17,14 @@ import type {
 	DuckDBValue,
 	Json,
 } from "@duckdb/node-api";
+import type {
+	AddColumnParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	TableParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	bulkInserted,
 	type DriverErrorClass,
@@ -310,7 +313,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		}
 	}
 
-	async getTableSchema({ tableName }: { tableName: string }): Promise<string> {
+	async getTableSchema({ tableName }: TableParams): Promise<string> {
 		return this.connect("", async (conn) => {
 			const [row] = await this.rows<{ sql: string }>(
 				conn,
@@ -324,11 +327,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		});
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-	}): Promise<ColumnInfoSchemaType[]> {
+	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect("", async (conn) => {
 			const columns = await this.requireColumns(conn, tableName);
 			const primaryKey = new Set(await this.primaryKey(conn, tableName));
@@ -366,7 +365,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	override async addColumn(params: AddColumnParams): Promise<void> {
 		const { tableName, columnName, isNullable, isUnique, isPrimaryKey } = params;
 
 		if (isUnique || isPrimaryKey)
@@ -405,7 +404,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		});
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		const alter = `ALTER TABLE ${ident(tableName)} ALTER COLUMN ${ident(columnName)}`;
 		await this.connect("", async (conn) => {

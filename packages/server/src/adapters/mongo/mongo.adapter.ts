@@ -1,33 +1,37 @@
 import type {
-	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
 	BulkInsertResult,
 	ColumnInfoSchemaType,
 	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	CreateTableSchemaType,
 	DatabaseInfoSchemaType,
 	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteRecordParams,
-	DeleteTableParams,
 	DeleteTableResult,
-	DropIndexParamsSchemaType,
 	ExecuteQueryResult,
 	IndexInfoSchemaType,
-	RenameColumnParamsSchemaType,
-	RenameTableParamsSchemaType,
 	ServerLogEntrySchemaType,
 	ServerLogLevel,
 	ServerLogsResult,
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
-	UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type { Collection, CollectionInfo, Db, Document, IndexDescriptionInfo } from "mongodb";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
+import type {
+	AddColumnParams,
+	AddRecordParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	CreateTableParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	DropIndexParams,
+	GetTableDataParams,
+	QueryParams,
+	RenameColumnParams,
+	RenameTableParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
 import {
 	assertForeignKeys,
 	EXACT_COUNT_LIMIT,
@@ -350,10 +354,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	override async exportTableData({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
+	}: TableParams): Promise<{ cols: string[]; rows: Record<string, unknown>[] }> {
 		const mongoDb = await connector("mongodb").db(db);
 		await this.collectionInfo(mongoDb, tableName);
 		const rows = await mongoDb.collection(tableName).find({}).toArray();
@@ -434,13 +435,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		return results;
 	}
 
-	override async createTable({
-		tableData,
-		db,
-	}: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	override async createTable({ tableData, db }: CreateTableParams): Promise<void> {
 		const { tableName, fields, foreignKeys } = tableData;
 		assertForeignKeys("mongodb", foreignKeys);
 		const mongoDb = await connector("mongodb").db(db);
@@ -496,7 +491,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		return { deletedCount: rowCount, fkViolation: false, relatedRecords: [] };
 	}
 
-	override async renameTable(params: RenameTableParamsSchemaType): Promise<void> {
+	override async renameTable(params: RenameTableParams): Promise<void> {
 		const { tableName, newTableName, db } = params;
 		this.assertDifferentTableName(tableName, newTableName);
 		const mongoDb = await connector("mongodb").db(db);
@@ -506,13 +501,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		await mongoDb.collection(tableName).rename(newTableName);
 	}
 
-	override async getTableSchema({
-		tableName,
-		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
+	override async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		const mongoDb = await connector("mongodb").db(db);
 		await this.collectionInfo(mongoDb, tableName);
 		const { sampled, fields } = await sampleFields(mongoDb, tableName);
@@ -548,10 +537,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	override async getTableColumns({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
+	}: TableParams): Promise<ColumnInfoSchemaType[]> {
 		const { fields } = await sampleFields(await connector("mongodb").db(db), tableName);
 
 		if (!fields.some((field) => field.name === "_id"))
@@ -575,7 +561,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	override async addColumn(params: AddColumnParams): Promise<void> {
 		const { tableName, columnName, defaultValue, isNullable, db } = params;
 		const bsonType = toBsonType(params.columnType, columnName);
 		const mongoDb = await connector("mongodb").db(db);
@@ -596,7 +582,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		tableName,
 		columnName,
 		db,
-	}: DeleteColumnParamsSchemaType): Promise<void> {
+	}: DeleteColumnParams): Promise<void> {
 		const mongoDb = await connector("mongodb").db(db);
 		const info = await this.collectionInfo(mongoDb, tableName);
 		// A field the validator requires cannot be unset while it does.
@@ -604,7 +590,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		await mongoDb.collection(tableName).updateMany({}, { $unset: { [columnName]: "" } });
 	}
 
-	override async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	override async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
 		const info = await this.collectionInfo(mongoDb, tableName);
@@ -619,7 +605,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		});
 	}
 
-	override async renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
+	override async renameColumn(params: RenameColumnParams): Promise<void> {
 		const { tableName, columnName, newColumnName, db } = params;
 		const mongoDb = await connector("mongodb").db(db);
 		const info = await this.collectionInfo(mongoDb, tableName);
@@ -697,14 +683,11 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	override async getTableIndexes({
 		tableName,
 		db,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<IndexInfoSchemaType[]> {
+	}: TableParams): Promise<IndexInfoSchemaType[]> {
 		return await this.listIndexes(await connector("mongodb").db(db), tableName);
 	}
 
-	override async createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
+	override async createIndex(params: CreateIndexParams): Promise<void> {
 		const { tableName, indexName, columns, isUnique, db } = params;
 
 		try {
@@ -742,11 +725,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		}
 	}
 
-	override async dropIndex({
-		tableName,
-		indexName,
-		db,
-	}: DropIndexParamsSchemaType): Promise<void> {
+	override async dropIndex({ tableName, indexName, db }: DropIndexParams): Promise<void> {
 		const mongoDb = await connector("mongodb").db(db);
 
 		const index = (await this.listIndexes(mongoDb, tableName)).find(
@@ -766,13 +745,10 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	}
 
 	override async addRecord({
+		tableName,
 		db,
-		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }> {
-		const { tableName, data } = params;
+		data,
+	}: AddRecordParams): Promise<{ insertedCount: number }> {
 		const mongoDb = await connector("mongodb").db(db);
 		const collection = mongoDb.collection(tableName);
 		const result = await collection.insertOne(toInsertDoc(data));
@@ -787,19 +763,16 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	}
 
 	override async updateRecords({
+		tableName,
 		db,
-		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
-		const { tableName } = params;
+		primaryKeys: keyColumns,
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		const mongoDb = await connector("mongodb").db(db);
 		const collection = mongoDb.collection(tableName);
 
 		let totalUpdated = 0;
-		const keyColumns = params.primaryKeys;
-		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
+		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
 		for (const { keyValues, rowUpdates } of groups) {
 			// MongoDB rejects $set on the immutable _id field, so surface it as a
@@ -871,13 +844,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		}
 	}
 
-	override async executeQuery({
-		query,
-		db,
-	}: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult> {
+	override async executeQuery({ query, db }: QueryParams): Promise<ExecuteQueryResult> {
 		return await runQuery(db, query);
 	}
 }

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { tableNameSchema, tableQuerySchema } from "./database.types.js";
 
 export const renameTableSchema = z.object({
 	// Trimmed server-side so whitespace-only names are rejected even if a
@@ -11,7 +10,3 @@ export const renameTableSchema = z.object({
 });
 
 export type RenameTableSchemaType = z.infer<typeof renameTableSchema>;
-
-export type RenameTableParamsSchemaType = RenameTableSchemaType &
-	z.infer<typeof tableQuerySchema> &
-	z.infer<typeof tableNameSchema>;

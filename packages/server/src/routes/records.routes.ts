@@ -13,15 +13,11 @@ export const recordsRoutes = new Elysia({ prefix: "/records" })
 
 	.post(
 		"/",
-		async ({ adapter, query: { db, schemaName }, body: { tableName, data } }) => {
-			const { insertedCount } = await adapter.addRecord({
-				db,
-				schemaName,
-				params: { tableName, data },
-			});
+		async ({ adapter, query, body }) => {
+			const { insertedCount } = await adapter.addRecord({ ...query, ...body });
 
 			return {
-				data: `Record inserted into "${tableName}" with ${insertedCount} rows inserted`,
+				data: `Record inserted into "${body.tableName}" with ${insertedCount} rows inserted`,
 			};
 		},
 		{ query: tableQuerySchema, body: addRecordSchema },
@@ -29,11 +25,11 @@ export const recordsRoutes = new Elysia({ prefix: "/records" })
 
 	.patch(
 		"/",
-		async ({ adapter, dbType, query: { db, schemaName }, body }) => {
+		async ({ adapter, dbType, query, body }) => {
 			if (body.updates.some((u) => u.useDefault)) requireCapability(dbType, "cellDefault");
 
 			requireCapability(dbType, "rowMutation");
-			const { updatedCount } = await adapter.updateRecords({ params: body, schemaName, db });
+			const { updatedCount } = await adapter.updateRecords({ ...query, ...body });
 
 			return { data: `Updated ${updatedCount} records in "${body.tableName}"` };
 		},
@@ -42,42 +38,28 @@ export const recordsRoutes = new Elysia({ prefix: "/records" })
 
 	.delete(
 		"/",
-		async ({
-			adapter,
-			dbType,
-			query: { db, schemaName },
-			body: { tableName, primaryKeys },
-		}) => {
+		async ({ adapter, dbType, query, body }) => {
 			requireCapability(dbType, "rowMutation");
 
-			return {
-				data: await adapter.deleteRecords({ tableName, schemaName, primaryKeys, db }),
-			};
+			return { data: await adapter.deleteRecords({ ...query, ...body }) };
 		},
 		{ query: tableQuerySchema, body: deleteRecordSchema },
 	)
 
 	.delete(
 		"/force",
-		async ({
-			adapter,
-			dbType,
-			query: { db, schemaName },
-			body: { tableName, primaryKeys },
-		}) => {
+		async ({ adapter, dbType, query, body }) => {
 			requireCapability(dbType, "rowMutation");
 
-			return {
-				data: await adapter.forceDeleteRecords({ tableName, schemaName, primaryKeys, db }),
-			};
+			return { data: await adapter.forceDeleteRecords({ ...query, ...body }) };
 		},
 		{ query: tableQuerySchema, body: deleteRecordSchema },
 	)
 
 	.post(
 		"/bulk",
-		async ({ adapter, query: { db, schemaName }, body: { tableName, records } }) => ({
-			data: await adapter.bulkInsertRecords({ tableName, schemaName, records, db }),
+		async ({ adapter, query, body }) => ({
+			data: await adapter.bulkInsertRecords({ ...query, ...body }),
 		}),
 		{ query: tableQuerySchema, body: bulkInsertRecordsSchema },
 	);

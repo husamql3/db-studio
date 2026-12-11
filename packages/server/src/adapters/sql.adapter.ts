@@ -1,40 +1,40 @@
 import {
-	type AddColumnParamsSchemaType,
-	type AddRecordSchemaType,
-	type BulkInsertRecordsParams,
 	type CellValue,
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
-	type CreateIndexParamsSchemaType,
 	type CreateTableSchemaType,
 	DATABASE_ENGINES,
 	type DatabaseSchemaType,
 	type DatabaseTypeSchema,
 	DataTypes,
-	type DeleteColumnParamsSchemaType,
-	type DeleteRecordParams,
 	type DeleteRecordResult,
-	type DeleteTableParams,
 	type DeleteTableResult,
-	type DropIndexParamsSchemaType,
 	type ExecuteQueryResult,
 	type FieldDataType,
 	type ForeignKeyDataType,
 	type IndexInfoSchemaType,
 	isAutoIncrement,
 	type RelatedRecord,
-	type RenameColumnParamsSchemaType,
-	type RenameTableParamsSchemaType,
 	StandardizedDataType,
 	type TableDataResultSchemaType,
 	type TableInfoSchemaType,
-	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import type {
-	DbParams,
+	AddColumnParams,
+	AddRecordParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	CreateTableParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	DropIndexParams,
 	GetTableDataParams,
-	RecordWrite,
+	QueryParams,
+	RenameColumnParams,
+	RenameTableParams,
 	TableParams,
+	UpdateRecordsParams,
 } from "@/adapters/adapter.interface.js";
 import {
 	answering,
@@ -461,7 +461,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/** 404 for a missing table, 409 when the column exists. */
-	async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
+	async addColumn(params: AddColumnParams): Promise<void> {
 		const { tableName, columnName, schemaName, db } = params;
 
 		await this.connect(db, async (conn) => {
@@ -484,7 +484,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		columnName,
 		cascade,
 		db,
-	}: DeleteColumnParamsSchemaType): Promise<void> {
+	}: DeleteColumnParams): Promise<void> {
 		await this.connect(db, async (conn) => {
 			await this.requireColumn(conn, tableName, columnName, schemaName);
 			const dropsDependents = cascade && DATABASE_ENGINES[this.engine].dropColumnCascade;
@@ -502,7 +502,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		newTableName,
 		schemaName,
 		db,
-	}: RenameTableParamsSchemaType): Promise<void> {
+	}: RenameTableParams): Promise<void> {
 		this.assertDifferentTableName(tableName, newTableName);
 
 		await this.connect(db, async (conn) => {
@@ -522,7 +522,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		columnName,
 		newColumnName,
 		db,
-	}: RenameColumnParamsSchemaType): Promise<void> {
+	}: RenameColumnParams): Promise<void> {
 		await this.connect(db, async (conn) => {
 			this.assertColumnAbsent(
 				await this.requireColumn(conn, tableName, columnName, schemaName),
@@ -537,10 +537,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/** 409 when the name is taken. */
-	async createTable({
-		tableData,
-		db,
-	}: DbParams & { tableData: CreateTableSchemaType }): Promise<void> {
+	async createTable({ tableData, db }: CreateTableParams): Promise<void> {
 		const { tableName, fields, foreignKeys = [] } = tableData;
 		assertForeignKeys(this.engine, foreignKeys);
 		const primaryKey = fields.filter((f) => f.isPrimaryKey).map((f) => f.columnName);
@@ -877,10 +874,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract runStatement(conn: Conn, statement: string): Promise<StatementResult>;
 
 	/** Runs one statement of the query runner, with autocommit. */
-	async executeQuery({
-		query,
-		db,
-	}: DbParams & { query: string }): Promise<ExecuteQueryResult> {
+	async executeQuery({ query, db }: QueryParams): Promise<ExecuteQueryResult> {
 		return this.connect(db, (conn) =>
 			this.runQuery(query, (statement) => this.runStatement(conn, statement)),
 		);
@@ -938,7 +932,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		indexName,
 		columns,
 		isUnique,
-	}: CreateIndexParamsSchemaType): string {
+	}: CreateIndexParams): string {
 		const q = this.quoteIdentifier;
 
 		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${q(indexName)} ON ${this.tableRef(tableName, schemaName)} (${columns.map(q).join(", ")})`;
@@ -967,7 +961,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return indexes.map(({ schemaName: _schemaName, ...index }) => index);
 	}
 
-	async createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
+	async createIndex(params: CreateIndexParams): Promise<void> {
 		const { tableName, schemaName, columns, db } = params;
 
 		await this.connect(db, async (conn) => {
@@ -980,12 +974,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		});
 	}
 
-	async dropIndex({
-		tableName,
-		schemaName,
-		indexName,
-		db,
-	}: DropIndexParamsSchemaType): Promise<void> {
+	async dropIndex({ tableName, schemaName, indexName, db }: DropIndexParams): Promise<void> {
 		await this.connect(db, async (conn) => {
 			await this.requireTable(conn, tableName, schemaName);
 
@@ -1098,14 +1087,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 	/** One UPDATE per record, matched on every key column, in one transaction. */
 	async updateRecords({
-		db,
+		tableName,
 		schemaName,
-		params,
-	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
-		const { tableName } = params;
+		db,
+		primaryKeys: keyColumns,
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		const q = this.quoteIdentifier;
-		const keyColumns = params.primaryKeys;
-		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
+		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
 		const updatedCount = await this.transaction(db, async (conn) => {
 			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
@@ -1185,10 +1174,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 	/** One INSERT, committed on its own. */
 	async addRecord({
-		db,
+		tableName,
 		schemaName,
-		params: { tableName, data },
-	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
+		db,
+		data,
+	}: AddRecordParams): Promise<{ insertedCount: number }> {
 		const insertedCount = await this.connect(db, async (conn) => {
 			const insert = await this.inserter(conn, tableName, schemaName);
 			const { sql, values } = await insert(data);
