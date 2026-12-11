@@ -5,7 +5,7 @@ import type {
 	CellRange,
 	NavigationDirection,
 	TableRecord,
-} from "@/features/tables/table.type";
+} from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import type { TableRef } from "@/utils/table-id";
 import { TableCell } from "../components/table-cell";

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useMonacoEditor } from "@/hooks/use-monaco-editor";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
-import { registerSqlLanguage } from "../sql-language";
+import { registerSqlLanguage } from "../utils/sql-language";
 
 export type CodeEditorHandle = { format: () => void };
 

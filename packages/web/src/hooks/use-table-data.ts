@@ -5,12 +5,10 @@ import type {
 	TableDataResultSchemaType,
 } from "@db-studio/shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getTableData } from "@/shared/api";
+import { getTableData, type TableDataParams } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import type { TableRef } from "@/utils/table-id";
-
-export const DEFAULT_PAGE_LIMIT = "50";
 
 export type TablePageParams = TableRef & {
 	cursor: string | null;
@@ -30,29 +28,15 @@ export const adjacentPages = (meta: TableDataResultSchemaType["meta"] | undefine
 	prev: meta?.prevCursor ? { cursor: meta.prevCursor, direction: "desc" as const } : null,
 });
 
-export const useTableData = (params: TablePageParams) => {
+export const useTableData = ({ sorts, filters, ...rest }: TablePageParams) => {
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { sorts, filters, ...rest } = params;
-
-	const page = {
+	const page: TableDataParams = {
 		...rest,
+		db: selectedDatabase,
 		sort: sorts.length > 0 ? JSON.stringify(sorts) : undefined,
 		filters: filters.length > 0 ? JSON.stringify(filters) : undefined,
-		db: selectedDatabase,
 	};
-
-	const fetchPage = (target: typeof page) =>
-		getTableData({
-			tableName: target.tableName,
-			schemaName: target.schemaName,
-			limit: target.limit || DEFAULT_PAGE_LIMIT,
-			db: target.db ?? undefined,
-			cursor: target.cursor,
-			direction: target.direction,
-			sort: target.sort,
-			filters: target.filters,
-		});
 
 	const {
 		data: tableData,
@@ -62,9 +46,9 @@ export const useTableData = (params: TablePageParams) => {
 		error: errorTableData,
 	} = useQuery({
 		queryKey: tableKeys.data(page),
-		queryFn: () => fetchPage(page),
+		queryFn: () => getTableData(page),
 		select: (res) => res.data.data,
-		enabled: !!page.tableName,
+		enabled: selectedDatabase !== null,
 	});
 
 	const queryClient = useQueryClient();
@@ -77,7 +61,7 @@ export const useTableData = (params: TablePageParams) => {
 		const target = { ...page, ...neighbour };
 		void queryClient.prefetchQuery({
 			queryKey: tableKeys.data(target),
-			queryFn: () => fetchPage(target),
+			queryFn: () => getTableData(target),
 		});
 	};
 

@@ -33,10 +33,19 @@ import {
 } from "lucide-react";
 import { openAddRecord, openBulkInsert } from "@/features/records";
 import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
-import { type SectionId, sectionLink, tableLink, useEngineSections } from "@/lib/sections";
+import {
+	hasSection,
+	type SectionId,
+	sectionLink,
+	tableLink,
+	useEngineSections,
+	useOpenTable,
+	useSection,
+} from "@/lib/sections";
 import {
 	askAssistant,
 	draftQueryWithAssistant,
@@ -75,15 +84,12 @@ export function CommandPalette() {
 		switchToTablesMode,
 	} = useCommandPaletteState();
 
-	const {
-		section,
-		openTable,
-		canCreateTable,
-		addRecordReason,
-		addColumnReason,
-		createIndexReason,
-		hasSection,
-	} = useCommandPaletteCapabilities();
+	const section = useSection();
+	const openTable = useOpenTable();
+	const engine = useDatabaseEngine();
+
+	const { canCreateTable, addRecordReason, addColumnReason, createIndexReason } =
+		useCommandPaletteCapabilities();
 
 	const tableActions = useTableActions(openTable);
 
@@ -177,7 +183,7 @@ export function CommandPalette() {
 
 				{mode === "all" && (
 					<>
-						{hasSection("table") && (
+						{hasSection(engine, "table") && (
 							<>
 								<CommandGroup heading="Quick Access">
 									<CommandItem
@@ -245,7 +251,7 @@ export function CommandPalette() {
 									</span>
 								</div>
 							</CommandItem>
-							{hasSection("schema") && (
+							{hasSection(engine, "schema") && (
 								<CommandItem
 									disabled={!openTable}
 									onSelect={() => {
@@ -290,7 +296,7 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
-							{hasSection("browser") && (
+							{hasSection(engine, "browser") && (
 								<CommandItem
 									onSelect={() =>
 										openOnScreen("browser", () => openOverlay("redis-browser.create-key"))
@@ -306,7 +312,7 @@ export function CommandPalette() {
 									</div>
 								</CommandItem>
 							)}
-							{hasSection("table") && (
+							{hasSection(engine, "table") && (
 								<>
 									<CommandItem
 										disabled={Boolean(addRecordReason)}
@@ -349,7 +355,7 @@ export function CommandPalette() {
 											</span>
 										</div>
 									</CommandItem>
-									{hasSection("indexes") && (
+									{hasSection(engine, "indexes") && (
 										<CommandItem
 											disabled={Boolean(createIndexReason)}
 											onSelect={() =>
@@ -459,7 +465,7 @@ export function CommandPalette() {
 							</CommandItem>
 						</CommandGroup>
 
-						{hasSection("table") &&
+						{hasSection(engine, "table") &&
 							!isLoadingTablesList &&
 							!errorTablesList &&
 							tablesList &&

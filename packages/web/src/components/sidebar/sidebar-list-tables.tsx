@@ -1,23 +1,22 @@
 import { Spinner } from "@db-studio/ui/spinner";
-import { useQueryState } from "nuqs";
 import { SidebarListTablesItem } from "@/components/sidebar/sidebar-list-tables-item";
-import { useSchemaFilter } from "@/hooks/use-schema-filter";
+import type { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesList } from "@/hooks/use-tables-list";
-import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
-export const SidebarListTables = () => {
-	const [searchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
-		defaultValue: "",
-	});
-
+export const SidebarListTables = ({
+	search,
+	schemaPrefix,
+	inSchema,
+}: Pick<ReturnType<typeof useSchemaChoice>, "schemaPrefix" | "inSchema"> & {
+	search: string;
+}) => {
 	const { tablesList = [], isLoadingTablesList, errorTablesList } = useTablesList();
-	const { schemaPrefix, inSchema } = useSchemaFilter();
 
 	const filteredTables = tablesList.filter(
 		(table) =>
 			inSchema(table.schemaName) &&
-			table.tableName.toLowerCase().includes(searchTerm.toLowerCase()),
+			table.tableName.toLowerCase().includes(search.toLowerCase()),
 	);
 
 	if (isLoadingTablesList) {
@@ -51,9 +50,9 @@ export const SidebarListTables = () => {
 						/>
 					))}
 				</ul>
-			) : searchTerm ? (
+			) : search ? (
 				<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
-					No tables match “{searchTerm}”
+					No tables match “{search}”
 				</div>
 			) : (
 				<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">

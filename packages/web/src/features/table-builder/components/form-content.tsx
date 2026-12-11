@@ -2,7 +2,7 @@ import { Alert } from "@db-studio/ui/alert";
 import { Button } from "@db-studio/ui/button";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ColumnFieldsHeader, DEFAULT_COLUMN_FIELD } from "@/features/schema";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { AddForeignKeyForm } from "./add-foreign-key/add-foreign-key-form";
 import { FieldRow } from "./field-row";

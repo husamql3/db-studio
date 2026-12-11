@@ -1,6 +1,6 @@
 import { Checkbox } from "@db-studio/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 
 /** No table column can be named this: database identifiers cannot hold NUL. */
 export const SELECT_COLUMN_ID = "\u0000select";

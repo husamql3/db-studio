@@ -13,7 +13,7 @@ import { ArrowRight, Pencil, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useReducer } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { useSyncedDraft } from "../hooks/use-synced-draft";
-import { formatBytes, formatDuration, ttlMsFromSeconds } from "../lib/redis-format";
+import { formatBytes, formatDuration, ttlMsFromSeconds } from "../utils/redis-format";
 import { RedisValueInput } from "./redis-value";
 import type { RedisAct } from "./redis-value-editors";
 
@@ -120,7 +120,7 @@ export const RedisKeyHeader = ({
 							className="min-w-0 truncate text-sm text-foreground"
 							title={label}
 						>
-							{label || "(empty key)"}
+							{label}
 						</code>
 						<CopyButton
 							getValue={() => detail.key.utf8 ?? detail.key.base64}

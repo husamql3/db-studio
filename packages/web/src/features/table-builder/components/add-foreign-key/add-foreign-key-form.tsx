@@ -1,7 +1,7 @@
 import { Button } from "@db-studio/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@db-studio/ui/sheet";
 import { useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useForeignKeyStore } from "../../stores/foreign-key.store";
 import { ForeignKeySelectorField } from "./foreign-key-selector-field";

@@ -17,16 +17,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
-import { formatBytes, formatTtl } from "../lib/redis-format";
-import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { redisValueText } from "../lib/redis-value-codec";
+import { formatBytes, formatTtl } from "../utils/redis-format";
+import { REDIS_KEY_TYPE_INFO } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();
 	const [selectedKey, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
-	const [search, setSearch] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, { defaultValue: "" });
+	const [search, setSearch] = useQueryState("search", { defaultValue: "" });
 	const [debouncedSearch, setDebouncedSearch] = useState(search);
 	const [type, setType] = useQueryState("type", parseAsStringLiteral(REDIS_KEY_TYPES));
 	const [exact, setExact] = useQueryState("glob", { defaultValue: "false" });
@@ -179,7 +178,7 @@ export const RedisKeySidebar = () => {
 						{items.map((item) => {
 							const key = keys[item.index];
 							const keyParam = redisKeyParam(key.key.base64);
-							const label = redisValueText(key.key) || "(empty key)";
+							const label = redisKeyLabel(key.key);
 
 							return (
 								<Button

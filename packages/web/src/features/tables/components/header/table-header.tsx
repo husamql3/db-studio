@@ -1,7 +1,7 @@
 import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
 import { FilterPopup } from "@/components/filter-popup";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import type { TableRef } from "@/utils/table-id";

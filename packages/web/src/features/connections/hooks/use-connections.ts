@@ -63,12 +63,9 @@ export const useConnections = () => {
 	};
 };
 
-/** Whether this tab's connection is a read-only session, so the app offers no writes. */
-const useIsReadOnlyConnection = () => useActiveConnection()?.readOnly ?? false;
-
 /** Why this tab's connection offers no writes, if it is a read-only session. */
 export const useReadOnlyReason = () =>
-	useIsReadOnlyConnection() ? "This connection is read-only" : undefined;
+	useActiveConnection()?.readOnly ? "This connection is read-only" : undefined;
 
 /** Why this tab's connection cannot create, change or drop tables and columns, if it cannot. */
 export const useSchemaLockReason = () => {

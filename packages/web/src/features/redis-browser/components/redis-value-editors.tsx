@@ -2,6 +2,7 @@ import {
 	type EncodedRedisValueSchemaType,
 	KEY_STRING_FULL_BYTES,
 	type KeyActionSchemaType,
+	type KeyDetailsQuerySchemaType,
 	type KeyDetailsResultSchemaType,
 } from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
@@ -13,8 +14,8 @@ import { Plus, Save, Search, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { useSyncedDraft } from "../hooks/use-synced-draft";
-import { formatBytes } from "../lib/redis-format";
-import { encodeTextValue, redisValueText } from "../lib/redis-value-codec";
+import { formatBytes } from "../utils/redis-format";
+import { encodeTextValue, redisValueText } from "../utils/redis-value-codec";
 import { RedisValue, RedisValueInput } from "./redis-value";
 
 /**
@@ -26,7 +27,7 @@ export type RedisAct = (
 	force?: boolean,
 ) => Promise<boolean>;
 
-export type StreamDirection = "forward" | "backward";
+export type StreamDirection = KeyDetailsQuerySchemaType["direction"];
 
 type RedisValueUnion = KeyDetailsResultSchemaType["value"];
 

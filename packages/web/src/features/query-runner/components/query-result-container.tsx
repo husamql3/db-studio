@@ -14,7 +14,7 @@ import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
 import { cellText } from "@/utils/cell-codec";
 import type { useExecuteQuery } from "../hooks/use-execute-query";
-import type { ResultView } from "../result-view";
+import type { ResultView } from "../utils/result-view";
 
 const QueryError = ({ error, query }: { error: ApiError; query: string }) => (
 	<div className="flex h-full p-2">

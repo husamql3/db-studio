@@ -38,7 +38,6 @@ export const ColumnTypeField = <T extends FieldValues>({
 			name={name}
 			render={({ field, fieldState }) => (
 				<Popover
-					modal={true}
 					open={typePickerOpen}
 					onOpenChange={setTypePickerOpen}
 				>

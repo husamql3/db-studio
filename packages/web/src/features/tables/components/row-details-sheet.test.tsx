@@ -15,7 +15,7 @@ import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import type { TableRecord } from "../table.type";
+import type { TableRecord } from "../table.types";
 import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { RowDetailsSheet } from "./row-details-sheet";
 
@@ -304,6 +304,37 @@ describe("RowDetailsSheet", () => {
 			updates: [{ rowData: fixtures.rows[0], columnName: "code", value: "A2" }],
 			primaryKeys: ["code"],
 		});
+	});
+
+	// The sheet kept a serial id read-only while the grid edited it; the engine accepts the write.
+	it("edits a column the database fills by default, as the grid does", async () => {
+		renderSheet();
+
+		const idInput = await screen.findByDisplayValue("1");
+		await user.clear(idInput);
+		await user.type(idInput, "10");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+		await user.click(await screen.findByRole("button", { name: "Change primary key" }));
+
+		await waitFor(() => expect(saves()).toHaveLength(1));
+		expect(saves()[0]?.body).toMatchObject({
+			updates: [{ columnName: "id", value: 10 }],
+		});
+	});
+
+	// A keyless table's rows are addressed by `id`, but only a primary key asked first.
+	it("asks for confirmation before changing the id of a table without a primary key", async () => {
+		fixtures.cols = [column("id", { dataType: "number" }), column("name")];
+		fixtures.rows = [{ id: 5, name: "Ada" }];
+		renderSheet();
+
+		const idInput = await screen.findByDisplayValue("5");
+		await user.clear(idInput);
+		await user.type(idInput, "6");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(await screen.findByText("Change the primary key?")).toBeInTheDocument();
+		expect(saves()).toEqual([]);
 	});
 
 	it("confirms the discard before showing the delete confirmation", async () => {

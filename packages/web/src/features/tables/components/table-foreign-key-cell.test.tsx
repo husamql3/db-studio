@@ -2,7 +2,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableForeignKeyCell } from "./table-cell-variant";

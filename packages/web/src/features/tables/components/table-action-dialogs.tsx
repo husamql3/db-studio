@@ -12,23 +12,13 @@ import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
-import { create } from "zustand";
 import { RelatedRecordsView } from "@/features/tables/components/related-records-view";
 import { useDeleteTable } from "@/features/tables/hooks/use-delete-table";
 import { useRenameTable } from "@/features/tables/hooks/use-rename-table";
+import { useDialogTable } from "@/features/tables/stores/table-dialog.store";
 import { tableLink, tableViewOf, useIsOpenTable, useSection } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
 import type { TableRef } from "@/utils/table-id";
-
-/** The table the dialogs act on; the palette and every sidebar row share one set of dialogs. */
-const useDialogTable = create<{ table: TableRef | null; relatedRecords: RelatedRecord[] }>()(
-	() => ({ table: null, relatedRecords: [] }),
-);
-
-export const openTableDialog = (dialog: "rename" | "delete", table: TableRef) => {
-	useDialogTable.setState({ table, relatedRecords: [] });
-	useOverlayStore.getState().openOverlay(`tables.${dialog}-table`);
-};
 
 const close = (
 	id: "tables.rename-table" | "tables.delete-table" | "tables.force-delete-table",

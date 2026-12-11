@@ -1,4 +1,6 @@
+import type { KeyDetailsQuerySchemaType } from "@db-studio/shared/types";
 import type { Query } from "@tanstack/react-query";
+import type { TableDataParams } from "../api/tables";
 
 export const connectionKeys = {
 	state: () => ["connections"] as const,
@@ -29,29 +31,10 @@ export const tableKeys = {
 	// Under the list key, so invalidating the tables list refreshes the visualizer too.
 	graph: (db?: string | null) => ["tablesList", db, "graph"] as const,
 	columnsByTable: (tableName: string) => ["tableColumns", tableName] as const,
-	columns: (tableName?: string, db?: string | null, schemaName?: string) =>
+	columns: (tableName: string, db?: string | null, schemaName?: string) =>
 		["tableColumns", tableName, db, schemaName] as const,
 	dataByTable: (tableName: string) => ["tableData", tableName] as const,
-	data: ({
-		tableName,
-		cursor,
-		limit,
-		direction,
-		sort,
-		filters,
-		db,
-		schemaName,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		cursor?: string | null;
-		limit?: string | null;
-		direction?: string | null;
-		sort?: string | null;
-		filters?: string | null;
-		db?: string | null;
-	}) =>
-		["tableData", tableName, cursor, limit, direction, sort, filters, db, schemaName] as const,
+	data: (params: TableDataParams) => ["tableData", params.tableName, params] as const,
 };
 
 export const indexKeys = {
@@ -76,6 +59,6 @@ export const redisKeyBrowserKeys = {
 		db: string | null,
 		key: string | null,
 		full: boolean,
-		direction: "forward" | "backward",
+		direction: KeyDetailsQuerySchemaType["direction"],
 	) => ["redis-keys", "detail", db, key, full, direction] as const,
 };

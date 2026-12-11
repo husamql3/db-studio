@@ -1,6 +1,7 @@
 import { Alert } from "@db-studio/ui/alert";
 import { Button } from "@db-studio/ui/button";
 import { SheetClose } from "@db-studio/ui/sheet";
+import { Spinner } from "@db-studio/ui/spinner";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { SheetSidebar } from "@/components/sheet-sidebar";
@@ -66,6 +67,14 @@ const AddRecordFormContent = ({
 		if (await createRecord(read.values)) onClose();
 	};
 
+	if (isLoadingTableCols) {
+		return (
+			<div className="flex items-center justify-center h-full">
+				<Spinner size="size-8" />
+			</div>
+		);
+	}
+
 	if (!tableCols || tableCols.length === 0) {
 		return (
 			<div className="flex flex-col h-full">
@@ -87,13 +96,12 @@ const AddRecordFormContent = ({
 				className="flex flex-col h-full"
 			>
 				<div className="space-y-6">
-					{!isLoadingTableCols &&
-						tableCols.map((col) => (
-							<AddRecordField
-								key={col.columnName}
-								{...col}
-							/>
-						))}
+					{tableCols.map((col) => (
+						<AddRecordField
+							key={col.columnName}
+							{...col}
+						/>
+					))}
 				</div>
 
 				<div className="flex justify-end gap-2 py-6">

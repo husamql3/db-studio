@@ -17,9 +17,9 @@ import { useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeyMutations } from "../hooks/use-redis-browser";
-import { ttlMsFromSeconds } from "../lib/redis-format";
-import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { encodeTextValue } from "../lib/redis-value-codec";
+import { ttlMsFromSeconds } from "../utils/redis-format";
+import { REDIS_KEY_TYPE_INFO } from "../utils/redis-key-types";
+import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisValueInput } from "./redis-value";
 
 const emptyValue = encodeTextValue("");
@@ -37,8 +37,6 @@ export const RedisCreateKeySheet = () => {
 				if (!nextOpen) close();
 			}}
 			size="sm:max-w-md!"
-			headerClassName="border-b border-border p-4"
-			titleClassName="text-sm font-medium"
 			contentClassName="space-y-4 px-4 py-4"
 		>
 			<CreateKeyForm onClose={close} />

@@ -2,7 +2,13 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { VisualizerCanvas } from "@/features/visualizer/components/visualizer-canvas";
 import { useSchemaGraph } from "@/features/visualizer/hooks/use-schema-graph";
 
-export const VisualizerScreen = () => {
+export const VisualizerScreen = () => (
+	<main className="flex-1 overflow-hidden">
+		<SchemaGraph />
+	</main>
+);
+
+const SchemaGraph = () => {
 	const { tables, edges, isLoading, error } = useSchemaGraph();
 
 	if (isLoading) {

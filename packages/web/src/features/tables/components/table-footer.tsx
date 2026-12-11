@@ -9,7 +9,7 @@ import { Label } from "@db-studio/ui/label";
 import { Pagination, PaginationContent, PaginationItem } from "@db-studio/ui/pagination";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { useRef } from "react";
-import { adjacentPages, DEFAULT_PAGE_LIMIT, useTableData } from "@/hooks/use-table-data";
+import { adjacentPages, useTableData } from "@/hooks/use-table-data";
 import type { TableRef } from "@/utils/table-id";
 import { useGridPage, useGridUrl } from "../hooks/use-grid-url";
 
@@ -31,7 +31,7 @@ export const TableFooter = ({
 	const itemLabel = variant === "document" ? "documents" : "rows";
 	const perPageLabel = variant === "document" ? "Documents per page" : "Rows per page";
 
-	const limitValue = limit ?? DEFAULT_PAGE_LIMIT;
+	const limitValue = limit ?? tableData?.meta.limit;
 	const inputRef = useRef<HTMLInputElement>(null);
 
 	const handleLimitChange = (value: string) => {

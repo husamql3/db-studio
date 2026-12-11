@@ -7,7 +7,7 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CONSTANTS } from "@/utils/constants";
 import { connectTo } from "../../tests/connection";
-import { useSchemaChoice } from "./use-schema-filter";
+import { useSchemaChoice } from "./use-schema-choice";
 
 const choiceFor = (
 	dbType: DatabaseTypeSchema,

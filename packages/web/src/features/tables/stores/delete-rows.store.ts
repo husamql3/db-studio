@@ -2,7 +2,7 @@ import type { RelatedRecord } from "@db-studio/shared/types";
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
-import type { TableRecord } from "../table.type";
+import type { TableRecord } from "../table.types";
 
 type DeleteRowsStore = {
 	rows: TableRecord[];

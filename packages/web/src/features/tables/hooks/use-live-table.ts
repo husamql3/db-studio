@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useIsRecordFormOpen } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useLiveModeStore } from "../stores/live-mode.store";

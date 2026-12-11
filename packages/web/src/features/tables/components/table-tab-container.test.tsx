@@ -1,4 +1,4 @@
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
+import type { ConnectionsStateSchemaType, DatabaseTypeSchema } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -48,12 +48,15 @@ const referencedBy = {
 	},
 };
 
-const renderTable = () => {
+const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
-	queryClient.setQueryData(connectionKeys.state(), connections);
+	const state = { ...connections, active: { ...connections.active, dbType } };
+	connectTo(dbType);
+	fakeServer({ "GET /connections": { data: { data: state } } }, rootApi);
+	queryClient.setQueryData(connectionKeys.state(), state);
 
 	const rootRoute = createRootRoute({
 		component: () => <TableTabContainer tableName="users" />,
@@ -75,8 +78,6 @@ const renderTable = () => {
 describe("TableTabContainer", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
-		connectTo("pg");
-		fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
 		useOverlayStore.setState({ openOverlays: [] });
 		useRowDetailsStore.getState().closeRowDetails();
 	});
@@ -130,5 +131,41 @@ describe("TableTabContainer", () => {
 				primaryKeys: [{ columnName: "id", value: 1 }],
 			}),
 		);
+	});
+
+	// The document view had no toolbar, so a MongoDB collection lost Filter, Add record and
+	// Refresh as soon as its documents loaded.
+	it("keeps the toolbar above a collection's documents", async () => {
+		fakeServer({
+			"GET /tables/users/columns": {
+				data: { data: [column("_id", { isPrimaryKey: true }), column("name")] },
+			},
+			"GET /tables/users/data": {
+				data: {
+					data: {
+						data: [{ _id: "a1", name: "Ada" }],
+						meta: {
+							limit: 50,
+							total: 1,
+							hasNextPage: false,
+							hasPreviousPage: false,
+							nextCursor: null,
+							prevCursor: null,
+						},
+					},
+				},
+			},
+		});
+
+		renderTable("mongodb");
+
+		await screen.findByRole("list", { name: "users documents" });
+		expect(screen.getByRole("button", { name: "Filter table data" })).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Add records to the table" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Refetch table data and columns" }),
+		).toBeInTheDocument();
 	});
 });

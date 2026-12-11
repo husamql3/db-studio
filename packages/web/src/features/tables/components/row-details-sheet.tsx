@@ -24,7 +24,7 @@ import {
 	type RecordFormValues,
 	readFormValues,
 } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { cellMarker, cellText } from "@/utils/cell-codec";
@@ -33,7 +33,6 @@ import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecords } from "../hooks/use-update-records";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import { isGeneratedColumn } from "../utils/row-details-utils";
 
 const RowDetailsField = ({
 	column,
@@ -122,7 +121,7 @@ export const RowDetailsSheet = ({
 	const row = rowIndex === null ? undefined : rows[rowIndex];
 	const isBusy = isSaving;
 
-	const { methods, isDirty, pkDirty } = useRowDetailsForm({
+	const { methods, isDirty, keyDirty } = useRowDetailsForm({
 		tableCols,
 		row,
 		rowIndex,
@@ -180,7 +179,7 @@ export const RowDetailsSheet = ({
 
 		if (Object.keys(read.values).length === 0) return;
 
-		if (pkDirty) {
+		if (keyDirty) {
 			setPendingSave(read.values);
 			openOverlay("tables.row-change-primary-key");
 
@@ -276,7 +275,7 @@ export const RowDetailsSheet = ({
 										key={col.columnName}
 										column={col}
 										value={row[col.columnName]}
-										readOnly={Boolean(editReason) || isGeneratedColumn(col)}
+										readOnly={Boolean(editReason)}
 									/>
 								))}
 							</div>

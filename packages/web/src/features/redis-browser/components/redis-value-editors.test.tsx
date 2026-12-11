@@ -2,7 +2,7 @@ import type { KeyDetailsResultSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { encodeBytesValue, encodeTextValue } from "../lib/redis-value-codec";
+import { encodeBytesValue, encodeTextValue } from "../utils/redis-value-codec";
 import { type RedisAct, RedisValueEditor, type StreamDirection } from "./redis-value-editors";
 
 const makeDetail = (

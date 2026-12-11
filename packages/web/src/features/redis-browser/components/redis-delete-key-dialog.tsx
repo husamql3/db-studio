@@ -51,7 +51,7 @@ const DeleteKeyConfirm = ({ keyParam, revision, label, onDeleted }: DeleteKeyPro
 		const result = await deleteKey(keyParam, revision, conflict);
 
 		if (result instanceof Error) {
-			if (result.status === 409) setConflict(true);
+			if (result.status === 412) setConflict(true);
 
 			return;
 		}
@@ -66,8 +66,8 @@ const DeleteKeyConfirm = ({ keyParam, revision, label, onDeleted }: DeleteKeyPro
 				<AlertDialogTitle>Delete key</AlertDialogTitle>
 				<AlertDialogDescription>
 					Are you sure you want to delete{" "}
-					<code className="break-all text-foreground">{label || "(empty key)"}</code>? This
-					action cannot be undone.
+					<code className="break-all text-foreground">{label}</code>? This action cannot be
+					undone.
 				</AlertDialogDescription>
 			</AlertDialogHeader>
 			{conflict && (

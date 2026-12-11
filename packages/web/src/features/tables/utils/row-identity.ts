@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { stableStringify } from "@/utils/stable-stringify";
-import type { TableRecord } from "../table.type";
+import type { TableRecord } from "../table.types";
 
 /**
  * The columns that tell a table's rows apart: its primary key, all of a composite one, else an

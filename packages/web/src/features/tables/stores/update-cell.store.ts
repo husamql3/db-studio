@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { EditScope } from "@/features/tables/table.type";
+import type { EditScope } from "@/features/tables/table.types";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { sameCellValue } from "@/utils/cell-codec";
 import { stableStringify } from "@/utils/stable-stringify";

@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { Braces, Command, CornerDownLeft, Sparkles, Table, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { askAssistant, draftQueryWithAssistant } from "@/stores/assistant-request.store";
-import { RESULT_VIEWS, type ResultView } from "../result-view";
+import { RESULT_VIEWS, type ResultView } from "../utils/result-view";
 
 export const RunnerHeader = ({
 	query,

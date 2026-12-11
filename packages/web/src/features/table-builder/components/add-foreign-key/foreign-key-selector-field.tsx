@@ -1,7 +1,7 @@
 import { Label } from "@db-studio/ui/label";
 import { ArrowRight } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { ActionSelector } from "./action-selector";
 import { ReferencedColField } from "./referenced-col-field";
 

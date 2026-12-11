@@ -3,7 +3,7 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { encodeTextValue } from "../lib/redis-value-codec";
+import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisKeyHeader } from "./redis-key-header";
 
 const makeDetail = (

@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/types";
 import { toFormValues } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { cellText } from "@/utils/cell-codec";
 import type { TableRef } from "@/utils/table-id";
 import { isGeneratedColumn } from "./row-details-utils";

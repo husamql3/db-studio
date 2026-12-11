@@ -38,13 +38,8 @@ export const updateRecords = ({
 }: {
 	tableName: string;
 	schemaName?: string;
-	updates: Array<{
-		rowData: Record<string, unknown>;
-		columnName: string;
-		value: unknown;
-		useDefault?: boolean;
-	}>;
-	primaryKeys: string[];
+	updates: UpdateRecordsSchemaType["updates"];
+	primaryKeys: UpdateRecordsSchemaType["primaryKeys"];
 	db?: string | null;
 }) =>
 	api.patch<BaseResponse<string>>(
@@ -79,7 +74,7 @@ export const deleteRecords = ({
 }: {
 	tableName: string;
 	schemaName?: string;
-	primaryKeys: Array<{ columnName: string; value: unknown }>;
+	primaryKeys: DeleteRecordSchemaType["primaryKeys"];
 	force?: boolean;
 	db?: string | null;
 }) =>

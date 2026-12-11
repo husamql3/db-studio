@@ -10,12 +10,8 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { DatabaseZap, Plus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { getRedisStringChunk } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
-import { downloadBlob } from "@/utils/download-blob";
 import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
 import { RedisDeleteKeyDialog } from "../components/redis-delete-key-dialog";
 import { RedisKeyHeader } from "../components/redis-key-header";
@@ -28,9 +24,10 @@ import {
 	SELECTED_KEY_PARAM,
 	useRedisKey,
 	useRedisKeyMutations,
+	useRedisStringDownload,
 } from "../hooks/use-redis-browser";
-import { redisReadCommand } from "../lib/redis-key-types";
-import { bytesFromBase64Url, redisValueText } from "../lib/redis-value-codec";
+import { redisReadCommand } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
 type CollectionEntry = Extract<
 	KeyDetailsResultSchemaType["value"],
@@ -64,7 +61,6 @@ export const RedisBrowserScreen = () => (
 );
 
 const RedisKeyScreen = () => {
-	const { selectedDatabase } = useDatabaseStore();
 	const { openOverlay } = useOverlayStore();
 	const [selectedKey, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
 	const [fullKey, setFullKey] = useState<string | null>(null);
@@ -75,6 +71,7 @@ const RedisKeyScreen = () => {
 
 	const query = useRedisKey(selectedKey, fullKey === selectedKey, streamDirection);
 	const { applyAction, isPending } = useRedisKeyMutations();
+	const downloadString = useRedisStringDownload();
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
 
@@ -82,7 +79,6 @@ const RedisKeyScreen = () => {
 		KeyActionSchemaType["operation"] | null
 	>(null);
 
-	const label = detail ? redisValueText(detail.key) : "";
 	const command = detail ? redisReadCommand(detail) : null;
 	const mergedDetail = useMemo(() => pages && mergePages(pages), [pages]);
 
@@ -99,7 +95,7 @@ const RedisKeyScreen = () => {
 		});
 
 		if (result instanceof Error) {
-			if (result.status === 409) setConflictOperation(operation);
+			if (result.status === 412) setConflictOperation(operation);
 
 			return false;
 		}
@@ -111,46 +107,6 @@ const RedisKeyScreen = () => {
 			setSelectedKey(redisKeyParam(result.key.base64));
 
 		return true;
-	};
-
-	const downloadOriginalString = async () => {
-		if (!selectedKey || !detail || detail.type !== "string") return;
-		const chunks: Uint8Array[] = [];
-		let offset = 0;
-		let hasMore = true;
-
-		while (hasMore) {
-			const response = await getRedisStringChunk({
-				db: selectedDatabase ?? "",
-				key: selectedKey,
-				offset,
-				expectedRevision: detail.revision,
-			});
-
-			const page = response.data.data;
-			chunks.push(bytesFromBase64Url(page.chunk.base64));
-			hasMore = page.hasMore;
-
-			if (page.hasMore && (page.nextOffset === null || page.nextOffset <= offset)) {
-				throw new Error("Redis download made no forward progress");
-			}
-
-			offset = page.nextOffset ?? offset;
-		}
-
-		const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
-		const bytes = new Uint8Array(size);
-		let position = 0;
-
-		for (const chunk of chunks) {
-			bytes.set(chunk, position);
-			position += chunk.length;
-		}
-
-		downloadBlob(
-			new Blob([bytes]),
-			`${detail.key.utf8?.replaceAll(/[^\w.-]+/g, "_") || "redis-value"}.bin`,
-		);
 	};
 
 	if (!selectedKey)
@@ -205,6 +161,8 @@ const RedisKeyScreen = () => {
 		mergedDetail.length !== null && loadedCount !== null
 			? Math.max(0, mergedDetail.length - loadedCount)
 			: null;
+
+	const label = redisKeyLabel(detail.key);
 
 	return (
 		<main className="flex min-h-0 flex-1 flex-col bg-background font-mono">
@@ -262,13 +220,7 @@ const RedisKeyScreen = () => {
 						act={act}
 						pending={isPending}
 						onLoadFull={() => setFullKey(selectedKey)}
-						onDownload={() => {
-							toast.promise(downloadOriginalString(), {
-								loading: "Downloading original Redis bytes…",
-								success: "Redis value downloaded",
-								error: (error: Error) => error.message || "Download failed",
-							});
-						}}
+						onDownload={() => downloadString(selectedKey, detail)}
 						streamDirection={streamDirection}
 						onStreamDirectionChange={(direction) =>
 							setReverseStreamKey(direction === "backward" ? selectedKey : null)

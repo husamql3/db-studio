@@ -3,7 +3,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { useRef, useState } from "react";
 import { cellText, parseCellText, readCellValue } from "@/utils/cell-codec";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import type { NavigationDirection, TableRecord } from "../table.type";
+import type { NavigationDirection, TableRecord } from "../table.types";
 
 /**
  * One grid cell's edit: the value the cell shows (its draft, else the stored value), the text its

@@ -18,7 +18,7 @@ const RECENT_COUNT = 5;
 
 /**
  * The open connection's name in the sidebar footer. It opens a menu with the connection's
- * details, the five most recent connections to switch to, and a link to the Connect page.
+ * details, the most recent connections to switch to, and a link to the Connect page.
  */
 export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) => {
 	const active = useActiveConnection();

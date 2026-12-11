@@ -1,6 +1,6 @@
 import type { ConnectionColorSchemaType } from "@db-studio/shared/types";
 import { cn } from "@db-studio/ui/utils";
-import { CONNECTION_COLOR_CLASSES } from "../constants";
+import { CONNECTION_COLOR_CLASSES } from "../utils/constants";
 
 export const ConnectionColorDot = ({
 	color,

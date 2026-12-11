@@ -1,25 +1,19 @@
 import { Separator } from "@db-studio/ui/separator";
-import { useQueryState } from "nuqs";
 import { useState } from "react";
-import { CONSTANTS } from "@/utils/constants";
 import { useQueriesStore } from "../stores/queries.store";
 import { QueryFolder, QueryGroupHeader } from "./query-folder";
 import { SavedQueryItem } from "./saved-query-item";
 
-export const SavedQueriesList = () => {
-	const [searchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
-		defaultValue: "",
-	});
-
+export const SavedQueriesList = ({ search }: { search: string }) => {
 	const { folders, queries, getFavoriteQueries, getQueriesByFolder } = useQueriesStore();
 	const [favoritesExpanded, setFavoritesExpanded] = useState(true);
 	const [queriesExpanded, setQueriesExpanded] = useState(true);
 
 	const favoriteQueries = getFavoriteQueries();
 
-	if (searchTerm) {
+	if (search) {
 		const filteredQueries = queries.filter((q) =>
-			q.name.toLowerCase().includes(searchTerm.toLowerCase()),
+			q.name.toLowerCase().includes(search.toLowerCase()),
 		);
 
 		if (filteredQueries.length === 0) {

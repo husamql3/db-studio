@@ -9,7 +9,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { ListFilter, RefreshCw, Search, WrapText } from "lucide-react";
-import { LOG_LEVELS } from "../log-levels";
+import { LOG_LEVELS } from "../utils/log-levels";
 
 const toolbarButton =
 	"border-l-0 border-r border-border text-muted-foreground hover:text-foreground hover:bg-muted/60";

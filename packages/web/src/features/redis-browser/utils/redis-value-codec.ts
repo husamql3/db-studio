@@ -32,6 +32,10 @@ export const hexFromBytes = (bytes: Uint8Array): string =>
 export const redisValueText = (value: EncodedRedisValueSchemaType): string =>
 	value.utf8 ?? `0x${hexFromBytes(bytesFromBase64Url(value.base64))}`;
 
+/** A key's name as the browser shows it; Redis allows the empty key. */
+export const redisKeyLabel = (key: EncodedRedisValueSchemaType): string =>
+	redisValueText(key) || "(empty key)";
+
 export const bytesFromHex = (hex: string): Uint8Array | null => {
 	const clean = hex.replaceAll(/\s/g, "");
 

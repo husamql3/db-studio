@@ -10,14 +10,13 @@ import {
 	Navigate,
 	Outlet,
 	useLocation,
-	useParams,
 	useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
-import { CommandPalette } from "@/components/components/command-palette";
+import { CommandPalette } from "@/components/command-palette/command-palette";
 import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
 import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
@@ -27,7 +26,7 @@ import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
-import { sectionOf } from "@/lib/sections";
+import { sectionOf, useOpenTable } from "@/lib/sections";
 import { initTelemetry } from "@/lib/telemetry";
 
 const connectDevtoolsServerBus =
@@ -123,7 +122,7 @@ export const Route = createRootRoute({
 			});
 		}, []);
 
-		const tableName = useParams({ strict: false, select: (params) => params.table });
+		const tableName = useOpenTable()?.tableName;
 
 		useEffect(() => {
 			const page = pathname === "/connect" ? "connect" : sectionOf(pathname)?.id;
@@ -153,10 +152,7 @@ export const Route = createRootRoute({
 
 		return (
 			<TooltipProvider>
-				<NuqsAdapter
-					fullPageNavigationOnShallowFalseUpdates
-					defaultOptions={{ shallow: true, clearOnDefault: true }}
-				>
+				<NuqsAdapter>
 					{content}
 					<Toaster
 						position="top-right"

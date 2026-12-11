@@ -8,7 +8,7 @@ import {
 	useEffect,
 	useRef,
 } from "react";
-import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
+import type { NavigationDirection, TableRecord } from "@/features/tables/table.types";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { cellKey } from "../utils/table-diff";

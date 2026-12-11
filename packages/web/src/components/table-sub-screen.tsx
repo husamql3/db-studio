@@ -30,23 +30,27 @@ export const TableSubScreen = ({
 }) => {
 	if (isLoading) {
 		return (
-			<div className="size-full flex items-center justify-center">
-				<Spinner size="size-7" />
-			</div>
+			<main className="flex-1 flex flex-col overflow-hidden">
+				<div className="size-full flex items-center justify-center">
+					<Spinner size="size-7" />
+				</div>
+			</main>
 		);
 	}
 
 	if (error) {
 		return (
-			<div className="size-full flex flex-col items-center justify-center gap-2">
-				<div className="text-sm font-medium">Failed to load {subject}</div>
-				<div className="text-sm text-muted-foreground">{error.message}</div>
-			</div>
+			<main className="flex-1 flex flex-col overflow-hidden">
+				<div className="size-full flex flex-col items-center justify-center gap-2">
+					<div className="text-sm font-medium">Failed to load {subject}</div>
+					<div className="text-sm text-muted-foreground">{error.message}</div>
+				</div>
+			</main>
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col overflow-hidden">
+		<main className="flex-1 flex flex-col overflow-hidden">
 			<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center bg-background text-foreground sticky top-0 left-0 right-0 z-0">
 				<Button
 					size="icon-segment"
@@ -91,6 +95,12 @@ export const TableSubScreen = ({
 				)}
 			</header>
 			{children}
-		</div>
+		</main>
 	);
 };
+
+export const NoTableSelected = ({ subject }: { subject: string }) => (
+	<main className="flex-1 flex items-center justify-center">
+		Select a table to view its {subject}
+	</main>
+);

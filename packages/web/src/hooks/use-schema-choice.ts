@@ -1,13 +1,10 @@
-import { useQueryState } from "nuqs";
 import { useMemo } from "react";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTablesList } from "@/hooks/use-tables-list";
 import { CONSTANTS } from "@/utils/constants";
 
 /**
  * The schemas a list spans, and the schema dropdown over it where the engine offers one. A
- * selection the list does not offer, such as one left in the URL from another database, reads
- * as all schemas.
+ * selection the list does not offer reads as all schemas.
  */
 export const useSchemaChoice = (list: { schemaName?: string | null }[], selected: string) => {
 	const engine = useDatabaseEngine();
@@ -31,15 +28,4 @@ export const useSchemaChoice = (list: { schemaName?: string | null }[], selected
 		schema === CONSTANTS.ALL_SCHEMAS || schemaName === schema;
 
 	return { schemas, showDropdown, schema, schemaPrefix, inSchema };
-};
-
-/** The sidebar's schema dropdown over the tables list, kept in the URL. */
-export const useSchemaFilter = () => {
-	const [selected, setSchema] = useQueryState("schema", {
-		defaultValue: CONSTANTS.ALL_SCHEMAS,
-	});
-
-	const { tablesList = [] } = useTablesList();
-
-	return { ...useSchemaChoice(tablesList, selected), setSchema };
 };
