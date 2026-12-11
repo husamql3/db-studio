@@ -1,8 +1,4 @@
-import {
-	READ_ONLY_REASON,
-	useIsReadOnlyConnection,
-	useSchemaLockReason,
-} from "@/features/connections";
+import { useReadOnlyReason, useSchemaLockReason } from "@/features/connections";
 import { NO_TABLE_HINT } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection, type SectionId, useOpenTable, useSection } from "@/lib/sections";
@@ -16,7 +12,7 @@ export const useCommandPaletteCapabilities = () => {
 	const section = useSection();
 	const openTable = useOpenTable();
 	const engine = useDatabaseEngine();
-	const readOnly = useIsReadOnlyConnection();
+	const readOnly = useReadOnlyReason();
 	const schemaLock = useSchemaLockReason();
 
 	// Record and schema sheets mount per-screen (table-screen.tsx,
@@ -30,11 +26,7 @@ export const useCommandPaletteCapabilities = () => {
 		hasSection: (id: SectionId) => hasSection(engine, id),
 		canCreateTable: !schemaLock,
 		canEditRecords: onTableScreen && !readOnly,
-		recordsHint: readOnly
-			? READ_ONLY_REASON
-			: !openTable
-				? NO_TABLE_HINT
-				: "Open the table data screen first",
+		recordsHint: readOnly ?? (openTable ? "Open the table data screen first" : NO_TABLE_HINT),
 		canEditSchema: onSchemaScreen && !schemaLock,
 		schemaHint:
 			schemaLock ?? (openTable ? "Open the table schema screen first" : NO_TABLE_HINT),

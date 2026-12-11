@@ -20,7 +20,7 @@ import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { EllipsisVertical, Pencil, Trash2, Type } from "lucide-react";
 import { useState } from "react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
+import { useSchemaLockReason } from "@/features/connections";
 import { useRenameColumn } from "../hooks/use-rename-column";
 import { openEditColumn } from "../stores/schema-edit.store";
 import { columnNameSchema } from "./column-fields/column-field";
@@ -35,7 +35,7 @@ export const SchemaRowActions = ({
 	tableName: string;
 	schemaName: string | undefined;
 }) => {
-	const readOnly = useIsReadOnlyConnection();
+	const schemaLock = useSchemaLockReason();
 
 	const { renameColumn, isRenamingColumn } = useRenameColumn({
 		tableName,
@@ -72,8 +72,8 @@ export const SchemaRowActions = ({
 						variant="ghost"
 						size="icon-sm"
 						aria-label={`Actions for column ${col.columnName}`}
-						disabled={readOnly}
-						title={readOnly ? READ_ONLY_REASON : undefined}
+						disabled={Boolean(schemaLock)}
+						title={schemaLock}
 					>
 						<EllipsisVertical className="size-4" />
 					</Button>

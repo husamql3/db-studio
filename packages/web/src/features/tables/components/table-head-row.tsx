@@ -27,12 +27,12 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
+import { useSchemaLockReason } from "@/features/connections";
 import { DropColumnDialog } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useGridUrl } from "../hooks/use-grid-url";
-import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { TableColumnResizer } from "./table-col-resizer";
 import { SELECT_COLUMN_ID } from "./table-selector";
 
@@ -54,7 +54,7 @@ export const TableHeadRow = ({
 	tableName,
 }: TableHeadRowProps) => {
 	const engine = useDatabaseEngine();
-	const { schemaReason } = useTableCapabilities();
+	const schemaLock = useSchemaLockReason();
 
 	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
 	const schemaName = useTableSchemaName();
@@ -198,8 +198,8 @@ export const TableHeadRow = ({
 												)}
 												<DropdownMenuItem
 													variant="destructive"
-													disabled={Boolean(schemaReason)}
-													title={schemaReason}
+													disabled={Boolean(schemaLock)}
+													title={schemaLock}
 													onClick={() => setColumnToDelete(header.column.id)}
 												>
 													<Trash2 />

@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { useMemo } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
+import { useReadOnlyReason } from "@/features/connections";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { formatCellValue } from "@/utils/format-cell-value";
@@ -34,7 +34,7 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 	} = useTableIndexes({ tableName, schemaName });
 
 	const { openOverlay } = useOverlayStore();
-	const readOnlyReason = useIsReadOnlyConnection() ? READ_ONLY_REASON : undefined;
+	const readOnlyReason = useReadOnlyReason();
 	const hasMethods = Boolean(tableIndexes?.some((index) => index.method !== null));
 
 	const columns = useMemo<ColumnDef<IndexInfoSchemaType>[]>(

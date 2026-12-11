@@ -106,8 +106,9 @@ src/
                       (`useTableActions`) the sidebar menu and the palette both list
     records/        — add record form, bulk insert sheets, FK reference picker
     ai-assistant/   — chat sidebar, askAssistant(prompt), hosted quota (useAiQuota)
-    connections/    — connect page, connection switcher, read-only and schema-lock gates
-                      (`useSchemaLockReason`)
+    connections/    — connect page, connection switcher, the read-only and schema-lock reasons
+                      every write and schema change is gated on (`useReadOnlyReason`,
+                      `useSchemaLockReason`)
     saved-queries/  — the runner sidebar's saved queries, folders and favorites
     routines/       — functions and procedures list and definition
     logs/           — server log viewer

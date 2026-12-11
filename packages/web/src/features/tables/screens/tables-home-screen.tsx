@@ -1,18 +1,16 @@
 import { Button } from "@db-studio/ui/button";
 import { Link, Navigate } from "@tanstack/react-router";
 import { Plus, SquareTerminal } from "lucide-react";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSchemaLockReason } from "@/features/connections";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { tableLink } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { useTableCapabilities } from "../hooks/use-table-capabilities";
 
 /** `/` and `/table`: opens the first table, or offers first steps when there is none. */
 export const TablesHomeScreen = () => {
 	const { tablesList } = useTablesList();
-	const engine = useDatabaseEngine();
 	const { openOverlay } = useOverlayStore();
-	const { schemaReason } = useTableCapabilities();
+	const schemaLock = useSchemaLockReason();
 	const [first] = tablesList ?? [];
 
 	if (first) {
@@ -31,17 +29,15 @@ export const TablesHomeScreen = () => {
 		<main className="flex-1 flex flex-col items-center justify-center gap-4">
 			<p className="text-sm text-muted-foreground">No tables in this database</p>
 			<div className="flex gap-2">
-				{engine?.schemaMutation !== false && (
-					<Button
-						size="lg"
-						onClick={() => openOverlay("table-builder.create-table")}
-						disabled={Boolean(schemaReason)}
-						title={schemaReason}
-					>
-						<Plus />
-						Create table
-					</Button>
-				)}
+				<Button
+					size="lg"
+					onClick={() => openOverlay("table-builder.create-table")}
+					disabled={Boolean(schemaLock)}
+					title={schemaLock}
+				>
+					<Plus />
+					Create table
+				</Button>
 				<Button
 					asChild
 					size="lg"
