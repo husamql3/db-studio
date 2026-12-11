@@ -95,13 +95,16 @@ const gridState = async (page: Page) => {
 	};
 };
 
+/** The sidebar entries highlighted as open: the open row draws a bar on its left edge. */
 const activeSidebarEntries = (page: Page) =>
 	page.evaluate(() =>
-		[...document.querySelectorAll("li")].flatMap((li) =>
-			li.querySelector(".bg-primary")
+		[...document.querySelectorAll("li")].flatMap((li) => {
+			const row = li.firstElementChild;
+
+			return row && getComputedStyle(row, "::before").content !== "none"
 				? [li.querySelector("a")?.textContent?.trim() ?? ""]
-				: [],
-		),
+				: [];
+		}),
 	);
 
 const summary: Record<string, unknown> = {};
@@ -152,7 +155,7 @@ try {
 	});
 
 	// The Schema and Indexes tabs keep the schema and show the hr table's own columns and index.
-	await page.getByRole("link", { name: "schema", exact: true }).click();
+	await page.getByRole("link", { name: "Schema", exact: true }).click();
 	await page.getByText("hr_only").first().waitFor();
 	summary.schemaTab = {
 		tableSchema: new URL(page.url()).searchParams.get("tableSchema"),
@@ -161,7 +164,7 @@ try {
 	assert.deepEqual(summary.schemaTab, { tableSchema: "hr", hasHrOnlyColumn: true });
 	await shot(page, "3-schema-tab-hr");
 
-	await page.getByRole("link", { name: "indexes", exact: true }).click();
+	await page.getByRole("link", { name: "Indexes", exact: true }).click();
 	await page.getByText("e2e_same_name_hr_origin").waitFor();
 	summary.indexesTab = {
 		tableSchema: new URL(page.url()).searchParams.get("tableSchema"),
