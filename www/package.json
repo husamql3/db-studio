@@ -9,7 +9,7 @@
     "preview": "portless www.db-studio bun run preview:app",
     "preview:app": "vite preview --host",
     "deploy": "wrangler deploy",
-    "deploy:preview": "bun run build && wrangler deploy --env preview",
+    "deploy:preview": "wrangler deploy --env preview",
     "cf-typegen": "wrangler types",
     "check-meta": "bunx check-site-meta",
     "typecheck": "bun check",
