@@ -1,4 +1,4 @@
-export { TableActionDialogs } from "./components/table-actions/table-action-dialogs";
+export { TableActionDialogs } from "./components/table-action-dialogs";
 
 export { NO_TABLE_HINT, type TableAction, useTableActions } from "./hooks/use-table-actions";
 

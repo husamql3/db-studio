@@ -14,7 +14,7 @@ import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection } from "@/lib/sections";
 import { copyText } from "@/utils/copy-text";
 import type { TableRef } from "@/utils/table-id";
-import { openTableDialog } from "../components/table-actions/table-action-dialogs";
+import { openTableDialog } from "../stores/table-dialog.store";
 import { useCopyTableSchema } from "./use-copy-table-schema";
 import { useExportFile } from "./use-export-file";
 
