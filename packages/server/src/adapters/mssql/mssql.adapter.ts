@@ -559,8 +559,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 
 		await this.transaction(db, async (conn) => {
 			const type = this.columnType(conn, { columnType, isArray: false });
-			const value = defaultValue?.trim();
-			const expression = value && this.defaultSql(conn, value, type);
+			const expression = this.defaultExpression(conn, defaultValue, type);
 
 			await this.requireColumn(conn, tableName, columnName);
 			await this.dropDefaultConstraint(conn, tableName, columnName);
