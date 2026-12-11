@@ -1,3 +1,3 @@
-export { RunnerScreen } from "./screens/runner-screen";
+export { QueryRunner } from "./components/query-runner";
 
-export { sendToRunner } from "./stores/runner-request.store";
+export { RunnerScreen } from "./screens/runner-screen";

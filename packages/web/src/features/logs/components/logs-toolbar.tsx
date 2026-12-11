@@ -9,7 +9,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { ListFilter, RefreshCw, Search, WrapText } from "lucide-react";
-import { LEVEL_DOT } from "@/features/logs/log-levels";
+import { LOG_LEVELS } from "../log-levels";
 
 const toolbarButton =
 	"border-l-0 border-r border-border text-muted-foreground hover:text-foreground hover:bg-muted/60";
@@ -52,7 +52,7 @@ export const LogsToolbar = ({
 						onClick={refetch}
 						disabled={isRefetching}
 						aria-label="Reload the server log"
-						className="border-l-0 border-r border-border text-muted-foreground hover:text-foreground hover:bg-muted/60"
+						className={toolbarButton}
 					>
 						<RefreshCw className={cn(isRefetching && "animate-spin")} />
 					</Button>
@@ -117,7 +117,7 @@ export const LogsToolbar = ({
 							onSelect={(e) => e.preventDefault()}
 							onCheckedChange={() => onToggleLevel(level)}
 						>
-							<span className={cn("size-2 rounded-full", LEVEL_DOT[level])} />
+							<span className={cn("size-2 rounded-full", LOG_LEVELS[level].dot)} />
 							<span className="flex-1 capitalize">{level}</span>
 							<span className="tabular-nums text-muted-foreground">
 								{levelCounts.get(level) ?? 0}

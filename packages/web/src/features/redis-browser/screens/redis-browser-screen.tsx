@@ -17,15 +17,14 @@ import {
 } from "@db-studio/ui/alert-dialog";
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
-import { useNavigate } from "@tanstack/react-router";
 import { DatabaseZap, Plus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useQueriesStore } from "@/features/saved-queries";
 import { type ApiError, getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { openInRunner } from "@/stores/runner-request.store";
 import { downloadBlob } from "@/utils/download-blob";
 import { RedisKeyHeader } from "../components/redis-key-header";
 import { bytesFromBase64Url, redisValueText } from "../components/redis-value";
@@ -61,10 +60,8 @@ const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchema
 };
 
 export const RedisBrowserScreen = () => {
-	const navigate = useNavigate();
 	const { selectedDatabase } = useDatabaseStore();
 	const { openOverlay } = useOverlayStore();
-	const { addQuery } = useQueriesStore();
 	const [selectedKey, setSelectedKey] = useQueryState("key");
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
@@ -113,12 +110,6 @@ export const RedisBrowserScreen = () => {
 
 			return false;
 		}
-	};
-
-	const openInRunner = () => {
-		if (!command) return;
-		const queryId = addQuery(command, { name: `redis: ${label.slice(0, 40)}` });
-		navigate({ to: "/runner/$queryId", params: { queryId } });
 	};
 
 	const downloadOriginalString = async () => {
@@ -226,7 +217,7 @@ export const RedisBrowserScreen = () => {
 				command={command}
 				act={act}
 				onRefresh={() => query.refetch()}
-				onOpenRunner={openInRunner}
+				onOpenRunner={() => command && openInRunner(command)}
 				onDelete={() => setConfirmingDelete(true)}
 			/>
 			<AlertDialog

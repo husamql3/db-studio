@@ -4,25 +4,25 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef } from "react";
 import { formatCellValue } from "@/utils/format-cell-value";
 
-export const TableView = ({ results }: { results: ExecuteQueryResult | null }) => {
-	const columns = useMemo(() => {
-		if (!results?.columns) return [];
-
-		return results.columns.map((item: string) => ({
-			id: item,
-			accessorKey: item,
-			header: item,
-			cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
-				<div className="font-medium truncate text-foreground">
-					{formatCellValue(row.getValue(item))}
-				</div>
-			),
-		}));
-	}, [results?.columns]);
+export const TableView = ({ results }: { results: ExecuteQueryResult }) => {
+	const columns = useMemo(
+		() =>
+			results.columns.map((item) => ({
+				id: item,
+				accessorKey: item,
+				header: item,
+				cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
+					<div className="font-medium truncate text-foreground">
+						{formatCellValue(row.getValue(item))}
+					</div>
+				),
+			})),
+		[results.columns],
+	);
 
 	const table = useReactTable({
-		columns: columns,
-		data: results?.rows ?? [],
+		columns,
+		data: results.rows,
 		getCoreRowModel: getCoreRowModel(),
 		columnResizeMode: "onChange",
 		enableColumnResizing: true,

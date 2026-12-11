@@ -1,23 +1,24 @@
 import { TooltipProvider } from "@db-studio/ui/tooltip";
+import type { UIMessage } from "@tanstack/ai-react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunnerHeader } from "@/features/query-runner/components/runner-header";
+import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { connectTo } from "../../../../tests/connection";
-import { useAssistantRequestStore } from "../stores/assistant-request.store";
 import { ChatSidebar } from "./chat-sidebar";
 
 const sendMessage = vi.fn();
 
-// Stable like the real hook's result: the sidebar re-registers its controller when these change.
-const chat = { messages: [], sendMessage, isLoading: false, clear: vi.fn(), stop: vi.fn() };
+let messages: UIMessage[] = [];
+let isLoading = false;
 
 vi.mock("@tanstack/ai-react", () => ({
 	fetchServerSentEvents: vi.fn(),
-	useChat: () => chat,
+	useChat: () => ({ messages, sendMessage, isLoading, stop: vi.fn() }),
 }));
 
 vi.mock("../hooks/use-ai-quota", () => ({
@@ -51,16 +52,12 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 	render(
 		<>
 			<RunnerHeader
-				isExecutingQuery={false}
-				handleButtonClick={vi.fn()}
-				handleFormatQuery={vi.fn()}
-				handleSaveQuery={vi.fn()}
-				handleFavorite={vi.fn()}
-				isFavorite={false}
-				queryId=""
-				hasUnsavedChanges={false}
-				queryResult={null}
-				currentQuery={currentQuery}
+				query={currentQuery}
+				isExecuting={false}
+				result={undefined}
+				view="table"
+				onViewChange={vi.fn()}
+				onRun={vi.fn()}
 			/>
 			<ChatSidebar />
 		</>,
@@ -74,6 +71,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	sendMessage.mockReset();
+	messages = [];
+	isLoading = false;
 	useOverlayStore.setState(useOverlayStore.getInitialState(), true);
 	useAssistantRequestStore.setState(useAssistantRequestStore.getInitialState(), true);
 });
@@ -116,5 +115,32 @@ describe("starter suggestions", () => {
 			await screen.findByRole("button", { name: "Show the latest 10 rows from satellites" }),
 		).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: /users|orders/ })).not.toBeInTheDocument();
+	});
+});
+
+describe("reasoning", () => {
+	it("tells how long the model thought once its answer arrives", async () => {
+		const thinking = { type: "thinking", content: "The orbits live in satellites." } as const;
+		messages = [{ id: "reply", role: "assistant", parts: [thinking] }];
+		isLoading = true;
+		useOverlayStore.getState().openOverlay("chat.assistant");
+		const { rerender } = render(<ChatSidebar />, { wrapper: Wrapper });
+
+		expect(await screen.findByRole("button", { name: /Thinking/ })).toBeInTheDocument();
+
+		messages = [
+			{
+				id: "reply",
+				role: "assistant",
+				parts: [thinking, { type: "text", content: "Query satellites." }],
+			},
+		];
+		isLoading = false;
+		rerender(<ChatSidebar />);
+
+		expect(
+			await screen.findByRole("button", { name: /Thought for \d+ seconds/ }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Thinking...")).not.toBeInTheDocument();
 	});
 });

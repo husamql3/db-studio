@@ -1,4 +1,5 @@
 import {
+	AI_PROVIDER_OPTIONS,
 	type AiProvider,
 	getDefaultAiModel,
 	HOSTED_AI_PROVIDER,
@@ -29,3 +30,6 @@ export const useAiSettingsStore = create<AiSettingsStore>()(
 		{ name: "db-studio-ai-settings" },
 	),
 );
+
+export const aiProviderOption = (provider: AiProvider) =>
+	AI_PROVIDER_OPTIONS.find((option) => option.id === provider);

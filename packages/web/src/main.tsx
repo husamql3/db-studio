@@ -3,6 +3,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import { history } from "@/lib/history";
 import { requestLogger } from "@/lib/logger";
 import { queryClient } from "@/lib/query-client";
 import { watchRequests } from "@/shared/api";
@@ -12,6 +13,7 @@ if (import.meta.env.DEV) watchRequests(requestLogger);
 
 const router = createRouter({
 	routeTree,
+	history,
 	defaultPreload: "intent",
 	scrollRestoration: true,
 	defaultStructuralSharing: true,

@@ -2,29 +2,14 @@ import type { ServerLogLevel } from "@db-studio/shared/types";
 
 // Theme colours only: muted for routine lines, amber-500 for warnings as elsewhere in the
 // app, destructive for failures.
-export const LEVEL_TEXT: Record<ServerLogLevel, string> = {
-	debug: "text-muted-foreground/60",
-	info: "text-muted-foreground",
-	warning: "text-amber-500",
-	error: "text-destructive",
-	fatal: "text-destructive font-semibold",
-};
-
-export const LEVEL_DOT: Record<ServerLogLevel, string> = {
-	debug: "bg-muted-foreground/30",
-	info: "bg-muted-foreground",
-	warning: "bg-amber-500",
-	error: "bg-destructive",
-	fatal: "bg-destructive",
-};
-
-export const LEVEL_LABEL: Record<ServerLogLevel, string> = {
-	debug: "debug",
-	info: "info",
-	warning: "warn",
-	error: "error",
-	fatal: "fatal",
-};
+export const LOG_LEVELS: Record<ServerLogLevel, { label: string; text: string; dot: string }> =
+	{
+		debug: { label: "debug", text: "text-muted-foreground/60", dot: "bg-muted-foreground/30" },
+		info: { label: "info", text: "text-muted-foreground", dot: "bg-muted-foreground" },
+		warning: { label: "warn", text: "text-amber-500", dot: "bg-amber-500" },
+		error: { label: "error", text: "text-destructive", dot: "bg-destructive" },
+		fatal: { label: "fatal", text: "text-destructive font-semibold", dot: "bg-destructive" },
+	};
 
 export const formatDuration = (ms: number) => {
 	if (ms < 1000) return `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`;

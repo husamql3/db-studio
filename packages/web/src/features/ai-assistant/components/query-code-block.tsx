@@ -1,36 +1,21 @@
-import { RUNNABLE_FENCES } from "@db-studio/shared/types";
+import { EDITOR_LANGUAGES } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
-import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Check, Copy, Play, SquareTerminal } from "lucide-react";
-import { useEffect, useState } from "react";
 import { CodeBlock, type CustomRenderer, type CustomRendererProps } from "streamdown";
-import { sendToRunner } from "@/features/query-runner";
+import { useCopy } from "@/components/copy-button";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { openInRunner, useRunnerOpen } from "@/stores/runner-request.store";
 
 const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) => {
-	const navigate = useNavigate();
-
-	const onRunner = useRouterState({
-		select: (state) => state.location.pathname.startsWith("/runner"),
-	});
+	const onRunner = useRunnerOpen();
 
 	const engine = useDatabaseEngine();
-	const runnable = !!engine && RUNNABLE_FENCES[engine.editorLanguage].includes(language);
-	const [copied, setCopied] = useState(false);
+
+	const runnable =
+		!!engine && EDITOR_LANGUAGES[engine.editorLanguage].fences.includes(language);
+
+	const { copied, copy } = useCopy();
 	const query = code.trimEnd();
-
-	useEffect(() => {
-		if (!copied) return;
-		const timer = setTimeout(() => setCopied(false), 2000);
-
-		return () => clearTimeout(timer);
-	}, [copied]);
-
-	const send = (run: boolean) => {
-		sendToRunner(query, { run });
-
-		if (!onRunner) void navigate({ to: "/runner" });
-	};
 
 	return (
 		<CodeBlock
@@ -42,9 +27,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 				type="button"
 				variant="ghost"
 				size="sm"
-				onClick={() => {
-					void navigator.clipboard.writeText(query).then(() => setCopied(true));
-				}}
+				onClick={() => void copy(query)}
 			>
 				{copied ? <Check /> : <Copy />}
 				{copied ? "Copied" : "Copy"}
@@ -56,7 +39,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 						variant="ghost"
 						size="sm"
 						disabled={isIncomplete}
-						onClick={() => send(false)}
+						onClick={() => openInRunner(query)}
 					>
 						<SquareTerminal />
 						{onRunner ? "Insert into Runner" : "Open in Runner"}
@@ -66,7 +49,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 						variant="ghost"
 						size="sm"
 						disabled={isIncomplete}
-						onClick={() => send(true)}
+						onClick={() => openInRunner(query, { run: true })}
 					>
 						<Play />
 						Run
@@ -78,5 +61,8 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 };
 
 export const queryCodeRenderers: CustomRenderer[] = [
-	{ language: Object.values(RUNNABLE_FENCES).flat(), component: QueryCodeBlock },
+	{
+		language: Object.values(EDITOR_LANGUAGES).flatMap(({ fences }) => fences),
+		component: QueryCodeBlock,
+	},
 ];

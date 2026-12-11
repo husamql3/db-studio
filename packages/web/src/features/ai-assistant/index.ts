@@ -1,3 +1,3 @@
-export { Chat } from "./components/chat";
+export { AiSettingsSection } from "./components/ai-settings-section";
 
-export { askAssistant, draftQueryWithAssistant } from "./stores/assistant-request.store";
+export { Chat } from "./components/chat";

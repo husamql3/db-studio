@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { posthogAnalytics } from "@/lib/posthog";
+import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
 
 interface AssistantRequestStore {
@@ -16,14 +18,26 @@ export const useAssistantRequestStore = create<AssistantRequestStore>()((set) =>
 	stopDraftingQuery: () => set({ draftingQuery: false }),
 }));
 
+export const openAssistant = () => {
+	const { isOverlayOpen, openOverlay } = useOverlayStore.getState();
+
+	if (!isOverlayOpen("chat.assistant")) posthogAnalytics.capture("chat_opened");
+
+	openOverlay("chat.assistant");
+};
+
 /** Opens the assistant and queues `prompt`; the chat sends it once it can. */
 export const askAssistant = (prompt: string) => {
 	useAssistantRequestStore.setState({ pendingPrompt: prompt, draftingQuery: false });
-	useOverlayStore.getState().openOverlay("chat.assistant");
+	openAssistant();
 };
 
 /** Opens the assistant with its input focused, sending nothing until the user describes the query. */
 export const draftQueryWithAssistant = () => {
 	useAssistantRequestStore.setState({ draftingQuery: true });
-	useOverlayStore.getState().openOverlay("chat.assistant");
+	openAssistant();
 };
+
+onConnectionReset(() =>
+	useAssistantRequestStore.setState({ pendingPrompt: null, draftingQuery: false }),
+);

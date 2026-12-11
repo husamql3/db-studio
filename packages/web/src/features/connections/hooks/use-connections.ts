@@ -19,7 +19,7 @@ import {
 	type ApiError,
 	apiErrorMessage,
 } from "@/shared/api";
-import { connectionKeys } from "@/shared/query/keys";
+import { connectionKeys, isOpenConnectionQuery } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
 
 const adopt = (state: ConnectionsStateSchemaType) => {
@@ -90,9 +90,7 @@ const useSwitchConnection = () => {
 		// A focus refetch still in flight would answer for the previous connection after this.
 		await queryClient.cancelQueries({ queryKey: connectionKeys.state() });
 		adopt(state);
-		queryClient.removeQueries({
-			predicate: (query) => query.queryKey[0] !== connectionKeys.state()[0],
-		});
+		queryClient.removeQueries({ predicate: isOpenConnectionQuery });
 		queryClient.setQueryData(connectionKeys.state(), state);
 		resetConnectionState();
 		void navigate({ to: "/", search: {} });

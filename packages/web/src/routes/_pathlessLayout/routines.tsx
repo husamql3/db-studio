@@ -1,18 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RoutinesScreen } from "@/features/routines";
+import { RoutinesScreen, routineSearchSchema } from "@/features/routines";
 
 export const Route = createFileRoute("/_pathlessLayout/routines")({
-	validateSearch: (
-		search: Record<string, unknown>,
-	): { routine?: string; schema?: string; signature?: string; type?: string } => ({
-		routine: typeof search.routine === "string" ? search.routine : undefined,
-		schema: typeof search.schema === "string" ? search.schema : undefined,
-		signature: typeof search.signature === "string" ? search.signature : undefined,
-		type: typeof search.type === "string" ? search.type : undefined,
-	}),
+	validateSearch: routineSearchSchema,
 	component: RouteComponent,
 });
 
 function RouteComponent() {
-	return <RoutinesScreen />;
+	return <RoutinesScreen selected={Route.useSearch()} />;
 }
