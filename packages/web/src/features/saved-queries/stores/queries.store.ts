@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { randomUuid } from "@/utils/random-uuid";
@@ -147,6 +148,13 @@ export const useQueriesStore = create<QueriesStore>()(
 		{ name: STORAGE_KEY },
 	),
 );
+
+/** Adds the query to the favorites, or takes it out, and says which. */
+export const toggleFavoriteQuery = (id: string) => {
+	const { toggleFavorite, getQuery } = useQueriesStore.getState();
+	toggleFavorite(id);
+	toast.success(getQuery(id)?.isFavorite ? "Query favorited" : "Query unfavorited");
+};
 
 // Another tab saved queries: reload them, or this tab's next save would drop that tab's work.
 window.addEventListener("storage", (event) => {

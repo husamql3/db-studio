@@ -27,7 +27,7 @@ import { Copy, Folder, FolderPlus, Pencil, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
-import { useQueriesStore } from "../stores/queries.store";
+import { toggleFavoriteQuery, useQueriesStore } from "../stores/queries.store";
 import { NameForm } from "./name-form";
 
 const NO_FOLDER = "__none__";
@@ -41,7 +41,7 @@ export const SavedQueryItem = ({
 	isNested?: boolean;
 }) => {
 	const navigate = useNavigate();
-	const { deleteQuery, addQuery, getQuery, toggleFavorite, updateQuery } = useQueriesStore();
+	const { deleteQuery, addQuery, getQuery, updateQuery } = useQueriesStore();
 	const { queryId } = useParams({ strict: false });
 	const [dialog, setDialog] = useState<"rename" | "move" | null>(null);
 	const query = getQuery(id);
@@ -62,11 +62,6 @@ export const SavedQueryItem = ({
 		const newQueryId = addQuery(query.query, { name: `${query.name} (Copy)` });
 		navigate({ to: "/runner/$queryId", params: { queryId: newQueryId } });
 		toast.success("Query duplicated successfully");
-	};
-
-	const handleToggleFavorite = () => {
-		toggleFavorite(id);
-		toast.success("Query favorited successfully");
 	};
 
 	return (
@@ -94,7 +89,7 @@ export const SavedQueryItem = ({
 						<Copy className="size-4" />
 						Duplicate query
 					</ContextMenuItem>
-					<ContextMenuItem onClick={handleToggleFavorite}>
+					<ContextMenuItem onClick={() => toggleFavoriteQuery(id)}>
 						<Star className={query.isFavorite ? "size-4 fill-current" : "size-4"} />
 						{query.isFavorite ? "Remove from favorites" : "Add to favorites"}
 					</ContextMenuItem>
