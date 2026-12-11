@@ -197,11 +197,9 @@ const COMMAND_SHAPES: Record<string, ShapeFn> = {
 
 /** A reply as rows, by the command `argv` that got it, which may carry a `WITHSCORES`. */
 function shapeReply(
-	argv: string[],
+	argv: [name: string, ...args: string[]],
 	reply: unknown,
 ): Pick<ExecuteQueryResult, "columns" | "rows" | "rowCount"> {
-	if (argv.length === 0) return singleCellFallback(reply);
-
 	const cmd = argv[0].toUpperCase();
 	const subcmd = argv[1]?.toUpperCase();
 

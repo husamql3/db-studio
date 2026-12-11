@@ -750,14 +750,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		data,
 	}: AddRecordParams): Promise<{ insertedCount: number }> {
 		const mongoDb = await connector("mongodb").db(db);
-		const collection = mongoDb.collection(tableName);
-		const result = await collection.insertOne(toInsertDoc(data));
-
-		if (!result.insertedId) {
-			throw new HTTPException(500, {
-				message: `Failed to insert record into "${tableName}"`,
-			});
-		}
+		await mongoDb.collection(tableName).insertOne(toInsertDoc(data));
 
 		return { insertedCount: 1 };
 	}
