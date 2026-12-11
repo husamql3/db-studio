@@ -116,7 +116,8 @@ src/
                       Sentry, PostHog, Monaco and theme
   utils/            — React-free helpers more than one feature uses (cell codec, clipboard,
                       TSV, table ids) and app constants
-  routes/           — file-based routes; each renders a feature screen only, and the screen
+  routes/           — file-based routes; each renders one screen (a feature screen, or a shared
+                      placeholder from `components/` such as `NoTableSelected`), and the screen
                       renders its own `<main>`
   components/       — the app shell (`sidebar/`, `nav-rail.tsx`, `command-palette/`) and the
                       widgets features share (copy button, sheet sidebar, discard dialog, filter
@@ -461,7 +462,7 @@ Answer a request's mistake with `HTTPException` (`this.tableMissing`, `this.colu
 4. Add the adapter to `ADAPTERS` in `src/adapters/adapter.registry.ts`: `<dbname>: new MyAdapter()`.
 5. Add `"<dbname>"` to `DATABASE_TYPES` in `packages/shared/src/types/database.types.ts`.
 6. Add a `DATABASE_ENGINES` entry in `packages/shared/src/types/database-engines.types.ts` (typecheck fails until you do), filling every field the type requires; each is commented there. An engine with `serverLogs: true` implements `getServerLogs`, which answers `{ available: false, reason }` when the server keeps its log out of reach; one with `routines: true` implements `getRoutines`. The server and web read these fields instead of comparing `dbType` to literals, so do not add new `dbType === "<dbname>"` checks.
-7. Add the engine's new URL schemes to `SCHEMES` in `www/src/lib/content/engines.tsx` (typecheck fails until you do). Each scheme shown there is a product that needs a `## <name>` section in `www/content/docs/databases.mdx`, named by its protocol's `label`, else the engine's (www's `engines.test.ts` fails until each has one); the engine's first section also renders `<EngineLimits engine="<dbname>" />`.
+7. Add the engine's new URL schemes to `SCHEMES` in `www/src/lib/content/engines.tsx` (typecheck fails until you do). Each scheme shown there is a product that needs a `## <name>` section in `www/content/docs/databases.mdx`, named by its protocol's `label`, else the engine's (www's `engines.test.ts` fails until each has one); the engine's first section also renders `<EngineLimits engine="<dbname>" />`. Then add the engine to the three lists kept by hand: the Databases bullets in `README.md`, the supported list and an example URL in `.env.example`, and the Database Type options in `.github/ISSUE_TEMPLATE/bug_report.yml`.
 
 ### Import Aliases
 
@@ -567,6 +568,12 @@ It must be:
 
 Write artifacts to a gitignored output directory and name them after the scenario, so a reviewer
 can pair a failing run with the exact artifact it produced.
+
+The E2E scripts live in `packages/server/e2e/`; its `README.md` lists each script and how to run
+it. `e2e/lib.ts` is the harness that already follows these rules: `inProcessApp` and `startCli`
+(plus `launchBrowser` for the web app), `writeArtifact` into the gitignored `e2e/artifacts/`,
+`normalize` and `redactUrl`, and the `checks` PASS/FAIL tally. Add a scenario there rather than a
+new harness.
 
 #### If you must test a system in isolation, write the failure modes down first
 
