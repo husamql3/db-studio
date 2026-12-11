@@ -5,6 +5,9 @@ export default defineConfig({
 		globals: true,
 		environment: "node",
 		include: ["tests/**/*.test.ts"],
+		// Vitest shares one cache at the repo root by default; turbo runs the packages in parallel and
+		// each clears that cache after a lockfile change, so they collide (ENOTEMPTY).
+		fsModuleCachePath: "node_modules/.vitest-cache",
 		coverage: {
 			provider: "v8",
 			reporter: ["text", "json", "html"],
