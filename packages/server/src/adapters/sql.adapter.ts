@@ -1008,8 +1008,18 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return this.quoteIdentifier(tableName);
 	}
 
+	/** Every column of `tableName`, qualified by `alias` when given, for a read of whole rows. */
+	protected async selectList(
+		_conn: Conn,
+		_tableName: string,
+		_schemaName?: string,
+		alias?: string,
+	): Promise<string> {
+		return alias ? `${alias}.*` : "*";
+	}
+
 	/** Up to RELATED_SAMPLE rows of a table, aliased `c`, after `rest`: its joins and WHERE. */
-	protected sampleRows(
+	protected async sampleRows(
 		conn: Conn,
 		fk: ReferencingKey,
 		rest: string,
@@ -1017,7 +1027,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	): Promise<Record<string, unknown>[]> {
 		return this.rows(
 			conn,
-			`SELECT c.* FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} ${this.limitSql("", RELATED_SAMPLE, 0)}`,
+			`SELECT ${await this.selectList(conn, fk.table, fk.schema, "c")} FROM ${this.tableRef(fk.table, fk.schema)} c ${rest} ${this.limitSql("", RELATED_SAMPLE, 0)}`,
 			values,
 		);
 	}
@@ -1358,7 +1368,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 			const rows = await this.rows(
 				conn,
-				`SELECT * FROM ${this.tableRef(tableName, schemaName)}`,
+				`SELECT ${await this.selectList(conn, tableName, schemaName)} FROM ${this.tableRef(tableName, schemaName)}`,
 			);
 
 			return { cols: rows.length ? Object.keys(rows[0]) : columns, rows };

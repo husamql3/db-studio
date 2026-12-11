@@ -35,7 +35,6 @@ import {
 import { createBinds } from "@/adapters/sql-filters.js";
 import {
 	groupKeyColumns,
-	RELATED_SAMPLE,
 	type ReferencingKey,
 	SqlAdapter,
 	safeNumber,
@@ -434,19 +433,14 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return `${orderBy} OFFSET ${offset} ROWS FETCH NEXT ${take} ROWS ONLY`;
 	}
 
-	override async exportTableData({
-		tableName,
-	}: TableParams): Promise<{ cols: string[]; rows: Row[] }> {
-		return this.connect("", async (conn) => {
-			const columns = await this.requireColumns(conn, tableName);
-
-			const rows = await this.rows(
-				conn,
-				`SELECT ${buildOracleSelectList(columns)} FROM ${ident(tableName)}`,
-			);
-
-			return { cols: columns.map((column) => column.COLUMN_NAME), rows };
-		});
+	/** Dates and timestamps read as text, as a page does: a Date would keep milliseconds only. */
+	protected override async selectList(
+		conn: Connection,
+		tableName: string,
+		_schemaName?: string,
+		alias?: string,
+	) {
+		return buildOracleSelectList(await this.requireColumns(conn, tableName), alias);
 	}
 
 	/**
@@ -1079,20 +1073,5 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 	protected referencingKeys(conn: Connection, tableName: string) {
 		return this.foreignKeys(conn, "referenced", tableName);
-	}
-
-	protected override async sampleRows(
-		conn: Connection,
-		fk: ReferencingKey,
-		rest: string,
-		values: unknown[],
-	) {
-		const columns = await this.requireColumns(conn, fk.table);
-
-		return this.rows(
-			conn,
-			`SELECT ${buildOracleSelectList(columns, "c")} FROM ${ident(fk.table)} c ${rest} FETCH FIRST ${RELATED_SAMPLE} ROWS ONLY`,
-			values,
-		);
 	}
 }
