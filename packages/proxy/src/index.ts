@@ -28,7 +28,6 @@ app.use("/*", requestId);
 app.use("/chat", proxyLimiter);
 
 app.post("/chat", async (c) => {
-	// Declared out here so a failure log can say which provider and model it was for.
 	let provider: AiProvider | undefined;
 	let model: string | undefined;
 	let byok = false;
