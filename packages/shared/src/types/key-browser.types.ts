@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { databaseSchema } from "./database.types.js";
 
 /** The Redis types db-studio reads and writes. */
 export const REDIS_KEY_TYPES = ["string", "hash", "list", "set", "zset", "stream"] as const;
@@ -63,8 +64,7 @@ export const KEY_STRING_FULL_BYTES = 8 * 1024 * 1024;
 /** The entries one key read returns unless it names a `limit`. */
 export const KEY_DETAILS_PAGE_SIZE = 100;
 
-export const keyScanQuerySchema = z.object({
-	db: z.string(),
+export const keyScanQuerySchema = databaseSchema.extend({
 	cursor: keyCursorSchema.optional(),
 	limit: z.coerce.number().int().min(1).max(200).default(50),
 	search: z.string().max(512).optional(),
@@ -89,8 +89,7 @@ export type KeyScanResultSchemaType = {
 	hasMore: boolean;
 };
 
-export const keyDetailsQuerySchema = z.object({
-	db: z.string(),
+export const keyDetailsQuerySchema = databaseSchema.extend({
 	cursor: keyCursorSchema.optional(),
 	limit: z.coerce.number().int().min(1).max(500).default(KEY_DETAILS_PAGE_SIZE),
 	/** A string's whole value, up to KEY_STRING_FULL_BYTES, instead of its first 256 KiB. */
@@ -110,7 +109,12 @@ export const keyParamSchema = z.object({
 		.regex(/^[A-Za-z0-9_-]+$/),
 });
 
-type RedisField = { field: EncodedRedisValueSchemaType; value: EncodedRedisValueSchemaType };
+const redisFieldSchema = z.object({
+	field: encodedRedisValueSchema,
+	value: encodedRedisValueSchema,
+});
+
+type RedisField = z.infer<typeof redisFieldSchema>;
 
 /** A key's value as the key browser reads it, by its type. */
 type RedisKeyValue =
@@ -133,8 +137,7 @@ export type KeyDetailsResultSchemaType = RedisKeySummary & {
 	hasMore: boolean;
 };
 
-export const keyRawQuerySchema = z.object({
-	db: z.string(),
+export const keyRawQuerySchema = databaseSchema.extend({
 	offset: z.coerce.number().int().nonnegative().default(0),
 	limit: z.coerce.number().int().min(1).max(KEY_RAW_CHUNK_BYTES).default(KEY_RAW_CHUNK_BYTES),
 	expectedRevision: z.string().optional(),
@@ -156,9 +159,7 @@ const createStringValueSchema = z.object({
 
 const createHashValueSchema = z.object({
 	kind: z.literal("hash"),
-	entries: z
-		.array(z.object({ field: encodedRedisValueSchema, value: encodedRedisValueSchema }))
-		.min(1),
+	entries: z.array(redisFieldSchema).min(1),
 });
 
 const createListValueSchema = z.object({
@@ -179,9 +180,7 @@ const createSortedSetValueSchema = z.object({
 const createStreamValueSchema = z.object({
 	kind: z.literal("stream"),
 	id: z.string().default("*"),
-	fields: z
-		.array(z.object({ field: encodedRedisValueSchema, value: encodedRedisValueSchema }))
-		.min(1),
+	fields: z.array(redisFieldSchema).min(1),
 });
 
 export const createKeySchema = z
@@ -278,9 +277,7 @@ const removeSortedSetKeyActionSchema = z.object({
 const appendStreamKeyActionSchema = z.object({
 	action: z.literal("appendStream"),
 	id: z.string().default("*"),
-	fields: z
-		.array(z.object({ field: encodedRedisValueSchema, value: encodedRedisValueSchema }))
-		.min(1),
+	fields: z.array(redisFieldSchema).min(1),
 });
 
 const deleteStreamKeyActionSchema = z.object({
@@ -311,8 +308,7 @@ export const keyActionSchema = z.object({
 
 export type KeyActionSchemaType = z.infer<typeof keyActionSchema>;
 
-export const deleteKeyQuerySchema = z.object({
-	db: z.string(),
+export const deleteKeyQuerySchema = databaseSchema.extend({
 	expectedRevision: z.string(),
 	force: z.stringbool().default(false),
 });

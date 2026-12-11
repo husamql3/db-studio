@@ -30,7 +30,6 @@ const PG_CODELESS_FAILURES: Array<[RegExp, string]> = [
 	[/^Client has encountered a connection error/, "CONNECTION_BROKEN"],
 ];
 
-/** A code for a node-postgres connection failure, which the driver raises without one. */
 export const pgConnectionFailureCode = (message: string): string | undefined =>
 	PG_CODELESS_FAILURES.find(([pattern]) => pattern.test(message))?.[1];
 

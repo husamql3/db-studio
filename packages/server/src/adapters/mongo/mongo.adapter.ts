@@ -786,11 +786,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 
 			const result = await collection.updateOne(filter, { $set: updateSet });
 
-			if (result.matchedCount === 0) {
-				throw new HTTPException(404, {
-					message: `Record with ${this.describeKey(keyColumns, keyValues)} not found in "${tableName}"`,
-				});
-			}
+			if (result.matchedCount === 0) throw this.recordMissing(tableName, keyColumns, keyValues);
 
 			totalUpdated += result.modifiedCount;
 		}
@@ -804,7 +800,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		db,
 	}: DeleteRecordParams): Promise<number> {
 		const collection = (await connector("mongodb").db(db)).collection(tableName);
-		const pkColumn = primaryKeys[0].columnName;
+		const pkColumn = this.deleteKeyColumn(["_id"], primaryKeys);
 
 		const { deletedCount } = await collection.deleteMany(
 			withObjectIds({ [pkColumn]: { $in: primaryKeys.map((pk) => pk.value) } }),

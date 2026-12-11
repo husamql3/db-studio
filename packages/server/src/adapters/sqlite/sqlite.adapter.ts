@@ -389,10 +389,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				[tableName],
 			);
 
+			const type = this.columnType(client, { columnType });
+			const value = defaultValue?.trim();
+
 			const createTemp = recreateTableWithColumn(table?.sql ?? "", tempName, columnName, {
-				type: columnType,
+				type,
 				notNull: !isNullable && !target.pk,
-				defaultValue: defaultValue?.trim() || null,
+				defaultValue: (value && this.defaultSql(client, value, type)) || null,
 			});
 
 			if (!createTemp) {
@@ -504,9 +507,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				const missing = groups.find((_, i) => found[i].rows.length === 0);
 
 				if (!missing) throw e;
-				throw new HTTPException(404, {
-					message: `Record with ${this.describeKey(keyColumns, missing.keyValues)} not found in table "${tableName}"`,
-				});
+				throw this.recordMissing(tableName, keyColumns, missing.keyValues);
 			}
 		});
 	}
@@ -522,12 +523,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		primaryKeys,
 		db,
 	}: DeleteRecordParams): Promise<{ deletedCount: number }> {
-		const pkColumn = primaryKeys[0].columnName;
 		const pkValues = primaryKeys.map((pk) => pk.value);
-		const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 
 		return this.connect(db, async (client) => {
-			this.assertDeletableKey(await this.primaryKey(client, tableName));
+			const pkColumn = this.deleteKeyColumn(await this.primaryKey(client, tableName), primaryKeys);
+			const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 			const fksByParent = await this.foreignKeysByParent(client);
 			const deletes: SqlStatement[] = [];
 

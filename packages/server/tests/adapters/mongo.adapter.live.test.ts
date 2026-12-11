@@ -369,6 +369,22 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 		).resolves.toMatchObject({ deletedCount: 1 });
 	});
 
+	it("refuses a delete keyed on a field other than _id instead of deleting every match", async () => {
+		await raw
+			.db(DB)
+			.collection("things")
+			.insertMany([{ status: "active" }, { status: "active" }]);
+
+		await expect(
+			adapter.deleteRecords({
+				db: DB,
+				tableName: "things",
+				primaryKeys: [{ columnName: "status", value: "active" }],
+			}),
+		).rejects.toMatchObject({ status: 400 });
+		expect(await raw.db(DB).collection("things").countDocuments()).toBe(2);
+	});
+
 	it("adds a document whose _id is 0", async () => {
 		await expect(
 			adapter.addRecord({ db: DB, tableName: "things", data: { _id: 0, name: "zero" } }),
