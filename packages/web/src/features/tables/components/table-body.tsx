@@ -1,4 +1,4 @@
-import type { Row, Table } from "@tanstack/react-table";
+import type { Table } from "@tanstack/react-table";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type RefObject, useState } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
@@ -59,7 +59,7 @@ export const TableBody = ({
 				}}
 			>
 				{virtualRows.map((virtualRow) => {
-					const row = rows[virtualRow.index] as Row<TableRecord>;
+					const row = rows[virtualRow.index];
 
 					return (
 						<TableBodyRow

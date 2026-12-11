@@ -1,6 +1,6 @@
 import type { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useGridClipboard } from "../hooks/use-grid-clipboard";
 import { PastePreviewDialog } from "./paste-preview-dialog";
@@ -75,8 +75,8 @@ export const TableContainer = ({
 					columnVirtualizer={columnVirtualizer}
 					table={table}
 					tableName={tableName}
-					tableContainerRef={tableContainerRef as RefObject<HTMLDivElement>}
-					virtualPaddingLeft={virtualPaddingLeft as number | undefined}
+					tableContainerRef={tableContainerRef}
+					virtualPaddingLeft={virtualPaddingLeft}
 					virtualPaddingRight={virtualPaddingRight}
 				/>
 			</table>
