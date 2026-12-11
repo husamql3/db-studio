@@ -88,11 +88,22 @@ const CONNECT_HINTS: Array<[codes: string[], hint: string]> = [
 	[["3D000", "ER_BAD_DB_ERROR"], "Check the database name at the end of the URL."],
 ];
 
+/**
+ * The hint for the first code down the cause chain that has one: a wrapper's own code (SQL
+ * Server's ESOCKET) can hide its cause's (ECONNREFUSED).
+ */
+const connectHint = (error: unknown): string | undefined => {
+	if (!(error instanceof Error)) return undefined;
+	const code = errorFields(error).error_code;
+	const hint = code && CONNECT_HINTS.find(([codes]) => codes.includes(code))?.[1];
+
+	return hint || connectHint(error.cause);
+};
+
 /** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
 export const connectFailureMessage = (error: unknown) => {
 	const message = sanitizeErrorMessage(reason(error));
-	const code = errorFields(error).error_code;
-	const hint = code && CONNECT_HINTS.find(([codes]) => codes.includes(code))?.[1];
+	const hint = connectHint(error);
 
 	return hint ? `${message.replace(/\.$/, "")}. ${hint}` : message;
 };

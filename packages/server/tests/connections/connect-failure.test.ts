@@ -15,6 +15,7 @@
  * 8. A refused user name or password gets no hint, whichever engine refused it.
  * 9. A database name the server does not have gets no hint.
  * 10. An error the table does not know gets a wrong hint instead of none.
+ * 11. A wrapper's own code (SQL Server's ESOCKET) hides its cause's code, so the hint is lost.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -110,6 +111,17 @@ describe("connectFailureMessage", () => {
 
 		expect(connectFailureMessage(error)).toBe(
 			'database "shpo" does not exist. Check the database name at the end of the URL.',
+		);
+	});
+
+	it("finds the hint under a wrapper whose own code has none", () => {
+		const error = Object.assign(new Error("Failed to connect to localhost:1433"), {
+			code: "ESOCKET",
+			cause: refused("127.0.0.1:1433"),
+		});
+
+		expect(connectFailureMessage(error)).toBe(
+			"Failed to connect to localhost:1433. Nothing is listening at that host and port: check that the database is running and the port is right.",
 		);
 	});
 

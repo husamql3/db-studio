@@ -82,7 +82,12 @@ export const main = async () => {
 
 			// --database-url is an explicit request, so it fails. A stale URL left in .env or the
 			// shell should not keep the server from opening on the Connect page instead.
-			if (databaseUrl) throw error;
+			if (databaseUrl) {
+				// The process exits next; send the queued connect_failed event first.
+				await flushServerObservability();
+				throw error;
+			}
+
 			const message = error instanceof Error ? error.message : String(error);
 			log.warn(`${sanitizeErrorMessage(message)}\nChoose or fix a connection in the browser.`);
 		}
