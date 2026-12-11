@@ -1,5 +1,5 @@
 import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
-import { NavRail } from "@/components/components/nav-rail";
+import { NavRail } from "@/components/nav-rail";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { homePath, useSection } from "@/lib/sections";

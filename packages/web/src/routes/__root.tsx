@@ -16,7 +16,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
-import { CommandPalette } from "@/components/components/command-palette";
+import { CommandPalette } from "@/components/command-palette/command-palette";
 import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
 import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
