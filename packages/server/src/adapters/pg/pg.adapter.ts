@@ -190,7 +190,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return keys.length ? { keys, columns } : { keys, columns, rowId: "ctid" };
 	}
 
-	/** Unfiltered, the planner's estimate and the count are one query. */
 	protected override async pageTotal(
 		conn: PgQueryable,
 		tableName: string,

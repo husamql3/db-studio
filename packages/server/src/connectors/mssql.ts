@@ -14,7 +14,7 @@ const flag = (params: URLSearchParams, name: string) => {
 
 /**
  * `?encrypt=true` (Azure SQL) encrypts and then verifies the certificate unless
- * `trustServerCertificate=true`; without it, the connection stays unencrypted as before.
+ * `trustServerCertificate=true`; without it, the connection is unencrypted.
  */
 const mssqlTls = ({ params }: ConnectionUrl) => {
 	const encrypt = flag(params, "encrypt") ?? false;

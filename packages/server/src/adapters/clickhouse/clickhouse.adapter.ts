@@ -113,7 +113,6 @@ const MUTATION_SETTINGS = { mutations_sync: "2" } as const;
 
 const isNullableType = (type: string) => /^(LowCardinality\()?Nullable\(/.test(type);
 
-/** Shapes a client value for a JSONEachRow insert into a column of `type`. */
 const toClickhouseValue = <T>(value: T, type: string): T | string | boolean | null => {
 	if (value === undefined || value === null) return null;
 	const base = unwrapClickhouseType(type);

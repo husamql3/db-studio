@@ -163,7 +163,6 @@ export const PAGE_ROW_ID = "__db_studio_row_id";
 export const fullForeignKeyName = (tableName: string, fk: ForeignKeyDataType) =>
 	`fk_${tableName}_${fk.columnName}_${fk.referencedTable}_${fk.referencedColumn}`;
 
-/** Whether a column definition carries its PRIMARY KEY and UNIQUE. */
 export type InlineConstraints = { inlineKey: boolean; inlineUnique: boolean };
 
 /** Rows shown per foreign key when a delete is refused. */
@@ -213,14 +212,12 @@ export interface PageSource {
 /** An index as an engine lists it; PostgreSQL adds the schema it lives in. */
 type ListedIndex = IndexInfoSchemaType & { schemaName?: string };
 
-/** How a connection held for a transaction begins, commits and rolls it back. */
 export interface TransactionControl {
 	begin(): Promise<void>;
 	commit(): Promise<void>;
 	rollback(): Promise<void>;
 }
 
-/** BEGIN, COMMIT and ROLLBACK as statements that `run` sends. */
 export const transactionStatements = <R>(
 	run: (sql: string) => Promise<R>,
 ): TransactionControl => {
@@ -264,7 +261,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract readonly quoteIdentifier: (name: string) => string;
 	/** The n-th bound value's placeholder, counting from 1. */
 	protected abstract readonly placeholder: (position: number) => string;
-	/** How the grid's filters are written. */
 	protected abstract readonly filterDialect: FilterDialect;
 	/** How a page continues from the one before: after its cursor row, or by OFFSET. */
 	protected abstract readonly paging: KeysetDialect | "offset";
@@ -318,7 +314,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return notImplemented("transactions");
 	}
 
-	/** Runs `work` on one connection inside a transaction, committed when it resolves. */
 	protected transaction<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T> {
 		return this.session(db, (conn, control) => runInTransaction(control, () => work(conn)));
 	}
@@ -416,7 +411,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		};
 	}
 
-	/** The constraints after the columns. */
 	private tableConstraints(fields: FieldDataType[], primaryKey: string[]): string[] {
 		const q = this.quoteIdentifier;
 		const key = `PRIMARY KEY (${primaryKey.map(q).join(", ")})`;
@@ -467,7 +461,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return `ALTER TABLE ${this.tableRef(tableName, schemaName)} RENAME COLUMN ${q(columnName)} TO ${q(newColumnName)}`;
 	}
 
-	/** The ALTER TABLE clause that adds a column with `definition`. */
 	protected addColumnSql(definition: string): string {
 		return `ADD COLUMN ${definition}`;
 	}
@@ -631,10 +624,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return counts;
 	}
 
-	/**
-	 * Counting a table reads all of it, so only tables estimated below EXACT_COUNT_LIMIT rows
-	 * are counted; larger ones report their estimate.
-	 */
 	async getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]> {
 		return this.connect(db, async (conn) => {
 			const tables = await this.tableEstimates(conn);
@@ -659,8 +648,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 	/**
 	 * Rows matching the filters. Unfiltered, a table estimated at EXACT_COUNT_LIMIT rows or more
-	 * reports that estimate, because an exact count reads the whole table and the total is
-	 * fetched with every page.
+	 * reports that estimate: the total is fetched with every page.
 	 */
 	protected async pageTotal(
 		conn: Conn,
@@ -822,7 +810,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		});
 	}
 
-	/** The rows a table drop deletes, counted before it. */
 	protected async rowCount(conn: Conn, tableName: string, schemaName?: string) {
 		const [row] = await this.rows<{ total: unknown }>(
 			conn,
@@ -844,8 +831,8 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	}
 
 	/**
-	 * Drops the table. `referencing` holds the foreign keys of other tables that reference it,
-	 * left only when `cascade` is set.
+	 * `referencing` holds the foreign keys of other tables that reference it, left only when
+	 * `cascade` is set.
 	 */
 	protected async dropTable(
 		conn: Conn,

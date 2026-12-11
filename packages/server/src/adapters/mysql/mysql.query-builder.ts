@@ -105,9 +105,8 @@ export function formatMysqlDefaultValue(
 }
 
 /**
- * Maps MySQL data types to generic DataType enum (used for cell rendering)
- * @param mysqlDataType - The DATA_TYPE field from information_schema.COLUMNS
- * @param columnType - The COLUMN_TYPE field (e.g., "tinyint(1)", "enum('a','b')") for finer mapping
+ * Takes information_schema's DATA_TYPE and, for finer mapping, its COLUMN_TYPE, e.g.
+ * "tinyint(1)".
  */
 export function mapMysqlToDataType(mysqlDataType: string, columnType?: string): DataTypes {
 	const normalized = mysqlDataType?.toLowerCase().trim() || "";
@@ -147,7 +146,7 @@ export function mapMysqlToDataType(mysqlDataType: string, columnType?: string): 
 		return DataTypes.json;
 	}
 
-	// Enum and set (set behaves like enum for display)
+	// A SET column is shown as an enum.
 	if (normalized === "enum" || normalized === "set") {
 		return DataTypes.enum;
 	}
@@ -156,9 +155,8 @@ export function mapMysqlToDataType(mysqlDataType: string, columnType?: string): 
 }
 
 /**
- * Maps MySQL data types to standardized display labels
- * @param mysqlDataType - The DATA_TYPE field from information_schema.COLUMNS
- * @param columnType - The COLUMN_TYPE field (e.g., "tinyint(1)") for finer mapping
+ * Takes information_schema's DATA_TYPE and, for finer mapping, its COLUMN_TYPE, e.g.
+ * "tinyint(1)".
  */
 export function standardizeMysqlDataTypeLabel(
 	mysqlDataType: string,

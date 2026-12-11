@@ -176,7 +176,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return undefined;
 	}
 
-	/** The statement the query runner runs: trimmed, without trailing semicolons. */
 	protected prepareQuery(query: string): string {
 		return query.trim().replace(/[\s;]+$/, "");
 	}
@@ -189,7 +188,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return undefined;
 	}
 
-	/** Runs the query runner's one statement through `run` and reports what it gave. */
 	protected async runQuery(
 		query: string,
 		run: (statement: string) => Promise<StatementResult>,
@@ -268,7 +266,6 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return [...groups.values()];
 	}
 
-	/** Human-readable `col = value` list used in "record not found" errors. */
 	protected describeKey(keyColumns: string[], keyValues: unknown[]): string {
 		return keyColumns.map((column, i) => `${column} = ${keyValues[i]}`).join(", ");
 	}

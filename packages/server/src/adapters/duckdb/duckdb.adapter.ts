@@ -134,7 +134,7 @@ const sequenceNamesIn = (columns: ColumnRow[]) =>
 		[...(c.column_default ?? "").matchAll(/nextval\('([^']+)'\)/g)].map((m) => m[1]),
 	);
 
-/** DuckDB limitations that surface as engine errors; each maps to a 400 with a readable reason. */
+/** DuckDB limitations that surface as engine errors. */
 const LIMITATIONS: Array<[signature: string, reason: string]> = [
 	[
 		"Dependency Error",
@@ -270,7 +270,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		return mapColumnTypeToDuckdb(columnType, isArray);
 	}
 
-	/** Its `<table>_<column>_seq` sequence, which runCreateTable creates with the table. */
+	/** Its `<table>_<column>_seq` sequence, which runCreateTable and addColumn create first. */
 	protected autoIncrementSql(tableName: string, { columnName }: FieldDataType) {
 		return `DEFAULT nextval('${sequenceName(tableName, columnName).replaceAll("'", "''")}')`;
 	}
@@ -533,7 +533,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 	}
 
 	protected override indexError(e: Error) {
-		// The name is taken.
 		return e.message.includes("already exists") ? { status: 409 } : undefined;
 	}
 

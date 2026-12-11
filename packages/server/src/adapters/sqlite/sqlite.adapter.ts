@@ -510,10 +510,9 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	/**
 	 * Deletes the rows and, children first, every row that references them through any chain
-	 * of foreign keys. Each table's rows are selected by a predicate nested on its parent's,
-	 * so the plan is a list of plain DELETEs that run as one write batch (one transaction).
-	 * A foreign key cycle is not followed; rows it still references make the batch fail
-	 * and roll back instead of leaving orphans.
+	 * of foreign keys, in one write batch (one transaction). A foreign key cycle is not
+	 * followed; rows it still references make the batch fail and roll back instead of leaving
+	 * orphans.
 	 */
 	async forceDeleteRecords({
 		tableName,

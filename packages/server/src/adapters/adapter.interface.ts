@@ -62,7 +62,10 @@ export interface GetTableDataParams extends TableParams {
 export interface IDbAdapter {
 	getDatabasesList(): Promise<DatabaseInfoSchemaType[]>;
 	getCurrentDatabase(): Promise<DatabaseSchemaType>;
-	/** `server` is where the URL points, for engines whose server does not report it. */
+	/**
+	 * `server` is the address the connection URL names, which the connection info reports: a
+	 * server behind Docker or a proxy knows itself by an address the user cannot connect to.
+	 */
 	getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType>;
 
 	getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]>;

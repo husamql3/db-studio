@@ -127,10 +127,7 @@ export const buildOracleSelectList = (
 		})
 		.join(", ");
 
-/**
- * Comparisons bind through `bindOracleValue`, so a temporal value gets an explicit format;
- * LIKE compares the canonical string a table read returns.
- */
+/** LIKE on a date or timestamp matches the string a table read shows. */
 export const oracleFilters = (columnTypes: ReadonlyMap<string, string>): FilterDialect => ({
 	quote: quoteOracleIdent,
 	likeOperand: (column, columnName) =>

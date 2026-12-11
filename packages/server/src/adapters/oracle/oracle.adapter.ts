@@ -135,7 +135,10 @@ const toOracleValue = (
 	return JSON.stringify(value);
 };
 
-/** Binds a value of `column` by the column's type, so a date or timestamp gets an explicit format. */
+/**
+ * Binds a value of `column` by the column's type: a date or timestamp gets an explicit format
+ * and a RAW key goes through HEXTORAW.
+ */
 const typedBind =
 	(types: Map<string, string>, bind: (value: unknown) => string) =>
 	(value: unknown, column: string) =>
@@ -383,7 +386,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		return e instanceof Error && e.message.startsWith("ORA-02292");
 	}
 
-	/** Values bind by their column's type, so a date or timestamp gets an explicit format. */
 	protected override async writeTarget(conn: Connection, tableName: string) {
 		const types = await this.columnTypes(conn, tableName);
 
@@ -517,8 +519,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				WHERE type IN ('FUNCTION', 'PROCEDURE')
 				ORDER BY name, type, line`,
 			);
-			// USER_SOURCE starts at "FUNCTION name …"; the prefix makes it a statement the runner
-			// recognises as PL/SQL and that replaces the routine when run.
 
 			const sources = new Map<string, string>();
 
@@ -539,6 +539,8 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 					signature: null,
 					returnType: null,
 					language: "PL/SQL",
+					// USER_SOURCE starts at "FUNCTION name …"; the prefix makes it a statement the
+					// runner recognises as PL/SQL and that replaces the routine when run.
 					definition: source ? `CREATE OR REPLACE ${source}` : null,
 				};
 			});

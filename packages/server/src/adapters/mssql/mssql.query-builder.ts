@@ -100,10 +100,6 @@ export function formatMssqlDefaultValue(
 	return defaultValue.trim();
 }
 
-/**
- * Maps SQL Server data types to generic DataType enum (used for cell rendering)
- * @param mssqlDataType - The data type from sys.columns or information_schema.columns
- */
 export function mapMssqlToDataType(mssqlDataType: string): DataTypes {
 	const normalized = mssqlDataType?.toLowerCase().trim() || "";
 
@@ -144,10 +140,6 @@ export function mapMssqlToDataType(mssqlDataType: string): DataTypes {
 	return DataTypes.text;
 }
 
-/**
- * Maps SQL Server data types to standardized display labels
- * @param mssqlDataType - The data type from sys.columns or information_schema.columns
- */
 export function standardizeMssqlDataTypeLabel(mssqlDataType: string): StandardizedDataType {
 	if (!mssqlDataType) {
 		return StandardizedDataType.text;

@@ -535,8 +535,8 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	}
 
 	/**
-	 * InnoDB's row estimate for each base table of the database (or only `tableName`), in name
-	 * order. The connector has each session read them fresh rather than from MySQL 8's cache.
+	 * InnoDB's row estimates. The connector has each session read them fresh, not from MySQL 8's
+	 * cache.
 	 */
 	protected async tableEstimates(conn: Connection, tableName?: string) {
 		const rows = await this.rows<{ tableName: string; estimate: number | null }>(

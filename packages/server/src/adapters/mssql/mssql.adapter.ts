@@ -726,10 +726,7 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return groupKeyColumns(rows);
 	}
 
-	/**
-	 * The row count SQL Server keeps for each SCHEMA table (or only `tableName`), in name order. It
-	 * is maintained with every write but documented as approximate.
-	 */
+	/** SQL Server keeps this count with every write, but documents it as approximate. */
 	protected async tableEstimates(
 		conn: MssqlConn,
 		tableName?: string,

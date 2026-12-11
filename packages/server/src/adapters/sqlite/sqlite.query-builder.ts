@@ -299,8 +299,8 @@ export function recreateTableWithColumn(
 }
 
 /**
- * Maps SQLite type affinity strings to generic DataTypes (used for cell rendering).
- * SQLite has flexible typing — column types are user-declared strings, so we use affinity rules.
+ * SQLite column types are any string the user declared, so numbers are recognised the way
+ * SQLite assigns INTEGER, REAL and NUMERIC affinity: by substrings such as "INT" and "DOUB".
  */
 export function mapSqliteToDataType(sqliteType: string): DataTypes {
 	const normalized = sqliteType?.toLowerCase().trim() || "";
@@ -313,7 +313,6 @@ export function mapSqliteToDataType(sqliteType: string): DataTypes {
 		return DataTypes.date;
 	}
 
-	// SQLite integer affinity: any type name containing "INT"
 	if (
 		normalized.includes("int") ||
 		normalized === "real" ||
