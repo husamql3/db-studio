@@ -18,7 +18,7 @@ export type CliFlags = {
 };
 
 /** The hosted AI proxy; `DB_STUDIO_PROXY_URL` points the chat at another one. */
-export const DEFAULT_PROXY_URL = "https://db-studio-proxy.husamql3.workers.dev";
+const DEFAULT_PROXY_URL = "https://db-studio-proxy.husamql3.workers.dev";
 
 /**
  * Where db-studio keeps its state (saved connections, the sample database, the telemetry
