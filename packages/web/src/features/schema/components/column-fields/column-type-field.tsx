@@ -1,3 +1,4 @@
+import { isSerialType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import {
 	Command,
@@ -19,7 +20,7 @@ import {
 } from "react-hook-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import type { ColumnOptionName } from "./column-field-values";
-import { ARRAY_COMPATIBLE_TYPES, MONGO_TYPES, PSQL_TYPES, SERIAL_TYPES } from "./column-types";
+import { ARRAYABLE_TYPES, COLUMN_TYPE_GROUPS } from "./column-types";
 
 /**
  * `onIncompatibleOptions` receives the column options the picked type rules out, for forms
@@ -36,14 +37,14 @@ export const ColumnTypeField = <T extends FieldValues>({
 }) => {
 	const [typePickerOpen, setTypePickerOpen] = useState(false);
 	const isDocument = useDatabaseEngine()?.dataModel === "document";
-	const typeGroups = isDocument ? MONGO_TYPES : PSQL_TYPES;
+	const typeGroups = COLUMN_TYPE_GROUPS[isDocument ? "document" : "relational"];
 
 	const incompatibleOptions = (type: string): ColumnOptionName[] => {
 		if (isDocument) return [];
 
 		return [
-			...(SERIAL_TYPES.includes(type) ? (["isIdentity"] as const) : []),
-			...(ARRAY_COMPATIBLE_TYPES.includes(type) ? [] : (["isArray"] as const)),
+			...(isSerialType(type) ? (["isIdentity"] as const) : []),
+			...(ARRAYABLE_TYPES.has(type) ? [] : (["isArray"] as const)),
 		];
 	};
 
@@ -86,7 +87,7 @@ export const ColumnTypeField = <T extends FieldValues>({
 							<CommandInput placeholder="Search type..." />
 							<CommandList>
 								<CommandEmpty>No type found.</CommandEmpty>
-								{Object.entries(typeGroups).map(([category, types]) => (
+								{typeGroups.map(([category, types]) => (
 									<CommandGroup
 										key={category}
 										heading={category}
@@ -94,7 +95,7 @@ export const ColumnTypeField = <T extends FieldValues>({
 										{types.map((type) => (
 											<CommandItem
 												key={type.value}
-												value={`${type.label} ${type.description}`}
+												value={`${type.value} ${type.description}`}
 												onSelect={() => {
 													field.onChange(type.value);
 													onIncompatibleOptions?.(incompatibleOptions(type.value));
@@ -102,7 +103,7 @@ export const ColumnTypeField = <T extends FieldValues>({
 												}}
 											>
 												<div className="flex flex-col gap-1 items-start flex-1">
-													<p className="font-medium">{type.label}</p>
+													<p className="font-medium">{type.value}</p>
 													<span className="text-xs text-muted-foreground">
 														{type.description}
 													</span>

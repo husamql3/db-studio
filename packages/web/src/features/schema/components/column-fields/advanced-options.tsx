@@ -1,3 +1,4 @@
+import { isSerialType } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
@@ -10,7 +11,7 @@ import { Label } from "@db-studio/ui/label";
 import { Settings } from "lucide-react";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import type { ColumnFieldValues, ColumnOptionName } from "./column-field-values";
-import { ARRAY_COMPATIBLE_TYPES, COLUMN_OPTIONS, SERIAL_TYPES } from "./column-types";
+import { ARRAYABLE_TYPES, COLUMN_OPTIONS } from "./column-types";
 
 export const AdvancedOptions = ({
 	idPrefix,
@@ -40,9 +41,9 @@ export const AdvancedOptions = ({
 			case "isNullable":
 				return !isPrimaryKey;
 			case "isIdentity":
-				return !SERIAL_TYPES.includes(columnType);
+				return !isSerialType(columnType);
 			case "isArray":
-				return ARRAY_COMPATIBLE_TYPES.includes(columnType);
+				return ARRAYABLE_TYPES.has(columnType);
 			default:
 				return true;
 		}
