@@ -5,6 +5,7 @@ import { Maximize2 } from "lucide-react";
 import { memo } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useLiveModeStore } from "../stores/live-mode.store";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableBodyRowProps {
 	row: Row<TableRecord>;
@@ -64,12 +65,10 @@ export const TableBodyRow = memo(function TableBodyRow({
 					<td
 						key={cell.id}
 						className="group relative flex border-r border-border h-8"
-						style={{
-							width: vc.index === 0 ? "64px" : cell.column.getSize(),
-						}}
+						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
-						{vc.index === 0 && (
+						{cell.column.id === SELECT_COLUMN_ID && (
 							<button
 								type="button"
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"

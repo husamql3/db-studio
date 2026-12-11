@@ -5,6 +5,8 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { column } from "../../../../tests/column";
 import { TableEnumCell } from "./table-cell-variant";
 
+const editScope = { id: "users", keyColumns: ["id"] };
+
 const renderEnumCell = (isNullable: boolean) => {
 	const row = { id: 1, status: "open" };
 
@@ -15,7 +17,7 @@ const renderEnumCell = (isNullable: boolean) => {
 		column: { id: "status" },
 	} as Cell<TableRecord, unknown>;
 
-	const table = { options: { meta: {} } } as Table<TableRecord>;
+	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
 
 	render(
 		<TableEnumCell

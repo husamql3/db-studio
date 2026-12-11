@@ -114,3 +114,28 @@ describe("AddRecordMenu", () => {
 		expect(screen.getByRole("button", { name: "Add records to the table" })).toBeEnabled();
 	});
 });
+
+describe("row selector column", () => {
+	it("stays apart from a table column named select", () => {
+		const { result } = renderHook(
+			() =>
+				useTableModel({
+					tableName: "t",
+					tableCols: [column("select"), column("note")],
+					tableDataRows: [{ select: "a", note: "b" }],
+				}),
+			{ wrapper },
+		);
+
+		act(() => result.current.table.setColumnSizing({ select: 300 }));
+
+		const [selector, select] = result.current.table.getVisibleLeafColumns();
+		const cells = result.current.table.getRowModel().rows[0].getVisibleCells();
+
+		// The row renders its cells keyed by these ids.
+		expect(new Set(cells.map((cell) => cell.id)).size).toBe(3);
+		expect(select.getSize()).toBe(300);
+		// The width the row and header draw it at, which the column virtualizer adds up.
+		expect(selector.getSize()).toBe(64);
+	});
+});

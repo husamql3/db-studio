@@ -73,13 +73,15 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 
 	// What the cell shows: its pending edit, or the stored value.
 	const currentValue = (rowData: TableRecord, column: ColumnInfoSchemaType) => {
-		const pending = getUpdate(rowData, column.columnName, meta?.editScope);
+		const pending = meta && getUpdate(rowData, column.columnName, meta.editScope);
 
 		return pending ? pending.newValue : readCellValue(rowData[column.columnName], column);
 	};
 
 	// One paste is one undo step.
-	const stage = (changes: PastedChange[]) =>
+	const stage = (changes: PastedChange[]) => {
+		if (!meta) return;
+
 		setUpdates(
 			changes.map(({ rowData, column, value }) => ({
 				rowData,
@@ -87,8 +89,9 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 				newValue: value,
 				originalValue: readCellValue(rowData[column.columnName], column),
 			})),
-			meta?.editScope,
+			meta.editScope,
 		);
+	};
 
 	const onCopy = (event: ClipboardEvent<HTMLElement>) => {
 		const bounds = getBounds(event);

@@ -1,11 +1,13 @@
 import { Checkbox } from "@db-studio/ui/checkbox";
-import type { ColumnDef, Row, Table } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import type { TableRecord } from "@/features/tables/table.type";
 
-export const TableSelector = (): ColumnDef<TableRecord, unknown> => ({
-	id: "select",
-	accessorKey: "select",
-	header: ({ table }: { table: Table<TableRecord> }) => (
+/** No table column can be named this: database identifiers cannot hold NUL. */
+export const SELECT_COLUMN_ID = "\u0000select";
+
+export const selectorColumn: ColumnDef<TableRecord, unknown> = {
+	id: SELECT_COLUMN_ID,
+	header: ({ table }) => (
 		<div className="w-full h-full flex items-center justify-center">
 			<Checkbox
 				checked={table.getIsAllRowsSelected()}
@@ -13,7 +15,7 @@ export const TableSelector = (): ColumnDef<TableRecord, unknown> => ({
 			/>
 		</div>
 	),
-	cell: ({ row }: { row: Row<TableRecord> }) => (
+	cell: ({ row }) => (
 		<div className="w-full h-full flex items-center justify-center">
 			<Checkbox
 				checked={row.getIsSelected()}
@@ -21,6 +23,9 @@ export const TableSelector = (): ColumnDef<TableRecord, unknown> => ({
 			/>
 		</div>
 	),
-	size: 20,
+	size: 64,
+	minSize: 64,
+	maxSize: 64,
 	enableSorting: false,
-});
+	enableResizing: false,
+};

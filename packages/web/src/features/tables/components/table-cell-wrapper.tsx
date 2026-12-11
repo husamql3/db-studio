@@ -73,7 +73,7 @@ export function TableCellWrapper<TData>({
 	}, [isFocused, isEditing]);
 
 	const rowData = cell.row.original as Record<string, unknown>;
-	const hasUpdate = !!getUpdate(rowData, columnId, table.options.meta?.editScope);
+	const hasUpdate = !!meta && !!getUpdate(rowData, columnId, meta.editScope);
 
 	const onClick = useCallback(
 		(event: MouseEvent<HTMLDivElement>) => {

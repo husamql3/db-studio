@@ -34,6 +34,7 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useGridUrl } from "../hooks/use-grid-url";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { TableColumnResizer } from "./table-col-resizer";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableHeadRowProps {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
@@ -91,7 +92,7 @@ export const TableHeadRow = ({
 							className="h-full flex z-100! relative"
 							style={{
 								display: "flex",
-								width: virtualColumn.index === 0 ? "64px" : header.getSize(),
+								width: header.getSize(),
 							}}
 						>
 							<div
@@ -103,7 +104,7 @@ export const TableHeadRow = ({
 									),
 								}}
 							>
-								{virtualColumn.index === 0 ? (
+								{header.column.id === SELECT_COLUMN_ID ? (
 									flexRender(header.column.columnDef.header, header.getContext())
 								) : (
 									<>

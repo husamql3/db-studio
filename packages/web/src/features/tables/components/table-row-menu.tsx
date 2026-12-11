@@ -14,10 +14,9 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { toDuplicateValues, toInsertStatement } from "../utils/row-actions";
-import { copyTextToClipboard } from "../utils/row-details-utils";
 
 const copy = (text: string, success: string) =>
-	toast.promise(copyTextToClipboard(text), {
+	toast.promise(navigator.clipboard.writeText(text), {
 		success,
 		error: "Could not write to the clipboard",
 	});

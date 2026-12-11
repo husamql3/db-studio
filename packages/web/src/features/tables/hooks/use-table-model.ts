@@ -8,7 +8,7 @@ import type {
 } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { TableCell } from "../components/table-cell";
-import { TableSelector } from "../components/table-selector";
+import { selectorColumn } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
 import { rowKey } from "../utils/row-identity";
@@ -58,23 +58,16 @@ export const useTableModel = ({
 			.filter((col): col is ColumnInfoSchemaType => !!col);
 	}, [tableCols, visibleColumns]);
 
-	const selectorColumn = useMemo(() => TableSelector(), []);
-
 	const columns = useMemo<ColumnDef<TableRecord, unknown>[]>(
 		() => [
 			selectorColumn,
 			...(visibleCols?.map((col) => toColumnDef(col, cellDefault)) ?? []),
 		],
-		[visibleCols, selectorColumn, cellDefault],
+		[visibleCols, cellDefault],
 	);
 
-	useEffect(() => {
-		setRowSelection({});
-	}, [tableName]);
-
-	useEffect(() => {
-		if (editReason) setEditingCell(null);
-	}, [editReason]);
+	// Rows that turn read-only close their open editor.
+	if (editReason && editingCell) setEditingCell(null);
 
 	// The server sorts the page; the state only marks the sorted column's header.
 	const sorting = useMemo(
@@ -249,12 +242,7 @@ export const useTableModel = ({
 	const table = useReactTable({
 		data: tableDataRows,
 		columns,
-		defaultColumn: {
-			cell: TableCell,
-			size: 50,
-			minSize: 100,
-			maxSize: 500,
-		},
+		defaultColumn: { cell: TableCell },
 		getRowId,
 		getCoreRowModel: getCoreRowModel(),
 		state: {

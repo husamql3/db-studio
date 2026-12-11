@@ -21,8 +21,3 @@ export const isGeneratedColumn = (
 
 	return GENERATED_DEFAULT_PATTERNS.some((pattern) => columnDefault.includes(pattern));
 };
-
-// Separate seam so tests can mock clipboard access without patching globals.
-export const copyTextToClipboard = async (value: string): Promise<void> => {
-	await navigator.clipboard.writeText(value);
-};

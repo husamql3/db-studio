@@ -7,6 +7,7 @@ import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableForeignKeyCell } from "./table-cell-variant";
 
+const editScope = { id: "users", keyColumns: ["id"] };
 const row = { id: 1, user_id: 7 };
 
 const userId = column("user_id", {
@@ -26,7 +27,7 @@ const renderForeignKeyCell = (record: TableRecord = row, isEditing = true) => {
 		column: { id: "user_id", columnDef: { meta: { column: userId } } },
 	} as Cell<TableRecord, unknown>;
 
-	const table = { options: { meta: {} } } as Table<TableRecord>;
+	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
 
 	render(
 		<TableForeignKeyCell
@@ -41,7 +42,7 @@ const renderForeignKeyCell = (record: TableRecord = row, isEditing = true) => {
 	);
 };
 
-const getUpdate = () => useUpdateCellStore.getState().getUpdate(row, "user_id");
+const getUpdate = () => useUpdateCellStore.getState().getUpdate(row, "user_id", editScope);
 
 describe("TableForeignKeyCell", () => {
 	beforeEach(() => {

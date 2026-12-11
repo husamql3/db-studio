@@ -28,7 +28,7 @@ export const useCellDraft = ({
 	const meta = table.options.meta;
 	const rowData = cell.row.original;
 	const original = readCellValue(cell.getValue(), column);
-	const draft = getUpdate(rowData, column.columnName, meta?.editScope);
+	const draft = meta && getUpdate(rowData, column.columnName, meta.editScope);
 	const value = draft ? draft.newValue : original;
 	const start = toText(value);
 
@@ -52,8 +52,9 @@ export const useCellDraft = ({
 	const typed = text === start ? undefined : parseCellText(text, column);
 	const error = typed && "error" in typed ? typed.error : undefined;
 
-	const stage = (next: unknown) =>
-		setUpdate(rowData, column.columnName, next, original, meta?.editScope);
+	const stage = (next: unknown) => {
+		if (meta) setUpdate(rowData, column.columnName, next, original, meta.editScope);
+	};
 
 	const end = (direction?: NavigationDirection) => {
 		ended.current = opened;
@@ -94,7 +95,7 @@ export const useCellDraft = ({
 		},
 		/** Drops the cell's draft, also one staged before this edit. */
 		cancel: () => {
-			clearUpdate(rowData, column.columnName, meta?.editScope);
+			if (meta) clearUpdate(rowData, column.columnName, meta.editScope);
 			end();
 		},
 	};

@@ -16,6 +16,7 @@ vi.mock("./json-editor", () => ({
 	),
 }));
 
+const editScope = { id: "users", keyColumns: ["id"] };
 const rowData = { id: 1, metadata: { status: 200 } };
 
 const renderJsonCell = (value: unknown = rowData.metadata) => {
@@ -26,7 +27,7 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 		column: { id: "metadata" },
 	} as Cell<TableRecord, unknown>;
 
-	const table = { options: { meta: {} } } as Table<TableRecord>;
+	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
 
 	return render(
 		<TableJsonCell
@@ -41,7 +42,8 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 	);
 };
 
-const getUpdate = () => useUpdateCellStore.getState().getUpdate(rowData, "metadata");
+const getUpdate = () =>
+	useUpdateCellStore.getState().getUpdate(rowData, "metadata", editScope);
 
 describe("TableJsonCell", () => {
 	beforeEach(() => {

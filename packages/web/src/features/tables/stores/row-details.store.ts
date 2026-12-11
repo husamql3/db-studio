@@ -3,7 +3,7 @@ import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
 
 /** What the sheet does next: show another row, close, or ask to delete the row. */
-export type RowDetailsAction = number | "close" | "delete";
+type RowDetailsAction = number | "close" | "delete";
 
 type RowDetailsStore = {
 	/** The open row's index among the visible rows; null while the sheet is closed. */

@@ -6,6 +6,8 @@ import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableNumberCell } from "./table-cell-variant";
 
+const editScope = { id: "users", keyColumns: ["id"] };
+
 const qty = (isNullable: boolean) =>
 	column("qty", { dataType: "number", dataTypeLabel: "int", isNullable });
 
@@ -17,7 +19,7 @@ const cellFor = (row: TableRecord) =>
 		column: { id: "qty" },
 	}) as Cell<TableRecord, unknown>;
 
-const table = { options: { meta: {} } } as Table<TableRecord>;
+const table = { options: { meta: { editScope } } } as Table<TableRecord>;
 
 const numberCell = (row: TableRecord, isEditing = false, isNullable = true) => (
 	<TableNumberCell
@@ -32,7 +34,7 @@ const numberCell = (row: TableRecord, isEditing = false, isNullable = true) => (
 );
 
 const staged = (row: TableRecord) =>
-	useUpdateCellStore.getState().getUpdate(row, "qty")?.newValue;
+	useUpdateCellStore.getState().getUpdate(row, "qty", editScope)?.newValue;
 
 describe("TableNumberCell", () => {
 	beforeEach(() => {
@@ -89,6 +91,6 @@ describe("TableNumberCell", () => {
 		fireEvent.change(input, { target: { value: "" } });
 		fireEvent.keyDown(input, { key: "Enter" });
 
-		expect(useUpdateCellStore.getState().getUpdate(row, "qty")).toBeNull();
+		expect(useUpdateCellStore.getState().getUpdate(row, "qty", editScope)).toBeNull();
 	});
 });

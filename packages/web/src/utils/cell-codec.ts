@@ -6,7 +6,7 @@ import { stableStringify } from "./stable-stringify";
  * What reads and writes a column's values: its kind (`dataType`, which also picks the grid
  * editor and the record form input), the type behind it, its labels and whether it takes NULL.
  */
-export type CellColumn = Pick<
+type CellColumn = Pick<
 	ColumnInfoSchemaType,
 	"dataType" | "dataTypeLabel" | "enumValues" | "isNullable"
 >;

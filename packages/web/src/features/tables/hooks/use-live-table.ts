@@ -15,6 +15,7 @@ interface UseLiveTableProps {
 	/** The columns that identify a row, so a changed row is told from a new one. */
 	keyColumns: string[];
 	tableDataRows: TableRecord[];
+	/** React Query's refetch: a failed fetch resolves with isError instead of rejecting. */
 	refetchTableData: () => Promise<{ isError: boolean }>;
 	isEditingCell?: boolean;
 }
@@ -97,24 +98,7 @@ export const useLiveTable = ({
 				return;
 			}
 
-			if (res.isError) {
-				setStatus("disconnected");
-			} else {
-				setStatus("healthy");
-			}
-		} catch {
-			const liveState = useLiveModeStore.getState();
-
-			if (
-				liveState.generation !== currentGeneration ||
-				!liveState.isLive ||
-				tableNameRef.current !== currentTable ||
-				selectedDatabaseRef.current !== currentDatabase
-			) {
-				return;
-			}
-
-			setStatus("disconnected");
+			setStatus(res.isError ? "disconnected" : "healthy");
 		} finally {
 			pollInFlightRef.current = false;
 		}

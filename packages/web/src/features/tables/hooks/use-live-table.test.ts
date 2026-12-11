@@ -97,7 +97,10 @@ describe("useLiveTable", () => {
 		expect(useLiveModeStore.getState().isLive).toBe(true);
 
 		act(() => {
-			useUpdateCellStore.getState().setUpdate({ id: 1 }, "name", "New Name", "Old Name");
+			useUpdateCellStore.getState().setUpdate({ id: 1 }, "name", "New Name", "Old Name", {
+				id: "users",
+				keyColumns: ["id"],
+			});
 		});
 		act(() => {
 			rerender();

@@ -1,6 +1,6 @@
 import type { DataTypes } from "@db-studio/shared/types";
 import type { Cell, Table } from "@tanstack/react-table";
-import { type ComponentType, useMemo } from "react";
+import type { ComponentType } from "react";
 import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
 import { cellText } from "@/utils/cell-codec";
@@ -40,19 +40,11 @@ export const TableCell = ({
 	const columnId = cell.column.id;
 
 	const draft = useUpdateCellStore((state) =>
-		state.getUpdate(cell.row.original, columnId, meta?.editScope),
+		meta ? state.getUpdate(cell.row.original, columnId, meta.editScope) : null,
 	);
 
-	// Display position within the current (possibly sorted/filtered) row model.
-	// Memoized on the row-model identity + this row's data so the O(N) scan runs
-	// at most once per render pass per row model rather than on every cell render.
-	const rows = table.getRowModel().rows;
-
-	const rowIndex = useMemo(() => {
-		const displayRowIndex = rows.findIndex((row) => row.original === cell.row.original);
-
-		return displayRowIndex >= 0 ? displayRowIndex : cell.row.index;
-	}, [rows, cell.row.original, cell.row.index]);
+	// The server sorts and filters the page, so a row's index is its display position.
+	const rowIndex = cell.row.index;
 
 	if (!column) return null;
 

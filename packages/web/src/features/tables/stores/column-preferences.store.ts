@@ -6,7 +6,7 @@ export type ColumnPrefs = {
 	hidden: string[];
 };
 
-export type ColumnPrefKeyParts = {
+type ColumnPrefKeyParts = {
 	dbType: string;
 	database: string;
 	schemaName: string | undefined;
@@ -146,9 +146,8 @@ export const reconcileColumnPrefs = (
 export const applyColumnPrefs = (schemaCols: string[], prefs: ColumnPrefs): string[] => {
 	const { order, hidden } = reconcileColumnPrefs(schemaCols, prefs);
 	const hiddenSet = new Set(hidden);
-	const ordered = order.filter((name) => !hiddenSet.has(name));
 
-	return [...ordered].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+	return order.filter((name) => !hiddenSet.has(name));
 };
 
 /**
