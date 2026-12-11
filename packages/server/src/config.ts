@@ -136,5 +136,3 @@ export const resolveConfig = (flags: CliFlags, env: Env, dotenv: Env) => {
 			merged.DB_STUDIO_SERVER_URL ?? merged.PORTLESS_URL ?? `http://localhost:${port}`,
 	};
 };
-
-export type ServerConfig = ReturnType<typeof resolveConfig>;

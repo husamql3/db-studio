@@ -65,7 +65,7 @@ import {
 } from "@/adapters/sql-pagination.js";
 import { HTTPException } from "@/http-exception.js";
 
-export type NormalizedRow = Record<string, CellValue>;
+type NormalizedRow = Record<string, CellValue>;
 
 /** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */
 const STATUS_BY_SQLSTATE_CLASS = new Map([
@@ -152,7 +152,7 @@ export const safeNumber = <T>(value: T): T | number => {
 };
 
 /** The name a page selects its row id under, apart from any column of the table. */
-export const PAGE_ROW_ID = "__db_studio_row_id";
+const PAGE_ROW_ID = "__db_studio_row_id";
 
 /** The foreign key name PostgreSQL and MySQL tables get: every column it joins. */
 export const fullForeignKeyName = (tableName: string, fk: ForeignKeyDataType) =>
