@@ -98,9 +98,19 @@ export const listedOrTyped = (
 		: { dataType, dataTypeLabel, enumValues };
 
 /**
+ * A JSON object or array, which a driver will not bind as a value. A Date or Buffer read from
+ * a row, as force delete binds them, is not one: the driver binds it as is.
+ */
+export const isJsonObject = (value: unknown): value is object =>
+	value !== null &&
+	typeof value === "object" &&
+	!(value instanceof Date) &&
+	!Buffer.isBuffer(value);
+
+/**
  * The key of a table and how its values bind, from its columns, for a driver that takes
- * neither objects nor the grid's "true"/"false" for a boolean column: JSON as text, and the
- * boolean as 1 or 0.
+ * neither JSON objects nor the grid's "true"/"false" for a boolean column: JSON as text, and
+ * the boolean as 1 or 0.
  */
 export const flagOrJsonTarget = (columns: ColumnInfoSchemaType[]) => {
 	const booleans = new Set(
@@ -108,7 +118,7 @@ export const flagOrJsonTarget = (columns: ColumnInfoSchemaType[]) => {
 	);
 
 	const bindValue: BindValue = (column, value, bind) => {
-		if (value !== null && typeof value === "object") return bind(JSON.stringify(value));
+		if (isJsonObject(value)) return bind(JSON.stringify(value));
 
 		if (booleans.has(column) && typeof value === "string")
 			return bind(value === "true" ? 1 : 0);
@@ -1281,8 +1291,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 	/**
 	 * Deletes the rows and, children first, every row that references them through any
-	 * chain of foreign keys, in one transaction. Foreign key checks stay on: a dependent row
-	 * this walk misses, as in a cycle of rows, fails the delete and rolls it back.
+	 * chain of foreign keys, in one transaction. Rows are read through selectList and every key
+	 * binds as a write binds it. Foreign key checks stay on: a dependent row this walk misses
+	 * fails the delete and rolls it back. A cycle of rows is missed, and so is a reference by a
+	 * pg timestamp finer than a millisecond or a SQL Server one with a fraction of a second: the
+	 * driver carries it as a Date.
 	 */
 	async forceDeleteRecords({
 		tableName,
@@ -1314,11 +1327,16 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 				for (const key of keys) seen.add(keyOf(key));
 				const ref = this.tableRef(table, schema);
+				const { bindValue } = await this.writeTarget(conn, table, schema);
+				const selected = await this.selectList(conn, table, schema);
 
-				const matching = (bind: Bind) =>
-					columns.length === 1
-						? `${q(columns[0])} IN (${keys.map((key) => bind(key[0])).join(", ")})`
-						: `(${keys.map((key) => `(${columns.map((c, i) => `${q(c)} = ${bind(key[i])}`).join(" AND ")})`).join(" OR ")})`;
+				const matching = (bind: Bind) => {
+					const value = (key: unknown[], i: number) => bindValue(columns[i], key[i], bind);
+
+					return columns.length === 1
+						? `${q(columns[0])} IN (${keys.map((key) => value(key, 0)).join(", ")})`
+						: `(${keys.map((key) => `(${columns.map((c, i) => `${q(c)} = ${value(key, i)}`).join(" AND ")})`).join(" OR ")})`;
+				};
 
 				let deleted = 0;
 
@@ -1327,7 +1345,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 					const referenced = await this.rows<Record<string, unknown>>(
 						conn,
-						`SELECT ${fk.referencedColumns.map(q).join(", ")} FROM ${ref} WHERE ${matching(bind)}`,
+						`SELECT ${selected} FROM ${ref} WHERE ${matching(bind)}`,
 						values,
 					);
 

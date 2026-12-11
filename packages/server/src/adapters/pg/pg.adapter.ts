@@ -30,6 +30,7 @@ import {
 	listedOrTyped,
 	type ReferencingKey,
 	SqlAdapter,
+	isJsonObject,
 	sqlStateStatus,
 	type TableEstimate,
 	type TransactionControl,
@@ -117,7 +118,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 	/**
 	 * An array goes to an array column as is, which node-postgres sends as an array literal;
-	 * any other object or array is sent as JSON text, as a JSON column takes it.
+	 * any other JSON object or array is sent as JSON text, as a JSON column takes it.
 	 */
 	protected override async writeTarget(
 		conn: PgQueryable,
@@ -140,9 +141,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			primaryKey,
 			bindValue: (column: string, value: unknown, bind: (value: unknown) => string) =>
 				bind(
-					value !== null &&
-						typeof value === "object" &&
-						!(Array.isArray(value) && arrays.has(column))
+					isJsonObject(value) && !(Array.isArray(value) && arrays.has(column))
 						? JSON.stringify(value)
 						: value,
 				),

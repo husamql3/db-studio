@@ -16,7 +16,6 @@ import type {
 	AlterColumnParams,
 	BulkInsertRecordsParams,
 	DbParams,
-	DeleteRecordParams,
 	DeleteTableParams,
 	TableParams,
 } from "@/adapters/adapter.interface.js";
@@ -35,7 +34,6 @@ import {
 import { createBinds } from "@/adapters/sql-filters.js";
 import {
 	groupKeyColumns,
-	type ReferencingKey,
 	SqlAdapter,
 	safeNumber,
 	type TableEstimate,
@@ -174,30 +172,6 @@ const formatColumnType = (c: ColumnRow) => {
 			return c.DATA_TYPE;
 	}
 };
-
-type RowSelection = { columns: string[]; keys: unknown[][] };
-
-const columnRef = (column: string, alias?: string) =>
-	`${alias ? `${alias}.` : ""}${column === "ROWID" ? "ROWID" : ident(column)}`;
-
-const joinOn = (fk: ReferencingKey) =>
-	fk.columns
-		.map((column, index) => `c.${ident(column)} = p.${ident(fk.referencedColumns[index])}`)
-		.join(" AND ");
-
-const matchesAny = (
-	selection: RowSelection,
-	alias: string | undefined,
-	bind: (value: unknown, column: string) => string,
-) =>
-	`(${selection.keys
-		.map(
-			(key) =>
-				`(${selection.columns
-					.map((column, index) => `${columnRef(column, alias)} = ${bind(key[index], column)}`)
-					.join(" AND ")})`,
-		)
-		.join(" OR ")})`;
 
 const isTemporalMetadata = <T>(meta: Metadata<T>) => {
 	const oracledb = loadedDriver("oracle");
@@ -717,74 +691,6 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 				throw e;
 			}
 		});
-	}
-
-	/** Deletes referencing rows children-first, then the rows themselves, in one transaction. */
-	override async forceDeleteRecords({
-		tableName,
-		primaryKeys,
-		db,
-	}: DeleteRecordParams): Promise<{ deletedCount: number }> {
-		const purge = async (
-			conn: Connection,
-			table: string,
-			selection: RowSelection,
-			path: string[],
-		): Promise<number> => {
-			if (!selection.keys.length) return 0;
-
-			if (path.includes(table))
-				throw new HTTPException(400, {
-					message: `Cannot force delete: the foreign keys ${[...path, table].map((t) => `"${t}"`).join(" -> ")} form a cycle.`,
-				});
-			const types = await this.columnTypes(conn, table);
-
-			const keyBind = (bind: (value: unknown) => string) => (value: unknown, column: string) =>
-				column === "ROWID"
-					? `CHARTOROWID(${bind(value)})`
-					: typedBind(types, bind)(value, column);
-
-			let deleted = 0;
-
-			for (const fk of await this.foreignKeys(conn, "referenced", table)) {
-				const { values, bind } = createBinds(oraclePlaceholder);
-				const where = matchesAny(selection, "p", keyBind(bind));
-
-				const referenced = await this.rows<{ __rowid: string }>(
-					conn,
-					`SELECT DISTINCT ROWIDTOCHAR(c.ROWID) AS "__rowid" FROM ${ident(fk.table)} c JOIN ${ident(table)} p ON ${joinOn(fk)} WHERE ${where}`,
-					values,
-				);
-
-				deleted += await purge(
-					conn,
-					fk.table,
-					{ columns: ["ROWID"], keys: referenced.map((row) => [row.__rowid]) },
-					[...path, table],
-				);
-			}
-
-			const { values, bind } = createBinds(oraclePlaceholder);
-			const where = matchesAny(selection, undefined, keyBind(bind));
-
-			return (
-				deleted +
-				(await this.execute(conn, `DELETE FROM ${ident(table)} WHERE ${where}`, values))
-			);
-		};
-
-		const deletedCount = await this.transaction(db, async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName));
-
-			return purge(
-				conn,
-				tableName,
-				{ columns: [primaryKeys[0].columnName], keys: primaryKeys.map((key) => [key.value]) },
-				[],
-			);
-		});
-
-		return { deletedCount };
 	}
 
 	async bulkInsertRecords({
