@@ -74,7 +74,7 @@ describe("Copy definition", () => {
 			await screen.findByRole("button", { name: "Copy the routine definition" }),
 		);
 
-		expect(await screen.findByText("Could not write to the clipboard")).toBeInTheDocument();
+		expect(await screen.findByText("Could not copy to the clipboard")).toBeInTheDocument();
 		expect(screen.queryByText("Routine code copied")).not.toBeInTheDocument();
 	});
 });

@@ -6,20 +6,14 @@ import {
 } from "@db-studio/ui/context-menu";
 import { Braces, CopyPlus, FileCode } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { openAddRecord } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
+import { copyText } from "@/utils/copy-text";
 import type { TableRef } from "@/utils/table-id";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { toDuplicateValues, toInsertStatement } from "../utils/row-actions";
-
-const copy = (text: string, success: string) =>
-	toast.promise(navigator.clipboard.writeText(text), {
-		success,
-		error: "Could not write to the clipboard",
-	});
 
 /** Right-click actions for the row under the pointer; `row` is undefined until one is chosen. */
 export const TableRowMenu = ({
@@ -43,7 +37,7 @@ export const TableRowMenu = ({
 			{row ? (
 				<ContextMenuContent>
 					<ContextMenuItem
-						onClick={() => copy(JSON.stringify(row, null, 2), "Row copied as JSON")}
+						onClick={() => copyText(JSON.stringify(row, null, 2), "Row copied as JSON")}
 					>
 						<Braces className="size-4" />
 						Copy row as JSON
@@ -51,7 +45,7 @@ export const TableRowMenu = ({
 					{dialect ? (
 						<ContextMenuItem
 							onClick={() =>
-								copy(
+								copyText(
 									toInsertStatement({ tableName, schemaName, row, dialect }),
 									"Row copied as SQL INSERT",
 								)

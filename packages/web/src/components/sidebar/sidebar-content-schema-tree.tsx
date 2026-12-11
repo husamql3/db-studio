@@ -4,19 +4,13 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useSchemaChoice } from "@/hooks/use-schema-filter";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { CONSTANTS } from "@/utils/constants";
+import { copyText } from "@/utils/copy-text";
 import { tableId } from "@/utils/table-id";
-
-const copyName = (name: string) =>
-	toast.promise(navigator.clipboard.writeText(name), {
-		success: `Copied ${name}`,
-		error: "Could not copy to the clipboard",
-	});
 
 /** Tables with their columns, for the query runner: expand a table, click a column to copy it. */
 export const SidebarContentSchemaTree = () => {
@@ -105,7 +99,9 @@ export const SidebarContentSchemaTree = () => {
 													<button
 														type="button"
 														title={`Copy ${column.columnName}`}
-														onClick={() => copyName(column.columnName)}
+														onClick={() =>
+															copyText(column.columnName, `Copied ${column.columnName}`)
+														}
 														className="flex w-full items-center gap-2 py-1 pl-9 pr-2 text-left text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus:outline-none focus-visible:bg-sidebar-accent"
 													>
 														<span className="flex-1 truncate">{column.columnName}</span>

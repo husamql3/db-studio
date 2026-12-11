@@ -8,12 +8,12 @@ import {
 	Trash2,
 	Type,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useSchemaLockReason } from "@/features/connections";
 import { openEditTable } from "@/features/schema";
 import { useExportFile } from "@/features/tables/hooks/use-export-file";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection } from "@/lib/sections";
+import { copyText } from "@/utils/copy-text";
 import { openTableDialog, type TableRef } from "./table-action-dialogs";
 import { useCopyTableSchema } from "./use-copy-table-schema";
 
@@ -55,11 +55,7 @@ export const useTableActions = (table: TableRef | undefined): TableAction[] => {
 			icon: ClipboardCopy,
 			group: "copy",
 			keywords: ["copy", "name", "clipboard"],
-			run: ({ tableName }) =>
-				void toast.promise(navigator.clipboard.writeText(tableName), {
-					success: `Copied ${tableName}`,
-					error: "Could not copy to the clipboard",
-				}),
+			run: ({ tableName }) => void copyText(tableName, `Copied ${tableName}`),
 		},
 		...(hasSection(engine, "schema")
 			? [
