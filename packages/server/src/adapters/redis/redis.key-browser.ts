@@ -21,6 +21,7 @@ import {
 } from "@db-studio/shared/types";
 import type { Redis } from "ioredis";
 import { z } from "zod";
+import type { DbParams } from "@/adapters/adapter.interface.js";
 import { HTTPException } from "@/http-exception.js";
 import {
 	createValue,
@@ -307,7 +308,7 @@ export const getStringChunk = async (
 };
 
 export const createKey = (
-	params: CreateKeySchemaType & { db: string },
+	params: CreateKeySchemaType & DbParams,
 ): Promise<KeyWriteResultSchemaType> =>
 	writeTo(params.db, async (client) => {
 		const key = decode(params.key);
@@ -335,7 +336,7 @@ const ACTION_TYPES = {
 } satisfies Record<KeyActionSchemaType["operation"]["action"], RedisKeyType | null>;
 
 export const applyKeyAction = (
-	params: KeyActionSchemaType & { db: string; key: string },
+	params: KeyActionSchemaType & DbParams & { key: string },
 ): Promise<KeyWriteResultSchemaType> =>
 	writeTo(params.db, async (client) => {
 		const { operation } = params;

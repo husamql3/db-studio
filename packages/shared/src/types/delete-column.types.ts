@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { tableQuerySchema } from "./database.types.js";
+import type { dropQuerySchema } from "./delete-table.types.js";
 
 export const deleteColumnParamSchema = z.object({
 	tableName: z.string("Table name is required"),
@@ -7,4 +7,4 @@ export const deleteColumnParamSchema = z.object({
 });
 
 export type DeleteColumnParamsSchemaType = z.infer<typeof deleteColumnParamSchema> &
-	z.infer<typeof tableQuerySchema> & { cascade?: boolean };
+	z.infer<typeof dropQuerySchema>;
