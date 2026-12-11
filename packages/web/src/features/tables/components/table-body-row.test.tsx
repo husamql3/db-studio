@@ -54,7 +54,9 @@ const Grid = () => {
 			<tbody>
 				<TableBodyRow
 					row={row}
-					tableState={table.getState()}
+					cells={row.getVisibleCells()}
+					isSelected={row.getIsSelected()}
+					columnSizing={table.getState().columnSizing}
 					tableMeta={table.options.meta}
 					virtualColumns={row.getVisibleCells().map((_, index) => virtualItem(index))}
 					virtualPaddingLeft={undefined}

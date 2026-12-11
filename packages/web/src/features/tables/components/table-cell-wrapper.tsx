@@ -53,8 +53,6 @@ export function TableCellWrapper({
 	onKeyDown: onKeyDownProp,
 	...props
 }: TableCellWrapperProps) {
-	const { getUpdate } = useUpdateCellStore();
-
 	const meta = table.options.meta;
 
 	const elementRef = useRef<HTMLDivElement | null>(null);
@@ -73,8 +71,9 @@ export function TableCellWrapper({
 		if (isFocused && !isEditing) elementRef.current?.focus();
 	}, [isFocused, isEditing]);
 
-	const rowData = cell.row.original;
-	const hasUpdate = !!meta && !!getUpdate(rowData, columnId, meta.editScope);
+	const hasUpdate = useUpdateCellStore(
+		(state) => !!meta && !!state.getUpdate(cell.row.original, columnId, meta.editScope),
+	);
 
 	const onClick = useCallback(
 		(event: MouseEvent<HTMLDivElement>) => {
@@ -180,8 +179,9 @@ export function TableCellWrapper({
 		[onKeyDownProp, isFocused, isEditing, editorOpen, meta, rowIndex, columnId],
 	);
 
-	const { highlightedCellKeys } = useLiveModeStore();
-	const isCellHighlighted = highlightedCellKeys.has(cellKey(cell.row.id, columnId));
+	const isCellHighlighted = useLiveModeStore((state) =>
+		state.highlightedCellKeys.has(cellKey(cell.row.id, columnId)),
+	);
 
 	return (
 		<div

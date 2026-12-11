@@ -24,9 +24,13 @@ export const useCellDraft = ({
 	/** The text an edit of `value` starts from. */
 	toText?: (value: unknown) => string;
 }) => {
-	const { setUpdate, clearUpdate, getShownValue } = useUpdateCellStore();
+	const { setUpdate, clearUpdate, getShownValue } = useUpdateCellStore.getState();
 	const meta = table.options.meta;
 	const rowData = cell.row.original;
+	// Re-renders the cell when its own draft changes, and only then.
+	useUpdateCellStore((state) =>
+		meta ? state.getUpdate(rowData, column.columnName, meta.editScope) : null,
+	);
 	const original = readCellValue(cell.getValue(), column);
 	const value = meta ? getShownValue(rowData, column, meta.editScope) : original;
 	const start = toText(value);

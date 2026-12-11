@@ -538,7 +538,7 @@ TableDateCell.displayName = "TableDateCell";
 
 export const TableJsonCell = memo(
 	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
-		const { tabSize } = usePersonalPreferencesStore().editor;
+		const tabSize = usePersonalPreferencesStore((state) => state.editor.tabSize);
 
 		// The editor shows the value indented, the cell on one line.
 		const draft = useCellDraft({
