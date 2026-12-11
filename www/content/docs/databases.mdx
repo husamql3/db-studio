@@ -122,7 +122,7 @@ npx db-studio --database-url "redis://localhost:6379/0"
 
 Use `rediss://` for TLS. Keys are grouped into six tables by type (strings, hashes, lists, sets, sorted sets, streams), one row per key, and logical databases (`0`, `1`, ...) appear as databases. Run commands the way you would in `redis-cli`.
 
-Paging is forward-only, with no sorting or filtering, because keys are read with `SCAN`. Redis Cluster is not supported.
+Paging is forward-only, because keys are read with `SCAN`. Redis Cluster is not supported.
 
 <EngineLimits engine="redis" />
 
