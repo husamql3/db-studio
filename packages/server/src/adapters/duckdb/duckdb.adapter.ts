@@ -310,7 +310,9 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 
 		for (const sequence of sequenceNamesIn(columns)) {
 			// A sequence another table still uses stays; DuckDB refuses with a Dependency Error.
-			await conn.run(`DROP SEQUENCE IF EXISTS ${ident(sequence)}`).catch(() => {});
+			await conn.run(`DROP SEQUENCE IF EXISTS ${ident(sequence)}`).catch((e: Error) => {
+				if (!e.message.startsWith("Dependency Error")) throw e;
+			});
 		}
 	}
 
