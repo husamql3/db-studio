@@ -273,6 +273,24 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(await raw.hgetall("h")).toEqual({ name: "alice" });
 		});
 
+		// Each value was deleted as a key name, so a row keyed on `value` deleted the key it named.
+		it("deletes by the key column only, refusing a delete keyed on another column", async () => {
+			await raw.mset("session:1", "x", "s", "session:1");
+
+			const remove = (columnName: string, value: string) =>
+				adapter.deleteRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: [{ columnName, value }],
+				});
+
+			await expect(remove("value", "session:1")).rejects.toMatchObject({ status: 400 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", "session:1"]);
+
+			expect(await remove("key", "s")).toMatchObject({ deletedCount: 1 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", null]);
+		});
+
 		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
 			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
 
