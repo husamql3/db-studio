@@ -135,9 +135,7 @@ export const reconcileColumnPrefs = (
 		}
 	}
 
-	const hidden = prefs.hidden.filter(
-		(name) => schemaSet.has(name) && typeof name === "string",
-	);
+	const hidden = prefs.hidden.filter((name) => schemaSet.has(name));
 
 	return { order, hidden };
 };

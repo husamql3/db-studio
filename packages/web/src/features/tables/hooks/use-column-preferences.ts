@@ -1,5 +1,5 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import type { TableRef } from "@/utils/table-id";
@@ -26,50 +26,29 @@ export const useColumnPreferences = ({
 
 	const schemaCols = useMemo(() => (tableCols ?? []).map((c) => c.columnName), [tableCols]);
 
-	// Content-based key: callers (or mocked hooks) may hand back a new array
-	// identity every render, so effect deps must never use `tableCols` directly.
-	const schemaKey = useMemo(() => schemaCols.join("\n"), [schemaCols]);
-
 	const key = useMemo(
 		() => ({ dbType: dbType ?? "", database: selectedDatabase ?? "", schemaName, tableName }),
 		[dbType, selectedDatabase, schemaName, tableName],
 	);
 
-	// The store keeps every table's preferences, so switching scope is just a
-	// different lookup — no reload, and every consumer re-renders together.
+	// Stored preferences can name dropped columns and miss new ones: every read and write
+	// reconciles them with the columns the table has now.
 	const prefs = prefsByTable[makeColumnPrefKey(key)] ?? EMPTY_COLUMN_PREFS;
 
-	// Reconcile on schema change: new columns appended, removed ones pruned.
-	// `schemaKey` keeps this stable across re-renders that only change array
-	// identity; the no-op guard breaks any save→re-render cycle.
-	const schemaColsRef = useRef(schemaCols);
-	useLayoutEffect(() => {
-		schemaColsRef.current = schemaCols;
-	}, [schemaCols]);
-	useEffect(() => {
-		if (schemaKey.length === 0) return;
-		const current = getColumnPrefs(key);
-		const reconciled = reconcileColumnPrefs(schemaColsRef.current, current);
-
-		if (sameColumnPrefs(current, reconciled)) return;
-		setColumnPrefs(key, reconciled);
-	}, [key, schemaKey, setColumnPrefs]);
-
-	// Writes go through the same no-op guard: an update that reconciles to the
-	// stored state does not touch the store and so does not re-render.
+	// An update that reconciles to the stored state leaves the store, and so its readers, alone.
 	const update = useCallback(
 		(next: ColumnPrefs) => {
-			const reconciled = reconcileColumnPrefs(schemaColsRef.current, next);
+			const reconciled = reconcileColumnPrefs(schemaCols, next);
 
 			if (sameColumnPrefs(getColumnPrefs(key), reconciled)) return;
 			setColumnPrefs(key, reconciled);
 		},
-		[key, setColumnPrefs],
+		[key, schemaCols, setColumnPrefs],
 	);
 
 	const reconciledPrefs = useCallback(
-		() => reconcileColumnPrefs(schemaColsRef.current, getColumnPrefs(key)),
-		[key],
+		() => reconcileColumnPrefs(schemaCols, getColumnPrefs(key)),
+		[key, schemaCols],
 	);
 
 	const toggleColumn = useCallback(
@@ -88,15 +67,15 @@ export const useColumnPreferences = ({
 		[reconciledPrefs, update],
 	);
 
+	/** Moves `columnName` past its neighbour in `scopeCols`, the columns the menu lists. */
 	const moveColumn = useCallback(
-		(columnName: string, direction: -1 | 1, scopeCols?: string[]) => {
+		(columnName: string, direction: -1 | 1, scopeCols: string[]) => {
 			const reconciled = reconciledPrefs();
-			const list = scopeCols ?? reconciled.order;
-			const index = list.indexOf(columnName);
+			const index = scopeCols.indexOf(columnName);
 			const targetIndex = index + direction;
 
-			if (index === -1 || targetIndex < 0 || targetIndex >= list.length) return;
-			const targetCol = list[targetIndex];
+			if (index === -1 || targetIndex < 0 || targetIndex >= scopeCols.length) return;
+			const targetCol = scopeCols[targetIndex];
 
 			const order = reorderColumns(
 				reconciled.order,
@@ -111,7 +90,7 @@ export const useColumnPreferences = ({
 	);
 
 	const reorderColumn = useCallback(
-		(sourceCol: string, targetCol: string, position?: "before" | "after") => {
+		(sourceCol: string, targetCol: string, position: "before" | "after") => {
 			const reconciled = reconciledPrefs();
 			const order = reorderColumns(reconciled.order, sourceCol, targetCol, position);
 			update({ ...reconciled, order });
