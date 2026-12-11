@@ -2,7 +2,6 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { useQueryState } from "nuqs";
 import { useEffect, useMemo } from "react";
 import { SidebarListTablesItem } from "@/components/sidebar/sidebar-list-tables-item";
-import { EditTableSheet } from "@/features/schema";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { CONSTANTS } from "@/utils/constants";
@@ -78,32 +77,29 @@ export const SidebarListTables = () => {
 	}
 
 	return (
-		<>
-			<div className="flex-1 overflow-y-auto pb-3">
-				{filteredTables && filteredTables.length > 0 ? (
-					<ul>
-						{filteredTables?.map((table) => (
-							<SidebarListTablesItem
-								key={tableId(table)}
-								schemaName={table.schemaName}
-								showSchemaName={showSchemaName}
-								tableName={table.tableName}
-								rowCount={table.rowCount}
-								rowCountEstimated={table.rowCountEstimated}
-							/>
-						))}
-					</ul>
-				) : searchTerm ? (
-					<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
-						No tables match “{searchTerm}”
-					</div>
-				) : (
-					<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
-						No tables available
-					</div>
-				)}
-			</div>
-			<EditTableSheet />
-		</>
+		<div className="flex-1 overflow-y-auto pb-3">
+			{filteredTables && filteredTables.length > 0 ? (
+				<ul>
+					{filteredTables?.map((table) => (
+						<SidebarListTablesItem
+							key={tableId(table)}
+							schemaName={table.schemaName}
+							showSchemaName={showSchemaName}
+							tableName={table.tableName}
+							rowCount={table.rowCount}
+							rowCountEstimated={table.rowCountEstimated}
+						/>
+					))}
+				</ul>
+			) : searchTerm ? (
+				<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
+					No tables match “{searchTerm}”
+				</div>
+			) : (
+				<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
+					No tables available
+				</div>
+			)}
+		</div>
 	);
 };

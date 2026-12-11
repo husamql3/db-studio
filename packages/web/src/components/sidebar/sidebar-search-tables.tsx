@@ -5,8 +5,7 @@ import { Plus, Search } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSchemaLockReason } from "@/features/connections";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { CONSTANTS } from "@/utils/constants";
 
@@ -18,8 +17,7 @@ export const SidebarSearchTables = () => {
 	});
 
 	const { openOverlay } = useOverlayStore();
-	const engine = useDatabaseEngine();
-	const readOnly = useIsReadOnlyConnection();
+	const schemaLock = useSchemaLockReason();
 
 	// todo: fix this shit
 	useHotkeys(
@@ -51,18 +49,16 @@ export const SidebarSearchTables = () => {
 					/>
 					<Kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-xs">/</Kbd>
 				</div>
-				{engine?.schemaMutation !== false && (
-					<Button
-						size="icon-lg"
-						className="shrink-0 rounded-sm"
-						onClick={() => openOverlay("table-builder.create-table")}
-						aria-label="Add table"
-						disabled={readOnly}
-						title={readOnly ? READ_ONLY_REASON : undefined}
-					>
-						<Plus className="size-4" />
-					</Button>
-				)}
+				<Button
+					size="icon-lg"
+					className="shrink-0 rounded-sm"
+					onClick={() => openOverlay("table-builder.create-table")}
+					aria-label="Add table"
+					disabled={Boolean(schemaLock)}
+					title={schemaLock}
+				>
+					<Plus className="size-4" />
+				</Button>
 			</div>
 		</div>
 	);

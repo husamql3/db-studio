@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { posthogAnalytics } from "@/lib/posthog";
 import {
 	connectSampleDatabase,
@@ -64,6 +65,18 @@ export const READ_ONLY_REASON = "This connection is read-only";
 
 /** Whether this tab's connection is a read-only session, so the app offers no writes. */
 export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?? false;
+
+/** Why this tab's connection cannot create, change or drop tables and columns, if it cannot. */
+export const useSchemaLockReason = () => {
+	const readOnly = useIsReadOnlyConnection();
+	const engine = useDatabaseEngine();
+
+	if (readOnly) return READ_ONLY_REASON;
+
+	if (engine?.schemaMutation === false) {
+		return "Not available: this database's tables have a fixed schema";
+	}
+};
 
 /**
  * Drops everything cached for the previous database, including unsaved edits and open sheets, and

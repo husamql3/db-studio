@@ -15,9 +15,7 @@ import {
 	Brain,
 	ChevronLeft,
 	Columns2,
-	Copy,
 	Database,
-	Download,
 	KeyRound,
 	ListTree,
 	MessageSquare,
@@ -36,8 +34,7 @@ import {
 } from "lucide-react";
 import { askAssistant, draftQueryWithAssistant } from "@/features/ai-assistant";
 import { openAddRecord } from "@/features/records";
-import { useCopyTableSchema } from "@/features/table-builder";
-import { useExportFile } from "@/features/tables";
+import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
@@ -45,10 +42,7 @@ import { sectionLink, tableLink, useEngineSections } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { tableId } from "@/utils/table-id";
-import {
-	NO_TABLE_HINT,
-	useCommandPaletteCapabilities,
-} from "./use-command-palette-capabilities";
+import { useCommandPaletteCapabilities } from "./use-command-palette-capabilities";
 import { useCommandPaletteState } from "./use-command-palette-state";
 
 export function CommandPalette() {
@@ -63,8 +57,6 @@ export function CommandPalette() {
 	const { toggleTheme, isDark } = useTheme();
 	const sections = useEngineSections();
 	const { tablesList, isLoadingTablesList, errorTablesList } = useTablesList();
-	const { exportFile, isExportingFile } = useExportFile();
-	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
 
 	const {
 		open,
@@ -89,6 +81,8 @@ export function CommandPalette() {
 		schemaHint,
 		hasSection,
 	} = useCommandPaletteCapabilities();
+
+	const tableActions = useTableActions(openTable);
 
 	// The link sets the whole search, so the previous table's sort, filters and page don't leak in.
 	const handleNavigateToTable = (table: TableInfoSchemaType) =>
@@ -375,62 +369,22 @@ export function CommandPalette() {
 											</div>
 										</CommandItem>
 									)}
-									<CommandItem
-										disabled={!openTable || isExportingFile}
-										onSelect={() => {
-											if (!openTable) return;
-											handleAction(() => exportFile({ ...openTable, format: "csv" }));
-										}}
-										keywords={["export", "download", "csv"]}
-									>
-										<Download className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Export Table as CSV</span>
-											<span className="text-xs text-muted-foreground">
-												{openTable
-													? `Download ${openTable?.tableName} as a CSV file`
-													: NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
-									<CommandItem
-										disabled={!openTable || isExportingFile}
-										onSelect={() => {
-											if (!openTable) return;
-											handleAction(() => exportFile({ ...openTable, format: "json" }));
-										}}
-										keywords={["export", "download", "json"]}
-									>
-										<Download className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Export Table as JSON</span>
-											<span className="text-xs text-muted-foreground">
-												{openTable
-													? `Download ${openTable?.tableName} as a JSON file`
-													: NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
-									<CommandItem
-										disabled={!openTable || isCopyingSchema}
-										onSelect={() => {
-											if (!openTable) return;
-											handleAction(() => {
-												void copyTableSchema(openTable.tableName, openTable.schemaName);
-											});
-										}}
-										keywords={["copy", "schema", "ddl", "clipboard"]}
-									>
-										<Copy className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Copy Table Schema</span>
-											<span className="text-xs text-muted-foreground">
-												{openTable
-													? `Copy the schema of ${openTable?.tableName} to the clipboard`
-													: NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
+									{tableActions.map((action) => (
+										<CommandItem
+											key={action.id}
+											disabled={Boolean(action.disabledReason)}
+											onSelect={() => handleAction(action.run)}
+											keywords={action.keywords}
+										>
+											<action.icon className="mr-2 size-4" />
+											<div className="flex flex-col">
+												<span>{action.label}</span>
+												<span className="text-xs text-muted-foreground">
+													{action.disabledReason ?? action.description}
+												</span>
+											</div>
+										</CommandItem>
+									))}
 								</>
 							)}
 							<CommandItem

@@ -1,9 +1,11 @@
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
+import {
+	READ_ONLY_REASON,
+	useIsReadOnlyConnection,
+	useSchemaLockReason,
+} from "@/features/connections";
+import { NO_TABLE_HINT } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection, type SectionId, useOpenTable, useSection } from "@/lib/sections";
-
-export const NO_TABLE_HINT = "Select a table first";
-const FIXED_SCHEMA_HINT = "Not available: this database's tables have a fixed schema";
 
 /**
  * Which commands the current route and database can actually run, plus the
@@ -15,7 +17,7 @@ export const useCommandPaletteCapabilities = () => {
 	const openTable = useOpenTable();
 	const engine = useDatabaseEngine();
 	const readOnly = useIsReadOnlyConnection();
-	const canMutateSchema = engine?.schemaMutation !== false && !readOnly;
+	const schemaLock = useSchemaLockReason();
 
 	// Record and schema sheets mount per-screen (table-screen.tsx,
 	// schema-screen.tsx), so those commands only run on their own screen.
@@ -26,20 +28,15 @@ export const useCommandPaletteCapabilities = () => {
 		section,
 		openTable,
 		hasSection: (id: SectionId) => hasSection(engine, id),
-		canCreateTable: canMutateSchema,
+		canCreateTable: !schemaLock,
 		canEditRecords: onTableScreen && !readOnly,
 		recordsHint: readOnly
 			? READ_ONLY_REASON
 			: !openTable
 				? NO_TABLE_HINT
 				: "Open the table data screen first",
-		canEditSchema: onSchemaScreen && canMutateSchema,
-		schemaHint: readOnly
-			? READ_ONLY_REASON
-			: !canMutateSchema
-				? FIXED_SCHEMA_HINT
-				: !openTable
-					? NO_TABLE_HINT
-					: "Open the table schema screen first",
+		canEditSchema: onSchemaScreen && !schemaLock,
+		schemaHint:
+			schemaLock ?? (openTable ? "Open the table schema screen first" : NO_TABLE_HINT),
 	};
 };

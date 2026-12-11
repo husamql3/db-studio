@@ -19,8 +19,10 @@ import { useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
 import { CommandPalette } from "@/components/components/command-palette";
 import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
+import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
+import { TableActionDialogs } from "@/features/tables";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -164,7 +166,14 @@ export const Route = createRootRoute({
 					position="top-right"
 					theme={resolvedTheme}
 				/>
-				{isInApp && <TableBuilderOverlay />}
+				{/* Features' app-wide overlays: whichever screen is open, they can be opened. */}
+				{isInApp && (
+					<>
+						<TableBuilderOverlay />
+						<EditTableSheet />
+						<TableActionDialogs />
+					</>
+				)}
 				<SettingsOverlay />
 				<TanStackDevtools
 					config={{
