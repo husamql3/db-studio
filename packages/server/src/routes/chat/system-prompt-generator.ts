@@ -115,13 +115,5 @@ function formatSchemaForPrompt(schema: DatabaseSchema): string {
 		}
 	}
 
-	if (schema.relationships && schema.relationships.length > 0) {
-		output += "\n**Relationships:**\n";
-
-		for (const rel of schema.relationships) {
-			output += `  - ${rel.fromTable}.${rel.fromColumn} -> ${rel.toTable}.${rel.toColumn}\n`;
-		}
-	}
-
 	return output;
 }

@@ -3,12 +3,7 @@ import type {
 	DatabaseSchemaType,
 	DatabaseTypeSchema,
 } from "@db-studio/shared/types";
-import type {
-	Column,
-	DatabaseSchema,
-	Relationship,
-	Table,
-} from "@/routes/chat/database-schema.js";
+import type { Column, DatabaseSchema } from "@/routes/chat/database-schema.js";
 import { tablesWithColumns } from "@/routes/tables-with-columns.js";
 
 /** A table as the prompt names it: schema-qualified where the engine has schemas. */
@@ -48,24 +43,14 @@ export async function getDetailedSchema(
 	},
 	db: DatabaseSchemaType["db"],
 ): Promise<DatabaseSchema> {
-	const tables: Table[] = [];
-	const relationships: Relationship[] = [];
-
 	// Structure only: the prompt goes to an external AI provider, and the setting promises table
 	// and column metadata, never row values.
-	for (const { schemaName, tableName, columns } of await tablesWithColumns(adapter, db)) {
-		const name = qualifiedName(schemaName, tableName);
-		tables.push({ name, columns: columns.map(convertColumnInfo) });
+	const tables = (await tablesWithColumns(adapter, db)).map(
+		({ schemaName, tableName, columns }) => ({
+			name: qualifiedName(schemaName, tableName),
+			columns: columns.map(convertColumnInfo),
+		}),
+	);
 
-		for (const col of columns)
-			if (col.isForeignKey && col.referencedTable && col.referencedColumn)
-				relationships.push({
-					fromTable: name,
-					fromColumn: col.columnName,
-					toTable: qualifiedName(col.referencedSchema, col.referencedTable),
-					toColumn: col.referencedColumn,
-				});
-	}
-
-	return { dbType, tables, relationships };
+	return { dbType, tables };
 }

@@ -4,10 +4,9 @@ import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 export type DatabaseSchema = {
 	dbType: DatabaseTypeSchema;
 	tables: Table[];
-	relationships: Relationship[];
 };
 
-export type Table = {
+type Table = {
 	name: string;
 	columns: Column[];
 };
@@ -19,11 +18,4 @@ export type Column = {
 	isPrimaryKey?: boolean;
 	foreignKey?: string;
 	description?: string;
-};
-
-export type Relationship = {
-	fromTable: string;
-	fromColumn: string;
-	toTable: string;
-	toColumn: string;
 };
