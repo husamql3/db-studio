@@ -17,14 +17,14 @@ const ScreenMessage = ({
 	className?: string;
 	children: ReactNode;
 }) => (
-	<div
+	<main
 		className={cn(
 			"flex flex-1 items-center justify-center text-sm text-muted-foreground",
 			className,
 		)}
 	>
 		{children}
-	</div>
+	</main>
 );
 
 export const RoutinesScreen = ({ selected }: { selected: RoutineSearch }) => {
@@ -58,7 +58,7 @@ export const RoutinesScreen = ({ selected }: { selected: RoutineSearch }) => {
 	const TypeIcon = ROUTINE_TYPES[routine.routineType].icon;
 
 	return (
-		<div className="flex flex-1 flex-col overflow-hidden">
+		<main className="flex flex-1 flex-col overflow-hidden">
 			<header className="flex h-8 shrink-0 items-center border-b border-border bg-background text-sm">
 				<div className="flex min-w-0 flex-1 items-center gap-2 px-3">
 					<TypeIcon
@@ -100,6 +100,6 @@ export const RoutinesScreen = ({ selected }: { selected: RoutineSearch }) => {
 					`-- The database does not expose the source of ${routine.routineName}.\n-- Call it here.\n`
 				}
 			/>
-		</div>
+		</main>
 	);
 };

@@ -44,57 +44,59 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	};
 
 	return (
-		<QueryRunner
-			// Another saved query is another document, with its own editor and result.
-			key={queryId}
-			ref={runnerRef}
-			initialQuery={queryId ? saved?.query : (draft ?? undefined)}
-			// The bare `/runner` scratchpad survives leaving the runner; saved queries are saved.
-			onQueryChange={queryId ? undefined : setDraft}
-			onSaveQuery={save}
-		>
-			{(query) => (
-				<>
-					<Button
-						size="segment"
-						type="button"
-						variant="ghost"
-						className={ACTION_CLASS}
-						aria-label="Format the query"
-						onClick={() => runnerRef.current?.format()}
-					>
-						Format <AlignLeft />
-					</Button>
-
-					<Button
-						size="segment"
-						type="button"
-						variant="ghost"
-						className={ACTION_CLASS}
-						aria-label="Save the query"
-						onClick={() => save(query)}
-					>
-						Save <Save />
-					</Button>
-
-					{saved && (
+		<main className="flex min-h-0 flex-1 flex-col">
+			<QueryRunner
+				// Another saved query is another document, with its own editor and result.
+				key={queryId}
+				ref={runnerRef}
+				initialQuery={queryId ? saved?.query : (draft ?? undefined)}
+				// The bare `/runner` scratchpad survives leaving the runner; saved queries are saved.
+				onQueryChange={queryId ? undefined : setDraft}
+				onSaveQuery={save}
+			>
+				{(query) => (
+					<>
 						<Button
 							size="segment"
 							type="button"
 							variant="ghost"
 							className={ACTION_CLASS}
-							aria-label="Favorite the query"
-							onClick={() => toggleFavoriteQuery(saved.id)}
+							aria-label="Format the query"
+							onClick={() => runnerRef.current?.format()}
 						>
-							<Heart className={cn(saved.isFavorite && "fill-current")} />
+							Format <AlignLeft />
 						</Button>
-					)}
 
-					{saved && query !== saved.query && (
-						<span className="text-xs px-2 text-muted-foreground">Unsaved changes</span>
-					)}
-				</>
-			)}
-		</QueryRunner>
+						<Button
+							size="segment"
+							type="button"
+							variant="ghost"
+							className={ACTION_CLASS}
+							aria-label="Save the query"
+							onClick={() => save(query)}
+						>
+							Save <Save />
+						</Button>
+
+						{saved && (
+							<Button
+								size="segment"
+								type="button"
+								variant="ghost"
+								className={ACTION_CLASS}
+								aria-label="Favorite the query"
+								onClick={() => toggleFavoriteQuery(saved.id)}
+							>
+								<Heart className={cn(saved.isFavorite && "fill-current")} />
+							</Button>
+						)}
+
+						{saved && query !== saved.query && (
+							<span className="text-xs px-2 text-muted-foreground">Unsaved changes</span>
+						)}
+					</>
+				)}
+			</QueryRunner>
+		</main>
 	);
 };

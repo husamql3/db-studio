@@ -152,7 +152,7 @@ export const LogsScreen = () => {
 	};
 
 	return (
-		<div className="flex h-full flex-col overflow-hidden">
+		<main className="flex flex-1 flex-col overflow-hidden">
 			<LogsToolbar
 				live={live}
 				onLiveChange={setLive}
@@ -188,6 +188,6 @@ export const LogsScreen = () => {
 					</Button>
 				)}
 			</footer>
-		</div>
+		</main>
 	);
 };

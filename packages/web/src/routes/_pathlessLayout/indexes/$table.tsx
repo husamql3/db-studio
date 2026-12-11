@@ -12,11 +12,9 @@ function RouteComponent() {
 	const { tableSchema } = Route.useSearch();
 
 	return (
-		<main className="flex-1 flex flex-col overflow-hidden">
-			<IndexesScreen
-				tableName={table}
-				schemaName={tableSchema}
-			/>
-		</main>
+		<IndexesScreen
+			tableName={table}
+			schemaName={tableSchema}
+		/>
 	);
 }
