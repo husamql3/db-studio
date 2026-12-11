@@ -48,7 +48,7 @@ try {
 
 	assert.equal(unknownApi.status, 404);
 	assert.match(unknownApi.contentType, /^application\/json/);
-	assert.deepEqual(JSON.parse(unknownApi.body), { error: "Not found" });
+	assert.deepEqual(JSON.parse(unknownApi.body), { error: "Not found", requestId: "<id>" });
 	console.log("PASS a missing web build answers 404 with build instructions");
 } finally {
 	await writeArtifact("missing-web-build.json", evidence);

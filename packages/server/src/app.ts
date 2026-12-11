@@ -10,7 +10,7 @@ import {
 import { BYOK_HEADERS } from "@db-studio/shared/types";
 import { cors } from "@elysiajs/cors";
 import { node } from "@elysiajs/node";
-import { Elysia } from "elysia";
+import { Elysia, NotFoundError } from "elysia";
 import { HTTPException } from "@/http-exception.js";
 import { isLoopbackHostname } from "@/loopback.js";
 import { handleError } from "@/middlewares/error-handler.js";
@@ -345,12 +345,15 @@ export const createServer = ({
 		 * Unmatched API paths answer with JSON so API clients never receive the SPA's index.html;
 		 * every other GET serves the web build.
 		 */
-		app.all("/*", ({ request, path: pathname }) =>
-			(request.method === "GET" || request.method === "HEAD") &&
-			!pathname.startsWith(`${API_PREFIX}/`)
-				? serveWebFile(webDist, pathname)
-				: Response.json({ error: "Not found" }, { status: 404 }),
-		);
+		app.all("/*", ({ request, path: pathname }) => {
+			if (
+				(request.method === "GET" || request.method === "HEAD") &&
+				!pathname.startsWith(`${API_PREFIX}/`)
+			)
+				return serveWebFile(webDist, pathname);
+
+			throw new NotFoundError();
+		});
 	}
 
 	return { app };
