@@ -27,10 +27,11 @@
  * - a bulk insert with one refused record answers for all, export stops at 10,000 documents
  *   or answers a missing collection, or a runner payload of the wrong shape reaches the driver.
  *
- * It uses a scratch database of the MongoDB at MONGO_TEST_URL (a server URL, such as
+ * It uses a scratch database of its own run on the MongoDB at MONGO_TEST_URL (a server URL, such as
  * mongodb://127.0.0.1:27017 for the `bun run init-db:mongo` container) and drops it after each
  * test. Without MONGO_TEST_URL it is skipped.
  */
+import { randomUUID } from "node:crypto";
 import {
 	Binary,
 	Code,
@@ -51,7 +52,9 @@ import {
 import { pageOf } from "../page.js";
 
 const MONGO_URL = process.env.MONGO_TEST_URL;
-const DB = "dbstudio_live_test";
+
+// One per run, so a run never drops the collections another run is using.
+const DB = `dbstudio_test_${randomUUID().slice(0, 8)}`;
 const COLLECTION = "people";
 
 let raw: MongoClient;

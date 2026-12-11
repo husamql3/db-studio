@@ -3,6 +3,7 @@
  * is another one resolves an unqualified name there first, so every statement must name dbo, or
  * the tables it reads and writes are not the ones it lists. Ways this can go wrong:
  * - a table created through db-studio lands in the login's schema, so the list never shows it
+ *   (read from the catalog, not the list: other runs create and drop dbo tables while it reads)
  * - the grid of a dbo table shows the rows of a same-named table in the login's schema
  * - a row added to a dbo table is written to the same-named table in the login's schema
  *
@@ -90,7 +91,7 @@ describe.skipIf(!ADMIN_URL)("SQL Server login with another default schema", () =
 		await admin.close();
 	});
 
-	it("lists a table it creates", async () => {
+	it("creates a table in dbo, the schema it lists", async () => {
 		const tableName = `dbstudio_test_created_${run}`;
 
 		const created = await call(
@@ -107,9 +108,11 @@ describe.skipIf(!ADMIN_URL)("SQL Server login with another default schema", () =
 
 		expect(created.status).toBe(200);
 
-		const list = await call("GET", `/tables?db=${db}`);
+		const { recordset } = await admin.query(
+			`SELECT SCHEMA_NAME(schema_id) AS schemaName FROM sys.tables WHERE name = '${tableName}'`,
+		);
 
-		expect(list.body.data.map((t: { tableName: string }) => t.tableName)).toContain(tableName);
+		expect(recordset).toEqual([{ schemaName: "dbo" }]);
 	});
 
 	it("reads and writes the dbo table it lists, not the same-named one", async () => {
