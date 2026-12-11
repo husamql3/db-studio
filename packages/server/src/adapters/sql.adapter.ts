@@ -1,4 +1,3 @@
-import { COMPOSITE_KEY_DELETE_REASON } from "@db-studio/shared/constants";
 import {
 	type CellValue,
 	type BulkInsertResult,
@@ -273,15 +272,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	protected abstract readonly paging: KeysetDialect | "offset";
 
 	/**
-	 * Delete requests carry one key column per row, so on a composite key they would match
-	 * every row sharing that column's value. Refuse until the request addresses whole keys.
-	 */
-	protected assertDeletableKey(pkColumns: string[]): void {
-		if (pkColumns.length > 1)
-			throw new HTTPException(400, { message: COMPOSITE_KEY_DELETE_REASON });
-	}
-
-	/**
 	 * An update matched on part of a primary key would write every row sharing those
 	 * values, so the request must name every key column of the table.
 	 */
@@ -308,8 +298,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	/**
 	 * One connection held for `work` and let go after, with its transaction control. SQLite has
 	 * none to offer (D1 has no interactive transactions; a write batch is its only one), so it
-	 * overrides every template that calls `transaction`: updateRecords, forceDeleteRecords and
-	 * bulkInsertRecords. A new template that calls it needs a SQLite override too.
+	 * overrides every template that calls `transaction`; a new one needs a SQLite override too.
 	 */
 	protected session<T>(
 		_db: string,
@@ -1172,10 +1161,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 					values,
 				);
 
-				if (changed === 0)
-					throw new HTTPException(404, {
-						message: `Record with ${this.describeKey(keyColumns, keyValues)} not found in table "${tableName}"`,
-					});
+				if (changed === 0) throw this.recordMissing(tableName, keyColumns, keyValues);
 				total += changed;
 			}
 
@@ -1285,13 +1271,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		primaryKeys,
 		db,
 	}: DeleteRecordParams): Promise<DeleteRecordResult> {
-		const { columnName } = primaryKeys[0];
-		const column = this.quoteIdentifier(columnName);
-
 		return this.connect(db, async (conn) => {
 			const { primaryKey, bindValue } = await this.writeTarget(conn, tableName, schemaName);
-
-			this.assertDeletableKey(primaryKey);
+			const columnName = this.deleteKeyColumn(primaryKey, primaryKeys);
+			const column = this.quoteIdentifier(columnName);
 			const { values, bind } = createBinds(this.placeholder);
 			const list = primaryKeys.map((pk) => bindValue(columnName, pk.value, bind)).join(", ");
 
@@ -1338,7 +1321,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		const q = this.quoteIdentifier;
 
 		return this.transaction(db, async (conn) => {
-			this.assertDeletableKey(await this.primaryKey(conn, tableName, schemaName));
+			const keyColumn = this.deleteKeyColumn(
+				await this.primaryKey(conn, tableName, schemaName),
+				primaryKeys,
+			);
 			// Keys already handled per table and columns: a table reached again by another
 			// path still deletes its new rows, and a cycle ends once no key is new.
 			const handled = new Map<string, Set<string>>();
@@ -1401,7 +1387,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 				deletedCount: await purge(
 					tableName,
 					schemaName,
-					[primaryKeys[0].columnName],
+					[keyColumn],
 					primaryKeys.map((pk) => [pk.value]),
 				),
 			};

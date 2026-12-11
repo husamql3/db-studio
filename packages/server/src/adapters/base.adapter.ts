@@ -1,3 +1,4 @@
+import { COMPOSITE_KEY_DELETE_REASON } from "@db-studio/shared/constants";
 import {
 	DATABASE_ENGINES,
 	type BulkInsertResult,
@@ -257,8 +258,35 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return [...groups.values()];
 	}
 
-	protected describeKey(keyColumns: string[], keyValues: unknown[]): string {
-		return keyColumns.map((column, i) => `${column} = ${keyValues[i]}`).join(", ");
+	protected recordMissing(tableName: string, keyColumns: string[], keyValues: unknown[]) {
+		const key = keyColumns.map((column, i) => `${column} = ${keyValues[i]}`).join(", ");
+
+		return new HTTPException(404, {
+			message: `Record with ${key} not found in table "${tableName}"`,
+		});
+	}
+
+	/**
+	 * The column a delete matches its rows on: the table's key column, or on a keyless table the
+	 * one the request names. A delete carries one column per row, so on a composite key, or on a
+	 * column that is not the key, it would match every row sharing that value; both answer 400.
+	 */
+	protected deleteKeyColumn(
+		keyColumns: string[],
+		primaryKeys: DeleteRecordParams["primaryKeys"],
+	): string {
+		if (keyColumns.length > 1)
+			throw new HTTPException(400, { message: COMPOSITE_KEY_DELETE_REASON });
+
+		const column = keyColumns[0] ?? primaryKeys[0].columnName;
+		const other = primaryKeys.find((pk) => pk.columnName !== column);
+
+		if (other)
+			throw new HTTPException(400, {
+				message: `Deletes must match on the key column "${column}", not "${other.columnName}"`,
+			});
+
+		return column;
 	}
 
 	protected tableMissing(tableName: string) {
