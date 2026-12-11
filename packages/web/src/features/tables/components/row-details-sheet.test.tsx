@@ -1,4 +1,4 @@
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -6,8 +6,6 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
@@ -61,16 +59,9 @@ const makeRows = () => [
 	},
 ];
 
-const connections: ConnectionsStateSchemaType = {
-	connections: [],
-	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
-};
-
-const fixtures = {
-	cols: [] as ReturnType<typeof makeCols>,
-	rows: [] as TableRecord[],
-	saveStatus: 200,
-};
+let cols: ColumnInfoSchemaType[] = [];
+let rows: TableRecord[] = [];
+let saveStatus = 200;
 
 let sent: SentRequest[] = [];
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
@@ -85,7 +76,7 @@ const renderSheet = (rowIndex = 0) => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows}
+				rows={rows}
 			/>
 			<DeleteRowsDialogs
 				tableName="users"
@@ -101,26 +92,22 @@ describe("RowDetailsSheet", () => {
 	let user: UserEvent;
 
 	beforeEach(() => {
-		fixtures.cols = makeCols();
-		fixtures.rows = makeRows();
-		fixtures.saveStatus = 200;
+		cols = makeCols();
+		rows = makeRows();
+		saveStatus = 200;
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 		connectTo("pg");
 		sent = fakeServer({
-			"GET /tables/users/columns": () => ({ data: { data: fixtures.cols } }),
+			"GET /tables/users/columns": () => ({ data: { data: cols } }),
 			"PATCH /records": () =>
-				fixtures.saveStatus === 200
+				saveStatus === 200
 					? { data: { data: "Updated 1 record" } }
-					: { status: fixtures.saveStatus, data: { error: "boom" } },
+					: { status: saveStatus, data: { error: "boom" } },
 		});
-
-		fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
 
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 		});
-
-		queryClient.setQueryData(connectionKeys.state(), connections);
 
 		wrapper = ({ children }) => (
 			<NuqsTestingAdapter>
@@ -137,17 +124,12 @@ describe("RowDetailsSheet", () => {
 	it("addresses a composite-key record by every key column", async () => {
 		// tenant_id alone matches every user in the tenant, so the save must carry
 		// both key columns or it can rewrite unrelated records.
-		fixtures.cols = [
-			{
-				...fixtures.cols[0],
-				columnName: "tenant_id",
-				isPrimaryKey: true,
-				columnDefault: null,
-			},
-			{ ...fixtures.cols[0], columnName: "user_id", isPrimaryKey: true, columnDefault: null },
-			fixtures.cols[1],
-		] as ReturnType<typeof makeCols>;
-		fixtures.rows = [{ tenant_id: 7, user_id: 42, name: "Ada" }] as never;
+		cols = [
+			column("tenant_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
+			column("user_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
+			column("name"),
+		];
+		rows = [{ tenant_id: 7, user_id: 42, name: "Ada" }];
 		renderSheet();
 
 		const nameInput = await screen.findByDisplayValue("Ada");
@@ -158,14 +140,14 @@ describe("RowDetailsSheet", () => {
 		await waitFor(() => expect(saves()).toHaveLength(1));
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
-			updates: [{ rowData: fixtures.rows[0], columnName: "name", value: "Grace" }],
+			updates: [{ rowData: rows[0], columnName: "name", value: "Grace" }],
 			primaryKeys: ["tenant_id", "user_id"],
 		});
 	});
 
 	it("saves a foreign key picked from the referenced table", async () => {
-		fixtures.cols = [
-			fixtures.cols[0],
+		cols = [
+			cols[0],
 			column("owner_id", {
 				dataType: "number",
 				dataTypeLabel: "int",
@@ -173,10 +155,10 @@ describe("RowDetailsSheet", () => {
 				referencedTable: "owners",
 				referencedColumn: "id",
 			}),
-		] as ReturnType<typeof makeCols>;
-		fixtures.rows = [{ id: 1, owner_id: 10 }] as never;
+		];
+		rows = [{ id: 1, owner_id: 10 }];
 		sent = fakeServer({
-			"GET /tables/users/columns": () => ({ data: { data: fixtures.cols } }),
+			"GET /tables/users/columns": () => ({ data: { data: cols } }),
 			"GET /tables/owners/columns": { data: { data: [column("id"), column("label")] } },
 			"GET /tables/owners/data": {
 				data: {
@@ -206,7 +188,7 @@ describe("RowDetailsSheet", () => {
 
 		await waitFor(() => expect(saves()).toHaveLength(1));
 		expect(saves()[0]?.body).toMatchObject({
-			updates: [{ rowData: fixtures.rows[0], columnName: "owner_id", value: 20 }],
+			updates: [{ rowData: rows[0], columnName: "owner_id", value: 20 }],
 		});
 	});
 
@@ -236,7 +218,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("keeps the sheet open with edits intact when saving fails", async () => {
-		fixtures.saveStatus = 500;
+		saveStatus = 500;
 		renderSheet();
 
 		const nameInput = await screen.findByDisplayValue("Ada");
@@ -252,33 +234,8 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("asks for confirmation before changing the primary key", async () => {
-		fixtures.cols = [
-			{
-				columnName: "code",
-				dataType: "text",
-				dataTypeLabel: "text",
-				isNullable: false,
-				columnDefault: null,
-				isPrimaryKey: true,
-				isForeignKey: false,
-				referencedTable: null,
-				referencedColumn: null,
-				enumValues: null,
-			},
-			{
-				columnName: "name",
-				dataType: "text",
-				dataTypeLabel: "text",
-				isNullable: true,
-				columnDefault: null,
-				isPrimaryKey: false,
-				isForeignKey: false,
-				referencedTable: null,
-				referencedColumn: null,
-				enumValues: null,
-			},
-		];
-		fixtures.rows = [{ code: "A1", name: "Ada" }];
+		cols = [column("code", { isPrimaryKey: true, isNullable: false }), column("name")];
+		rows = [{ code: "A1", name: "Ada" }];
 		renderSheet();
 
 		const codeInput = await screen.findByDisplayValue("A1");
@@ -289,15 +246,16 @@ describe("RowDetailsSheet", () => {
 		expect(await screen.findByText("Change the primary key?")).toBeInTheDocument();
 		expect(saves()).toEqual([]);
 
-		const dialog = screen.getByText("Change the primary key?").closest("[role='alertdialog']");
 		await user.click(
-			within(dialog as HTMLElement).getByRole("button", { name: "Change primary key" }),
+			within(screen.getByRole("alertdialog")).getByRole("button", {
+				name: "Change primary key",
+			}),
 		);
 
 		await waitFor(() => expect(saves()).toHaveLength(1));
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
-			updates: [{ rowData: fixtures.rows[0], columnName: "code", value: "A2" }],
+			updates: [{ rowData: rows[0], columnName: "code", value: "A2" }],
 			primaryKeys: ["code"],
 		});
 	});
@@ -320,8 +278,8 @@ describe("RowDetailsSheet", () => {
 
 	// A keyless table's rows are addressed by `id`, but only a primary key asked first.
 	it("asks for confirmation before changing the id of a table without a primary key", async () => {
-		fixtures.cols = [column("id", { dataType: "number" }), column("name")];
-		fixtures.rows = [{ id: 5, name: "Ada" }];
+		cols = [column("id", { dataType: "number" }), column("name")];
+		rows = [{ id: 5, name: "Ada" }];
 		renderSheet();
 
 		const idInput = await screen.findByDisplayValue("5");
@@ -350,18 +308,17 @@ describe("RowDetailsSheet", () => {
 		await user.click(screen.getByRole("button", { name: "Discard changes" }));
 
 		expect(await screen.findByText("Delete Record")).toBeInTheDocument();
-		expect(useOverlayStore.getState().openOverlays).toContain("tables.delete-rows");
 	});
 
 	it("refuses to delete a composite-key record, and says why", async () => {
 		// The delete endpoint matches rows on one key column, so on a composite key it would
 		// match every row sharing the first column's value; the server refuses it with 400.
-		fixtures.cols = [
+		cols = [
 			column("tenant_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
 			column("user_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
 			column("name"),
 		];
-		fixtures.rows = [{ tenant_id: 7, user_id: 42, name: "Ada" }];
+		rows = [{ tenant_id: 7, user_id: 42, name: "Ada" }];
 		renderSheet();
 
 		await screen.findByDisplayValue("Ada");
@@ -375,10 +332,10 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("deletes a record of a table without a primary key by its id column", async () => {
-		fixtures.cols = [column("id", { dataType: "number" }), column("name")];
-		fixtures.rows = [{ id: 5, name: "Ada" }];
+		cols = [column("id", { dataType: "number" }), column("name")];
+		rows = [{ id: 5, name: "Ada" }];
 		sent = fakeServer({
-			"GET /tables/users/columns": () => ({ data: { data: fixtures.cols } }),
+			"GET /tables/users/columns": () => ({ data: { data: cols } }),
 			"DELETE /records": {
 				data: { data: { deletedCount: 1, fkViolation: false, relatedRecords: [] } },
 			},
@@ -406,12 +363,10 @@ describe("RowDetailsSheet", () => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows}
+				rows={rows}
 			/>,
 			{ wrapper },
 		);
-
-		expect(await screen.findByDisplayValue("Cy")).toBeInTheDocument();
 
 		const nameInput = await screen.findByDisplayValue("Cy");
 		await user.clear(nameInput);
@@ -421,17 +376,13 @@ describe("RowDetailsSheet", () => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows.slice(0, 1)}
+				rows={rows.slice(0, 1)}
 			/>,
 		);
 		expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
 
-		const dialog = screen
-			.getByText("Discard unsaved changes?")
-			.closest("[role='alertdialog']");
-
 		await user.click(
-			within(dialog as HTMLElement).getByRole("button", { name: "Discard changes" }),
+			within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }),
 		);
 		await waitFor(() => {
 			expect(screen.queryByText("Row details")).not.toBeInTheDocument();
@@ -444,8 +395,8 @@ describe("RowDetailsSheet", () => {
 			const { table } = useTableModel({
 				tableName: "users",
 				schemaName: undefined,
-				tableCols: fixtures.cols,
-				tableDataRows: fixtures.rows,
+				tableCols: cols,
+				tableDataRows: rows,
 			});
 
 			return (
@@ -473,7 +424,7 @@ describe("RowDetailsSheet", () => {
 				<RowDetailsSheet
 					tableName="users"
 					schemaName={undefined}
-					rows={fixtures.rows}
+					rows={rows}
 				/>
 			</>,
 			{ wrapper },
@@ -499,7 +450,7 @@ describe("RowDetailsSheet", () => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows}
+				rows={rows}
 			/>,
 			{ wrapper },
 		);
@@ -526,7 +477,7 @@ describe("RowDetailsSheet", () => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows}
+				rows={rows}
 			/>,
 			{ wrapper },
 		);
@@ -556,7 +507,7 @@ describe("RowDetailsSheet", () => {
 			<RowDetailsSheet
 				tableName="users"
 				schemaName={undefined}
-				rows={fixtures.rows}
+				rows={rows}
 			/>,
 			{ wrapper },
 		);
@@ -565,7 +516,7 @@ describe("RowDetailsSheet", () => {
 		await user.clear(nameInput);
 		await user.type(nameInput, "Grace");
 
-		const reorderedRows = [fixtures.rows[1], fixtures.rows[0]];
+		const reorderedRows = [rows[1], rows[0]];
 		rerender(
 			<RowDetailsSheet
 				tableName="users"

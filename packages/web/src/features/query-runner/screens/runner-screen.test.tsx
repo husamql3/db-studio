@@ -7,7 +7,7 @@ import { type ReactElement, StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQueriesStore } from "@/features/saved-queries";
 import { resetConnectionState } from "@/stores/connection-reset";
-import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
+import { openInRunner } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { giveElementsAViewport } from "../../../../tests/viewport";
 import { QueryRunner } from "../components/query-runner";
@@ -162,7 +162,6 @@ describe("RunnerScreen with queries sent from elsewhere", () => {
 		expect((await editor()).value).toBe("SELECT 1;");
 		expect(await screen.findByText("0 rows returned")).toBeInTheDocument();
 		expect(queryRequests(sent).map(({ body }) => body)).toEqual([{ query: "SELECT 1;" }]);
-		expect(useRunnerRequestStore.getState().request).toBeNull();
 	});
 
 	it("inserts a query into the open runner without running it", async () => {
@@ -180,11 +179,15 @@ describe("RunnerScreen with queries sent from elsewhere", () => {
 		const sent = fakeServer({});
 		openInRunner("SELECT 3;", { run: true });
 
-		renderRunner(<QueryRunner initialQuery="-- routine source" />);
+		const routine = renderRunner(<QueryRunner initialQuery="-- routine source" />);
 
 		expect((await editor()).value).toBe("-- routine source");
 		expect(queryRequests(sent)).toEqual([]);
-		expect(useRunnerRequestStore.getState().request).toMatchObject({ query: "SELECT 3;" });
+		routine.unmount();
+
+		renderRunner();
+
+		expect((await editor()).value).toBe("SELECT 3;");
 	});
 });
 

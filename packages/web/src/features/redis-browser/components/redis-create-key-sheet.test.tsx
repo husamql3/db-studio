@@ -31,8 +31,11 @@ describe("RedisCreateKeySheet", () => {
 		await user.click(screen.getByRole("button", { name: "Create key" }));
 
 		await waitFor(() => expect(sent).toHaveLength(1));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Create key" })).toBeEnabled(),
+		);
 		expect(sent[0].body).toMatchObject({ key: { utf8: "taken" }, type: "string" });
-		expect(useOverlayStore.getState().isOverlayOpen("redis-browser.create-key")).toBe(true);
+		expect(screen.getByRole("dialog")).toBeInTheDocument();
 		expect(screen.getByLabelText("Key")).toHaveValue("taken");
 	});
 

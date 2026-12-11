@@ -22,7 +22,6 @@ import { SaveBtn } from "./save-btn";
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("note")];
 const row = { id: 1, note: "Ada" };
 const scope = { id: JSON.stringify(["shop", null, "users"]), keyColumns: ["id"] };
-const drafts = () => useUpdateCellStore.getState().getUpdates(scope.id);
 
 const renderHeader = () =>
 	render(
@@ -88,9 +87,12 @@ describe("ReviewBtn", () => {
 		await user.keyboard("{Meta>}z{/Meta}");
 		await user.click(screen.getByRole("button", { name: "Review unsaved changes" }));
 		expect(await screen.findByRole("button", { name: "Revert note" })).toBeDisabled();
-		expect(drafts()).toHaveLength(1);
 
 		release();
-		await waitFor(() => expect(drafts()).toHaveLength(0));
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: "Review unsaved changes" }),
+			).not.toBeInTheDocument(),
+		);
 	});
 });

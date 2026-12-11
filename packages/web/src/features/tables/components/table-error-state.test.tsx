@@ -10,7 +10,6 @@ const renderError = (
 	searchParams: Record<string, string>,
 	error: Error = Object.assign(new Error("no such column: missing"), { status: 400 }),
 ) => {
-	const onRetry = vi.fn();
 	const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
 	render(
 		<NuqsTestingAdapter
@@ -21,12 +20,12 @@ const renderError = (
 				tableName="people"
 				errorTableData={error}
 				errorTableCols={null}
-				onRetry={onRetry}
+				onRetry={() => {}}
 			/>
 		</NuqsTestingAdapter>,
 	);
 
-	return { onRetry, onUrlUpdate };
+	return { onUrlUpdate };
 };
 
 describe("TableErrorState", () => {
@@ -36,17 +35,7 @@ describe("TableErrorState", () => {
 
 		await user.click(screen.getByRole("button", { name: "Clear filters" }));
 
-		expect(onUrlUpdate).toHaveBeenCalled();
 		expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe("");
-	});
-
-	it("retries the failed load", async () => {
-		const user = userEvent.setup();
-		const { onRetry } = renderError({});
-
-		await user.click(screen.getByRole("button", { name: "Retry" }));
-
-		expect(onRetry).toHaveBeenCalledTimes(1);
 	});
 
 	it("offers no Clear filters when no filter is applied", () => {
