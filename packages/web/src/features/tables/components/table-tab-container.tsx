@@ -13,6 +13,7 @@ import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { DeleteRowsDialogs } from "./delete-rows-dialogs";
+import { FkPreviewDrawer } from "./fk-preview-drawer";
 import { TableHeader } from "./header/table-header";
 import { RowDetailsSheet } from "./row-details-sheet";
 import { TableDocumentView } from "./table-document-view";
@@ -143,6 +144,7 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 				}}
 			/>
 			<UnsavedRowGuardDialog scopeId={editScope.id} />
+			<FkPreviewDrawer />
 		</>
 	);
 };

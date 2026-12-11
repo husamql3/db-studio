@@ -23,6 +23,7 @@ type OverlayId =
 	| "tables.rename-table"
 	| "tables.delete-table"
 	| "tables.force-delete-table"
+	| "tables.fk-preview"
 	| "command-palette.root"
 	| "redis-browser.create-key"
 	| "redis-browser.delete-key"

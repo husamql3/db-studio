@@ -1,36 +1,52 @@
 import type { FilterType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { DataGrid } from "@db-studio/ui/data-grid";
-import { DrawerHeader, DrawerTitle } from "@db-studio/ui/drawer";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@db-studio/ui/drawer";
 import { Spinner } from "@db-studio/ui/spinner";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { copyCellAccessory } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { tableLink } from "@/lib/sections";
+import { useOverlayStore } from "@/stores/overlay.store";
+import { type FkPreview, useFkPreviewStore } from "../stores/fk-preview.store";
 import { toColumnDef } from "../utils/column-def";
 
-export const FkDrawerContent = ({
-	referencedTable,
-	referencedSchema: schemaName,
-	referencedColumn,
-	fkValue,
-}: {
-	referencedTable: string;
-	referencedSchema: string | undefined;
-	referencedColumn: string;
-	fkValue: string;
-}) => {
-	const { tableCols } = useTableCols({ tableName: referencedTable, schemaName });
+const close = () => useOverlayStore.getState().closeOverlay("tables.fk-preview");
 
-	const filter: FilterType = { columnName: referencedColumn, operator: "=", value: fkValue };
+/** The rows a foreign-key cell of the grid points at, opened with `openFkPreview`. */
+export const FkPreviewDrawer = () => {
+	const { preview } = useFkPreviewStore();
+	const { isOverlayOpen } = useOverlayStore();
+
+	// The preview belongs to the grid on screen, so leaving that grid closes it.
+	useEffect(() => close, []);
+
+	return (
+		<Drawer
+			open={isOverlayOpen("tables.fk-preview")}
+			onOpenChange={(open) => {
+				if (!open) close();
+			}}
+		>
+			<DrawerContent className="h-[70vh]">
+				{preview && <FkDrawerContent {...preview} />}
+			</DrawerContent>
+		</Drawer>
+	);
+};
+
+const FkDrawerContent = ({ tableName, schemaName, columnName, value }: FkPreview) => {
+	const { tableCols } = useTableCols({ tableName, schemaName });
+
+	const filter: FilterType = { columnName, operator: "=", value };
 
 	const { tableData, isLoadingTableData } = useTableData({
-		tableName: referencedTable,
+		tableName,
 		schemaName,
 		cursor: null,
 		direction: null,
@@ -47,13 +63,14 @@ export const FkDrawerContent = ({
 	const navigate = useNavigate();
 
 	const handleNavigate = () => {
-		navigate(tableLink({ tableName: referencedTable, schemaName }, "table", [filter]));
+		close();
+		navigate(tableLink({ tableName, schemaName }, "table", [filter]));
 	};
 
 	return (
 		<>
 			<DrawerHeader className="flex flex-row items-center justify-between py-3">
-				<DrawerTitle>{referencedTable}</DrawerTitle>
+				<DrawerTitle>{tableName}</DrawerTitle>
 				<Button
 					variant="outline"
 					size="sm"
