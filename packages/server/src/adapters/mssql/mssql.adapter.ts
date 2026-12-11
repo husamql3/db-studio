@@ -30,7 +30,6 @@ import {
 	type TransactionControl,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
-import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
 	formatMssqlDefaultValue,
@@ -113,6 +112,12 @@ const SCHEMA = DATABASE_ENGINES.mssql.defaultSchema;
  */
 const objectIdOf = (param: string) =>
 	`OBJECT_ID(QUOTENAME('${SCHEMA}') + '.' + QUOTENAME(${param}))`;
+
+/** The primary key columns of the SCHEMA table `@p0` names, as `name`, in key order as `position`. */
+const PRIMARY_KEY_COLUMNS = `SELECT COL_NAME(ic.object_id, ic.column_id) AS name, ic.key_ordinal AS position
+	FROM sys.indexes i
+	JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+	WHERE i.object_id = ${objectIdOf("@p0")} AND i.is_primary_key = 1`;
 
 /** A pool, or a transaction: either hands out requests. */
 type MssqlConn = { request(): Request };
@@ -373,10 +378,8 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
-		const schemaResult = await this.connect(db, async (conn) => {
-			await this.requireTable(conn, tableName);
-
-			return this.rows<{
+		const schemaResult = await this.connect(db, (conn) =>
+			this.rows<{
 				COLUMN_NAME: string;
 				DATA_TYPE: string;
 				CHARACTER_MAXIMUM_LENGTH: number | null;
@@ -386,52 +389,16 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				COLUMN_DEFAULT: string | null;
 			}>(
 				conn,
-				`
-				SELECT
-				  c.COLUMN_NAME,
-				  c.DATA_TYPE,
-				  c.CHARACTER_MAXIMUM_LENGTH,
-				  c.NUMERIC_PRECISION,
-				  c.NUMERIC_SCALE,
-				  c.IS_NULLABLE,
-				  c.COLUMN_DEFAULT,
-				  CASE
-				    WHEN pk.COLUMN_NAME IS NOT NULL THEN 'PRIMARY KEY'
-				    WHEN fk.COLUMN_NAME IS NOT NULL THEN 'FOREIGN KEY'
-				    ELSE ''
-				  END AS KEY_TYPE
-				FROM INFORMATION_SCHEMA.COLUMNS c
-				LEFT JOIN (
-				  SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
-				  FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
-				  JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
-				    ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
-				  WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
-				) pk ON c.TABLE_SCHEMA = pk.TABLE_SCHEMA
-				  AND c.TABLE_NAME = pk.TABLE_NAME
-				  AND c.COLUMN_NAME = pk.COLUMN_NAME
-				LEFT JOIN (
-				  SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
-				  FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
-				  JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
-				    ON rc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
-				) fk ON c.TABLE_SCHEMA = fk.TABLE_SCHEMA
-				  AND c.TABLE_NAME = fk.TABLE_NAME
-				  AND c.COLUMN_NAME = fk.COLUMN_NAME
-				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @p0
-				  AND c.TABLE_SCHEMA = '${SCHEMA}'
-				ORDER BY c.ORDINAL_POSITION
-			`,
+				`SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE,
+					IS_NULLABLE, COLUMN_DEFAULT
+				FROM INFORMATION_SCHEMA.COLUMNS
+				WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = '${SCHEMA}'
+				ORDER BY ORDINAL_POSITION`,
 				[tableName],
-			);
-		});
+			),
+		);
 
-		if (schemaResult.length === 0) {
-			throw new HTTPException(500, {
-				message: `Failed to retrieve schema for table "${tableName}"`,
-			});
-		}
+		if (schemaResult.length === 0) throw this.tableMissing(tableName);
 
 		const columns = schemaResult.map((col) => {
 			let colDef = `  ${quoteMssqlIdent(col.COLUMN_NAME)} ${col.DATA_TYPE}`;
@@ -463,56 +430,37 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		conn: MssqlConn,
 		tableName: string,
 	): Promise<ColumnInfoSchemaType[]> {
+		// A column in several foreign keys shows the first by name.
 		const result = await this.rows<{
 			columnName: string;
 			dataType: string;
 			isNullable: number;
 			columnDefault: string | null;
 			isPrimaryKey: number;
-			isForeignKey: number;
 			referencedTable: string | null;
 			referencedColumn: string | null;
 		}>(
 			conn,
-			`
-				SELECT
-				  c.COLUMN_NAME AS columnName,
-				  c.DATA_TYPE AS dataType,
-				  CASE WHEN c.IS_NULLABLE = 'YES' THEN 1 ELSE 0 END AS isNullable,
-				  c.COLUMN_DEFAULT AS columnDefault,
-				  CASE WHEN pk.COLUMN_NAME IS NOT NULL THEN 1 ELSE 0 END AS isPrimaryKey,
-				  CASE WHEN fk.COLUMN_NAME IS NOT NULL THEN 1 ELSE 0 END AS isForeignKey,
-				  fk.REFERENCED_TABLE_NAME AS referencedTable,
-				  fk.REFERENCED_COLUMN_NAME AS referencedColumn
-				FROM INFORMATION_SCHEMA.COLUMNS c
-				LEFT JOIN (
-				  SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME
-				  FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
-				  JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
-				    ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
-				    AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
-				    AND tc.TABLE_NAME = ku.TABLE_NAME
-				  WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
-				) pk ON c.TABLE_SCHEMA = pk.TABLE_SCHEMA
-				  AND c.TABLE_NAME = pk.TABLE_NAME
-				  AND c.COLUMN_NAME = pk.COLUMN_NAME
-				LEFT JOIN (
-				  SELECT ku.TABLE_SCHEMA, ku.TABLE_NAME, ku.COLUMN_NAME,
-				    ku2.TABLE_NAME AS REFERENCED_TABLE_NAME,
-				    ku2.COLUMN_NAME AS REFERENCED_COLUMN_NAME
-				  FROM INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS rc
-				  JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
-				    ON rc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME AND rc.CONSTRAINT_SCHEMA = ku.TABLE_SCHEMA
-				  JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku2
-				    ON rc.UNIQUE_CONSTRAINT_NAME = ku2.CONSTRAINT_NAME AND rc.UNIQUE_CONSTRAINT_SCHEMA = ku2.TABLE_SCHEMA
-				) fk ON c.TABLE_SCHEMA = fk.TABLE_SCHEMA
-				  AND c.TABLE_NAME = fk.TABLE_NAME
-				  AND c.COLUMN_NAME = fk.COLUMN_NAME
-				WHERE c.TABLE_CATALOG = DB_NAME()
-				  AND c.TABLE_NAME = @p0
-				  AND c.TABLE_SCHEMA = '${SCHEMA}'
-				ORDER BY c.ORDINAL_POSITION
-			`,
+			`SELECT
+				c.COLUMN_NAME AS columnName,
+				c.DATA_TYPE AS dataType,
+				CASE WHEN c.IS_NULLABLE = 'YES' THEN 1 ELSE 0 END AS isNullable,
+				c.COLUMN_DEFAULT AS columnDefault,
+				CASE WHEN c.COLUMN_NAME IN (SELECT name FROM (${PRIMARY_KEY_COLUMNS}) pk) THEN 1 ELSE 0 END AS isPrimaryKey,
+				fk.referencedTable,
+				fk.referencedColumn
+			FROM INFORMATION_SCHEMA.COLUMNS c
+			OUTER APPLY (
+				SELECT TOP 1
+					OBJECT_NAME(fkc.referenced_object_id) AS referencedTable,
+					COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id) AS referencedColumn
+				FROM sys.foreign_key_columns fkc
+				WHERE fkc.parent_object_id = ${objectIdOf("@p0")}
+					AND COL_NAME(fkc.parent_object_id, fkc.parent_column_id) = c.COLUMN_NAME
+				ORDER BY OBJECT_NAME(fkc.constraint_object_id)
+			) fk
+			WHERE c.TABLE_CATALOG = DB_NAME() AND c.TABLE_NAME = @p0 AND c.TABLE_SCHEMA = '${SCHEMA}'
+			ORDER BY c.ORDINAL_POSITION`,
 			[tableName],
 		);
 
@@ -550,9 +498,9 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			isNullable: Boolean(r.isNullable),
 			columnDefault: r.columnDefault ?? null,
 			isPrimaryKey: Boolean(r.isPrimaryKey),
-			isForeignKey: Boolean(r.isForeignKey),
-			referencedTable: r.referencedTable ?? null,
-			referencedColumn: r.referencedColumn ?? null,
+			isForeignKey: r.referencedTable !== null,
+			referencedTable: r.referencedTable,
+			referencedColumn: r.referencedColumn,
 		}));
 	}
 
@@ -754,24 +702,13 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	protected async primaryKey(conn: MssqlConn, tableName: string): Promise<string[]> {
-		const result = await this.rows<{ columnName: string }>(
+		const rows = await this.rows<{ name: string }>(
 			conn,
-			`
-				SELECT ku.COLUMN_NAME AS columnName
-				FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
-				JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE ku
-				  ON tc.CONSTRAINT_NAME = ku.CONSTRAINT_NAME
-				  AND tc.TABLE_SCHEMA = ku.TABLE_SCHEMA
-				  AND tc.TABLE_NAME = ku.TABLE_NAME
-				WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
-				  AND tc.TABLE_NAME = @p0
-				  AND tc.TABLE_SCHEMA = '${SCHEMA}'
-				ORDER BY ku.ORDINAL_POSITION
-			`,
+			`SELECT name FROM (${PRIMARY_KEY_COLUMNS}) pk ORDER BY position`,
 			[tableName],
 		);
 
-		return result.map((r) => r.columnName);
+		return rows.map((row) => row.name);
 	}
 
 	protected async columnNames(conn: MssqlConn, tableName: string) {
