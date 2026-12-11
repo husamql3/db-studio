@@ -119,6 +119,12 @@ const PRIMARY_KEY_COLUMNS = `SELECT COL_NAME(ic.object_id, ic.column_id) AS name
 	JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 	WHERE i.object_id = ${objectIdOf("@p0")} AND i.is_primary_key = 1`;
 
+/** The types a table definition gives a length, MAX when the catalog says -1. */
+const LENGTH_TYPES = new Set(["char", "varchar", "nchar", "nvarchar", "binary", "varbinary"]);
+
+/** The types a table definition gives their fractional seconds. */
+const FRACTIONAL_SECOND_TYPES = new Set(["datetime2", "datetimeoffset", "time"]);
+
 /** A pool, or a transaction: either hands out requests. */
 type MssqlConn = { request(): Request };
 
@@ -385,12 +391,13 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 				CHARACTER_MAXIMUM_LENGTH: number | null;
 				NUMERIC_PRECISION: number | null;
 				NUMERIC_SCALE: number | null;
+				DATETIME_PRECISION: number | null;
 				IS_NULLABLE: string;
 				COLUMN_DEFAULT: string | null;
 			}>(
 				conn,
 				`SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE,
-					IS_NULLABLE, COLUMN_DEFAULT
+					DATETIME_PRECISION, IS_NULLABLE, COLUMN_DEFAULT
 				FROM INFORMATION_SCHEMA.COLUMNS
 				WHERE TABLE_CATALOG = DB_NAME() AND TABLE_NAME = @p0 AND TABLE_SCHEMA = '${SCHEMA}'
 				ORDER BY ORDINAL_POSITION`,
@@ -401,15 +408,16 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		if (schemaResult.length === 0) throw this.tableMissing(tableName);
 
 		const columns = schemaResult.map((col) => {
-			let colDef = `  ${quoteMssqlIdent(col.COLUMN_NAME)} ${col.DATA_TYPE}`;
+			const type = col.DATA_TYPE;
+			let colDef = `  ${quoteMssqlIdent(col.COLUMN_NAME)} ${type}`;
 
-			if (col.CHARACTER_MAXIMUM_LENGTH) {
+			if (LENGTH_TYPES.has(type)) {
 				colDef +=
 					col.CHARACTER_MAXIMUM_LENGTH === -1 ? "(MAX)" : `(${col.CHARACTER_MAXIMUM_LENGTH})`;
-			} else if (col.NUMERIC_PRECISION !== null && col.NUMERIC_SCALE !== null) {
+			} else if (type === "decimal" || type === "numeric") {
 				colDef += `(${col.NUMERIC_PRECISION},${col.NUMERIC_SCALE})`;
-			} else if (col.NUMERIC_PRECISION !== null) {
-				colDef += `(${col.NUMERIC_PRECISION})`;
+			} else if (FRACTIONAL_SECOND_TYPES.has(type)) {
+				colDef += `(${col.DATETIME_PRECISION})`;
 			}
 
 			colDef += col.IS_NULLABLE === "YES" ? " NULL" : " NOT NULL";

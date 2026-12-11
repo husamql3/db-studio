@@ -1,6 +1,8 @@
 /**
  * What db-studio reads from SQL Server's catalog about a table. Ways it went wrong:
  * - a composite foreign key listed each of its columns once per referenced column
+ * - the table DDL gave every numeric type a precision (int(10,0)) and text a length, so it did
+ *   not run, and it dropped the fractional seconds of datetime2, datetimeoffset and time
  *
  * It runs against the SQL Server at MSSQL_TEST_URL, on tables of its own in dbo that it drops
  * afterwards. Without MSSQL_TEST_URL it is skipped.
@@ -20,6 +22,7 @@ const ADMIN_URL = process.env.MSSQL_TEST_URL;
 const run = randomUUID().slice(0, 8);
 const PARENT = `dbstudio_test_parent_${run}`;
 const CHILD = `dbstudio_test_child_${run}`;
+const TYPES = `dbstudio_test_types_${run}`;
 
 describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 	const url = new URL(ADMIN_URL ?? "mssql://localhost/master");
@@ -54,6 +57,14 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 				code INT,
 				FOREIGN KEY (org, code) REFERENCES dbo.${PARENT} (org, code)
 			);
+			CREATE TABLE dbo.${TYPES} (
+				i INT NOT NULL DEFAULT 0, bi BIGINT, si SMALLINT, ti TINYINT, b BIT,
+				m MONEY, sm SMALLMONEY, r REAL, f FLOAT, d DECIMAL(10, 2), n NUMERIC(18, 4),
+				c CHAR(10), vc VARCHAR(20), vm VARCHAR(MAX), nc NCHAR(10), nvc NVARCHAR(30),
+				nvm NVARCHAR(MAX), bin BINARY(16), vb VARBINARY(MAX), t TEXT, nt NTEXT, img IMAGE,
+				x XML, u UNIQUEIDENTIFIER DEFAULT NEWID(), dt DATETIME DEFAULT GETDATE(),
+				sdt SMALLDATETIME, dt2 DATETIME2(3), dto DATETIMEOFFSET(0), tm TIME(4), dd DATE
+			);
 		`);
 
 		await loadDriver("mssql");
@@ -62,7 +73,7 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 
 	afterAll(async () => {
 		await closeAllConnections();
-		await admin.query(`DROP TABLE IF EXISTS dbo.${CHILD}, dbo.${PARENT};`);
+		await admin.query(`DROP TABLE IF EXISTS dbo.${CHILD}, dbo.${PARENT}, dbo.${TYPES};`);
 		await admin.close();
 	});
 
@@ -90,5 +101,26 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 			["org", false, true, PARENT, "org"],
 			["code", false, true, PARENT, "code"],
 		]);
+	});
+
+	it("writes table DDL that recreates every column type as it was", async () => {
+		const shape = async () =>
+			(
+				await admin.query(`
+					SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION,
+						NUMERIC_SCALE, DATETIME_PRECISION, IS_NULLABLE, COLUMN_DEFAULT
+					FROM INFORMATION_SCHEMA.COLUMNS
+					WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = '${TYPES}'
+					ORDER BY ORDINAL_POSITION
+				`)
+			).recordset;
+
+		const before = await shape();
+		const { schema } = await get<{ schema: string }>(`/tables/${TYPES}/schema`);
+
+		await admin.query(`DROP TABLE dbo.${TYPES}`);
+		await admin.query(schema);
+
+		expect(await shape()).toEqual(before);
 	});
 });
