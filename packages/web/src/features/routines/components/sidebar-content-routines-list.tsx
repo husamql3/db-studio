@@ -1,17 +1,11 @@
 import { Kbd } from "@db-studio/ui/kbd";
 import { ScrollArea } from "@db-studio/ui/scroll-area";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@db-studio/ui/select";
 import { Spinner } from "@db-studio/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { Link, useSearch } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
+import { SidebarSchemaSelect } from "@/components/sidebar/sidebar-schema-select";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useSchemaChoice } from "@/hooks/use-schema-filter";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -33,55 +27,30 @@ const RoutinesList = () => {
 	const selectedId = routineId(useSearch({ from: "/_pathlessLayout/routines" }));
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
 
-	const {
-		schemas,
-		showDropdown,
-		schema: schemaFilter,
-		schemaPrefix,
-	} = useSchemaChoice(routines, selectedSchema);
+	const { schemas, showDropdown, schema, schemaPrefix, inSchema } = useSchemaChoice(
+		routines,
+		selectedSchema,
+	);
 
-	const visible = useMemo(() => {
-		const needle = search.trim().toLowerCase();
+	const needle = search.trim().toLowerCase();
 
-		return routines.filter(
-			(routine) =>
-				(schemaFilter === CONSTANTS.ALL_SCHEMAS || routine.schemaName === schemaFilter) &&
-				(typeFilter === "all" || routine.routineType === typeFilter) &&
-				`${routine.schemaName ?? ""}.${routine.routineName}`.toLowerCase().includes(needle),
-		);
-	}, [routines, search, schemaFilter, typeFilter]);
+	const visible = routines.filter(
+		(routine) =>
+			inSchema(routine.schemaName) &&
+			(typeFilter === "all" || routine.routineType === typeFilter) &&
+			`${routine.schemaName ?? ""}.${routine.routineName}`.toLowerCase().includes(needle),
+	);
 
-	const isFiltered =
-		search !== "" || schemaFilter !== CONSTANTS.ALL_SCHEMAS || typeFilter !== "all";
+	const isFiltered = search !== "" || schema !== CONSTANTS.ALL_SCHEMAS || typeFilter !== "all";
 
 	return (
 		<>
 			{showDropdown && (
-				<div className="px-3 pt-3">
-					<Select
-						value={schemaFilter}
-						onValueChange={setSelectedSchema}
-					>
-						<SelectTrigger
-							variant="outline"
-							aria-label="Schema"
-							className="h-8! w-full justify-between rounded-sm"
-						>
-							<SelectValue placeholder="Select schema" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value={CONSTANTS.ALL_SCHEMAS}>All schemas</SelectItem>
-							{schemas.map((schema) => (
-								<SelectItem
-									key={schema}
-									value={schema}
-								>
-									{schema}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
+				<SidebarSchemaSelect
+					schemas={schemas}
+					value={schema}
+					onChange={setSelectedSchema}
+				/>
 			)}
 
 			<div className="space-y-2 px-3 pb-3 pt-2">

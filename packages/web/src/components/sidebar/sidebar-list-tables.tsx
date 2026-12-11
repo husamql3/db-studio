@@ -12,11 +12,11 @@ export const SidebarListTables = () => {
 	});
 
 	const { tablesList = [], isLoadingTablesList, errorTablesList } = useTablesList();
-	const { schema, schemaPrefix } = useSchemaFilter();
+	const { schemaPrefix, inSchema } = useSchemaFilter();
 
 	const filteredTables = tablesList.filter(
 		(table) =>
-			(schema === CONSTANTS.ALL_SCHEMAS || table.schemaName === schema) &&
+			inSchema(table.schemaName) &&
 			table.tableName.toLowerCase().includes(searchTerm.toLowerCase()),
 	);
 

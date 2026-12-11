@@ -27,7 +27,10 @@ export const useSchemaChoice = (list: { schemaName?: string | null }[], selected
 			? `${schemaName}.`
 			: undefined;
 
-	return { schemas, showDropdown, schema, schemaPrefix };
+	const inSchema = (schemaName: string | null | undefined) =>
+		schema === CONSTANTS.ALL_SCHEMAS || schemaName === schema;
+
+	return { schemas, showDropdown, schema, schemaPrefix, inSchema };
 };
 
 /** The sidebar's schema dropdown over the tables list, kept in the URL. */
