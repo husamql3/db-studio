@@ -1,73 +1,65 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+/**
+ * The schema the AI assistant receives: every table, schema-qualified, with its columns. Ways it
+ * went wrong:
+ * - a table outside the search path had its columns looked up without its schema, so it got
+ *   another schema's columns or none
+ * - a table that cannot be introspected was answered with a wrapped error, which lost the
+ *   driver's status classification
+ */
+import type { ColumnInfoSchemaType, TableInfoSchemaType } from "@db-studio/shared/types";
+import { describe, expect, it } from "vitest";
+import { getDetailedSchema } from "@/routes/chat/table-details-schema.js";
 
-const mocks = vi.hoisted(() => ({
-	getTablesList: vi.fn(),
-	getTableColumns: vi.fn(),
-	getTableData: vi.fn(),
-}));
+const id: ColumnInfoSchemaType = {
+	columnName: "id",
+	dataType: "number",
+	dataTypeLabel: "int",
+	isNullable: false,
+	columnDefault: null,
+	isPrimaryKey: true,
+	isForeignKey: false,
+	referencedTable: null,
+	referencedColumn: null,
+	enumValues: null,
+};
 
-import { getDetailedSchema as detailedSchema } from "@/routes/chat/table-details-schema.js";
+// What the driver answers for a table looked up outside its schema.
+const missing = new Error('relation "projects" does not exist');
 
-const getDetailedSchema = (db: string) =>
-	detailedSchema({ connection: { dbType: "pg" }, adapter: mocks }, db);
+/** An adapter whose tables only have columns when asked for in their own schema. */
+const adapterWith = (tables: TableInfoSchemaType[]) => ({
+	getTablesList: async () => tables,
+	getTableColumns: async ({ schemaName }: { schemaName?: string }) => {
+		if (schemaName !== "analytics") throw missing;
+
+		return [id];
+	},
+});
+
+const schemaOf = (tables: TableInfoSchemaType[]) =>
+	getDetailedSchema(
+		{ connection: { dbType: "pg" }, adapter: adapterWith(tables) },
+		"dbstudio",
+	);
 
 describe("getDetailedSchema", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		mocks.getTablesList.mockResolvedValue([
-			{ schemaName: "analytics", tableName: "events", rowCount: 5 },
-			{ schemaName: "public", tableName: "projects", rowCount: 2 },
-		]);
-		mocks.getTableColumns.mockImplementation(({ tableName }: { tableName: string }) => {
-			if (tableName === "events") throw new Error('relation "events" does not exist');
-
-			return Promise.resolve([
+	it("reads each table's columns in that table's own schema", async () => {
+		expect(
+			await schemaOf([{ schemaName: "analytics", tableName: "events", rowCount: 5 }]),
+		).toEqual({
+			dbType: "pg",
+			tables: [
 				{
-					columnName: "id",
-					dataType: "number",
-					dataTypeLabel: "integer",
-					isNullable: false,
-					columnDefault: null,
-					isPrimaryKey: true,
-					isForeignKey: false,
-					referencedTable: null,
-					referencedColumn: null,
-					enumValues: null,
+					name: "analytics.events",
+					columns: [{ name: "id", type: "int", nullable: false, isPrimaryKey: true }],
 				},
-			]);
-		});
-		mocks.getTableData.mockResolvedValue({
-			data: [],
-			meta: {
-				limit: 3,
-				total: 0,
-				hasNextPage: false,
-				hasPreviousPage: false,
-				nextCursor: null,
-				prevCursor: null,
-			},
+			],
 		});
 	});
 
-	// A table outside the search path got its columns looked up without its schema.
-	it("looks each table's columns up in that table's own schema", async () => {
-		mocks.getTablesList.mockResolvedValue([
-			{ schemaName: "public", tableName: "projects", rowCount: 2 },
-		]);
-
-		await getDetailedSchema("dbstudio");
-
-		expect(mocks.getTableColumns).toHaveBeenCalledWith({
-			tableName: "projects",
-			schemaName: "public",
-			db: "dbstudio",
-		});
-	});
-
-	// The driver error reaches the error handler as is, so it keeps its status classification.
 	it("fails with the driver's error when a table cannot be introspected", async () => {
-		await expect(getDetailedSchema("dbstudio")).rejects.toThrow(
-			'relation "events" does not exist',
-		);
+		await expect(
+			schemaOf([{ schemaName: "public", tableName: "projects", rowCount: 2 }]),
+		).rejects.toBe(missing);
 	});
 });

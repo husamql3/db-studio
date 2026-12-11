@@ -30,7 +30,6 @@ import type { AddRecordSchemaType, KeyActionSchemaType } from "@db-studio/shared
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
-import { REDIS_TABLES } from "@/adapters/redis/redis.key-types.js";
 import { createServer } from "@/app.js";
 import {
 	closeAllConnections,
@@ -357,7 +356,12 @@ describe.skipIf(!REDIS_URL)("RedisAdapter against a real Redis", () => {
 				);
 
 			expect((await adapter.getTablesList(DB)).map((table) => table.tableName)).toEqual([
-				...REDIS_TABLES,
+				"strings",
+				"hashes",
+				"lists",
+				"sets",
+				"zsets",
+				"streams",
 			]);
 			expect(await counts()).toMatchObject({ strings: 1, hashes: 1, zsets: 1, lists: 0 });
 

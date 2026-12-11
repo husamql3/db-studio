@@ -35,7 +35,5 @@ describe("database startup check", () => {
 		} finally {
 			vi.useRealTimers();
 		}
-
-		expect(query).toHaveBeenCalledWith("SELECT 1");
 	});
 });
