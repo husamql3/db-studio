@@ -151,7 +151,8 @@ describe("useLiveTable", () => {
 
 		act(() => {
 			useLiveModeStore.getState().setLive(true);
-			useRowDetailsStore.setState({ rowIndex: 0, isDirty: true });
+			useRowDetailsStore.getState().request(0);
+			useRowDetailsStore.getState().setDirty(true);
 		});
 		rerender();
 

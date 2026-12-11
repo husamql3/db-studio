@@ -84,7 +84,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const renderSheet = (rowIndex = 0) => {
-	useRowDetailsStore.setState({ rowIndex });
+	useRowDetailsStore.getState().request(rowIndex);
 	render(
 		<RowDetailsSheet
 			tableName="users"
@@ -365,7 +365,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("asks before dropping a dirty row that falls off the page", async () => {
-		useRowDetailsStore.setState({ rowIndex: 2 });
+		useRowDetailsStore.getState().request(2);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -428,7 +428,7 @@ describe("RowDetailsSheet", () => {
 			);
 		};
 
-		useRowDetailsStore.setState({ rowIndex: 0 });
+		useRowDetailsStore.getState().request(0);
 		render(
 			<>
 				<GridRowButton rowIndex={1} />
@@ -454,7 +454,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("resets all fields when untouched draft receives refreshed row data", async () => {
-		useRowDetailsStore.setState({ rowIndex: 0 });
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -479,7 +479,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("preserves dirty fields when refreshed row has the same record identity", async () => {
-		useRowDetailsStore.setState({ rowIndex: 0 });
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -507,7 +507,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("resets to new record values when row identity changes underneath", async () => {
-		useRowDetailsStore.setState({ rowIndex: 0 });
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet

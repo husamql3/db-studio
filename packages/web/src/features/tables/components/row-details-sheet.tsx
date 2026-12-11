@@ -110,7 +110,7 @@ export const RowDetailsSheet = ({
 }) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 
-	const { rowIndex, pendingAction, request, discardChanges, keepEditing, closeRowDetails } =
+	const { rowIndex, request, discardChanges, keepEditing, closeRowDetails } =
 		useRowDetailsStore();
 
 	const schemaName = useTableSchemaName();
@@ -122,7 +122,7 @@ export const RowDetailsSheet = ({
 	// The values a save waiting for the primary key confirmation writes.
 	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);
 
-	const open = rowIndex !== null;
+	const open = isOverlayOpen("tables.row-details");
 	const row = rowIndex === null ? undefined : rows[rowIndex];
 	const isBusy = isSaving || isDeletingCells;
 
@@ -356,7 +356,7 @@ export const RowDetailsSheet = ({
 			</SheetSidebar>
 
 			<AlertDialog
-				open={pendingAction !== null}
+				open={isOverlayOpen("tables.row-discard-changes")}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) keepEditing();
 				}}
