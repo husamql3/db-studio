@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useActiveConnection, useDatabaseEngine } from "@/hooks/use-database-engine";
 import { posthogAnalytics } from "@/lib/posthog";
 import {
 	connectSampleDatabase,
@@ -29,11 +29,11 @@ const adopt = (state: ConnectionsStateSchemaType) => {
 };
 
 /**
- * The saved connections, the one this tab has open (`active`) and its saved entry, when it has
- * one. Refetched on focus to notice that the server restarted and closed it.
+ * The saved connections and the one the server names for this tab. Refetched on focus to notice
+ * that the server restarted and closed it.
  */
-export const useConnections = () => {
-	const { data, isLoading, error } = useQuery({
+const useConnectionsQuery = () =>
+	useQuery({
 		queryKey: connectionKeys.state(),
 		queryFn: async () => {
 			const state = (await getConnections()).data.data;
@@ -49,12 +49,14 @@ export const useConnections = () => {
 		staleTime: 0,
 	});
 
-	const active = data?.active ?? null;
+/** The saved connections and the saved entry of this tab's connection, when it has one. */
+export const useConnections = () => {
+	const { data, isLoading, error } = useConnectionsQuery();
+	const active = useActiveConnection();
 	const connections = data?.connections ?? [];
 
 	return {
 		connections,
-		active,
 		activeEntry: connections.find((connection) => connection.id === active?.id),
 		isLoading,
 		error,
@@ -64,7 +66,7 @@ export const useConnections = () => {
 export const READ_ONLY_REASON = "This connection is read-only";
 
 /** Whether this tab's connection is a read-only session, so the app offers no writes. */
-export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?? false;
+export const useIsReadOnlyConnection = () => useActiveConnection()?.readOnly ?? false;
 
 /** Why this tab's connection cannot create, change or drop tables and columns, if it cannot. */
 export const useSchemaLockReason = () => {
@@ -99,7 +101,7 @@ const useSwitchConnection = () => {
 
 export const useConnect = () => {
 	const switchTo = useSwitchConnection();
-	const { active } = useConnections();
+	const active = useActiveConnection();
 
 	const urlMutation = useMutation({
 		mutationFn: async (data: ConnectUrlSchemaType) => (await connectUrl(data)).data.data,
@@ -165,14 +167,14 @@ export const useConnect = () => {
  * after a close: the Connect page) and says why.
  */
 export const useConnectionChangeWatcher = () => {
-	const { active, activeEntry, connections, isLoading } = useConnections();
+	const { data, isLoading } = useConnectionsQuery();
 	const switchTo = useSwitchConnection();
 	const seen = useRef<string | null | undefined>(undefined);
-	const connectionId = active?.connectionId ?? null;
+	const connectionId = data?.active?.connectionId ?? null;
 
 	useEffect(() => {
 		// Nothing loaded yet is not a connection: the first answer must not read as a switch.
-		if (isLoading) return;
+		if (isLoading || !data) return;
 		const previous = seen.current;
 		seen.current = connectionId;
 
@@ -184,13 +186,15 @@ export const useConnectionChangeWatcher = () => {
 			return;
 		}
 
-		void switchTo({ connections, active });
+		const { active, connections } = data;
+		const entry = connections.find((connection) => connection.id === active?.id);
+		void switchTo(data);
 		toast.info(
-			activeEntry
-				? `Connection changed to ${activeEntry.name}`
+			entry
+				? `Connection changed to ${entry.name}`
 				: active
 					? "The connection changed"
 					: "The connection was closed",
 		);
-	}, [isLoading, connectionId, connections, active, activeEntry, switchTo]);
+	}, [isLoading, connectionId, data, switchTo]);
 };

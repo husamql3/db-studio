@@ -9,7 +9,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TableActionDialogs } from "@/features/tables";
-import { rootApi } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../tests/api";
@@ -45,21 +44,6 @@ const renderMenu = () => {
 	);
 };
 
-const answerConnections = (readOnly: boolean) =>
-	fakeServer(
-		{
-			"GET /connections": {
-				data: {
-					data: {
-						connections: [],
-						active: { id: null, connectionId: "test-connection", dbType: "pg", readOnly },
-					},
-				},
-			},
-		},
-		rootApi,
-	);
-
 const openMenu = async () => {
 	await userEvent.click(await screen.findByRole("button", { name: "Actions for orders" }));
 };
@@ -72,8 +56,6 @@ describe("SidebarListTablesMenu", () => {
 	});
 
 	it("asks again before deleting a referenced table, then deletes the referencing rows too", async () => {
-		answerConnections(false);
-
 		const sent = fakeServer({
 			"DELETE /tables/orders": ({ params }) =>
 				params.cascade === "true"
@@ -107,7 +89,7 @@ describe("SidebarListTablesMenu", () => {
 	});
 
 	it("offers no table changes on a read-only connection", async () => {
-		answerConnections(true);
+		connectTo("pg", true);
 		renderMenu();
 		await openMenu();
 

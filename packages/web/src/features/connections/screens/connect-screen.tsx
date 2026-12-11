@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { ConnectUrlForm } from "../components/connect-url-form";
 import { SavedConnectionsTable } from "../components/saved-connections-table";
 import { TrySampleDatabaseButton } from "../components/try-sample-database-button";
@@ -7,7 +8,8 @@ import { useConnections } from "../hooks/use-connections";
 
 /** The first page without a connection, and where every connection is managed. */
 export const ConnectScreen = () => {
-	const { active, activeEntry, connections } = useConnections();
+	const active = useActiveConnection();
+	const { activeEntry, connections } = useConnections();
 
 	return (
 		<div className="flex h-dvh flex-col bg-background text-foreground">

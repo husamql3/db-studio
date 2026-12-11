@@ -23,6 +23,7 @@ import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
 import { TableActionDialogs } from "@/features/tables";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -100,7 +101,8 @@ export const Route = createRootRoute({
 			};
 		}, [resolvedTheme]);
 		const pathname = useLocation({ select: (location) => location.pathname });
-		const { active, isLoading, error } = useConnections();
+		const active = useActiveConnection();
+		const { isLoading, error } = useConnections();
 		useConnectionChangeWatcher();
 
 		// From the rendered matches, not the URL: while the Connect page's code loads, the URL is

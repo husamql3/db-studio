@@ -4,6 +4,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Lock, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { formatLastUsed } from "../utils/format-last-used";
 import { ConnectionActionsMenu } from "./connection-actions-menu";
@@ -84,7 +85,8 @@ const SavedConnectionRow = ({
 
 /** The saved connections as a grid, most recently used first. `/` focuses the filter. */
 export const SavedConnectionsTable = () => {
-	const { connections, active } = useConnections();
+	const active = useActiveConnection();
+	const { connections } = useConnections();
 	const filterRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState("");
 	useHotkeys("/", () => filterRef.current?.focus(), { preventDefault: true });
