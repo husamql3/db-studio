@@ -107,7 +107,11 @@ export type ProtocolTraits = {
 	/** A hosted database its client addresses by the URL alone (libSQL / Turso, Cloudflare D1). */
 	| {
 			hosted: true;
-			/** The service to name instead of the URL's host, when that host is no address. */
+			/**
+			 * The service to name instead of the URL's host, when that host is no address. Its
+			 * presence also tells the connect form that the URL is
+			 * `scheme://<account>/<database>?authToken=<token>`, so the form asks for those three.
+			 */
 			service?: string;
 	  }
 );

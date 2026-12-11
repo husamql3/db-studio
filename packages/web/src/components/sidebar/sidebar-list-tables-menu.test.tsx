@@ -8,13 +8,17 @@ import {
 } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TableActionDialogs } from "@/features/tables";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { fakeServer } from "../../../tests/api";
 import { connectTo } from "../../../tests/connection";
+import { SidebarListTablesItem } from "./sidebar-list-tables-item";
 import { SidebarListTablesMenu } from "./sidebar-list-tables-menu";
+import { SidebarWrapper } from "./sidebar-wrapper";
 
 /*
  * Failure modes:
@@ -23,16 +27,22 @@ import { SidebarListTablesMenu } from "./sidebar-list-tables-menu";
  * - A read-only connection offers to rename, edit or drop a table.
  * - Deleting the open table leaves the grid on a table that no longer exists, when the URL names
  *   it without a schema (the table builder's link after creating it).
+ * - Opening the menu from a table's row follows the row's link or closes the peeking sidebar.
  */
 
-const renderMenu = (url = "/") => {
+const renderMenu = (
+	url = "/",
+	menu: ReactNode = (
+		<SidebarListTablesMenu
+			tableName="orders"
+			schemaName="public"
+		/>
+	),
+) => {
 	const rootRoute = createRootRoute({
 		component: () => (
 			<>
-				<SidebarListTablesMenu
-					tableName="orders"
-					schemaName="public"
-				/>
+				{menu}
 				<TableActionDialogs />
 			</>
 		),
@@ -128,5 +138,32 @@ describe("SidebarListTablesMenu", () => {
 		expect(screen.getByRole("menuitem", { name: "Copy table name" })).not.toHaveAttribute(
 			"aria-disabled",
 		);
+	});
+
+	it("opens from a table's row in the peeking sidebar without following the row's link or closing the sidebar", async () => {
+		usePersonalPreferencesStore.getState().setSidebarMode("peek");
+
+		const router = renderMenu(
+			"/",
+			<SidebarWrapper>
+				<ul>
+					<SidebarListTablesItem
+						tableName="orders"
+						schemaName="public"
+						rowCount={3}
+						rowCountEstimated={false}
+						schemaPrefix={undefined}
+					/>
+				</ul>
+			</SidebarWrapper>,
+		);
+
+		await openMenu();
+
+		expect(
+			await screen.findByRole("menuitem", { name: "Copy table name" }),
+		).toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/");
+		expect(usePersonalPreferencesStore.getState().sidebar.mode).toBe("peek");
 	});
 });

@@ -83,6 +83,7 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	// One toolbar above every body, so it stays mounted while a page loads, fails or comes back
 	// empty, and filters can still be changed or cleared. Remounting it on an error would add
 	// observers to the failed query, and React Query retries a failed query when an observer mounts.
+	// The guard stays with it: the staged edits the toolbar offers to save outlive the grid.
 	return (
 		<div className="flex-1 w-full flex flex-col overflow-hidden">
 			<TableHeader
@@ -91,6 +92,7 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 				tableName={tableName}
 				schemaName={schemaName}
 			/>
+			<UnsavedRowGuardDialog scopeId={editScope.id} />
 			{isLoading ? (
 				<TableLoadingState />
 			) : hasInitialLoadError ? (
@@ -132,7 +134,6 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 							useRowDetailsStore.getState().closeRowDetails();
 						}}
 					/>
-					<UnsavedRowGuardDialog scopeId={editScope.id} />
 					<FkPreviewDrawer />
 				</>
 			)}

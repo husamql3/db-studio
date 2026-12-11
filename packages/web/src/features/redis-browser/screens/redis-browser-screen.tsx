@@ -94,11 +94,13 @@ const RedisKeyScreen = () => {
 			operation,
 		});
 
-		if (result instanceof Error) {
-			if (result.status === 412) setConflictOperation(operation);
+		if (result === "conflict") {
+			setConflictOperation(operation);
 
 			return false;
 		}
+
+		if (!result) return false;
 
 		setConflictOperation(null);
 

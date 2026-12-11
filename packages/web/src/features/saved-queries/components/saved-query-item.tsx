@@ -26,7 +26,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { Copy, Folder, FolderPlus, Pencil, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { SidebarRow } from "@/components/sidebar/sidebar-row";
+import { SidebarRow } from "@/components/sidebar-row";
 import { toggleFavoriteQuery, useQueriesStore } from "../stores/queries.store";
 import { NameForm } from "./name-form";
 

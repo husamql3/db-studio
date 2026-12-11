@@ -36,7 +36,6 @@ import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
-import { isMac } from "@/lib/platform";
 import {
 	hasSection,
 	type SectionId,
@@ -53,6 +52,7 @@ import {
 } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
+import { isMac } from "@/utils/platform";
 import { tableId, type TableRef } from "@/utils/table-id";
 import { useCommandPaletteCapabilities } from "./use-command-palette-capabilities";
 import { useCommandPaletteState } from "./use-command-palette-state";

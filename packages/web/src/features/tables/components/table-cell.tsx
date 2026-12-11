@@ -39,8 +39,12 @@ export const TableCell = ({
 	const column = cell.column.columnDef.meta?.column;
 	const columnId = cell.column.id;
 
-	const draft = useUpdateCellStore((state) =>
-		meta ? state.getUpdate(cell.row.original, columnId, meta.editScope) : null,
+	// A store selector must return a stable value: a JSON value is parsed anew on every call,
+	// its text is not.
+	const copyText = useUpdateCellStore((state) =>
+		meta && column
+			? cellText(state.getShownValue(cell.row.original, column, meta.editScope))
+			: "",
 	);
 
 	// The server sorts and filters the page, so a row's index is its display position.
@@ -55,7 +59,7 @@ export const TableCell = ({
 		meta?.editingCell?.rowIndex === rowIndex && meta?.editingCell?.columnId === columnId;
 
 	const isSelected = meta?.getIsCellSelected?.(rowIndex, columnId) ?? false;
-	const copy = <CopyButton value={cellText(draft ? draft.newValue : cell.getValue())} />;
+	const copy = <CopyButton value={copyText} />;
 
 	if (meta?.editReason) {
 		return (

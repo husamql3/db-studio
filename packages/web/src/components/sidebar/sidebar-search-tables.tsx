@@ -1,6 +1,6 @@
 import { Button } from "@db-studio/ui/button";
 import { Plus } from "lucide-react";
-import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useSchemaLockReason } from "@/features/connections";
 import { useOverlayStore } from "@/stores/overlay.store";
 

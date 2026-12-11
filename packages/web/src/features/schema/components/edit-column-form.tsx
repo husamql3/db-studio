@@ -10,7 +10,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import type { TableRef } from "@/utils/table-id";
 import { useAlterColumn } from "../hooks/use-alter-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
-import { columnFieldSchema } from "./column-fields/column-field";
+import { columnFieldSchema } from "../utils/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
 import { FormActions } from "./column-fields/form-actions";
 

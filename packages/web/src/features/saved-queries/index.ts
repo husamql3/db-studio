@@ -1,5 +1,3 @@
-export { SavedQueriesList } from "./components/saved-queries-list";
-
-export { SavedQueriesSearch } from "./components/saved-queries-search";
+export { SavedQueriesSidebar } from "./components/saved-queries-sidebar";
 
 export { toggleFavoriteQuery, useQueriesStore } from "./stores/queries.store";

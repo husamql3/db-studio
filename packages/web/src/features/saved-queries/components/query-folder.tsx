@@ -20,7 +20,7 @@ import { cn } from "@db-studio/ui/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ComponentProps, useState } from "react";
-import { SidebarRow } from "@/components/sidebar/sidebar-row";
+import { SidebarRow } from "@/components/sidebar-row";
 import { useQueriesStore } from "../stores/queries.store";
 import { NameForm } from "./name-form";
 

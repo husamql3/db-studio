@@ -3,7 +3,7 @@ import { Kbd } from "@db-studio/ui/kbd";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { isMac } from "@/lib/platform";
+import { isMac } from "@/utils/platform";
 import type { TableRef } from "@/utils/table-id";
 import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";

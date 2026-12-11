@@ -1,7 +1,4 @@
-export {
-	columnFieldSchema,
-	DEFAULT_COLUMN_FIELD,
-} from "./components/column-fields/column-field";
+export { columnFieldSchema, DEFAULT_COLUMN_FIELD } from "./utils/column-field";
 
 export {
 	ColumnFieldsHeader,

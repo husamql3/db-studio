@@ -1,7 +1,7 @@
 import { ScrollArea } from "@db-studio/ui/scroll-area";
 import { useState } from "react";
+import { SidebarSchemaSelect } from "@/components/sidebar-schema-select";
 import { SidebarListTables } from "@/components/sidebar/sidebar-list-tables";
-import { SidebarSchemaSelect } from "@/components/sidebar/sidebar-schema-select";
 import { SidebarSearchTables } from "@/components/sidebar/sidebar-search-tables";
 import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesList } from "@/hooks/use-tables-list";

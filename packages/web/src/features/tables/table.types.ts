@@ -17,17 +17,7 @@ interface CellPosition {
 /** A rectangle of cells between the cell a selection started at and the one it reaches. */
 export type CellRange = { anchor: CellPosition; focus: CellPosition };
 
-export type NavigationDirection =
-	| "up"
-	| "down"
-	| "left"
-	| "right"
-	| "home"
-	| "end"
-	| "ctrl+home"
-	| "ctrl+end"
-	| "pageup"
-	| "pagedown";
+export type NavigationDirection = "up" | "down" | "left" | "right" | "home" | "end";
 
 declare module "@tanstack/react-table" {
 	interface ColumnMeta<TData extends RowData, TValue> {

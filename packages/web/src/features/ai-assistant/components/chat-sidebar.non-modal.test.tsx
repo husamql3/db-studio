@@ -6,7 +6,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { ChatSidebar } from "./chat-sidebar";
 
 vi.mock("../hooks/use-ai-quota", () => ({
-	useAiQuota: () => ({ rateLimit: undefined, hasPersonalKey: false }),
+	useAiQuota: () => ({ rateLimit: undefined }),
 }));
 
 vi.mock("@/hooks/use-tables-list", () => ({ useTablesList: () => ({ tablesList: [] }) }));

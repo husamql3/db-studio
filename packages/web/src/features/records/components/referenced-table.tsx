@@ -9,7 +9,13 @@ import {
 	TableHeader,
 	TableRow,
 } from "@db-studio/ui/table";
-import { flexRender, getCoreRowModel, type Row, useReactTable } from "@tanstack/react-table";
+import {
+	type ColumnDef,
+	flexRender,
+	getCoreRowModel,
+	type Row,
+	useReactTable,
+} from "@tanstack/react-table";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
@@ -65,21 +71,20 @@ export const ReferencedTable = ({
 
 	const columns = useMemo(() => {
 		return (
-			tableCols?.map((item) => ({
+			tableCols?.map((item): ColumnDef<Record<string, unknown>> => ({
+				// Not accessorKey: a dot in a column's name is not a path.
 				id: item.columnName,
-				accessorKey: item.columnName,
+				accessorFn: (row) => row[item.columnName],
 				header: item.columnName,
-				cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
-					<div className="font-medium max-w-[200px] truncate">
-						{cellText(row.getValue(item.columnName))}
-					</div>
+				cell: ({ getValue }) => (
+					<div className="font-medium max-w-[200px] truncate">{cellText(getValue())}</div>
 				),
 			})) ?? []
 		);
 	}, [tableCols]);
 
 	const table = useReactTable({
-		columns: columns ?? [],
+		columns,
 		data: tableData?.data ?? [],
 		getCoreRowModel: getCoreRowModel(),
 	});

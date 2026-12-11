@@ -1,8 +1,8 @@
 import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
+import { SidebarRow } from "@/components/sidebar-row";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
-import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { tableLink, tableViewOf, useIsOpenTable, useSection } from "@/lib/sections";
 import type { ListedTable } from "@/shared/api";
 

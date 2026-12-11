@@ -3,7 +3,6 @@ import { toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.types";
 import { cellText } from "@/utils/cell-codec";
 import type { TableRef } from "@/utils/table-id";
-import { isGeneratedColumn } from "./row-details-utils";
 
 const quoteIdentifier = (name: string, { quote }: SqlInsertDialect) => {
 	const close = quote === "[" ? "]" : quote;
@@ -43,6 +42,23 @@ export const toInsertStatement = ({
 
 	return `INSERT INTO ${table} (${names}) VALUES (${values});`;
 };
+
+// Column defaults that mean the database fills the value itself
+// (serial sequences, identities, auto-increment, generated UUIDs).
+const GENERATED_DEFAULT_PATTERNS = [
+	"nextval(",
+	"next_value",
+	"auto_increment",
+	"autoincrement",
+	"identity",
+	"uuid_generate",
+	"gen_random_uuid",
+	"newid(",
+	"newsequentialid(",
+];
+
+const isGeneratedColumn = ({ columnDefault }: ColumnInfoSchemaType) =>
+	GENERATED_DEFAULT_PATTERNS.some((pattern) => columnDefault?.toLowerCase().includes(pattern));
 
 /**
  * Add-record form values for a copy of the row. Leaves out what the database generates, a

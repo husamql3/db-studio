@@ -7,7 +7,9 @@ export const toColumnDef = (
 	col: ColumnInfoSchemaType,
 	canWriteDefault = false,
 ): ColumnDef<TableRecord> => ({
-	accessorKey: col.columnName,
+	// Not accessorKey: a dot in a column's name is not a path.
+	id: col.columnName,
+	accessorFn: (row) => row[col.columnName],
 	header: col.columnName,
 	meta: { column: col, hasDefault: canWriteDefault && col.columnDefault !== null },
 	size: (col.columnName.length + (col.dataTypeLabel?.length || 0)) * 5 + 100,

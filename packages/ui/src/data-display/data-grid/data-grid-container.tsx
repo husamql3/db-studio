@@ -1,8 +1,8 @@
 import type { Table } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { DataGridBody } from "./data-grid-body";
 import { DataGridHead } from "./data-grid-head";
+import { useColumnVirtualizer } from "./use-grid-virtualizers";
 
 export const DataGridContainer = <TRow,>({
 	table,
@@ -11,27 +11,12 @@ export const DataGridContainer = <TRow,>({
 	table: Table<TRow>;
 	renderCellAccessory?: (value: unknown) => ReactNode;
 }) => {
-	const visibleColumns = table.getVisibleLeafColumns();
 	const tableContainerRef = useRef<HTMLDivElement | null>(null);
 
-	const columnVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableCellElement>({
-		count: visibleColumns.length,
-		estimateSize: (index) => visibleColumns[index].getSize(),
-		getScrollElement: () => tableContainerRef.current,
-		horizontal: true,
-		overscan: 3,
-	});
-
-	const virtualColumns = columnVirtualizer.getVirtualItems();
-
-	let virtualPaddingLeft: number | undefined;
-	let virtualPaddingRight: number | undefined;
-
-	if (columnVirtualizer && virtualColumns?.length) {
-		virtualPaddingLeft = virtualColumns[0]?.start ?? 0;
-		virtualPaddingRight =
-			columnVirtualizer.getTotalSize() - (virtualColumns[virtualColumns.length - 1]?.end ?? 0);
-	}
+	const { columnVirtualizer, virtualPaddingLeft, virtualPaddingRight } = useColumnVirtualizer(
+		table,
+		tableContainerRef,
+	);
 
 	return (
 		<div
@@ -50,7 +35,7 @@ export const DataGridContainer = <TRow,>({
 					columnVirtualizer={columnVirtualizer}
 					renderCellAccessory={renderCellAccessory}
 					table={table}
-					tableContainerRef={tableContainerRef as RefObject<HTMLDivElement>}
+					tableContainerRef={tableContainerRef}
 					virtualPaddingLeft={virtualPaddingLeft}
 					virtualPaddingRight={virtualPaddingRight}
 				/>

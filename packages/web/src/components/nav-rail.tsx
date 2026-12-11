@@ -38,7 +38,7 @@ import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store
 import { CONSTANTS } from "@/utils/constants";
 
 const railTile =
-	"relative flex size-12 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+	"relative flex h-12 w-full shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 const RailTip = ({ label, children }: { label: string; children: ReactNode }) => (
 	<Tooltip>

@@ -104,6 +104,7 @@ export const ConnectFieldsForm = ({
 	const [scheme, setScheme] = useState(FORM_ENGINES[0].scheme);
 	const [fields, setFields] = useState<ConnectionFields>(EMPTY_FIELDS);
 	const engine = FORM_ENGINES.find((e) => e.scheme === scheme) ?? FORM_ENGINES[0];
+	const exampleHost = /^[^:]+:\/\/([^/?]*)/.exec(engine.example)?.[1];
 
 	const set = (patch: Partial<ConnectionFields>) => {
 		setFields({ ...fields, ...patch });
@@ -239,7 +240,7 @@ export const ConnectFieldsForm = ({
 						htmlFor={`${id}-host`}
 						className="col-span-4"
 					>
-						{text("host", "my-db-my-org.turso.io")}
+						{text("host", exampleHost)}
 					</Field>
 					<Field
 						label="Auth token"

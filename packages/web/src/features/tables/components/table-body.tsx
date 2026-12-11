@@ -1,12 +1,11 @@
+import { useRowVirtualizer } from "@db-studio/ui/data-grid";
 import type { Table } from "@tanstack/react-table";
-import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+import type { Virtualizer } from "@tanstack/react-virtual";
 import { type RefObject, useState } from "react";
 import type { TableRecord } from "@/features/tables/table.types";
 import type { TableRef } from "@/utils/table-id";
 import { TableBodyRow } from "./table-body-row";
 import { TableRowMenu } from "./table-row-menu";
-
-const ROW_HEIGHT = 33;
 
 interface TableBodyProps extends TableRef {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
@@ -27,14 +26,7 @@ export const TableBody = ({
 }: TableBodyProps) => {
 	const { rows } = table.getRowModel();
 
-	// Every row is one h-8 line plus a 1px border, so rows are never measured: measuring each
-	// mounted row forced a synchronous layout per row on every render and scroll.
-	const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
-		count: rows.length,
-		estimateSize: () => ROW_HEIGHT,
-		getScrollElement: () => tableContainerRef.current,
-		overscan: 5,
-	});
+	const rowVirtualizer = useRowVirtualizer(rows.length, tableContainerRef);
 
 	const virtualRows = rowVirtualizer.getVirtualItems();
 	const virtualColumns = columnVirtualizer.getVirtualItems();

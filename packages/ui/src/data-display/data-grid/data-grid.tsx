@@ -4,6 +4,8 @@ import { DataGridContainer } from "./data-grid-container";
 
 export { DataGridColumnResizer } from "./data-grid-col-resizer";
 
+export { useColumnVirtualizer, useRowVirtualizer } from "./use-grid-virtualizers";
+
 interface DataGridProps<TRow> {
 	columns: ColumnDef<TRow>[];
 	data: TRow[];

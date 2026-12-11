@@ -1,5 +1,5 @@
+import { useColumnVirtualizer } from "@db-studio/ui/data-grid";
 import type { Table } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.types";
 import type { TableRef } from "@/utils/table-id";
@@ -17,8 +17,6 @@ export const TableContainer = ({
 	table: Table<TableRecord>;
 	pageKey: string;
 }) => {
-	const visibleColumns = table.getVisibleLeafColumns();
-
 	const tableContainerRef = useRef<HTMLDivElement | null>(null);
 	const { onCopy, onPaste, preview, stagePreview, closePreview } = useGridClipboard(table);
 
@@ -28,24 +26,10 @@ export const TableContainer = ({
 		tableContainerRef.current?.scrollTo({ top: 0 });
 	}, [pageKey]);
 
-	const columnVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableCellElement>({
-		count: visibleColumns.length,
-		estimateSize: (index) => visibleColumns[index].getSize(),
-		getScrollElement: () => tableContainerRef.current,
-		horizontal: true,
-		overscan: 3,
-	});
-
-	const virtualColumns = columnVirtualizer.getVirtualItems();
-
-	let virtualPaddingLeft: number | undefined;
-	let virtualPaddingRight: number | undefined;
-
-	if (columnVirtualizer && virtualColumns?.length) {
-		virtualPaddingLeft = virtualColumns[0]?.start ?? 0;
-		virtualPaddingRight =
-			columnVirtualizer.getTotalSize() - (virtualColumns[virtualColumns.length - 1]?.end ?? 0);
-	}
+	const { columnVirtualizer, virtualPaddingLeft, virtualPaddingRight } = useColumnVirtualizer(
+		table,
+		tableContainerRef,
+	);
 
 	return (
 		<div
@@ -57,7 +41,6 @@ export const TableContainer = ({
 			onCopy={onCopy}
 			onPaste={onPaste}
 		>
-			{/* Even though we're still using sematic table tags, we must use CSS grid and flexbox for dynamic row heights */}
 			<table
 				style={{ display: "grid" }}
 				className="text-foreground"

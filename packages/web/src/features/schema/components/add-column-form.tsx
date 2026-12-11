@@ -5,7 +5,7 @@ import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useOverlayStore } from "@/stores/overlay.store";
 import type { TableRef } from "@/utils/table-id";
 import { useAddColumn } from "../hooks/use-add-column";
-import { columnFieldSchema, DEFAULT_COLUMN_FIELD } from "./column-fields/column-field";
+import { columnFieldSchema, DEFAULT_COLUMN_FIELD } from "../utils/column-field";
 import { ColumnFieldsHeader, ColumnFieldsRow } from "./column-fields/column-fields-row";
 import { FormActions } from "./column-fields/form-actions";
 

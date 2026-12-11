@@ -19,8 +19,7 @@ import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
 
 // The saved-queries list needs the router; its own content is not under test here.
 vi.mock("@/features/saved-queries", () => ({
-	SavedQueriesSearch: () => null,
-	SavedQueriesList: () => <p>Saved queries</p>,
+	SavedQueriesSidebar: () => <p>Saved queries</p>,
 }));
 
 const table = (tableName: string, columns: string[]): SchemaGraphTable => ({

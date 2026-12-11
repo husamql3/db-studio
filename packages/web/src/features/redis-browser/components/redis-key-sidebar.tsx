@@ -15,7 +15,7 @@ import { Braces, Infinity as InfinityIcon, KeyRound, Plus, RefreshCw } from "luc
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
 import { formatBytes, formatTtl } from "../utils/redis-format";

@@ -1,7 +1,8 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { create } from "zustand";
-import type { EditScope } from "@/features/tables/table.types";
+import type { EditScope, TableRecord } from "@/features/tables/table.types";
 import { onConnectionReset } from "@/stores/connection-reset";
-import { sameCellValue } from "@/utils/cell-codec";
+import { readCellValue, sameCellValue } from "@/utils/cell-codec";
 import { stableStringify } from "@/utils/stable-stringify";
 import { rowKey } from "../utils/row-identity";
 
@@ -52,6 +53,12 @@ type UpdateCellStore = {
 		columnName: string,
 		scope: EditScope,
 	) => CellUpdate | null;
+	/** The value a cell shows: its draft, else its stored value. */
+	getShownValue: (
+		rowData: TableRecord,
+		column: ColumnInfoSchemaType,
+		scope: EditScope,
+	) => CellUpdate["newValue"];
 	getUpdateCount: (scopeId: string) => number;
 	/** Reverts the scope's latest edit, revert or clear; returns how many cells changed. */
 	undo: (scopeId: string) => number;
@@ -172,6 +179,12 @@ export const useUpdateCellStore = create<UpdateCellStore>()((set, get) => ({
 		if (updates.size === 0) return null;
 
 		return updates.get(getCellKey(rowData, columnName, scope)) ?? null;
+	},
+
+	getShownValue: (rowData, column, scope) => {
+		const draft = get().getUpdate(rowData, column.columnName, scope);
+
+		return draft ? draft.newValue : readCellValue(rowData[column.columnName], column);
 	},
 
 	getUpdateCount: (scopeId) => get().getUpdates(scopeId).length,
