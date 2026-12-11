@@ -30,6 +30,7 @@ export type ConnectionSummarySchemaType = {
 };
 
 export type ConnectionsStateSchemaType = {
+	/** The saved connections, most recently used first. */
 	connections: ConnectionSummarySchemaType[];
 	/**
 	 * The open connection this browser tab works with, or `null` before the first connection. `id`
