@@ -2,7 +2,7 @@ import { REDIS_KEY_TYPES, type RedisKeyType } from "@db-studio/shared/types";
 import type { Redis } from "ioredis";
 import { z } from "zod";
 import { EXACT_COUNT_LIMIT } from "@/adapters/base.adapter.js";
-import { decodeCursor, encodeCursor, INVALID_CURSOR_MESSAGE } from "@/adapters/cursor.js";
+import { encodeCursor, requireCursor } from "@/adapters/cursor.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 
@@ -146,13 +146,5 @@ export const scopedCursor = (scope: CursorScope, at: unknown): string =>
 	encodeCursor({ scope: JSON.stringify(scope), at });
 
 /** Where `cursor` resumes; 400 when it is malformed or was issued for another `scope`. */
-export const resumeAt = <T>(cursor: string, scope: CursorScope, at: z.ZodType<T>): T => {
-	const decoded = decodeCursor(
-		cursor,
-		z.object({ scope: z.literal(JSON.stringify(scope)), at }),
-	);
-
-	if (!decoded) throw new HTTPException(400, { message: INVALID_CURSOR_MESSAGE });
-
-	return decoded.at;
-};
+export const resumeAt = <T>(cursor: string, scope: CursorScope, at: z.ZodType<T>): T =>
+	requireCursor(cursor, z.object({ scope: z.literal(JSON.stringify(scope)), at })).at;
