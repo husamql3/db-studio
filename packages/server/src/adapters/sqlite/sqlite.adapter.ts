@@ -389,10 +389,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				[tableName],
 			);
 
+			const type = this.columnType(client, { columnType });
+			const value = defaultValue?.trim();
+
 			const createTemp = recreateTableWithColumn(table?.sql ?? "", tempName, columnName, {
-				type: columnType,
+				type,
 				notNull: !isNullable && !target.pk,
-				defaultValue: defaultValue?.trim() || null,
+				defaultValue: (value && this.defaultSql(client, value, type)) || null,
 			});
 
 			if (!createTemp) {

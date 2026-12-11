@@ -623,18 +623,18 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 	async alterColumn(params: AlterColumnParams): Promise<void> {
 		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 		await this.connect("", async (conn) => {
-			const native = supportsNativeTypes(conn);
-
 			const column = (await this.requireColumns(conn, tableName)).find(
 				(c) => c.COLUMN_NAME === columnName,
 			);
 
 			if (!column) throw this.columnMissing(tableName, columnName);
 
-			let definition = `${ident(columnName)} ${mapColumnTypeToOracle(columnType, false, native)}`;
+			const type = this.columnType(conn, { columnType, isArray: false });
+			const value = defaultValue?.trim();
+			const expression = value && this.defaultSql(conn, value);
+			let definition = `${ident(columnName)} ${type}`;
 
-			if (defaultValue?.trim())
-				definition += ` DEFAULT ${formatOracleDefault(defaultValue, native)}`;
+			if (expression) definition += ` DEFAULT ${expression}`;
 			else if (!column.GENERATION_TYPE && defaultOf(column)) definition += " DEFAULT NULL";
 
 			if ((column.NULLABLE === "Y") !== isNullable)

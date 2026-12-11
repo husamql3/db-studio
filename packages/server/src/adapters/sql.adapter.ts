@@ -541,18 +541,18 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 	}: AlterColumnParams): Promise<void> {
 		const column = `ALTER TABLE ${this.tableRef(tableName, schemaName)} ALTER COLUMN ${this.quoteIdentifier(columnName)}`;
-		const value = defaultValue?.trim();
 
 		await this.transaction(db, async (conn) => {
+			const type = this.columnType(conn, { columnType, isArray: false });
+			const value = defaultValue?.trim();
+			const expression = value && this.defaultSql(conn, value, type);
+
 			await this.requireColumn(conn, tableName, columnName, schemaName);
-			await this.execute(
-				conn,
-				`${column} TYPE ${this.columnType(conn, { columnType, isArray: false })}`,
-			);
+			await this.execute(conn, `${column} TYPE ${type}`);
 			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
 			await this.execute(
 				conn,
-				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
+				expression ? `${column} SET DEFAULT ${expression}` : `${column} DROP DEFAULT`,
 			);
 		});
 	}

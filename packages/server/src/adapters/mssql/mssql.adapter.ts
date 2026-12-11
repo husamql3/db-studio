@@ -558,18 +558,19 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		const column = quoteMssqlIdent(columnName);
 
 		await this.transaction(db, async (conn) => {
+			const type = this.columnType(conn, { columnType, isArray: false });
+			const value = defaultValue?.trim();
+			const expression = value && this.defaultSql(conn, value, type);
+
 			await this.requireColumn(conn, tableName, columnName);
 			await this.dropDefaultConstraint(conn, tableName, columnName);
 			await this.execute(
 				conn,
-				`ALTER TABLE ${table} ALTER COLUMN ${column} ${columnType} ${isNullable ? "NULL" : "NOT NULL"}`,
+				`ALTER TABLE ${table} ALTER COLUMN ${column} ${type} ${isNullable ? "NULL" : "NOT NULL"}`,
 			);
 
-			if (defaultValue?.trim())
-				await this.execute(
-					conn,
-					`ALTER TABLE ${table} ADD DEFAULT ${defaultValue.trim()} FOR ${column}`,
-				);
+			if (expression)
+				await this.execute(conn, `ALTER TABLE ${table} ADD DEFAULT ${expression} FOR ${column}`);
 		});
 	}
 
