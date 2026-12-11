@@ -6,7 +6,7 @@ import {
 } from "@db-studio/shared/types";
 import { parseAsJson, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { z } from "zod";
-import type { TablePageParams } from "@/hooks/use-table-data";
+import type { PageCursor, TablePageParams } from "@/hooks/use-table-data";
 import { CONSTANTS } from "@/utils/constants";
 
 const KEYS = CONSTANTS.TABLE_STATE_KEYS;
@@ -48,9 +48,8 @@ export const useGridUrl = () => {
 		setSort: (sort: { column: string; order: SortDirection } | null) =>
 			setState({ ...FIRST_PAGE, sort: sort?.column ?? null, order: sort?.order ?? null }),
 		setLimit: (limit: number) => setState({ ...FIRST_PAGE, limit: String(limit) }),
-		/** The page after `cursor` ("asc") or before it ("desc"); no cursor is the first page. */
-		goToPage: (cursor: string | null, direction: SortDirection | null) =>
-			setState({ cursor, direction }),
+		/** Null is the first page. */
+		goToPage: (page: PageCursor | null) => setState(page ?? FIRST_PAGE),
 		applyFilters: (filters: FilterType[]) => setState({ ...FIRST_PAGE, filters }),
 	};
 };

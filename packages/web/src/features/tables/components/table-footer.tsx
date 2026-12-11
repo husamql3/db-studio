@@ -9,7 +9,7 @@ import { Label } from "@db-studio/ui/label";
 import { Pagination, PaginationContent, PaginationItem } from "@db-studio/ui/pagination";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
 import { useRef } from "react";
-import { DEFAULT_PAGE_LIMIT, useTableData } from "@/hooks/use-table-data";
+import { adjacentPages, DEFAULT_PAGE_LIMIT, useTableData } from "@/hooks/use-table-data";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useGridPage, useGridUrl } from "../hooks/use-grid-url";
 
@@ -43,20 +43,22 @@ export const TableFooter = ({
 		void setLimit(Math.min(num, 10000));
 	};
 
+	const { next, prev } = adjacentPages(tableData?.meta);
+
 	const handleNextPage = () => {
-		if (tableData?.meta?.nextCursor) void goToPage(tableData.meta.nextCursor, "asc");
+		if (next) void goToPage(next);
 	};
 
 	const handlePrevPage = () => {
-		if (tableData?.meta?.prevCursor) void goToPage(tableData.meta.prevCursor, "desc");
+		if (prev) void goToPage(prev);
 	};
 
 	const prefetchPrevPage = () => {
-		if (tableData?.meta?.prevCursor) prefetchPage(tableData.meta.prevCursor, "desc");
+		if (prev) prefetchPage(prev);
 	};
 
 	const prefetchNextPage = () => {
-		if (tableData?.meta?.nextCursor) prefetchPage(tableData.meta.nextCursor, "asc");
+		if (next) prefetchPage(next);
 	};
 
 	return (
@@ -128,7 +130,7 @@ export const TableFooter = ({
 					size="sm"
 					variant="ghost"
 					className="size-6 disabled:opacity-30"
-					onClick={() => void goToPage(null, null)}
+					onClick={() => void goToPage(null)}
 					disabled={!tableData?.meta?.hasPreviousPage || totalRows === 0}
 					aria-label="Go to first page"
 				>

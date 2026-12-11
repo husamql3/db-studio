@@ -39,7 +39,7 @@ export const TableErrorState = ({
 					<Button
 						type="button"
 						variant="outline"
-						onClick={() => void goToPage(null, null)}
+						onClick={() => void goToPage(null)}
 					>
 						First page
 					</Button>
