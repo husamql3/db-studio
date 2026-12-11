@@ -2,6 +2,7 @@ import {
 	type CreateKeySchemaType,
 	KEY_DETAILS_PAGE_SIZE,
 	type KeyActionSchemaType,
+	type KeyDetailsResultSchemaType,
 	type RedisKeyType,
 } from "@db-studio/shared/types";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,12 +12,15 @@ import {
 	createRedisKey,
 	deleteRedisKey,
 	getRedisKey,
+	getRedisStringChunk,
 	scanRedisKeys,
 	type ApiError,
 	apiErrorMessage,
 } from "@/shared/api";
 import { redisKeyBrowserKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import { downloadBlob } from "@/utils/download-blob";
+import { bytesFromBase64Url } from "../lib/redis-value-codec";
 
 export const SELECTED_KEY_PARAM = "key";
 
@@ -35,7 +39,7 @@ export const useRedisKeys = ({
 		queryKey: redisKeyBrowserKeys.list(selectedDatabase, search, exactPattern, type ?? ""),
 		queryFn: async ({ pageParam }) => {
 			const response = await scanRedisKeys({
-				db: selectedDatabase ?? "",
+				db: selectedDatabase,
 				cursor: pageParam || undefined,
 				limit: 100,
 				search: search || undefined,
@@ -63,7 +67,7 @@ export const useRedisKey = (
 		queryKey: redisKeyBrowserKeys.detail(selectedDatabase, key, full, direction),
 		queryFn: async ({ pageParam }) => {
 			const response = await getRedisKey({
-				db: selectedDatabase ?? "",
+				db: selectedDatabase,
 				key: key ?? "",
 				cursor: pageParam || undefined,
 				limit: KEY_DETAILS_PAGE_SIZE,
@@ -90,15 +94,13 @@ export const useRedisKeyMutations = () => {
 
 	const createMutation = useMutation({
 		mutationFn: (data: CreateKeySchemaType) =>
-			createRedisKey({ db: selectedDatabase ?? "", data }).then(
-				(response) => response.data.data,
-			),
+			createRedisKey({ db: selectedDatabase, data }).then((response) => response.data.data),
 		onSuccess: refresh,
 	});
 
 	const actionMutation = useMutation({
 		mutationFn: ({ key, data }: { key: string; data: KeyActionSchemaType }) =>
-			applyRedisKeyAction({ db: selectedDatabase ?? "", key, data }).then(
+			applyRedisKeyAction({ db: selectedDatabase, key, data }).then(
 				(response) => response.data.data,
 			),
 		onSuccess: refresh,
@@ -114,7 +116,7 @@ export const useRedisKeyMutations = () => {
 			expectedRevision: string;
 			force: boolean;
 		}) =>
-			deleteRedisKey({ db: selectedDatabase ?? "", key, expectedRevision, force }).then(
+			deleteRedisKey({ db: selectedDatabase, key, expectedRevision, force }).then(
 				(response) => response.data.data,
 			),
 		onSuccess: refresh,
@@ -156,4 +158,46 @@ export const useRedisKeyMutations = () => {
 		isPending:
 			createMutation.isPending || actionMutation.isPending || deleteMutation.isPending,
 	};
+};
+
+/** Saves a string key's original bytes, read in chunks at the revision `detail` shows. */
+export const useRedisStringDownload = () => {
+	const { selectedDatabase } = useDatabaseStore();
+
+	const download = async (key: string, detail: KeyDetailsResultSchemaType) => {
+		const chunks: Uint8Array<ArrayBuffer>[] = [];
+		let offset = 0;
+		let hasMore = true;
+
+		while (hasMore) {
+			const response = await getRedisStringChunk({
+				db: selectedDatabase,
+				key,
+				offset,
+				expectedRevision: detail.revision,
+			});
+
+			const page = response.data.data;
+			chunks.push(bytesFromBase64Url(page.chunk.base64));
+			hasMore = page.hasMore;
+
+			if (page.hasMore && (page.nextOffset === null || page.nextOffset <= offset)) {
+				throw new Error("Redis download made no forward progress");
+			}
+
+			offset = page.nextOffset ?? offset;
+		}
+
+		downloadBlob(
+			new Blob(chunks),
+			`${detail.key.utf8?.replaceAll(/[^\w.-]+/g, "_") || "redis-value"}.bin`,
+		);
+	};
+
+	return (key: string, detail: KeyDetailsResultSchemaType) =>
+		toast.promise(download(key, detail), {
+			loading: "Downloading original Redis bytes…",
+			success: "Redis value downloaded",
+			error: (error: ApiError) => apiErrorMessage(error, "Download failed"),
+		});
 };
