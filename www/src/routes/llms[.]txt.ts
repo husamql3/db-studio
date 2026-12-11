@@ -27,7 +27,6 @@ ${FEATURES.map(({ title, description }) => `- ${title}: ${description}`).join("\
 
 ## Optional
 
-- [OpenAPI spec](${SITE.url}/openapi.json): the API of the server db-studio runs locally
 - [GitHub](${SITE.github}): source code and issues
 `;
 
