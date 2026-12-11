@@ -38,7 +38,6 @@ export const MessageContent = ({ children, className, ...props }: MessageContent
 
 type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
-// Query code blocks get Copy, Open in Runner and Run actions.
 const plugins = { renderers: queryCodeRenderers };
 
 export const MessageResponse = memo(

@@ -66,7 +66,6 @@ const QueryResult = ({ result, view }: { result: ExecuteQueryResult; view: Resul
 	);
 };
 
-/** The last run's outcome; closing it forgets the run. */
 export const QueryResultContainer = ({
 	execution,
 	view,

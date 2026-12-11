@@ -18,6 +18,5 @@ export const routineSearch = (routine: RoutineInfoSchemaType): RoutineSearch => 
 	type: routine.routineType,
 });
 
-/** One string per routine, to key and compare by. */
 export const routineId = ({ routine, schema, signature, type }: RoutineSearch) =>
 	JSON.stringify([routine, schema, signature, type]);

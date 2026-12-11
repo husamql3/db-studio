@@ -5,7 +5,6 @@ import { type ApiError, executeQuery } from "@/shared/api";
 import { isOpenConnectionQuery } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 
-/** Runs a query on the selected database; its variables are the query text. */
 export const useExecuteQuery = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase, dbType } = useDatabaseStore();

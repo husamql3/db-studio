@@ -24,12 +24,10 @@ const CodeEditor = lazy(() =>
 );
 
 export type QueryRunnerHandle = {
-	/** Replaces the editor's text with `query`, and runs it when `run`. */
 	load: (query: string, run: boolean) => void;
 	format: () => void;
 };
 
-/** The query editor, its toolbar and the last run's result. */
 export const QueryRunner = ({
 	ref,
 	initialQuery,

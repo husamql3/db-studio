@@ -12,7 +12,6 @@ import { useRunnerDraftStore } from "../stores/runner-draft.store";
 const ACTION_CLASS =
 	"border-l-0 border-r border-border text-muted-foreground hover:text-foreground hover:bg-muted/60";
 
-/** The `/runner` page: a saved query, or the scratchpad, plus queries sent from elsewhere. */
 export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	const navigate = useNavigate();
 	const runnerRef = useRef<QueryRunnerHandle>(null);

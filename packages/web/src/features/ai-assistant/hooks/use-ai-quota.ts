@@ -24,7 +24,6 @@ const useByokReady = () => {
 	return isReady;
 };
 
-/** Whether the assistant can send: with a personal key, or on the hosted provider's quota. */
 export const useAiQuota = () => {
 	const { provider } = useAiSettingsStore();
 	const byok = useByok(aiByok);

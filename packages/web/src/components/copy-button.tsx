@@ -19,7 +19,6 @@ const VARIANTS = {
 const ICON_TRANSITION =
 	"transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)]";
 
-/** Copies text; `copied` turns true for a moment once the clipboard accepted it. A refused write changes nothing. */
 export const useCopy = () => {
 	const [copied, setCopied] = useState(false);
 

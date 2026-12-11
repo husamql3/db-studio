@@ -1,6 +1,5 @@
 import type { DataModel } from "@db-studio/shared/types";
 
-/** Starter prompts for an empty chat, naming the connected database's own tables where it has any. */
 export const starterSuggestions = (dataModel: DataModel, tables: string[]): string[] => {
 	const [first, second] = tables;
 

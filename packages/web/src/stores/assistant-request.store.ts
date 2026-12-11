@@ -19,7 +19,6 @@ export const useAssistantRequestStore = create<AssistantRequestStore>()((set) =>
 	stopDraftingQuery: () => set({ draftingQuery: false }),
 }));
 
-/** Opens the assistant. */
 export const openAssistant = () => {
 	const { isOverlayOpen, openOverlay } = useOverlayStore.getState();
 	const { dbType } = useDatabaseStore.getState();

@@ -66,7 +66,6 @@ export const LogsScreen = () => {
 		levelCounts.set(entry.level, (levelCounts.get(entry.level) ?? 0) + 1);
 	}
 
-	// While live, stay on the newest line as entries arrive.
 	const newestKey = visible.at(-1)?.key;
 	useEffect(() => {
 		if (live && newestKey) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });

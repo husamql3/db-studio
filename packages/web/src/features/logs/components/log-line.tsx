@@ -4,10 +4,6 @@ import { format } from "date-fns";
 import { CopyButton } from "@/components/copy-button";
 import { durationTone, formatDuration, LOG_LEVELS } from "../log-levels";
 
-/**
- * One log entry as a line of text: time, level, duration, message. Clicking it opens
- * everything else the engine reported, the statement first.
- */
 export const LogLine = ({
 	entry,
 	isOpen,
