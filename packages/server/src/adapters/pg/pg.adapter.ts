@@ -432,8 +432,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		db,
 		schemaName,
 	}: TableParams): Promise<ColumnInfoSchemaType[]> {
-		const schema = schemaOf("$1", "$2");
-
+		// Keys come from pg_constraint, which pairs each foreign key column with the column it
+		// references; a column in several foreign keys shows the first by name.
 		const rows = await this.connect(db, (conn) =>
 			this.rows<{
 				columnName: string;
@@ -448,30 +448,41 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				enumValues: string[] | string | null;
 			}>(
 				conn,
-				`SELECT
-				c.column_name as "columnName", c.data_type as "dataType", c.udt_name as "udtName",
-				c.is_nullable = 'YES' as "isNullable", c.column_default as "columnDefault",
-				CASE WHEN pk.column_name IS NOT NULL THEN true ELSE false END as "isPrimaryKey",
-				CASE WHEN fk.column_name IS NOT NULL THEN true ELSE false END as "isForeignKey",
-				fk.referenced_schema as "referencedSchema", fk.referenced_table as "referencedTable",
-				fk.referenced_column as "referencedColumn",
-				CASE WHEN c.data_type = 'USER-DEFINED' THEN
-					(SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_type t JOIN pg_enum e ON t.oid = e.enumtypid WHERE t.typname = c.udt_name)
-				ELSE NULL END as "enumValues"
-			FROM information_schema.columns c
-			LEFT JOIN (
-				SELECT ku.column_name FROM information_schema.table_constraints tc
-				JOIN information_schema.key_column_usage ku ON tc.constraint_name = ku.constraint_name AND tc.table_schema = ku.table_schema
-				WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
-			) pk ON c.column_name = pk.column_name
-			LEFT JOIN (
-				SELECT kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column
-				FROM information_schema.table_constraints tc
-				JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-				JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name = ccu.constraint_name AND tc.table_schema = ccu.table_schema
-				WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
-			) fk ON c.column_name = fk.column_name
-			WHERE c.table_schema = ${schema} AND c.table_name = $1 ORDER BY c.ordinal_position;`,
+				`WITH target AS (
+					SELECT s.name, to_regclass(quote_ident(s.name) || '.' || quote_ident($1::text)) AS oid
+					FROM (SELECT ${schemaOf("$1", "$2")} AS name) s
+				)
+				SELECT c.column_name AS "columnName", c.data_type AS "dataType",
+					c.is_nullable = 'YES' AS "isNullable", c.column_default AS "columnDefault",
+					EXISTS (
+						SELECT 1 FROM pg_constraint con
+						JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = ANY(con.conkey)
+						WHERE con.contype = 'p' AND con.conrelid = target.oid AND a.attname = c.column_name
+					) AS "isPrimaryKey",
+					fk.table IS NOT NULL AS "isForeignKey",
+					fk.schema AS "referencedSchema", fk.table AS "referencedTable", fk.column AS "referencedColumn",
+					CASE WHEN c.data_type = 'USER-DEFINED' THEN (
+						SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder)
+						FROM pg_type t
+						JOIN pg_namespace tn ON tn.oid = t.typnamespace
+						JOIN pg_enum e ON e.enumtypid = t.oid
+						WHERE t.typname = c.udt_name AND tn.nspname = c.udt_schema
+					) END AS "enumValues"
+				FROM target
+				JOIN information_schema.columns c ON c.table_schema = target.name AND c.table_name = $1
+				LEFT JOIN LATERAL (
+					SELECT rn.nspname AS "schema", rt.relname AS "table", ra.attname AS "column"
+					FROM pg_constraint con
+					CROSS JOIN unnest(con.conkey, con.confkey) AS k(attnum, refnum)
+					JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
+					JOIN pg_class rt ON rt.oid = con.confrelid
+					JOIN pg_namespace rn ON rn.oid = rt.relnamespace
+					JOIN pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.refnum
+					WHERE con.contype = 'f' AND con.conrelid = target.oid AND a.attname = c.column_name
+					ORDER BY con.conname
+					LIMIT 1
+				) fk ON true
+				ORDER BY c.ordinal_position`,
 				[tableName, schemaName ?? null],
 			),
 		);
