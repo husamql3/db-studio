@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { column } from "../../../../tests/column";
@@ -32,9 +32,8 @@ const Harness = ({
 };
 
 describe("AddRecordField — binary columns", () => {
-	it("never drives the file picker from a stored value", () => {
-		// Assigning a non-empty value to <input type="file"> throws InvalidStateError,
-		// so a populated bytea column must leave the picker uncontrolled.
+	// A file picker's value is a File, which the JSON body sends as `{}`, overwriting the bytes.
+	it("edits stored bytes as text", () => {
 		render(
 			<Harness
 				col={avatar()}
@@ -42,13 +41,12 @@ describe("AddRecordField — binary columns", () => {
 			/>,
 		);
 
-		const picker = within(screen.getByRole("group", { name: "avatar" })).getByLabelText(
-			"avatar",
-		) as HTMLInputElement;
+		const input = screen.getByRole<HTMLInputElement>("textbox", { name: "avatar" });
+		expect(input.value).toBe("\\x89504e47");
 
-		expect(picker.type).toBe("file");
-		expect(picker.getAttribute("value")).toBeNull();
-		expect(picker.value).toBe("");
+		fireEvent.change(input, { target: { value: "\\x00ff" } });
+
+		expect(screen.getByRole("status", { name: "form value" }).textContent).toBe("\\x00ff");
 	});
 });
 
