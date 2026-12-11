@@ -2,7 +2,6 @@ import { useLocation, useParams } from "@tanstack/react-router";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection, type SectionId } from "@/lib/sections";
-import { useDatabaseStore } from "@/stores/database.store";
 
 export const NO_TABLE_HINT = "Select a table first";
 const FIXED_SCHEMA_HINT = "Not available: this database's tables have a fixed schema";
@@ -16,7 +15,6 @@ export const useCommandPaletteCapabilities = () => {
 	const { pathname } = useLocation();
 	const routeParams = useParams({ strict: false });
 	const activeTable = (routeParams as { table?: string }).table ?? null;
-	const { dbType } = useDatabaseStore();
 	const engine = useDatabaseEngine();
 	const readOnly = useIsReadOnlyConnection();
 	const canMutateSchema = engine?.schemaMutation !== false && !readOnly;
@@ -29,7 +27,6 @@ export const useCommandPaletteCapabilities = () => {
 	return {
 		pathname,
 		activeTable,
-		dbType,
 		hasSection: (id: SectionId) => hasSection(engine, id),
 		canCreateTable: canMutateSchema,
 		canEditRecords: Boolean(activeTable) && onTableScreen && !readOnly,

@@ -16,7 +16,7 @@ export const useCreateTable = () => {
 	const { closeOverlay } = useOverlayStore();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: createTableMutation, isPending: isCreatingTable } = useMutation<
 		string,
@@ -33,7 +33,7 @@ export const useCreateTable = () => {
 			closeOverlay("table-builder.create-table");
 			void navigate({ to: "/table/$table", params: { table: tableName } });
 
-			if (dbType) posthogAnalytics.capture("table_created", { db_type: dbType });
+			posthogAnalytics.capture("table_created");
 		},
 	});
 

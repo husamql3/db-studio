@@ -8,7 +8,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 
 export const useExecuteQuery = () => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const {
 		// `mutate` reports a failure through `executeQueryError` only, never as a rejection.
@@ -29,7 +29,7 @@ export const useExecuteQuery = () => {
 			queryClient.invalidateQueries({ queryKey: redisKeyBrowserKeys.all });
 			queryClient.invalidateQueries({ queryKey: routineKeys.all });
 
-			if (dbType) posthogAnalytics.capture("query_executed", { db_type: dbType });
+			posthogAnalytics.capture("query_executed");
 		},
 	});
 

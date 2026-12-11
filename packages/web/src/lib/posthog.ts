@@ -1,33 +1,27 @@
-import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
+import type { TelemetryConfig } from "@db-studio/shared/types";
 import type { PostHog } from "posthog-js";
 import type { SectionId } from "@/lib/sections";
+import { getActiveConnection } from "@/shared/api";
 
 const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 
-type AnalyticsEvent =
-	| { event: "db_connected"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "db_selected"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "query_executed"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "record_created"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "record_updated"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "record_deleted"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "record_exported"; properties: { db_type: DatabaseTypeSchema; format: string } }
-	| { event: "table_created"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "column_added"; properties: { db_type: DatabaseTypeSchema } }
-	| {
-			event: "bulk_insert";
-			properties: { db_type: DatabaseTypeSchema; format: "csv" | "json" | "excel" };
-	  }
-	| { event: "chat_opened"; properties: { db_type: DatabaseTypeSchema } }
-	| { event: "table_viewed"; properties: { db_type: DatabaseTypeSchema } }
-	| {
-			event: "connection_error";
-			properties: { db_type: DatabaseTypeSchema; status_bucket: "4xx" | "5xx" | "network" };
-	  }
-	| {
-			event: "page_viewed";
-			properties: { page: SectionId | "home" | "connect" };
-	  };
+/** Each event's own properties; every event also carries the active connection's engine. */
+type AnalyticsEvents = {
+	db_connected: void;
+	db_selected: void;
+	query_executed: void;
+	record_created: void;
+	record_updated: void;
+	record_deleted: void;
+	record_exported: { format: string };
+	table_created: void;
+	column_added: void;
+	bulk_insert: { format: "csv" | "json" | "excel" };
+	chat_opened: void;
+	table_viewed: void;
+	connection_error: { status_bucket: "4xx" | "5xx" | "network" };
+	page_viewed: { page: SectionId | "home" | "connect" };
+};
 
 let session: { client: PostHog; appVersion: string } | undefined;
 
@@ -52,12 +46,13 @@ export const initPosthog = async ({ installationId, appVersion }: TelemetryConfi
 };
 
 export const posthogAnalytics = {
-	capture<E extends AnalyticsEvent["event"]>(
+	capture<E extends keyof AnalyticsEvents>(
 		event: E,
-		properties: Extract<AnalyticsEvent, { event: E }>["properties"],
+		...[properties]: AnalyticsEvents[E] extends void ? [] : [AnalyticsEvents[E]]
 	): void {
 		session?.client.capture(event, {
 			...properties,
+			db_type: getActiveConnection()?.dbType,
 			source: "client",
 			app_version: session.appVersion,
 			$geoip_disable: false,

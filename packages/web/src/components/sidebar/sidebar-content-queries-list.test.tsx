@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SchemaGraphTable } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import { connectTo } from "../../../tests/connection";
 import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
 
 /*
@@ -47,7 +48,8 @@ const writeText = vi.fn(() => Promise.resolve());
 
 describe("SidebarContentQueriesList", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "sqlite" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("sqlite");
 		writeText.mockClear();
 		Object.defineProperty(navigator, "clipboard", {
 			configurable: true,
@@ -72,7 +74,7 @@ describe("SidebarContentQueriesList", () => {
 	});
 
 	it("offers no Tables view on a key-value engine", () => {
-		useDatabaseStore.setState({ dbType: "redis" });
+		connectTo("redis");
 		renderSidebar();
 
 		expect(screen.getByText("Saved queries")).toBeInTheDocument();

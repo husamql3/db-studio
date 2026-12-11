@@ -18,7 +18,7 @@ export const useCreateRecord = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation<
 		string,
@@ -38,7 +38,7 @@ export const useCreateRecord = ({
 		onSuccess: async () => {
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_created", { db_type: dbType });
+			posthogAnalytics.capture("record_created");
 		},
 	});
 

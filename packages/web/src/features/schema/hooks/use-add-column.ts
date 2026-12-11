@@ -21,7 +21,7 @@ export const useAddColumn = ({
 }) => {
 	const queryClient = useQueryClient();
 	const { closeOverlay } = useOverlayStore();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation<
 		string,
@@ -42,7 +42,7 @@ export const useAddColumn = ({
 			await invalidateTable(queryClient, tableName);
 			closeOverlay("schema.add-column");
 
-			if (dbType) posthogAnalytics.capture("column_added", { db_type: dbType });
+			posthogAnalytics.capture("column_added");
 		},
 	});
 

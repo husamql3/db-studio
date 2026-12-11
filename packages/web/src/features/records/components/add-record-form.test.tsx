@@ -7,6 +7,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { AddRecordForm } from "./add-record-form";
 
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
@@ -24,7 +25,8 @@ describe("AddRecordForm", () => {
 	// An emptied number field and the date picker's NULL preset both sent "", which a number or
 	// date column rejects. Only a text column keeps "" as the empty string.
 	it("creates emptied number and date fields as NULL and an emptied text field as empty", async () => {
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("pg");
 
 		const sent = fakeServer({
 			"GET /tables/users/columns": {

@@ -1,4 +1,7 @@
-import type { ConnectionSummarySchemaType } from "@db-studio/shared/types";
+import {
+	type ConnectionSummarySchemaType,
+	updateConnectionSchema,
+} from "@db-studio/shared/types";
 import { useRef, useState } from "react";
 import { useManageConnection } from "../hooks/use-manage-connection";
 
@@ -29,7 +32,7 @@ export const ConnectionRenameInput = ({
 			autoFocus
 			aria-label="Connection name"
 			value={value}
-			maxLength={100}
+			maxLength={updateConnectionSchema.shape.name.unwrap().maxLength ?? undefined}
 			onChange={(e) => setValue(e.target.value)}
 			onBlur={() => finish(true)}
 			onClick={(e) => e.stopPropagation()}

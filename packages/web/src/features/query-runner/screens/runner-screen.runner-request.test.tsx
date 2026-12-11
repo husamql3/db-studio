@@ -3,6 +3,7 @@ import { act, render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
+import { connectTo } from "../../../../tests/connection";
 import { sendToRunner, useRunnerRequestStore } from "../stores/runner-request.store";
 import { RunnerScreen } from "./runner-screen";
 
@@ -32,7 +33,8 @@ vi.mock("../components/query-result-container", () => ({ QueryResultContainer: (
 describe("RunnerScreen with queries sent from the assistant", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		useDatabaseStore.setState({ dbType: "pg", selectedDatabase: "shop" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("pg");
 		useRunnerRequestStore.setState({ request: null });
 	});
 

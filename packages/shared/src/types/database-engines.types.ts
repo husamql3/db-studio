@@ -378,3 +378,7 @@ export const pastedConnectionUrl = (text: string): string => {
 
 	return /^file:/i.test(url) ? `sqlite://${url.slice(5).replace(/^\/\/(?=\/)/, "")}` : url;
 };
+
+/** The engine a pasted connection URL names by its scheme, if any. */
+export const pastedUrlDbType = (text: string): DatabaseTypeSchema | undefined =>
+	dbTypeFromProtocol(pastedConnectionUrl(text).split("://")[0]?.toLowerCase() ?? "");

@@ -1,5 +1,8 @@
 import { DEFAULTS, HEADERS } from "@db-studio/shared/constants";
-import type { ApiError as ApiErrorBody, DatabaseTypeSchema } from "@db-studio/shared/types";
+import type {
+	ApiError as ApiErrorBody,
+	ConnectionsStateSchemaType,
+} from "@db-studio/shared/types";
 import axios, {
 	type AxiosError,
 	type AxiosInstance,
@@ -10,28 +13,37 @@ import { randomUuid } from "@/utils/random-uuid";
 
 const CONNECTION_ID_KEY = "dbstudio-connection-id";
 
-/** The server connection this tab works with. Per tab: another tab can work with another one. */
-let connectionId = sessionStorage.getItem(CONNECTION_ID_KEY);
+/** The open connection this tab works with. Per tab: another tab can work with another one. */
+export type ActiveConnection = NonNullable<ConnectionsStateSchemaType["active"]>;
+
+/** `undefined` until this tab adopts the connection the server first names. */
+let active: ActiveConnection | null | undefined;
+const activeListeners = new Set<() => void>();
+
+export const getActiveConnection = () => active;
+
+export const subscribeActiveConnection = (listener: () => void) => {
+	activeListeners.add(listener);
+
+	return () => {
+		activeListeners.delete(listener);
+	};
+};
 
 /**
  * Headers for one request. The server adopts the request ID, so its log line and error report
- * name the same request, and answers from the named connection.
+ * name the same request, and answers from the named connection. Until this tab adopts one, that
+ * is the connection it had before a reload.
  */
 export const requestHeaders = () => {
 	const headers: Record<string, string> = { [HEADERS.REQUEST_ID]: randomUuid() };
 
+	const connectionId =
+		active === undefined ? sessionStorage.getItem(CONNECTION_ID_KEY) : active?.connectionId;
+
 	if (connectionId) headers[HEADERS.CONNECTION_ID] = connectionId;
 
 	return headers;
-};
-
-export const getConnectionId = () => connectionId;
-
-export const setConnectionId = (id: string | null): void => {
-	connectionId = id;
-
-	if (id) sessionStorage.setItem(CONNECTION_ID_KEY, id);
-	else sessionStorage.removeItem(CONNECTION_ID_KEY);
 };
 
 /** What every failed request rejects with; `status` is absent when no response arrived. */
@@ -147,9 +159,19 @@ const apiBaseUrl = `${getBaseUrl()}${DEFAULTS.API_PREFIX}`;
 
 export const rootApi = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 
-/** Scoped to the open engine's routes; `useDatabaseStore`'s `setDbType` moves it. */
+/** Scoped to the active connection's engine routes. */
 export const api = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 
-export const setDbType = (type: DatabaseTypeSchema): void => {
-	api.defaults.baseURL = `${apiBaseUrl}/${type}`;
+/** Points every request at `next`: its connection ID, and its engine's routes for `api`. */
+export const setActiveConnection = (next: ActiveConnection | null): void => {
+	active = next;
+
+	if (next) {
+		sessionStorage.setItem(CONNECTION_ID_KEY, next.connectionId);
+		api.defaults.baseURL = `${apiBaseUrl}/${next.dbType}`;
+	} else {
+		sessionStorage.removeItem(CONNECTION_ID_KEY);
+	}
+
+	for (const listener of activeListeners) listener();
 };

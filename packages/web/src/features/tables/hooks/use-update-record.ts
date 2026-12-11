@@ -18,7 +18,7 @@ export const useUpdateRecord = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: updateRecordMutation, isPending: isUpdatingRecord } = useMutation({
 		mutationFn: async ({
@@ -50,7 +50,7 @@ export const useUpdateRecord = ({
 		onSuccess: async () => {
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_updated", { db_type: dbType });
+			posthogAnalytics.capture("record_updated");
 		},
 	});
 

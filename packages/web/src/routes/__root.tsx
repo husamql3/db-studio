@@ -26,7 +26,6 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { sectionOf } from "@/lib/sections";
 import { initTelemetry } from "@/lib/telemetry";
 import type { ApiError } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
 
 const connectDevtoolsServerBus =
 	import.meta.env.DEV && import.meta.env.VITE_TANSTACK_SERVER_BUS === "true";
@@ -42,20 +41,18 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	const { dbType } = useDatabaseStore();
 	// Fetches the databases list and the current database, then selects one.
 	const { isInitialized, error } = useInitializeDatabase();
 
 	useEffect(() => {
-		if (error && dbType) {
+		if (error) {
 			// SAFETY: both queries are API requests, and every failed request rejects with ApiError.
 			const { status } = error as ApiError;
 			posthogAnalytics.capture("connection_error", {
-				db_type: dbType,
 				status_bucket: status ? (status >= 500 ? "5xx" : "4xx") : "network",
 			});
 		}
-	}, [error, dbType]);
+	}, [error]);
 
 	if (!isInitialized && !error) return <FullPageSpinner />;
 

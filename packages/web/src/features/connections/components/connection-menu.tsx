@@ -20,13 +20,12 @@ const RECENT_COUNT = 5;
  * details, the five most recent connections to switch to, and a link to the Connect page.
  */
 export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) => {
-	const { connections, active } = useConnections();
+	const { connections, active, activeEntry } = useConnections();
 	const { connectSaved } = useConnect();
 	const { connectionInfo } = useDatabaseConnectionInfo();
-	const current = connections.find((c) => c.id === active?.id);
 
 	const name =
-		current?.name ?? (active ? DATABASE_ENGINES[active.dbType].label : "Not connected");
+		activeEntry?.name ?? (active ? DATABASE_ENGINES[active.dbType].label : "Not connected");
 
 	return (
 		<DropdownMenu>
@@ -36,7 +35,7 @@ export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) =
 					title={active ? DATABASE_ENGINES[active.dbType].label : undefined}
 					className="flex min-w-0 max-w-[55%] items-center gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-muted/60 aria-expanded:bg-muted/60"
 				>
-					<ConnectionColorDot color={current?.color ?? null} />
+					<ConnectionColorDot color={activeEntry?.color ?? null} />
 					<span className="truncate text-xs font-medium">{name}</span>
 					{active?.readOnly && (
 						<Lock

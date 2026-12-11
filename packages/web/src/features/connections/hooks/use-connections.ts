@@ -7,25 +7,29 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { posthogAnalytics } from "@/lib/posthog";
 import {
 	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
-	getConnectionId,
+	getActiveConnection,
 	getConnections,
-	setConnectionId,
+	setActiveConnection,
 	type ApiError,
 	apiErrorMessage,
 } from "@/shared/api";
 import { connectionKeys } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
 
-/** Whether this tab took the connection the server first named; once per page load. */
-let hasAdoptedConnection = false;
+const adopt = (state: ConnectionsStateSchemaType) => {
+	setActiveConnection(state.active);
+
+	if (state.active) posthogAnalytics.capture("db_connected");
+};
 
 /**
- * The saved connections and the one this tab has open. Refetched on focus to notice that the
- * server restarted and closed it.
+ * The saved connections, the one this tab has open (`active`) and its saved entry, when it has
+ * one. Refetched on focus to notice that the server restarted and closed it.
  */
 export const useConnections = () => {
 	const { data, isLoading, error } = useQuery({
@@ -34,11 +38,9 @@ export const useConnections = () => {
 			const state = (await getConnections()).data.data;
 
 			// The first answer names this tab's connection, or the latest for a new tab. Adopted
-			// here, before the app renders and sends database requests.
-			if (!hasAdoptedConnection) {
-				hasAdoptedConnection = true;
-				setConnectionId(state.active?.connectionId ?? null);
-			}
+			// here, before the app renders and sends database requests; later changes go through
+			// useConnectionChangeWatcher, which tells the user.
+			if (getActiveConnection() === undefined) adopt(state);
 
 			return state;
 		},
@@ -46,9 +48,13 @@ export const useConnections = () => {
 		staleTime: 0,
 	});
 
+	const active = data?.active ?? null;
+	const connections = data?.connections ?? [];
+
 	return {
-		connections: data?.connections ?? [],
-		active: data?.active ?? null,
+		connections,
+		active,
+		activeEntry: connections.find((connection) => connection.id === active?.id),
 		isLoading,
 		error,
 	};
@@ -63,14 +69,14 @@ export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?
  * Drops everything cached for the previous database, including unsaved edits and open sheets, and
  * starts over at `/`. Query tabs stay.
  */
-const useResetToConnection = () => {
+const useSwitchConnection = () => {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 
 	return async (state: ConnectionsStateSchemaType) => {
-		setConnectionId(state.active?.connectionId ?? null);
 		// A focus refetch still in flight would answer for the previous connection after this.
 		await queryClient.cancelQueries({ queryKey: connectionKeys.state() });
+		adopt(state);
 		queryClient.removeQueries({
 			predicate: (query) => query.queryKey[0] !== connectionKeys.state()[0],
 		});
@@ -81,12 +87,12 @@ const useResetToConnection = () => {
 };
 
 export const useConnect = () => {
-	const resetTo = useResetToConnection();
+	const switchTo = useSwitchConnection();
 	const { active } = useConnections();
 
 	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
 		mutationFn: async (data) => (await connectUrl(data)).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 	});
 
 	const savedMutation = useMutation<
@@ -95,23 +101,25 @@ export const useConnect = () => {
 		ConnectionSummarySchemaType
 	>({
 		mutationFn: async ({ id }) => (await connectSavedConnection(id)).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 	});
 
 	const sampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
 		mutationFn: async () => (await connectSampleDatabase()).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 	});
+
+	const connectError = (error: ApiError) =>
+		active
+			? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+			: apiErrorMessage(error, "Failed to connect");
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
 	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
 		toast.promise(urlMutation.mutateAsync(data), {
 			loading: "Connecting…",
 			success: "Connected",
-			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+			error: connectError,
 		});
 
 	/** One click on a saved connection: the test runs behind a loading toast. */
@@ -119,10 +127,7 @@ export const useConnect = () => {
 		toast.promise(savedMutation.mutateAsync(connection), {
 			loading: `Connecting to ${connection.name}…`,
 			success: `Connected to ${connection.name}`,
-			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+			error: connectError,
 		});
 
 	/** The bundled SQLite shop, seeded on first use, so there is something to explore. */
@@ -152,8 +157,8 @@ export const useConnect = () => {
  * after a close: the Connect page) and says why.
  */
 export const useConnectionChangeWatcher = () => {
-	const { active, connections, isLoading } = useConnections();
-	const resetTo = useResetToConnection();
+	const { active, activeEntry, connections, isLoading } = useConnections();
+	const switchTo = useSwitchConnection();
 	const seen = useRef<string | null | undefined>(undefined);
 	const connectionId = active?.connectionId ?? null;
 
@@ -166,19 +171,18 @@ export const useConnectionChangeWatcher = () => {
 		if (
 			previous === undefined ||
 			previous === connectionId ||
-			connectionId === getConnectionId()
+			connectionId === (getActiveConnection()?.connectionId ?? null)
 		) {
 			return;
 		}
 
-		void resetTo({ connections, active });
-		const name = connections.find((c) => c.id === active?.id)?.name;
+		void switchTo({ connections, active });
 		toast.info(
-			name
-				? `Connection changed to ${name}`
+			activeEntry
+				? `Connection changed to ${activeEntry.name}`
 				: active
 					? "The connection changed"
 					: "The connection was closed",
 		);
-	}, [isLoading, connectionId, connections, active, resetTo]);
+	}, [isLoading, connectionId, connections, active, activeEntry, switchTo]);
 };

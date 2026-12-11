@@ -4,7 +4,6 @@ import { cn } from "@db-studio/ui/utils";
 import { Sparkles } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { posthogAnalytics } from "@/lib/posthog";
-import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useAiQuota } from "../hooks/use-ai-quota";
 
@@ -22,7 +21,6 @@ export const Chat = () => {
 	const [assistantMounted, setAssistantMounted] = useState(false);
 
 	if (isOverlayOpen("chat.assistant") && !assistantMounted) setAssistantMounted(true);
-	const { dbType } = useDatabaseStore();
 
 	const {
 		provider,
@@ -65,7 +63,7 @@ export const Chat = () => {
 						onClick={() => {
 							openOverlay("chat.assistant");
 
-							if (dbType) posthogAnalytics.capture("chat_opened", { db_type: dbType });
+							posthogAnalytics.capture("chat_opened");
 						}}
 					>
 						<Sparkles className="size-5" />

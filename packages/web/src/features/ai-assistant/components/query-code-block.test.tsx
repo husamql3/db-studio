@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useRunnerRequestStore } from "@/features/query-runner/stores/runner-request.store";
-import { useDatabaseStore } from "@/stores/database.store";
+import { connectTo } from "../../../../tests/connection";
 import { MessageResponse } from "./message";
 
 const router = vi.hoisted(() => ({ pathname: "/table", navigate: vi.fn() }));
@@ -25,7 +25,7 @@ describe("query code block actions", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		router.pathname = "/table";
-		useDatabaseStore.setState({ dbType: "pg" });
+		connectTo("pg");
 		useRunnerRequestStore.setState({ request: null });
 	});
 

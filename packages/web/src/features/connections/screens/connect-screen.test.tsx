@@ -7,7 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { getConnectionId, rootApi } from "@/shared/api";
+import { getActiveConnection, rootApi } from "@/shared/api";
 import { fakeServer } from "../../../../tests/api";
 import { ConnectScreen } from "./connect-screen";
 
@@ -65,7 +65,7 @@ describe("ConnectScreen sample database", () => {
 		expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
 			"/connections/sample",
 		]);
-		expect(getConnectionId()).toBe("tab-sample");
+		expect(getActiveConnection()?.connectionId).toBe("tab-sample");
 	});
 
 	it("still offers it beside saved connections", async () => {

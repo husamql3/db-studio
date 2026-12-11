@@ -7,8 +7,7 @@ import { useConnections } from "../hooks/use-connections";
 
 /** The first page without a connection, and where every connection is managed. */
 export const ConnectScreen = () => {
-	const { active, connections } = useConnections();
-	const activeName = connections.find((c) => c.id === active?.id)?.name;
+	const { active, activeEntry, connections } = useConnections();
 
 	return (
 		<div className="flex h-dvh flex-col bg-background text-foreground">
@@ -26,7 +25,7 @@ export const ConnectScreen = () => {
 						className="ml-auto flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
 					>
 						<ArrowLeft className="size-3.5" />
-						Back to {activeName ?? "the open connection"}
+						Back to {activeEntry?.name ?? "the open connection"}
 					</Link>
 				)}
 			</header>

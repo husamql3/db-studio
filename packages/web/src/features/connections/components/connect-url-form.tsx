@@ -1,8 +1,4 @@
-import {
-	DATABASE_ENGINES,
-	dbTypeFromProtocol,
-	pastedConnectionUrl,
-} from "@db-studio/shared/types";
+import { DATABASE_ENGINES, pastedUrlDbType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
 import { Input } from "@db-studio/ui/input";
@@ -27,18 +23,13 @@ export const ConnectUrlForm = () => {
 	const [readOnly, setReadOnly] = useState(false);
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
 
-	const engine = dbTypeFromProtocol(
-		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
-	);
+	const engine = pastedUrlDbType(url);
 
 	// Only the URL mode knows its engine before submit; the fields form picks its own.
 	const noReadOnly = mode === "url" && engine && !DATABASE_ENGINES[engine].readOnly;
 
 	const connect = (target: string) => {
-		const targetEngine = dbTypeFromProtocol(
-			pastedConnectionUrl(target).split("://")[0]?.toLowerCase() ?? "",
-		);
-
+		const targetEngine = pastedUrlDbType(target);
 		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
 
 		connectUrl({ url: target, readOnly: readOnly && canReadOnly });

@@ -85,7 +85,6 @@ export function CommandPalette() {
 	const {
 		pathname,
 		activeTable,
-		dbType,
 		canCreateTable,
 		canEditRecords,
 		recordsHint,
@@ -96,9 +95,7 @@ export function CommandPalette() {
 
 	const handleNavigateToTable = (tableName: string, schemaName: string | undefined) => {
 		handleAction(() => {
-			if (dbType) {
-				posthogAnalytics.capture("table_viewed", { db_type: dbType });
-			}
+			posthogAnalytics.capture("table_viewed");
 
 			// Reset search params: sort/filter/cursor keys from the previous
 			// table must not leak into the newly opened one.

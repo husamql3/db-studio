@@ -12,7 +12,7 @@ type ExportFileParams = {
 };
 
 export const useExportFile = () => {
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation<
 		void,
@@ -50,7 +50,7 @@ export const useExportFile = () => {
 			document.body.removeChild(link);
 			window.URL.revokeObjectURL(url);
 
-			if (dbType) posthogAnalytics.capture("record_exported", { db_type: dbType, format });
+			posthogAnalytics.capture("record_exported", { format });
 		},
 	});
 

@@ -18,7 +18,7 @@ export const useDeleteCells = ({
 }) => {
 	const queryClient = useQueryClient();
 	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const {
 		mutateAsync,
@@ -58,7 +58,7 @@ export const useDeleteCells = ({
 
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_deleted", { db_type: dbType });
+			posthogAnalytics.capture("record_deleted");
 		},
 	});
 

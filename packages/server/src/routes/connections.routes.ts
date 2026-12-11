@@ -5,6 +5,7 @@ import { deleteSavedConnection } from "@/connections-store.js";
 import { SAMPLE_DATABASE_NAME, sampleDatabaseUrl } from "@/sample-database.js";
 
 // Saved URLs never leave the server; the browser refers to them by id and sees masked URLs.
+// Every change answers with the requesting tab's connections state, so the browser never rebuilds it.
 export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 	.get("/", async () => ({ data: await getConnectionsState() }))
 
@@ -34,12 +35,16 @@ export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 
 	.patch(
 		"/:id",
-		async ({ params, body }) => ({ data: await updateConnection(params.id, body) }),
+		async ({ params, body }) => {
+			await updateConnection(params.id, body);
+
+			return { data: await getConnectionsState() };
+		},
 		{ body: updateConnectionSchema },
 	)
 
 	.delete("/:id", async ({ params }) => {
 		await deleteSavedConnection(params.id);
 
-		return { data: "Connection removed" };
+		return { data: await getConnectionsState() };
 	});
