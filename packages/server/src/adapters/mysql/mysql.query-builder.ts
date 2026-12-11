@@ -110,14 +110,10 @@ export function formatMysqlDefaultValue(
  */
 export function standardizeMysqlDataTypeLabel(
 	mysqlDataType: string,
-	columnType?: string,
+	columnType: string,
 ): StandardizedDataType {
-	if (!mysqlDataType) {
-		return StandardizedDataType.text;
-	}
-
 	const normalized = mysqlDataType.toLowerCase().trim();
-	const fullType = columnType?.toLowerCase().trim() || "";
+	const fullType = columnType.toLowerCase().trim();
 
 	// tinyint(1) is MySQL's boolean convention
 	if (normalized === "tinyint" && fullType === "tinyint(1)")

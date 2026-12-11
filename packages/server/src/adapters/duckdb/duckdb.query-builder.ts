@@ -78,7 +78,7 @@ export function mapColumnTypeToDuckdb(columnType: string, isArray: boolean): str
 }
 
 export function standardizeDuckdbDataTypeLabel(duckdbType: string): StandardizedDataType {
-	const normalized = duckdbType?.toLowerCase().trim() || "";
+	const normalized = duckdbType.toLowerCase().trim();
 
 	if (normalized.endsWith("]")) return StandardizedDataType.array;
 

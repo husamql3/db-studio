@@ -1,7 +1,7 @@
 import {
 	REDIS_KEY_TYPES,
 	type ColumnInfoSchemaType,
-	type DataTypes,
+	DATA_TYPE_OF_LABEL,
 	type EncodedRedisValueSchemaType,
 	type RedisKeyType,
 	type StandardizedDataType,
@@ -131,12 +131,11 @@ export const replaceValue = (
 
 const column = (
 	columnName: string,
-	dataType: DataTypes,
 	dataTypeLabel: StandardizedDataType,
 	{ isNullable = false, isPrimaryKey = false } = {},
 ): ColumnInfoSchemaType => ({
 	columnName,
-	dataType,
+	dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
 	dataTypeLabel,
 	isNullable,
 	columnDefault: null,
@@ -184,7 +183,7 @@ const score = z.union([
 export const KEY_TYPES = {
 	string: {
 		table: "strings",
-		columns: [column("value", "text", "text", { isNullable: true })],
+		columns: [column("value", "text", { isNullable: true })],
 		commands: "GET / SET",
 		read: async (client: Redis, key: string) => ({ value: await client.get(key) }),
 		shape: "any text",
@@ -194,7 +193,7 @@ export const KEY_TYPES = {
 	},
 	hash: {
 		table: "hashes",
-		columns: [column("value", "json", "json")],
+		columns: [column("value", "json")],
 		commands: "HGETALL / HSET",
 		read: async (client: Redis, key: string) => ({ value: await client.hgetall(key) }),
 		shape: 'a JSON object of at least one field, {"field": "value", ...}',
@@ -202,7 +201,7 @@ export const KEY_TYPES = {
 	},
 	list: {
 		table: "lists",
-		columns: [column("value", "array", "array")],
+		columns: [column("value", "array")],
 		commands: "LRANGE / RPUSH",
 		read: async (client: Redis, key: string) => ({ value: await client.lrange(key, 0, -1) }),
 		shape: "a JSON array of at least one element",
@@ -210,7 +209,7 @@ export const KEY_TYPES = {
 	},
 	set: {
 		table: "sets",
-		columns: [column("value", "array", "array")],
+		columns: [column("value", "array")],
 		commands: "SMEMBERS / SADD",
 		read: async (client: Redis, key: string) => ({ value: await client.smembers(key) }),
 		shape: "a JSON array of at least one member",
@@ -218,7 +217,7 @@ export const KEY_TYPES = {
 	},
 	zset: {
 		table: "zsets",
-		columns: [column("value", "json", "json")],
+		columns: [column("value", "json")],
 		commands: "ZRANGE WITHSCORES / ZADD",
 		read: async (client: Redis, key: string) => ({
 			value: pairs(await client.zrange(key, "0", "-1", "WITHSCORES")).map(
@@ -239,9 +238,9 @@ export const KEY_TYPES = {
 	stream: {
 		table: "streams",
 		columns: [
-			column("length", "number", "int"),
-			column("first-id", "text", "text", { isNullable: true }),
-			column("last-id", "text", "text", { isNullable: true }),
+			column("length", "int"),
+			column("first-id", "text", { isNullable: true }),
+			column("last-id", "text", { isNullable: true }),
 		],
 		commands: "XLEN, XRANGE / XADD (streams are append-only: a write adds an entry)",
 		read: async (client: Redis, key: string) => {
@@ -274,9 +273,9 @@ export const REDIS_TABLES = REDIS_KEY_TYPES.map((type) => KEY_TYPES[type].table)
 export const tableType = (tableName: string): RedisKeyType | undefined =>
 	REDIS_KEY_TYPES.find((type) => KEY_TYPES[type].table === tableName);
 
-export const KEY_COLUMN = column("key", "text", "text", { isPrimaryKey: true });
+export const KEY_COLUMN = column("key", "text", { isPrimaryKey: true });
 
-export const TTL_COLUMN = column("ttl", "number", "int", { isNullable: true });
+export const TTL_COLUMN = column("ttl", "int", { isNullable: true });
 
 /** The value of a grid write of `type`; 400 when it has another shape. */
 export const parseValue = (type: RedisKeyType, value: unknown): WholeValue => {

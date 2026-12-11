@@ -101,10 +101,6 @@ export function formatMssqlDefaultValue(
 }
 
 export function standardizeMssqlDataTypeLabel(mssqlDataType: string): StandardizedDataType {
-	if (!mssqlDataType) {
-		return StandardizedDataType.text;
-	}
-
 	const normalized = mssqlDataType.toLowerCase().trim();
 
 	if (normalized === "tinyint") return StandardizedDataType.tinyint;
