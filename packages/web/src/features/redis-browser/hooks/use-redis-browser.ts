@@ -1,7 +1,8 @@
-import type {
-	CreateKeySchemaType,
-	KeyActionSchemaType,
-	RedisKeyTypeSchemaType,
+import {
+	type CreateKeySchemaType,
+	KEY_DETAILS_PAGE_SIZE,
+	type KeyActionSchemaType,
+	type RedisKeyType,
 } from "@db-studio/shared/types";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -24,12 +25,12 @@ export const useRedisKeys = ({
 }: {
 	search: string;
 	exactPattern: boolean;
-	type: string;
+	type: RedisKeyType | null;
 }) => {
 	const { selectedDatabase } = useDatabaseStore();
 
 	return useInfiniteQuery({
-		queryKey: redisKeyBrowserKeys.list(selectedDatabase, search, exactPattern, type),
+		queryKey: redisKeyBrowserKeys.list(selectedDatabase, search, exactPattern, type ?? ""),
 		queryFn: async ({ pageParam }) => {
 			const response = await scanRedisKeys({
 				db: selectedDatabase ?? "",
@@ -37,7 +38,7 @@ export const useRedisKeys = ({
 				limit: 100,
 				search: search || undefined,
 				exactPattern,
-				type: (type || undefined) as Exclude<RedisKeyTypeSchemaType, "unknown"> | undefined,
+				type: type ?? undefined,
 			});
 
 			return response.data.data;
@@ -63,6 +64,7 @@ export const useRedisKey = (
 				db: selectedDatabase ?? "",
 				key: key ?? "",
 				cursor: pageParam || undefined,
+				limit: KEY_DETAILS_PAGE_SIZE,
 				full,
 				direction,
 			});

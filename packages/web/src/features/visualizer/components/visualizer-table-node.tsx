@@ -2,7 +2,8 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
-import { ArrowUpRight, Diamond, KeyRound, Link2, Table2 } from "lucide-react";
+import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
+import { ColumnKeyIcon } from "@/features/schema";
 import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { tableLink } from "@/lib/sections";
@@ -23,19 +24,7 @@ export type VisualizerTableNode = Node<
 
 const ColumnIcon = ({ column }: { column: ColumnInfoSchemaType }) => (
 	<span className="flex w-8 shrink-0 items-center gap-1">
-		{column.isPrimaryKey ? (
-			<KeyRound
-				aria-label="Primary key"
-				className="size-3.5 text-amber-500"
-			/>
-		) : column.isForeignKey ? (
-			<Link2
-				aria-label="Foreign key"
-				className="size-3.5 text-sky-500"
-			/>
-		) : (
-			<span className="size-3.5" />
-		)}
+		<ColumnKeyIcon column={column} />
 		<Diamond
 			aria-label={column.isNullable ? "Nullable" : "Required"}
 			className={cn("size-3 text-muted-foreground", !column.isNullable && "fill-current")}

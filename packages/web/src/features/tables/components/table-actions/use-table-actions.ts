@@ -10,11 +10,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSchemaLockReason } from "@/features/connections";
-import { useSchemaEditStore } from "@/features/schema";
+import { openEditTable } from "@/features/schema";
 import { useExportFile } from "@/features/tables/hooks/use-export-file";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection } from "@/lib/sections";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { openTableDialog, type TableRef } from "./table-action-dialogs";
 import { useCopyTableSchema } from "./use-copy-table-schema";
 
@@ -46,8 +45,6 @@ export const useTableActions = (table: TableRef | undefined): TableAction[] => {
 	const schemaLock = useSchemaLockReason();
 	const { exportFile, isExportingFile } = useExportFile();
 	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
-	const { setEditingTable } = useSchemaEditStore();
-	const { openOverlay } = useOverlayStore();
 	const name = table?.tableName;
 
 	const actions: (Omit<TableAction, "run"> & { run: (table: TableRef) => void })[] = [
@@ -97,10 +94,7 @@ export const useTableActions = (table: TableRef | undefined): TableAction[] => {
 			group: "change",
 			keywords: ["edit", "alter", "columns", "table"],
 			disabledReason: schemaLock,
-			run: ({ tableName, schemaName }) => {
-				setEditingTable({ tableName, schemaName });
-				openOverlay("schema.edit-table");
-			},
+			run: ({ tableName, schemaName }) => openEditTable({ tableName, schemaName }),
 		},
 		...EXPORTS.map(({ format, label }) => ({
 			id: `export-${format}`,

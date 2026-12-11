@@ -1,8 +1,7 @@
 import { Alert } from "@db-studio/ui/alert";
 import { Button } from "@db-studio/ui/button";
-import { Label } from "@db-studio/ui/label";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
-import { DEFAULT_COLUMN_FIELD } from "@/features/schema";
+import { ColumnFieldsHeader, DEFAULT_COLUMN_FIELD } from "@/features/schema";
 import type { AddTableFormData } from "@/features/table-builder/types";
 import { FieldRow } from "./field-row";
 
@@ -51,12 +50,7 @@ export const FormContent = () => {
 				/>
 			)}
 
-			<div className="grid grid-cols-4 px-2">
-				<Label className="text-xs">Column Name</Label>
-				<Label className="text-xs">Column Type</Label>
-				<Label className="text-xs">Default Value</Label>
-				<Label className="text-xs">Primary</Label>
-			</div>
+			<ColumnFieldsHeader />
 
 			<div className="space-y-2">
 				{primaryFields.length > 0 && (

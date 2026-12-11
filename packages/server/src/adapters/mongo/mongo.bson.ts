@@ -1,4 +1,4 @@
-import type { DataTypes, StandardizedDataType } from "@db-studio/shared/types";
+import type { DataTypes, MongoBsonType, StandardizedDataType } from "@db-studio/shared/types";
 import type {
 	Binary,
 	BSONRegExp,
@@ -109,9 +109,10 @@ const decimal = (text: string) => {
 };
 
 /**
- * Every BSON type a `$jsonSchema` validator can name. A type with no closer label is labeled
- * with its BSON type, which `toBsonType` takes back, so saving an edit form unchanged keeps the
- * field's type.
+ * Every BSON type a `$jsonSchema` validator can name: the ones the column form offers
+ * (`MONGO_BSON_TYPES`) and their "number" alias. A type with no closer label is labeled with its
+ * BSON type, which `toBsonType` takes back, so saving an edit form unchanged keeps the field's
+ * type.
  */
 const BSON_TYPE_TABLE = {
 	double: { column: NUMERIC, wrapper: "Double", read: double, zero: () => double("0") },
@@ -186,7 +187,7 @@ const BSON_TYPE_TABLE = {
 	maxKey: { column: labeled("maxKey"), wrapper: "MaxKey" },
 	// $jsonSchema's alias for int, long, double and decimal.
 	number: { read: finite, zero: () => 0 },
-} satisfies Record<string, BsonType>;
+} satisfies Record<MongoBsonType | "number", BsonType>;
 
 export type BsonTypeName = keyof typeof BSON_TYPE_TABLE;
 

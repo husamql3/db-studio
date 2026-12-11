@@ -90,26 +90,15 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 		fitted.current = false;
 	}, [initial, setNodes]);
 
-	// Pan to a table picked in the URL, but not to one clicked on the canvas:
-	// the click is already where the user is looking.
-	const focusedFromCanvas = useRef(false);
+	// Fit each new layout once: to the table the URL names, else to every table. A click on
+	// the canvas then selects without moving the view, since the user is already looking there.
 	useEffect(() => {
-		if (!measured) return;
-
-		if (focused && !focusedFromCanvas.current) {
-			void fitView({ nodes: [{ id: focused }], duration: 400, maxZoom: 1.1 });
-		} else if (!fitted.current) {
-			void fitView();
-		}
-
+		if (!measured || fitted.current) return;
 		fitted.current = true;
-		focusedFromCanvas.current = false;
+		void fitView(
+			focused ? { nodes: [{ id: focused }], duration: 400, maxZoom: 1.1 } : undefined,
+		);
 	}, [focused, measured, fitView]);
-
-	const focusFromCanvas = (id: string) => {
-		focusedFromCanvas.current = true;
-		void setFocused(id || null);
-	};
 
 	const activeId = hovered ?? (focused || null);
 	const near = activeId ? neighbourhood(edges, activeId) : null;
@@ -138,9 +127,9 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 			onNodesChange={onNodesChange}
 			onNodeMouseEnter={(_, node) => setHovered(node.id)}
 			onNodeMouseLeave={() => setHovered(null)}
-			onNodeClick={(_, node) => focusFromCanvas(node.id === focused ? "" : node.id)}
+			onNodeClick={(_, node) => void setFocused(node.id === focused ? null : node.id)}
 			onNodeDoubleClick={(_, node) => void navigate(tableLink(node.data.table))}
-			onPaneClick={() => focusFromCanvas("")}
+			onPaneClick={() => void setFocused(null)}
 			nodesConnectable={false}
 			colorMode={isDark ? "dark" : "light"}
 			minZoom={0.1}

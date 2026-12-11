@@ -28,7 +28,8 @@ const replyPairs = (reply: unknown): Array<[unknown, unknown]> | null => {
 /**
  * The commands of redis-cli style input, each as its argv: one command per line, arguments
  * split on spaces and tabs, quoted with '…' or "…" (a backslash in double quotes takes the next
- * character as is). A line break inside quotes belongs to the argument.
+ * character as is). A line break inside quotes belongs to the argument. `quoteRedisArg` (shared)
+ * writes an argument this reads back.
  *
  *   'SET greeting "hello world"\nGET greeting' -> [["SET", "greeting", "hello world"], ["GET", "greeting"]]
  */
@@ -75,10 +76,6 @@ export function tokenizeCommands(input: string): string[][] {
 
 	return commands;
 }
-
-/** Quotes an argument the way `tokenizeCommands` reads it back. */
-export const quoteArg = (arg: string) =>
-	/[\s"'\\]/.test(arg) || arg === "" ? `"${arg.replaceAll(/[\\"]/g, "\\$&")}"` : arg;
 
 const singleCellFallback: ShapeFn = (reply) => ({
 	columns: ["result"],

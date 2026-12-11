@@ -40,6 +40,14 @@ export const redisKeyParam = (base64: string): string => base64 || "-";
 /** The base64url of the key a URL segment names. */
 export const redisKeyFromParam = (param: string): string => (param === "-" ? "" : param);
 
+/**
+ * A command argument as the query runner reads it back: bare when it is one plain word, else
+ * double-quoted with `"` and `\` escaped. The runner takes every other character inside quotes
+ * as is, a control character or line break included.
+ */
+export const quoteRedisArg = (arg: string) =>
+	/[\s"'\\]/.test(arg) || arg === "" ? `"${arg.replaceAll(/[\\"]/g, "\\$&")}"` : arg;
+
 /** A page cursor the server issued; clients pass it back unchanged. */
 const keyCursorSchema = z
 	.string()
@@ -48,6 +56,12 @@ const keyCursorSchema = z
 
 /** The most bytes one `/keys/:key/raw` request reads. */
 export const KEY_RAW_CHUNK_BYTES = 1024 * 1024;
+
+/** The most bytes of a string a `full` key read returns. */
+export const KEY_STRING_FULL_BYTES = 8 * 1024 * 1024;
+
+/** The entries one key read returns unless it names a `limit`. */
+export const KEY_DETAILS_PAGE_SIZE = 100;
 
 export const keyScanQuerySchema = z.object({
 	db: z.string(),
@@ -79,8 +93,8 @@ export type KeyScanResultSchemaType = z.infer<typeof keyScanResultSchema>;
 export const keyDetailsQuerySchema = z.object({
 	db: z.string(),
 	cursor: keyCursorSchema.optional(),
-	limit: z.coerce.number().int().min(1).max(500).default(100),
-	/** A string's whole value, up to 8 MiB, instead of its first 256 KiB. */
+	limit: z.coerce.number().int().min(1).max(500).default(KEY_DETAILS_PAGE_SIZE),
+	/** A string's whole value, up to KEY_STRING_FULL_BYTES, instead of its first 256 KiB. */
 	full: z.stringbool().default(false),
 	/** A stream's order: oldest entries first, or newest first. */
 	direction: z.enum(["forward", "backward"]).default("forward"),
@@ -117,7 +131,7 @@ const redisListValueSchema = z.object({
 
 const redisSetValueSchema = z.object({
 	kind: z.literal("set"),
-	members: z.array(encodedRedisValueSchema),
+	entries: z.array(encodedRedisValueSchema),
 });
 
 const redisSortedSetValueSchema = z.object({
@@ -201,7 +215,7 @@ const createListValueSchema = z.object({
 
 const createSetValueSchema = z.object({
 	kind: z.literal("set"),
-	members: z.array(encodedRedisValueSchema).min(1),
+	entries: z.array(encodedRedisValueSchema).min(1),
 });
 
 const createSortedSetValueSchema = z.object({

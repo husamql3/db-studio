@@ -23,13 +23,15 @@ const KIND_LABEL: Record<(typeof INDEX_KINDS)[number], string | null> = {
 };
 
 export const IndexesScreen = ({ tableName }: { tableName: string }) => {
+	const schemaName = useTableSchemaName();
+
 	const {
 		tableIndexes,
 		isLoadingTableIndexes,
 		isRefetchingTableIndexes,
 		errorTableIndexes,
 		refetchTableIndexes,
-	} = useTableIndexes({ tableName, schemaName: useTableSchemaName() });
+	} = useTableIndexes({ tableName, schemaName });
 
 	const { openOverlay } = useOverlayStore();
 	const readOnlyReason = useIsReadOnlyConnection() ? READ_ONLY_REASON : undefined;
@@ -159,6 +161,7 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 	return (
 		<TableSubScreen
 			tableName={tableName}
+			schemaName={schemaName}
 			subject="indexes"
 			isLoading={isLoadingTableIndexes}
 			error={errorTableIndexes}
@@ -190,8 +193,14 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 					</Button>
 				</div>
 			)}
-			<CreateIndexForm tableName={tableName} />
-			<DropIndexDialog tableName={tableName} />
+			<CreateIndexForm
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
+			<DropIndexDialog
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
 		</TableSubScreen>
 	);
 };

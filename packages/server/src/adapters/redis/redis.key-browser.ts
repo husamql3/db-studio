@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+	KEY_STRING_FULL_BYTES,
 	redisBytesText,
 	redisKeyFromParam,
 	redisKeyTypeSchema,
@@ -33,7 +34,6 @@ import {
 import { readClient, resumeAt, scopedCursor, writeTo } from "./redis.keyspace.js";
 
 const MAX_STRING_PREVIEW_BYTES = 256 * 1024;
-const MAX_STRING_FULL_BYTES = 8 * 1024 * 1024;
 
 const encode = (bytes: Buffer): EncodedRedisValueSchemaType => ({
 	base64: bytes.toString("base64url"),
@@ -149,7 +149,7 @@ const PAGES: Record<
 	(client: Redis, key: Buffer, page: PageRequest) => Promise<Page>
 > = {
 	string: async (client, key, { full }) => {
-		const readLimit = full ? MAX_STRING_FULL_BYTES : MAX_STRING_PREVIEW_BYTES;
+		const readLimit = full ? KEY_STRING_FULL_BYTES : MAX_STRING_PREVIEW_BYTES;
 
 		const [length, value] = await Promise.all([
 			client.strlen(key),
@@ -194,14 +194,14 @@ const PAGES: Record<
 		};
 	},
 	set: async (client, key, { at, limit }) => {
-		const [length, [next, members]] = await Promise.all([
+		const [length, [next, entries]] = await Promise.all([
 			client.scard(key),
 			client.sscanBuffer(key, at ?? "0", "COUNT", limit),
 		]);
 
 		return {
 			length,
-			value: { kind: "set", members: members.map(encode) },
+			value: { kind: "set", entries: entries.map(encode) },
 			next: scanNext(next),
 		};
 	},

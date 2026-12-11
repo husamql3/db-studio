@@ -19,13 +19,15 @@ import { SchemaRowActions } from "../components/schema-row-actions";
 import { TypeBadge } from "../components/type-badge";
 
 export const SchemaScreen = ({ tableName }: { tableName: string }) => {
+	const schemaName = useTableSchemaName();
+
 	const {
 		tableCols,
 		isLoadingTableCols,
 		isRefetchingTableCols,
 		errorTableCols,
 		refetchTableCols,
-	} = useTableCols({ tableName, schemaName: useTableSchemaName() });
+	} = useTableCols({ tableName, schemaName });
 
 	const { openOverlay } = useOverlayStore();
 	const canMutateSchema = useDatabaseEngine()?.schemaMutation !== false;
@@ -154,27 +156,33 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				size: 160,
 				minSize: 100,
 			},
-			{
-				id: "actions",
-				header: "",
-				cell: ({ row }) => (
-					<div className="flex justify-center items-center">
-						<SchemaRowActions
-							col={row.original}
-							tableName={tableName}
-						/>
-					</div>
-				),
-				size: 50,
-				enableResizing: false,
-			},
+			...(canMutateSchema
+				? [
+						{
+							id: "actions",
+							header: "",
+							cell: ({ row }) => (
+								<div className="flex justify-center items-center">
+									<SchemaRowActions
+										col={row.original}
+										tableName={tableName}
+										schemaName={schemaName}
+									/>
+								</div>
+							),
+							size: 50,
+							enableResizing: false,
+						} satisfies ColumnDef<ColumnInfoSchemaType>,
+					]
+				: []),
 		],
-		[tableName],
+		[tableName, schemaName, canMutateSchema],
 	);
 
 	return (
 		<TableSubScreen
 			tableName={tableName}
+			schemaName={schemaName}
 			subject="schema"
 			isLoading={isLoadingTableCols}
 			error={errorTableCols}
@@ -195,8 +203,14 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				data={tableCols ?? []}
 				renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
 			/>
-			<AddColumnForm tableName={tableName} />
-			<EditColumnForm tableName={tableName} />
+			<AddColumnForm
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
+			<EditColumnForm
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
 		</TableSubScreen>
 	);
 };

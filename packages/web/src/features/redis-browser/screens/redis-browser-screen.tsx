@@ -1,4 +1,9 @@
-import type { KeyActionSchemaType, KeyDetailsResultSchemaType } from "@db-studio/shared/types";
+import {
+	KEY_DETAILS_PAGE_SIZE,
+	type KeyActionSchemaType,
+	type KeyDetailsResultSchemaType,
+	redisKeyParam,
+} from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
 import {
 	AlertDialog,
@@ -21,51 +26,38 @@ import { type ApiError, getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useQueriesStore } from "@/stores/queries.store";
+import { downloadBlob } from "@/utils/download-blob";
 import { RedisKeyHeader } from "../components/redis-key-header";
-import { bytesFromBase64Url } from "../components/redis-value";
+import { bytesFromBase64Url, redisValueText } from "../components/redis-value";
 import {
 	type RedisAct,
 	RedisValueEditor,
 	type StreamDirection,
 } from "../components/redis-value-editors";
 import { useRedisKey, useRedisKeyMutations } from "../hooks/use-redis-browser";
+import { redisReadCommand } from "../lib/redis-key-types";
 
-/** The read command a dev would run for this key, used by "Open in runner". */
-const runnerCommand = (detail: KeyDetailsResultSchemaType): string | null => {
-	if (detail.key.utf8 === undefined) return null;
-	const key = JSON.stringify(detail.key.utf8);
+type CollectionEntry = Extract<
+	KeyDetailsResultSchemaType["value"],
+	{ entries: unknown[] }
+>["entries"][number];
 
-	switch (detail.type) {
-		case "string":
-			return `GET ${key}`;
-		case "hash":
-			return `HGETALL ${key}`;
-		case "list":
-			return `LRANGE ${key} 0 -1`;
-		case "set":
-			return `SMEMBERS ${key}`;
-		case "zset":
-			return `ZRANGE ${key} 0 -1 WITHSCORES`;
-		case "stream":
-			return `XRANGE ${key} - + COUNT 100`;
-		default:
-			return null;
-	}
-};
+/** The first page of a key with the entries of every later page appended. */
+const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchemaType => {
+	const [first] = pages;
 
-/** Entries fetched so far across pages; null for scalar/unknown values. */
-const countLoaded = (detail: KeyDetailsResultSchemaType): number | null => {
-	switch (detail.value.kind) {
-		case "hash":
-		case "list":
-		case "zset":
-		case "stream":
-			return detail.value.entries.length;
-		case "set":
-			return detail.value.members.length;
-		default:
-			return null;
-	}
+	if (pages.length === 1 || !("entries" in first.value)) return first;
+
+	return {
+		...first,
+		// SAFETY: every page of a key has the first page's kind, so the entries have its entry type.
+		value: {
+			...first.value,
+			entries: pages.flatMap((page): CollectionEntry[] =>
+				"entries" in page.value ? page.value.entries : [],
+			),
+		} as KeyDetailsResultSchemaType["value"],
+	};
 };
 
 export const RedisBrowserScreen = () => {
@@ -90,34 +82,12 @@ export const RedisBrowserScreen = () => {
 		KeyActionSchemaType["operation"] | null
 	>(null);
 
-	const label = detail?.key.utf8 ?? (detail ? `binary:${detail.key.base64}` : "");
-	const command = detail ? runnerCommand(detail) : null;
+	const label = detail ? redisValueText(detail.key) : "";
+	const command = detail ? redisReadCommand(detail) : null;
+	const mergedDetail = useMemo(() => pages && mergePages(pages), [pages]);
 
-	const mergedDetail = useMemo(() => {
-		if (!detail || !pages || pages.length === 1) return detail;
-		const next = structuredClone(detail);
-
-		for (const page of pages.slice(1)) {
-			if (next.value.kind === "hash" && page.value.kind === "hash")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "list" && page.value.kind === "list")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "set" && page.value.kind === "set")
-				next.value.members.push(...page.value.members);
-
-			if (next.value.kind === "zset" && page.value.kind === "zset")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "stream" && page.value.kind === "stream")
-				next.value.entries.push(...page.value.entries);
-		}
-
-		return next;
-	}, [detail, pages]);
-
-	const loadedCount = mergedDetail ? countLoaded(mergedDetail) : null;
+	const loadedCount =
+		mergedDetail && "entries" in mergedDetail.value ? mergedDetail.value.entries.length : null;
 
 	const act: RedisAct = async (operation, force = false) => {
 		if (!selectedKey || !detail) return false;
@@ -132,8 +102,8 @@ export const RedisBrowserScreen = () => {
 			setConflictOperation(null);
 
 			if (result.deleted) setSelectedKey(null);
-			else if ((result.key.base64 || "-") !== selectedKey)
-				setSelectedKey(result.key.base64 || "-");
+			else if (redisKeyParam(result.key.base64) !== selectedKey)
+				setSelectedKey(redisKeyParam(result.key.base64));
 
 			return true;
 		} catch (error) {
@@ -185,12 +155,10 @@ export const RedisBrowserScreen = () => {
 			position += chunk.length;
 		}
 
-		const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer]));
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = `${detail.key.utf8?.replaceAll(/[^\w.-]+/g, "_") || "redis-value"}.bin`;
-		anchor.click();
-		URL.revokeObjectURL(url);
+		downloadBlob(
+			new Blob([bytes]),
+			`${detail.key.utf8?.replaceAll(/[^\w.-]+/g, "_") || "redis-value"}.bin`,
+		);
 	};
 
 	if (!selectedKey)
@@ -249,7 +217,6 @@ export const RedisBrowserScreen = () => {
 	return (
 		<main className="flex min-h-0 flex-1 flex-col bg-background font-mono">
 			<RedisKeyHeader
-				key={detail.key.base64}
 				detail={detail}
 				label={label}
 				loadedCount={loadedCount}
@@ -352,8 +319,8 @@ export const RedisBrowserScreen = () => {
 							{query.isFetchingNextPage
 								? "Loading…"
 								: detail.type === "stream" && streamDirection === "backward"
-									? "Load 100 older entries"
-									: `Load next 100${remaining !== null ? ` (${remaining.toLocaleString()} remaining)` : ""}`}
+									? `Load ${KEY_DETAILS_PAGE_SIZE} older entries`
+									: `Load next ${KEY_DETAILS_PAGE_SIZE}${remaining !== null ? ` (${remaining.toLocaleString()} remaining)` : ""}`}
 						</Button>
 					)}
 				</section>

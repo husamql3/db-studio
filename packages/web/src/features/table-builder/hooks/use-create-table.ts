@@ -10,10 +10,8 @@ import {
 } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 
 export const useCreateTable = () => {
-	const { closeOverlay } = useOverlayStore();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	const { selectedDatabase } = useDatabaseStore();
@@ -30,23 +28,20 @@ export const useCreateTable = () => {
 		},
 		onSuccess: async (_message, { tableName }) => {
 			await queryClient.invalidateQueries({ queryKey: tableKeys.lists() });
-			closeOverlay("table-builder.create-table");
 			void navigate({ to: "/table/$table", params: { table: tableName } });
 
 			posthogAnalytics.capture("table_created");
 		},
 	});
 
-	const createTable = async (
-		data: CreateTableSchemaType,
-		options: { onSuccess?: () => void },
-	) => {
-		return toast.promise(createTableMutation(data, options), {
-			loading: "Creating table...",
-			success: (message) => message || "Table created successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to create table"),
-		});
-	};
+	const createTable = async (data: CreateTableSchemaType) =>
+		toast
+			.promise(createTableMutation(data), {
+				loading: "Creating table...",
+				success: (message) => message || "Table created successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to create table"),
+			})
+			.unwrap();
 
 	return {
 		createTable,

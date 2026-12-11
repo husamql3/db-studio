@@ -13,7 +13,7 @@ import type {
 	ServerLogsResult,
 } from "@db-studio/shared/types";
 import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
-import type { DatabaseError, Pool as PgPool } from "pg";
+import type { DatabaseError, Pool as PgPool, QueryResult } from "pg";
 import type { DbParams, TableParams } from "@/adapters/adapter.interface.js";
 import {
 	type DriverErrorClass,
@@ -711,7 +711,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	protected async runStatement(conn: PgQueryable, statement: string) {
-		const result = await conn.query(statement);
+		// node-postgres answers a script with an array of results, one per statement, though its
+		// types say otherwise; like psql, the runner shows the last.
+		const results: QueryResult[] = [await conn.query(statement)].flat();
+		const result = results[results.length - 1];
 
 		// A statement that returns rows reports its columns even when no row matches.
 		return result.fields.length
