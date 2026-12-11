@@ -14,12 +14,12 @@ import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { FilterPopup } from "@/components/filter-popup";
-import { ReferencedTableSortPopup } from "@/components/referenced-table-sort-popup";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import type { AddRecordFormData } from "@/shared/api";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { formatCellValue } from "@/utils/format-cell-value";
+import { ReferencedTableSortPopup } from "./referenced-table-sort-popup";
 
 // The picker keeps its own page, sort and filters, so the grid behind it keeps the URL's.
 const PICKER_PAGE_LIMIT = "30";
