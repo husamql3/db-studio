@@ -119,10 +119,8 @@ const PRIMARY_KEY_COLUMNS = `SELECT COL_NAME(ic.object_id, ic.column_id) AS name
 	JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 	WHERE i.object_id = ${objectIdOf("@p0")} AND i.is_primary_key = 1`;
 
-/** The types a table definition gives a length, MAX when the catalog says -1. */
 const LENGTH_TYPES = new Set(["char", "varchar", "nchar", "nvarchar", "binary", "varbinary"]);
 
-/** The types a table definition gives their fractional seconds. */
 const FRACTIONAL_SECOND_TYPES = new Set(["datetime2", "datetimeoffset", "time"]);
 
 /** A pool, or a transaction: either hands out requests. */
