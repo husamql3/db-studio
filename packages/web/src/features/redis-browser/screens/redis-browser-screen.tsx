@@ -26,6 +26,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
 import { downloadBlob } from "@/utils/download-blob";
+import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
 import { RedisKeyHeader } from "../components/redis-key-header";
 import { bytesFromBase64Url, redisValueText } from "../components/redis-value";
 import {
@@ -59,7 +60,15 @@ const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchema
 	};
 };
 
-export const RedisBrowserScreen = () => {
+/** The selected key, and the create-key sheet that the sidebar, this screen and the palette open. */
+export const RedisBrowserScreen = () => (
+	<>
+		<RedisKeyScreen />
+		<RedisCreateKeySheet />
+	</>
+);
+
+const RedisKeyScreen = () => {
 	const { selectedDatabase } = useDatabaseStore();
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const [selectedKey, setSelectedKey] = useQueryState("key");

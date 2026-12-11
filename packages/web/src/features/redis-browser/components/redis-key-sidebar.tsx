@@ -20,7 +20,6 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeys } from "../hooks/use-redis-browser";
 import { formatBytes, formatTtl } from "../lib/redis-format";
 import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { RedisCreateKeySheet } from "./redis-create-key-sheet";
 import { redisValueText } from "./redis-value";
 
 export const RedisKeySidebar = () => {
@@ -226,7 +225,6 @@ export const RedisKeySidebar = () => {
 					</div>
 				)}
 			</div>
-			<RedisCreateKeySheet />
 		</div>
 	);
 };
