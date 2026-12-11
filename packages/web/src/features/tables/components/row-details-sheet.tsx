@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useHotkeys } from "react-hotkeys-hook";
 import { CopyButton } from "@/components/copy-button";
+import { DiscardChangesDialog } from "@/components/discard-changes-dialog";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import {
 	AddRecordField,
@@ -333,25 +334,12 @@ export const RowDetailsSheet = ({
 				)}
 			</SheetSidebar>
 
-			<AlertDialog
+			<DiscardChangesDialog
 				open={isOverlayOpen("tables.row-discard-changes")}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) keepEditing();
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This record has unsaved changes. Discard them and continue?
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction onClick={discardChanges}>Discard changes</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				description="This record has unsaved changes. Discard them and continue?"
+				onDiscard={discardChanges}
+				onKeepEditing={keepEditing}
+			/>
 
 			<AlertDialog
 				open={isOverlayOpen("tables.row-change-primary-key")}
