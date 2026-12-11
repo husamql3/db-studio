@@ -10,6 +10,7 @@ import { connectionKeys, databaseKeys } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
 import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
+import { giveElementsAViewport } from "../../../../tests/viewport";
 import { QueryRunner } from "../components/query-runner";
 import { RunnerScreen } from "./runner-screen";
 
@@ -87,6 +88,7 @@ const runQuery = async (text: string) => {
 };
 
 beforeEach(() => {
+	giveElementsAViewport();
 	resetConnectionState();
 	sessionStorage.clear();
 	queryClient = new QueryClient({

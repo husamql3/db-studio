@@ -7,15 +7,11 @@
  * - the guard over-reaches and a keyed table on a writable connection can no longer be edited;
  * - Add Record stays available on a read-only connection.
  */
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
@@ -46,24 +42,10 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 	};
 };
 
-/** One open DuckDB connection, cached and served the way the server answers `GET /connections`. */
+/** One open DuckDB connection. */
 const openConnection = (readOnly: boolean) => {
-	const state: ConnectionsStateSchemaType = {
-		connections: [],
-		active: { id: null, dbType: "duckdb", connectionId: "tab", readOnly },
-	};
-
-	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
-		({
-			config,
-			data: { data: state },
-			headers: {},
-			status: 200,
-			statusText: "OK",
-		}) satisfies AxiosResponse;
-
+	connectTo("duckdb", readOnly);
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	queryClient.setQueryData(connectionKeys.state(), state);
 	wrapper = ({ children }) => (
 		<NuqsTestingAdapter>
 			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -73,7 +55,6 @@ const openConnection = (readOnly: boolean) => {
 
 beforeEach(() => {
 	useDatabaseStore.setState({ selectedDatabase: "prod" });
-	connectTo("duckdb");
 	openConnection(false);
 });
 

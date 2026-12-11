@@ -7,9 +7,8 @@ import {
 import { parseAsJson, parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { z } from "zod";
 import type { PageCursor, TablePageParams } from "@/hooks/use-table-data";
-import { CONSTANTS } from "@/utils/constants";
+import { GRID_URL_KEYS as KEYS } from "@/lib/sections";
 
-const KEYS = CONSTANTS.TABLE_STATE_KEYS;
 const filterList = z.array(filterSchema);
 
 // Links are hand-edited and outlive schema changes: filters that are no filter list read as none.

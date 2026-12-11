@@ -12,17 +12,6 @@ function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrim
 	);
 }
 
-function _DropdownMenuPortal({
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
-	return (
-		<DropdownMenuPrimitive.Portal
-			data-slot="dropdown-menu-portal"
-			{...props}
-		/>
-	);
-}
-
 function DropdownMenuTrigger({
 	...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
@@ -90,7 +79,7 @@ function DropdownMenuItem({
 	);
 }
 
-function _DropdownMenuCheckboxItem({
+function DropdownMenuCheckboxItem({
 	className,
 	children,
 	checked,
@@ -119,61 +108,6 @@ function _DropdownMenuCheckboxItem({
 	);
 }
 
-function _DropdownMenuRadioGroup({
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-	return (
-		<DropdownMenuPrimitive.RadioGroup
-			data-slot="dropdown-menu-radio-group"
-			{...props}
-		/>
-	);
-}
-
-function _DropdownMenuRadioItem({
-	className,
-	children,
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-	return (
-		<DropdownMenuPrimitive.RadioItem
-			data-slot="dropdown-menu-radio-item"
-			className={cn(
-				"focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground min-h-7 gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs [&_svg:not([class*='size-'])]:size-3.5 relative flex cursor-default items-center outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-				className,
-			)}
-			{...props}
-		>
-			<span
-				className="pointer-events-none absolute right-2 flex items-center justify-center pointer-events-none"
-				data-slot="dropdown-menu-radio-item-indicator"
-			>
-				<DropdownMenuPrimitive.ItemIndicator>
-					<Check />
-				</DropdownMenuPrimitive.ItemIndicator>
-			</span>
-			{children}
-		</DropdownMenuPrimitive.RadioItem>
-	);
-}
-
-function _DropdownMenuLabel({
-	className,
-	inset,
-	...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Label> & {
-	inset?: boolean;
-}) {
-	return (
-		<DropdownMenuPrimitive.Label
-			data-slot="dropdown-menu-label"
-			data-inset={inset}
-			className={cn("text-muted-foreground px-2 py-1.5 text-xs data-[inset]:pl-8", className)}
-			{...props}
-		/>
-	);
-}
-
 function DropdownMenuSeparator({
 	className,
 	...props
@@ -182,19 +116,6 @@ function DropdownMenuSeparator({
 		<DropdownMenuPrimitive.Separator
 			data-slot="dropdown-menu-separator"
 			className={cn("bg-border/50 -mx-1 my-1 h-px", className)}
-			{...props}
-		/>
-	);
-}
-
-function _DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-	return (
-		<span
-			data-slot="dropdown-menu-shortcut"
-			className={cn(
-				"text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground ml-auto text-[0.625rem] tracking-widest",
-				className,
-			)}
 			{...props}
 		/>
 	);
@@ -252,12 +173,7 @@ function DropdownMenuSubContent({
 }
 
 export {
-	_DropdownMenuCheckboxItem as DropdownMenuCheckboxItem,
-	_DropdownMenuLabel as DropdownMenuLabel,
-	_DropdownMenuPortal as DropdownMenuPortal,
-	_DropdownMenuRadioGroup as DropdownMenuRadioGroup,
-	_DropdownMenuRadioItem as DropdownMenuRadioItem,
-	_DropdownMenuShortcut as DropdownMenuShortcut,
+	DropdownMenuCheckboxItem,
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuGroup,

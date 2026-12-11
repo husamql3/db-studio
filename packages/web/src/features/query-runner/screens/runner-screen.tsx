@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlignLeft, Heart, Save } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { useQueriesStore } from "@/features/saved-queries";
+import { toggleFavoriteQuery, useQueriesStore } from "@/features/saved-queries";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { QueryRunner, type QueryRunnerHandle } from "../components/query-runner";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
@@ -15,7 +15,7 @@ const ACTION_CLASS =
 export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	const navigate = useNavigate();
 	const runnerRef = useRef<QueryRunnerHandle>(null);
-	const { getQuery, updateQuery, toggleFavorite, addQuery } = useQueriesStore();
+	const { getQuery, updateQuery, addQuery } = useQueriesStore();
 	const saved = queryId ? getQuery(queryId) : undefined;
 	const { draft, setDraft } = useRunnerDraftStore();
 	const { request } = useRunnerRequestStore();
@@ -84,10 +84,7 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 							variant="ghost"
 							className={ACTION_CLASS}
 							aria-label="Favorite the query"
-							onClick={() => {
-								toggleFavorite(saved.id);
-								toast.success(saved.isFavorite ? "Query unfavorited" : "Query favorited");
-							}}
+							onClick={() => toggleFavoriteQuery(saved.id)}
 						>
 							<Heart className={cn(saved.isFavorite && "fill-current")} />
 						</Button>

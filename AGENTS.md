@@ -91,7 +91,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 - shadcn/ui primitives live in `packages/ui`; Monaco editor for JSON/query editing
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
-- The open connection lives in the transport: `setActiveConnection`, `getActiveConnection` and `useActiveConnection` in `src/shared/api/client.ts`; read the engine's traits with `useDatabaseEngine()`
+- The open connection lives in the transport: `setActiveConnection` and `getActiveConnection` in `src/shared/api/client.ts`. Components read it with `useActiveConnection()` and the engine's traits with `useDatabaseEngine()`, both in `src/hooks/use-database-engine.ts`; `useConnections()` gives the saved connections, not the open one
 - Cell values: a column's `dataType` (`dataTypesSchema` in `column-info.types.ts`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
@@ -492,7 +492,7 @@ const addColumn = async (data: AddColumnSchemaType) =>
 - Always use `toast.promise` — never call `toast.success` / `toast.error` manually around mutations
 - `success` callback receives the mutation return value; prefer server message with a fallback string
 - `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap()`, and those callers catch the rejection (the toast already reported it)
-- `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`, `requestId`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
+- `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
 
 ### Client API (`src/shared/api/`)
 

@@ -35,7 +35,6 @@ export const useInitializeDatabase = () => {
 		error: databasesError,
 	} = useQuery(databasesListQuery);
 
-	// The current database comes from its own endpoint, so it loads alongside the list.
 	const {
 		data: currentDatabase,
 		isLoading: isLoadingCurrentDatabase,

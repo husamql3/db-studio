@@ -11,7 +11,6 @@ import type { ComponentProps, ReactNode } from "react";
 export const SheetSidebar = ({
 	title,
 	description,
-	side = "right",
 	children,
 	size = "sm:max-w-2xl!",
 	headerClassName = "p-0 border-b border-border p-3",
@@ -27,7 +26,6 @@ export const SheetSidebar = ({
 }: {
 	title?: string;
 	description?: string;
-	side?: "right" | "left";
 	children: ReactNode;
 	size?: string;
 	headerClassName?: string;
@@ -49,7 +47,7 @@ export const SheetSidebar = ({
 			modal={modal}
 		>
 			<SheetContent
-				side={side}
+				side="right"
 				className={size}
 				showCloseButton={closeButton}
 				showOverlay={modal}

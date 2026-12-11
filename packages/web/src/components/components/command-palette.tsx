@@ -37,7 +37,7 @@ import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
-import { sectionLink, tableLink, useEngineSections } from "@/lib/sections";
+import { type SectionId, sectionLink, tableLink, useEngineSections } from "@/lib/sections";
 import {
 	askAssistant,
 	draftQueryWithAssistant,
@@ -92,6 +92,17 @@ export function CommandPalette() {
 	// The link sets the whole search, so the previous table's sort, filters and page don't leak in.
 	const handleNavigateToTable = (table: TableInfoSchemaType) =>
 		handleAction(() => navigate(tableLink(table)));
+
+	/** A sheet its screen mounts: go to that screen (the open table's), then open the sheet. */
+	const openOnScreen = (id: SectionId, open: () => void) => {
+		const screen = sections.find((target) => target.id === id);
+
+		if (!screen) return;
+		handleAction(() => {
+			if (section?.id !== id) void navigate(sectionLink(screen, openTable));
+			open();
+		});
+	};
 
 	const placeholder =
 		mode === "all" ? "Search commands... (type > for tables)" : "Search tables...";
@@ -284,11 +295,7 @@ export function CommandPalette() {
 							{hasSection("browser") && (
 								<CommandItem
 									onSelect={() =>
-										handleAction(() => {
-											if (section?.id !== "browser") navigate({ to: "/browser" });
-
-											openOverlay("redis-browser.create-key");
-										})
+										openOnScreen("browser", () => openOverlay("redis-browser.create-key"))
 									}
 									keywords={["create", "new", "redis", "key"]}
 								>
@@ -305,7 +312,7 @@ export function CommandPalette() {
 								<>
 									<CommandItem
 										disabled={!canEditRecords}
-										onSelect={() => handleAction(() => openAddRecord())}
+										onSelect={() => openOnScreen("table", () => openAddRecord())}
 										keywords={["add", "new", "row", "record", "insert"]}
 									>
 										<Plus className="mr-2 size-4" />
@@ -320,7 +327,9 @@ export function CommandPalette() {
 									</CommandItem>
 									<CommandItem
 										disabled={!canEditRecords}
-										onSelect={() => handleAction(() => openOverlay("records.bulk-insert"))}
+										onSelect={() =>
+											openOnScreen("table", () => openOverlay("records.bulk-insert"))
+										}
 										keywords={["bulk", "insert", "import", "csv", "excel", "json"]}
 									>
 										<Upload className="mr-2 size-4" />
@@ -335,7 +344,9 @@ export function CommandPalette() {
 									</CommandItem>
 									<CommandItem
 										disabled={!canEditSchema}
-										onSelect={() => handleAction(() => openOverlay("schema.add-column"))}
+										onSelect={() =>
+											openOnScreen("schema", () => openOverlay("schema.add-column"))
+										}
 										keywords={["add", "new", "column", "schema"]}
 									>
 										<Columns2 className="mr-2 size-4" />
@@ -351,16 +362,9 @@ export function CommandPalette() {
 									{hasSection("indexes") && (
 										<CommandItem
 											disabled={!openTable}
-											onSelect={() => {
-												if (!openTable) return;
-												handleAction(() => {
-													if (section?.id !== "indexes") {
-														navigate(tableLink(openTable, "indexes"));
-													}
-
-													openOverlay("indexes.create-index");
-												});
-											}}
+											onSelect={() =>
+												openOnScreen("indexes", () => openOverlay("indexes.create-index"))
+											}
 											keywords={["create", "add", "new", "index", "indexes"]}
 										>
 											<ListTree className="mr-2 size-4" />

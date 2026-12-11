@@ -8,6 +8,7 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import { Check, Lock, Settings2 } from "lucide-react";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { useDatabaseConnectionInfo } from "../hooks/use-database-connection-info";
 import { formatLastUsed } from "../utils/format-last-used";
@@ -20,7 +21,8 @@ const RECENT_COUNT = 5;
  * details, the five most recent connections to switch to, and a link to the Connect page.
  */
 export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) => {
-	const { connections, active, activeEntry } = useConnections();
+	const active = useActiveConnection();
+	const { connections, activeEntry } = useConnections();
 	const { connectSaved } = useConnect();
 	const { connectionInfo } = useDatabaseConnectionInfo();
 

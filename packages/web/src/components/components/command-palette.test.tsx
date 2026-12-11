@@ -8,7 +8,6 @@ import {
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rootApi } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../tests/api";
@@ -37,24 +36,6 @@ describe("CommandPalette search modes", () => {
 		connectTo("pg");
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 		useOverlayStore.setState({ openOverlays: ["command-palette.root"] });
-		fakeServer(
-			{
-				"GET /connections": {
-					data: {
-						data: {
-							connections: [],
-							active: {
-								id: null,
-								connectionId: "test-connection",
-								dbType: "pg",
-								readOnly: false,
-							},
-						},
-					},
-				},
-			},
-			rootApi,
-		);
 		fakeServer({ "GET /tables": { data: { data: [{ tableName: "orders", rowCount: 1 }] } } });
 	});
 

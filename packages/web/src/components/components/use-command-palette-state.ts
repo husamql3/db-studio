@@ -2,11 +2,7 @@ import { type KeyboardEvent, useCallback, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useOverlayStore } from "@/stores/overlay.store";
 
-/**
- * Open/close, search mode, and the global hotkey for the command palette.
- * Kept apart from the command list so adding or regrouping commands never
- * touches the dialog's own lifecycle.
- */
+/** Open/close, search mode, and the global hotkey for the command palette. */
 export const useCommandPaletteState = () => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const [mode, setMode] = useState<"all" | "tables">("all");
@@ -54,8 +50,7 @@ export const useCommandPaletteState = () => {
 
 	const handleInputChange = useCallback(
 		(value: string) => {
-			// Detect ">" prefix to switch to tables mode, keeping anything typed
-			// after it (fast typing and pastes arrive as a single value).
+			// Fast typing and pastes arrive as one value: keep what follows the ">".
 			if (mode === "all" && value.startsWith(">")) {
 				switchToTablesMode();
 				setInputValue(value.slice(1));
@@ -77,8 +72,7 @@ export const useCommandPaletteState = () => {
 		[mode, switchToTablesMode],
 	);
 
-	// Backspace on empty input goes back to "all" mode. Escape is left to the
-	// dialog so it always closes the palette.
+	// Escape is left to the dialog so it always closes the palette.
 	const handleKeyDown = useCallback(
 		(e: KeyboardEvent) => {
 			if (e.key === "Backspace" && inputValue === "" && mode === "tables") {

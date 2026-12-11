@@ -12,12 +12,27 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
-import { Bug, Check, Ellipsis, Monitor, Moon, PanelLeft, Settings, Sun } from "lucide-react";
+import {
+	Bug,
+	Check,
+	Ellipsis,
+	Monitor,
+	Moon,
+	PanelLeft,
+	Settings,
+	Sparkles,
+	Sun,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { LuGithub } from "react-icons/lu";
-import { Chat } from "@/features/ai-assistant";
+import {
+	AssistantSidebar,
+	preloadAssistant,
+	useAssistantStatus,
+} from "@/features/ai-assistant";
 import { useTheme } from "@/hooks/use-theme";
 import { sectionLink, useEngineSections, useOpenTable, useSection } from "@/lib/sections";
+import { openAssistant } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -77,6 +92,31 @@ const SidebarToggle = () => {
 				onClick={toggleSidebar}
 			>
 				<PanelLeft className="size-5" />
+			</button>
+		</RailTip>
+	);
+};
+
+const AssistantButton = () => {
+	const { color, label } = useAssistantStatus();
+
+	return (
+		<RailTip label={label}>
+			<button
+				type="button"
+				aria-label="Open AI assistant"
+				className={railTile}
+				onPointerEnter={preloadAssistant}
+				onFocus={preloadAssistant}
+				onClick={openAssistant}
+			>
+				<Sparkles className="size-5" />
+				<span
+					className={cn(
+						"absolute top-2 right-2 size-2 rounded-full ring-2 ring-background",
+						color,
+					)}
+				/>
 			</button>
 		</RailTip>
 	);
@@ -157,7 +197,6 @@ const MoreMenu = () => {
 
 const Divider = () => <div className="h-px w-full shrink-0 bg-border" />;
 
-// Navigation on top, utilities pinned to the bottom; there is no top header.
 export const NavRail = () => {
 	const { openOverlay } = useOverlayStore();
 	const hasSidebar = Boolean(useSection()?.sidebar);
@@ -177,7 +216,8 @@ export const NavRail = () => {
 			<RailSections />
 			<div className="mt-auto flex flex-col">
 				<Divider />
-				<Chat />
+				<AssistantButton />
+				<AssistantSidebar />
 				<RailTip label="Settings">
 					<button
 						type="button"

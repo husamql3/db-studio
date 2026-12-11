@@ -1,12 +1,11 @@
 import type { TableInfoSchemaType } from "@db-studio/shared/types";
 import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { tableLink, tableViewOf, useSection } from "@/lib/sections";
+import { tableLink, tableViewOf, useOpenTable, useSection } from "@/lib/sections";
 
 export const SidebarListTablesItem = ({
 	tableName,
@@ -15,15 +14,14 @@ export const SidebarListTablesItem = ({
 	schemaName,
 	showSchemaName,
 }: TableInfoSchemaType & { showSchemaName: boolean }) => {
-	const params = useParams({ strict: false });
 	const view = tableViewOf(useSection());
-	const table = params.table;
-	// A link without a schema predates it and matches every same-named table.
-	const openSchema = useTableSchemaName();
+	const openTable = useOpenTable();
 	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
+	// A link without a schema predates it and matches every same-named table.
 	const isActive =
-		table === tableName && (openSchema === undefined || openSchema === schemaName);
+		openTable?.tableName === tableName &&
+		(openTable.schemaName === undefined || openTable.schemaName === schemaName);
 
 	const label = (
 		<span className="flex-1 truncate">

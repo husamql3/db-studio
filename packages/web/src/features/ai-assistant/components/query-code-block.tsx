@@ -4,11 +4,11 @@ import { Check, Copy, Play, SquareTerminal } from "lucide-react";
 import { CodeBlock, type CustomRenderer, type CustomRendererProps } from "streamdown";
 import { useCopy } from "@/components/copy-button";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { openInRunner, useRunnerOpen } from "@/stores/runner-request.store";
+import { useSection } from "@/lib/sections";
+import { openInRunner } from "@/stores/runner-request.store";
 
 const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) => {
-	const onRunner = useRunnerOpen();
-
+	const onRunner = useSection()?.id === "runner";
 	const engine = useDatabaseEngine();
 
 	const runnable =

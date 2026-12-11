@@ -32,7 +32,6 @@ import {
 } from "@/features/visualizer/lib/schema-graph";
 import { useTheme } from "@/hooks/use-theme";
 import { tableLink } from "@/lib/sections";
-import { CONSTANTS } from "@/utils/constants";
 
 const nodeTypes = { table: VisualizerTableNodeView };
 
@@ -79,7 +78,7 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 	const navigate = useNavigate();
 	const { fitView } = useReactFlow();
 	const measured = useNodesInitialized();
-	const [focused, setFocused] = useQueryState(CONSTANTS.ACTIVE_TABLE, { defaultValue: "" });
+	const [focused, setFocused] = useQueryState("table", { defaultValue: "" });
 	const [hovered, setHovered] = useState<string | null>(null);
 
 	const initial = useMemo(() => layoutNodes({ tables, edges }), [tables, edges]);

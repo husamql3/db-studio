@@ -1,7 +1,5 @@
 import type { ServerLogLevel } from "@db-studio/shared/types";
 
-// Theme colours only: muted for routine lines, amber-500 for warnings as elsewhere in the
-// app, destructive for failures.
 export const LOG_LEVELS: Record<ServerLogLevel, { label: string; text: string; dot: string }> =
 	{
 		debug: { label: "debug", text: "text-muted-foreground/60", dot: "bg-muted-foreground/30" },

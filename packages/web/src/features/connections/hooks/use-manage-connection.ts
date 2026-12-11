@@ -5,6 +5,7 @@ import type {
 } from "@db-studio/shared/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import {
 	deleteConnection,
 	updateConnection,
@@ -12,12 +13,12 @@ import {
 	apiErrorMessage,
 } from "@/shared/api";
 import { connectionKeys } from "@/shared/query/keys";
-import { useConnect, useConnections } from "./use-connections";
+import { useConnect } from "./use-connections";
 
 /** Rename, recolor, switch read-only or forget a saved connection. Forgetting the open one leaves it open. */
 export const useManageConnection = (connection: ConnectionSummarySchemaType) => {
 	const queryClient = useQueryClient();
-	const { active } = useConnections();
+	const active = useActiveConnection();
 	const { connectSaved } = useConnect();
 
 	const showState = (state: ConnectionsStateSchemaType) =>

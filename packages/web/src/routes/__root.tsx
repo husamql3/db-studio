@@ -23,6 +23,7 @@ import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
 import { TableActionDialogs } from "@/features/tables";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -43,7 +44,6 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	// Fetches the databases list and the current database, then selects one.
 	const { isInitialized, error } = useInitializeDatabase();
 
 	useEffect(() => {
@@ -100,7 +100,8 @@ export const Route = createRootRoute({
 			};
 		}, [resolvedTheme]);
 		const pathname = useLocation({ select: (location) => location.pathname });
-		const { active, isLoading, error } = useConnections();
+		const active = useActiveConnection();
+		const { isLoading, error } = useConnections();
 		useConnectionChangeWatcher();
 
 		// From the rendered matches, not the URL: while the Connect page's code loads, the URL is
@@ -164,7 +165,6 @@ export const Route = createRootRoute({
 					position="top-right"
 					theme={resolvedTheme}
 				/>
-				{/* Features' app-wide overlays: whichever screen is open, they can be opened. */}
 				{isInApp && (
 					<>
 						<TableBuilderOverlay />
