@@ -21,6 +21,7 @@ import {
 } from "@db-studio/shared/types";
 import type {
 	AddColumnParams,
+	AlterColumnParams,
 	AddRecordParams,
 	BulkInsertRecordsParams,
 	CreateIndexParams,
@@ -356,7 +357,10 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	): Promise<ReferencingKey[]>;
 
 	/** The type of `field` as the engine writes it. */
-	protected abstract columnType(conn: Conn, field: FieldDataType): string;
+	protected abstract columnType(
+		conn: Conn,
+		field: Pick<FieldDataType, "columnType" | "isArray">,
+	): string;
 
 	/** What numbers an auto-increment column (see isAutoIncrement); "" where its type does. */
 	protected abstract autoIncrementSql(tableName: string, field: FieldDataType): string;
@@ -522,6 +526,36 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 				throw this.tableExists(newTableName);
 
 			await this.execute(conn, this.renameTableSql(tableName, newTableName, schemaName));
+		});
+	}
+
+	/**
+	 * Sets the column's type, NOT NULL and DEFAULT in one transaction; 404 for a missing table
+	 * or column.
+	 */
+	override async alterColumn({
+		tableName,
+		schemaName,
+		columnName,
+		columnType,
+		isNullable,
+		defaultValue,
+		db,
+	}: AlterColumnParams): Promise<void> {
+		const column = `ALTER TABLE ${this.tableRef(tableName, schemaName)} ALTER COLUMN ${this.quoteIdentifier(columnName)}`;
+		const value = defaultValue?.trim();
+
+		await this.transaction(db, async (conn) => {
+			await this.requireColumn(conn, tableName, columnName, schemaName);
+			await this.execute(
+				conn,
+				`${column} TYPE ${this.columnType(conn, { columnType, isArray: false })}`,
+			);
+			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
+			await this.execute(
+				conn,
+				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
+			);
 		});
 	}
 

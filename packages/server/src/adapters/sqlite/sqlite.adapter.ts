@@ -268,7 +268,10 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	/** A serial type is no SQLite type name; INTEGER gives the column integer affinity. */
-	protected columnType(_client: SqliteClient, { columnType }: FieldDataType) {
+	protected columnType(
+		_client: SqliteClient,
+		{ columnType }: Pick<FieldDataType, "columnType">,
+	) {
 		return isSerialType(columnType) ? "INTEGER" : columnType;
 	}
 

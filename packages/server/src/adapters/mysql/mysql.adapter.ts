@@ -275,7 +275,10 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	protected columnType(_conn: Connection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: Connection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToMysql(columnType, isArray);
 	}
 

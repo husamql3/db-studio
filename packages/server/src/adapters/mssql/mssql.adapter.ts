@@ -326,7 +326,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		return counts;
 	}
 
-	protected columnType(_conn: MssqlConn, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: MssqlConn,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToMssql(columnType, isArray);
 	}
 

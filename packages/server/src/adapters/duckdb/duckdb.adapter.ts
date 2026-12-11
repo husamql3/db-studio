@@ -19,7 +19,6 @@ import type {
 } from "@duckdb/node-api";
 import type {
 	AddColumnParams,
-	AlterColumnParams,
 	BulkInsertRecordsParams,
 	DeleteRecordParams,
 	DeleteTableParams,
@@ -269,7 +268,10 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		);
 	}
 
-	protected columnType(_conn: DuckDBConnection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: DuckDBConnection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToDuckdb(columnType, isArray);
 	}
 
@@ -400,23 +402,6 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 								message: `Column "${columnName}" needs a default value to be NOT NULL, because "${tableName}" already has rows.`,
 							});
 						});
-			});
-		});
-	}
-
-	async alterColumn(params: AlterColumnParams): Promise<void> {
-		const { tableName, columnName, columnType, isNullable, defaultValue } = params;
-		const alter = `ALTER TABLE ${ident(tableName)} ALTER COLUMN ${ident(columnName)}`;
-		await this.connect("", async (conn) => {
-			await this.requireColumn(conn, tableName, columnName);
-			await inTransaction(conn, async () => {
-				await conn.run(`${alter} TYPE ${mapColumnTypeToDuckdb(columnType, false)}`);
-				await conn.run(`${alter} ${isNullable ? "DROP" : "SET"} NOT NULL`);
-				await conn.run(
-					defaultValue?.trim()
-						? `${alter} SET DEFAULT ${defaultValue.trim()}`
-						: `${alter} DROP DEFAULT`,
-				);
 			});
 		});
 	}

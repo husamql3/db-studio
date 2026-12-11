@@ -11,7 +11,6 @@ import type {
 import { connectionInfoSchema, isSerialType } from "@db-studio/shared/types";
 import type { DatabaseError, Pool as PgPool, QueryResult } from "pg";
 import type {
-	AlterColumnParams,
 	CreateIndexParams,
 	DbParams,
 	DeleteTableParams,
@@ -312,7 +311,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		);
 	}
 
-	protected columnType(_conn: PgQueryable, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		_conn: PgQueryable,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return isArray ? `${columnType}[]` : columnType;
 	}
 
@@ -522,26 +524,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				...(r.referencedSchema && { referencedSchema: r.referencedSchema }),
 				referencedColumn: r.referencedColumn,
 			};
-		});
-	}
-
-	async alterColumn(params: AlterColumnParams): Promise<void> {
-		const { tableName, schemaName, columnName, columnType, isNullable, defaultValue, db } =
-			params;
-
-		const table = qualifiedTable(tableName, schemaName);
-
-		const column = `ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)}`;
-		const value = defaultValue?.trim();
-
-		await this.transaction(db, async (conn) => {
-			await this.requireColumn(conn, tableName, columnName, schemaName);
-			await this.execute(conn, `${column} TYPE ${columnType}`);
-			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
-			await this.execute(
-				conn,
-				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
-			);
 		});
 	}
 

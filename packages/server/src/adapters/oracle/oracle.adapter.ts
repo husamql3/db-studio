@@ -792,7 +792,10 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		}
 	}
 
-	protected columnType(conn: Connection, { columnType, isArray }: FieldDataType) {
+	protected columnType(
+		conn: Connection,
+		{ columnType, isArray }: Pick<FieldDataType, "columnType" | "isArray">,
+	) {
 		return mapColumnTypeToOracle(columnType, isArray, supportsNativeTypes(conn));
 	}
 
