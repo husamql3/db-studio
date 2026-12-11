@@ -563,7 +563,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
 		const client = await connector("sqlite").client();
 
-		const insert = await this.inserter(client, "", tableName, undefined);
+		const insert = await this.inserter(client, tableName);
 
 		try {
 			const statements = await Promise.all(

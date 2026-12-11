@@ -1176,12 +1176,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	 * The INSERT of a record, with its values bound the way writes bind them. It names only the
 	 * record's own columns, so every other column takes its DEFAULT.
 	 */
-	protected async inserter(
-		conn: Conn,
-		db: string,
-		tableName: string,
-		schemaName: string | undefined,
-	) {
+	protected async inserter(conn: Conn, tableName: string, schemaName?: string) {
 		const q = this.quoteIdentifier;
 		const { bindValue } = await this.writeTarget(conn, tableName, schemaName);
 		const skipped = await this.skippedInsertColumns(conn, tableName);
@@ -1213,7 +1208,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		params: { tableName, data },
 	}: RecordWrite<AddRecordSchemaType>): Promise<{ insertedCount: number }> {
 		const insertedCount = await this.connect(db, async (conn) => {
-			const insert = await this.inserter(conn, db, tableName, schemaName);
+			const insert = await this.inserter(conn, tableName, schemaName);
 			const { sql, values } = await insert(data);
 
 			return this.execute(conn, sql, values);
@@ -1243,7 +1238,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
 		await this.transaction(db, async (conn) => {
-			const insert = await this.inserter(conn, db, tableName, schemaName);
+			const insert = await this.inserter(conn, tableName, schemaName);
 
 			for (const [i, record] of records.entries()) {
 				const { sql, values } = await insert(record);

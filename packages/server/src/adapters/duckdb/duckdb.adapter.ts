@@ -441,7 +441,7 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
 		await this.transaction(db, async (conn) => {
-			const insert = await this.inserter(conn, db, tableName, undefined);
+			const insert = await this.inserter(conn, tableName);
 			// One prepared statement per INSERT the records need: each names only its own
 			// columns.
 			const statements = new Map<string, DuckDBPreparedStatement>();
