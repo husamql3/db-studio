@@ -77,7 +77,6 @@ export const TableHeadRow = ({
 				)}
 			>
 				{virtualPaddingLeft ? (
-					//fake empty column to the left for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingLeft }} />
 				) : null}
 				{virtualColumns.map((virtualColumn) => {
@@ -223,7 +222,6 @@ export const TableHeadRow = ({
 					);
 				})}
 				{virtualPaddingRight ? (
-					//fake empty column to the right for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingRight }} />
 				) : null}
 			</tr>

@@ -145,7 +145,6 @@ const parseCSVRows = (input: string, delimiter: string): string[][] => {
 
 		if (char === '"') {
 			if (insideQuotes && input[i + 1] === '"') {
-				// Escaped quote
 				field += '"';
 				i++;
 			} else {
@@ -193,7 +192,6 @@ const parseValue = (value: string): ParsedValue => {
 	if (!Number.isNaN(Number(value)) && value !== "") {
 		const num = Number(value);
 
-		// Check if it's actually a number and not just a string that looks like one
 		if (String(num) === value || (value.includes(".") && !Number.isNaN(parseFloat(value)))) {
 			return num;
 		}

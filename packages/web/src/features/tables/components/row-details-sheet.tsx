@@ -170,7 +170,6 @@ export const RowDetailsSheet = ({
 		}
 	};
 
-	// Only edited fields are written.
 	const onSubmit = (data: RecordFormValues) => {
 		if (editReason || !tableCols) return;
 

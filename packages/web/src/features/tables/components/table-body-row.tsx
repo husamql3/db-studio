@@ -23,10 +23,7 @@ interface TableBodyRowProps {
 	isMenuOpen: boolean;
 }
 
-/**
- * Memoized so a vertical scroll renders only the rows coming into view; before, every visible
- * row and cell re-rendered on each scroll frame.
- */
+/** Memoized so a vertical scroll renders only the rows coming into view. */
 export const TableBodyRow = memo(function TableBodyRow({
 	row,
 	tableMeta,
@@ -55,7 +52,6 @@ export const TableBodyRow = memo(function TableBodyRow({
 			}}
 		>
 			{virtualPaddingLeft ? (
-				// fake empty column to the left for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingLeft }} />
 			) : null}
 			{virtualColumns.map((vc) => {
@@ -83,7 +79,6 @@ export const TableBodyRow = memo(function TableBodyRow({
 				);
 			})}
 			{virtualPaddingRight ? (
-				// fake empty column to the right for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingRight }} />
 			) : null}
 		</tr>
