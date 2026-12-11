@@ -59,7 +59,12 @@ app.post("/chat", async (c) => {
 
 		const byokKey = getByokKey(c.req.raw, provider);
 		byok = Boolean(byokKey);
-		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? env.GEMINI_API_KEY : null);
+
+		const hostedKey: Record<typeof HOSTED_AI_PROVIDER, string> = {
+			gemini: env.GEMINI_API_KEY,
+		};
+
+		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? hostedKey[provider] : null);
 
 		if (!apiKey) {
 			return c.json(
