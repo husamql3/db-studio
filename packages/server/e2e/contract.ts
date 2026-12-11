@@ -18,6 +18,7 @@ import {
 	assert,
 	assertEqual,
 	checks,
+	dataOf,
 	inProcessApp,
 	type Json,
 	normalize,
@@ -118,9 +119,6 @@ const seedRows = Array.from({ length: ROW_COUNT }, (_, i) => {
 		meta: JSON.stringify({ rank: n }),
 	};
 });
-
-const dataOf = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> =>
-	schema.parse(z.object({ data: z.unknown() }).parse(body).data);
 
 const pageOf = (body: unknown): TableDataResultSchemaType =>
 	dataOf(tableDataResultSchema, body);
