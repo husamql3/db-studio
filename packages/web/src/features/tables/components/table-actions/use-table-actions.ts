@@ -14,7 +14,8 @@ import { useExportFile } from "@/features/tables/hooks/use-export-file";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection } from "@/lib/sections";
 import { copyText } from "@/utils/copy-text";
-import { openTableDialog, type TableRef } from "./table-action-dialogs";
+import type { TableRef } from "@/utils/table-id";
+import { openTableDialog } from "./table-action-dialogs";
 import { useCopyTableSchema } from "./use-copy-table-schema";
 
 export const NO_TABLE_HINT = "Select a table first";

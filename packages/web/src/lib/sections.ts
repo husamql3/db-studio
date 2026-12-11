@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import type { TableRef } from "@/utils/table-id";
 
 type Section = {
 	id: string;
@@ -183,6 +184,19 @@ export const useOpenTable = () => {
 	const schemaName = useTableSchemaName();
 
 	return tableName === undefined ? undefined : { tableName, schemaName };
+};
+
+/**
+ * Whether the URL shows `table`. A URL without a schema (an old link, or the table builder's
+ * link to the table it created) shows the same-named table of any schema.
+ */
+export const useIsOpenTable = ({ tableName, schemaName }: TableRef) => {
+	const open = useOpenTable();
+
+	return (
+		open?.tableName === tableName &&
+		(open.schemaName === undefined || open.schemaName === schemaName)
+	);
 };
 
 /** A section's link. A table view keeps the open table, so switching views keeps the selection. */

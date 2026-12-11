@@ -4,7 +4,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
-import { tableLink, tableViewOf, useOpenTable, useSection } from "@/lib/sections";
+import { tableLink, tableViewOf, useIsOpenTable, useSection } from "@/lib/sections";
 
 export const SidebarListTablesItem = ({
 	tableName,
@@ -14,12 +14,7 @@ export const SidebarListTablesItem = ({
 	schemaPrefix,
 }: TableInfoSchemaType & { schemaPrefix: string | undefined }) => {
 	const view = tableViewOf(useSection());
-	const openTable = useOpenTable();
-
-	// A link without a schema predates it and matches every same-named table.
-	const isActive =
-		openTable?.tableName === tableName &&
-		(openTable.schemaName === undefined || openTable.schemaName === schemaName);
+	const isActive = useIsOpenTable({ tableName, schemaName });
 
 	const label = (
 		<span className="flex-1 truncate">
