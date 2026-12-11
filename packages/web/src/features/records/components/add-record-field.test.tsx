@@ -91,7 +91,7 @@ describe("AddRecordField — DATE columns", () => {
 });
 
 describe("AddRecordField — UUID columns", () => {
-	const id = column("id", { dataType: "uuid", dataTypeLabel: "uuid" });
+	const id = column("id", { dataTypeLabel: "uuid" });
 
 	afterEach(() => {
 		vi.unstubAllGlobals();

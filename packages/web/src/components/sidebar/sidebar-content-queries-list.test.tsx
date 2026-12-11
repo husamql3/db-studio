@@ -1,10 +1,10 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SchemaGraphTable } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import { column } from "../../../tests/column";
 import { connectTo } from "../../../tests/connection";
 import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
 
@@ -24,11 +24,9 @@ vi.mock("@/features/saved-queries", () => ({
 
 const table = (tableName: string, columns: string[]): SchemaGraphTable => ({
 	tableName,
+	schemaName: undefined,
 	rowCount: 0,
-	columns: columns.map(
-		// SAFETY: the tree reads only a column's name and type label.
-		(columnName) => ({ columnName, dataTypeLabel: "text" }) as ColumnInfoSchemaType,
-	),
+	columns: columns.map((columnName) => column(columnName)),
 });
 
 const renderSidebar = () => {

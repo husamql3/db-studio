@@ -4,18 +4,15 @@
  * - pasting JSON equal to the cell's value (another spacing or key order) stages an edit that
  *   changes nothing, which Save then writes and Review lists.
  */
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
-import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { useGridClipboard } from "./use-grid-clipboard";
 import { useTableModel } from "./use-table-model";
@@ -27,11 +24,6 @@ const cols = [
 ];
 
 const rows = [{ id: 1, note: "Ada", meta: { a: 1, b: [2] } }];
-
-const connections: ConnectionsStateSchemaType = {
-	connections: [],
-	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
-};
 
 let queryClient: QueryClient;
 
@@ -94,18 +86,18 @@ const fireClipboard = (
 };
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
-	fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	connectTo("pg");
 	queryClient = new QueryClient();
-	queryClient.setQueryData(connectionKeys.state(), connections);
 	useUpdateCellStore.getState().clearUpdates();
 });
 
 describe("useGridClipboard", () => {
 	it("copies a cell with a pending DEFAULT as no text, like NULL", () => {
 		const grid = focusedGrid("note");
-		const { editScope } = grid.current.table.options.meta ?? {};
+		const editScope = grid.current.table.options.meta?.editScope;
 
+		if (!editScope) throw new Error("the grid has no edit scope");
 		act(() =>
 			useUpdateCellStore.getState().setUpdate(rows[0], "note", CELL_DEFAULT, "Ada", editScope),
 		);

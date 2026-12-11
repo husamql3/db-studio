@@ -1,4 +1,3 @@
-import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -13,9 +12,5 @@ export default defineConfig({
 		// each clears that cache after a lockfile change, so they collide (ENOTEMPTY).
 		fsModuleCachePath: "node_modules/.vitest-cache",
 	},
-	resolve: {
-		alias: {
-			"@": path.resolve(__dirname, "./src"),
-		},
-	},
+	resolve: { tsconfigPaths: true },
 });

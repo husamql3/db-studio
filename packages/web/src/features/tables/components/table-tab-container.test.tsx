@@ -51,7 +51,7 @@ const referencedBy = {
 	},
 };
 
-/** The users table at `/`, beside another page at `/other`; returns the router. */
+/** The users table at `/`, beside another page at `/logs`; returns the router. */
 const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -68,11 +68,16 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 		createRoute({
 			getParentRoute: () => rootRoute,
 			path: "/",
-			component: () => <TableTabContainer tableName="users" />,
+			component: () => (
+				<TableTabContainer
+					tableName="users"
+					schemaName={undefined}
+				/>
+			),
 		}),
 		createRoute({
 			getParentRoute: () => rootRoute,
-			path: "/other",
+			path: "/logs",
 			component: () => <p>Other page</p>,
 		}),
 	]);
@@ -222,7 +227,7 @@ describe("TableTabContainer", () => {
 		await screen.findByText(/no rows/i);
 
 		act(() => {
-			void router.navigate({ to: "/other" });
+			void router.navigate({ to: "/logs" });
 		});
 
 		expect(await screen.findByRole("alertdialog")).toHaveTextContent(

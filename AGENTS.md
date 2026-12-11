@@ -466,7 +466,7 @@ Answer a request's mistake with `HTTPException` (`this.tableMissing`, `this.colu
 
 ### Import Aliases
 
-`@/` maps to `./src/` in each package's `tsconfig.json` `paths`, which Vite and Vitest read through `resolve.tsconfigPaths` (web's Vitest config repeats it as an alias: its test files sit outside `tsconfig.app.json`). `@db-studio/shared` resolves through the `exports` of `packages/shared/package.json` (a `workspace:*` dependency of every package), so a new subpath goes there and nowhere else:
+`@/` maps to `./src/` in each package's `tsconfig.json` `paths`, which Vite and Vitest read through `resolve.tsconfigPaths`. `@db-studio/shared` resolves through the `exports` of `packages/shared/package.json` (a `workspace:*` dependency of every package), so a new subpath goes there and nowhere else:
 
 ```ts
 // packages/web  →  @/ maps to ./src/

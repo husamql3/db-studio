@@ -31,7 +31,7 @@ const sample: ConnectionSummarySchemaType = {
 const renderScreen = (connections: ConnectionSummarySchemaType[]) => {
 	const opened: ConnectionsStateSchemaType = {
 		connections: [sample],
-		active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
+		active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample", readOnly: false },
 	};
 
 	const sent = fakeServer(

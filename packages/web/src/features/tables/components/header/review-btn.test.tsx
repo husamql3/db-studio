@@ -9,11 +9,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
 import { fakeServer } from "../../../../../tests/api";
 import { column } from "../../../../../tests/column";
+import { connectTo } from "../../../../../tests/connection";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 import { ClearBtn } from "./clear-btn";
 import { ReviewBtn } from "./review-btn";
@@ -48,7 +48,8 @@ const renderHeader = () =>
 	);
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	connectTo("pg");
 	useUpdateCellStore.getState().clearUpdates();
 });
 
@@ -65,22 +66,18 @@ describe("ReviewBtn", () => {
 	});
 
 	it("keeps every draft while a save is in flight", async () => {
-		const sent = fakeServer({
-			"GET /tables/users/columns": { data: { data: cols } },
-			"PATCH /records": { data: { data: "Updated 1 record" } },
-		});
-
 		// The save answers only once released.
-		const serve = api.defaults.adapter;
 		let release = () => {};
 		const held = new Promise<void>((resolve) => (release = resolve));
 
-		api.defaults.adapter = async (config) => {
-			if (config.method === "patch") await held;
+		const sent = fakeServer({
+			"GET /tables/users/columns": { data: { data: cols } },
+			"PATCH /records": async () => {
+				await held;
 
-			// SAFETY: fakeServer installed a single adapter function just above.
-			return (serve as (c: typeof config) => ReturnType<typeof api.request>)(config);
-		};
+				return { data: { data: "Updated 1 record" } };
+			},
+		});
 
 		useUpdateCellStore.getState().setUpdate(row, "note", "Grace", "Ada", scope);
 		renderHeader();
