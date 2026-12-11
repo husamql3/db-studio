@@ -331,7 +331,7 @@ export const useQueriesStore = create<QueriesStore>()(
 Rules:
 - Updates always produce new objects (immutable pattern via `set`)
 - Use `get()` for reading state inside derived/computed functions
-- Consumers destructure from the hook; use a selector where a whole-store subscription would re-render each cell or row on every store change (`table-cell.tsx`)
+- Consumers destructure from the hook; use a selector where a whole-store subscription would re-render each cell or row on every store change (`table-cell.tsx`, `table-cell-wrapper.tsx`, `use-cell-draft.ts`, `table-body-row.tsx`); a grid row takes its cells, selection and the column sizes as props, never the whole table state
 - A store holding state of the open connection (selections, edits, open sheets) registers its reset with `onConnectionReset` from `src/stores/connection-reset.ts`; switching connection runs them all
 
 ### UI design
