@@ -413,7 +413,6 @@ export class ClickhouseAdapter extends BaseAdapter {
 	}
 
 	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
-		await this.getTable(db, tableName);
 		const columns = await this.getColumns(db, tableName);
 
 		return columns.map((col) => ({
@@ -441,7 +440,6 @@ export class ClickhouseAdapter extends BaseAdapter {
 			});
 		}
 
-		await this.getTable(db, tableName);
 		const columns = await this.getColumns(db, tableName);
 
 		if (columns.some((c) => c.name === columnName)) {
@@ -491,8 +489,11 @@ export class ClickhouseAdapter extends BaseAdapter {
 		newColumnName,
 		db,
 	}: RenameColumnParamsSchemaType): Promise<void> {
-		await this.getColumn(db, tableName, columnName);
 		const columns = await this.getColumns(db, tableName);
+
+		if (!columns.some((c) => c.name === columnName)) {
+			throw this.columnMissing(tableName, columnName);
+		}
 
 		if (columns.some((c) => c.name === newColumnName)) {
 			throw this.columnExists(tableName, newColumnName);
@@ -692,8 +693,9 @@ export class ClickhouseAdapter extends BaseAdapter {
 		return table;
 	}
 
-	private getColumns(db: string, tableName: string): Promise<ColumnRow[]> {
-		return this.select<ColumnRow>(
+	/** Every ClickHouse table has a column, so no columns means no table. */
+	private async getColumns(db: string, tableName: string): Promise<ColumnRow[]> {
+		const columns = await this.select<ColumnRow>(
 			db,
 			`SELECT name, type, default_expression, is_in_sorting_key
 			FROM system.columns
@@ -701,10 +703,13 @@ export class ClickhouseAdapter extends BaseAdapter {
 			ORDER BY position`,
 			{ table: tableName },
 		);
+
+		if (!columns.length) throw this.tableMissing(tableName);
+
+		return columns;
 	}
 
 	private async getColumn(db: string, tableName: string, columnName: string) {
-		await this.getTable(db, tableName);
 		const column = (await this.getColumns(db, tableName)).find((c) => c.name === columnName);
 
 		if (!column) {
@@ -719,8 +724,6 @@ export class ClickhouseAdapter extends BaseAdapter {
 		tableName: string,
 		records: Record<string, unknown>[],
 	): Promise<void> {
-		await this.getTable(db, tableName);
-
 		const types = new Map((await this.getColumns(db, tableName)).map((c) => [c.name, c.type]));
 
 		const values = records.map((record) =>
