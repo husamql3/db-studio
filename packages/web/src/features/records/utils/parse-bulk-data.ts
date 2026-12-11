@@ -72,9 +72,7 @@ const parseCSV = (
 				// database's to refuse, or to fill (MySQL's AUTO_INCREMENT).
 				if (text === "" || text === "null") return [header, null];
 
-				// A column the table does not list yet (a new MongoDB field) keeps the type its
-				// text looks like.
-				if (!col) return [header, parseValue(text)];
+				if (!col) return [header, unlistedValue(text)];
 				const result = parseCellText(text, col);
 
 				if ("error" in result) {
@@ -172,41 +170,31 @@ const parseCSVRows = (input: string, delimiter: string): string[][] => {
 	return rows;
 };
 
-type ParsedValue =
-	| string
-	| number
-	| boolean
-	| null
-	| ParsedValue[]
-	| { [key: string]: ParsedValue };
+const UNLISTED_JSON = {
+	dataType: "json",
+	dataTypeLabel: "json",
+	enumValues: null,
+	isNullable: true,
+} as const;
 
-const parseValue = (value: string): ParsedValue => {
-	if (value === "true") {
-		return true;
-	}
+const UNLISTED_NUMBER = {
+	...UNLISTED_JSON,
+	dataType: "number",
+	dataTypeLabel: "double",
+} as const;
 
-	if (value === "false") {
-		return false;
-	}
+/**
+ * A field the table does not list yet (a new MongoDB field) holds the JSON its text spells,
+ * else the text: `02134` stays text, and a number that would lose digits stays text too.
+ */
+const unlistedValue = (text: string) => {
+	const json = parseCellText(text, UNLISTED_JSON);
 
-	if (!Number.isNaN(Number(value)) && value !== "") {
-		const num = Number(value);
+	if (!("value" in json)) return text;
 
-		if (String(num) === value || (value.includes(".") && !Number.isNaN(parseFloat(value)))) {
-			return num;
-		}
-	}
+	if (typeof json.value !== "number") return json.value;
 
-	if (
-		(value.startsWith("{") && value.endsWith("}")) ||
-		(value.startsWith("[") && value.endsWith("]"))
-	) {
-		try {
-			return JSON.parse(value);
-		} catch {
-			// Not valid JSON, return as string
-		}
-	}
+	const number = parseCellText(text, UNLISTED_NUMBER);
 
-	return value;
+	return "value" in number ? number.value : text;
 };

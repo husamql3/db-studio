@@ -144,8 +144,12 @@ describe("parseBulkData", () => {
 			expect(result).toEqual([{ name: "John", age: 30 }]);
 		});
 
+		it("keeps a number that would lose digits as text", () => {
+			const result = parseBulkData("id,big\n1,9007199254740993", []);
+			expect(result).toEqual([{ id: 1, big: "9007199254740993" }]);
+		});
+
 		it("should keep leading-zero strings as strings, not numbers", () => {
-			// "007" -> Number is 7, String(7) !== "007", and no decimal -> stays a string.
 			const input = "name,code\nJohn,007";
 			const result = parseBulkData(input, []);
 			expect(result[0].code).toBe("007");

@@ -88,7 +88,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
 - The open connection lives in the transport: `setActiveConnection`, `getActiveConnection` and `useActiveConnection` in `src/shared/api/client.ts`; read the engine's traits with `useDatabaseEngine()`
-- Cell values: a column's `dataType` (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
+- Cell values: a column's `dataType` (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert. One import rule differs: CSV has no NULL, so bulk insert reads an empty field and the literal `null` as NULL, where the grid keeps `null` as text
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
 
