@@ -1,4 +1,3 @@
-import { isSerialType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import {
 	Command,
@@ -9,7 +8,6 @@ import {
 	CommandList,
 } from "@db-studio/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@db-studio/ui/popover";
-import { cn } from "@db-studio/ui/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import {
@@ -19,34 +17,20 @@ import {
 	type FieldValues,
 } from "react-hook-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import type { ColumnOptionName } from "./column-field-values";
-import { ARRAYABLE_TYPES, COLUMN_TYPE_GROUPS } from "./column-types";
+import { COLUMN_TYPE_GROUPS } from "./column-field";
 
-/**
- * `onIncompatibleOptions` receives the column options the picked type rules out, for forms
- * that carry those options.
- */
 export const ColumnTypeField = <T extends FieldValues>({
 	control,
 	name,
-	onIncompatibleOptions,
+	onPick,
 }: {
 	control: Control<T>;
 	name: FieldPathByValue<T, string>;
-	onIncompatibleOptions?: (options: ColumnOptionName[]) => void;
+	onPick?: (type: string) => void;
 }) => {
 	const [typePickerOpen, setTypePickerOpen] = useState(false);
 	const isDocument = useDatabaseEngine()?.dataModel === "document";
 	const typeGroups = COLUMN_TYPE_GROUPS[isDocument ? "document" : "relational"];
-
-	const incompatibleOptions = (type: string): ColumnOptionName[] => {
-		if (isDocument) return [];
-
-		return [
-			...(isSerialType(type) ? (["isIdentity"] as const) : []),
-			...(ARRAYABLE_TYPES.has(type) ? [] : (["isArray"] as const)),
-		];
-	};
 
 	return (
 		<Controller
@@ -65,10 +49,8 @@ export const ColumnTypeField = <T extends FieldValues>({
 							aria-expanded={typePickerOpen}
 							aria-controls={`${name}-listbox`}
 							variant="outline"
-							className={cn(
-								"w-full justify-between border-input bg-background px-3 font-normal hover:bg-background",
-								fieldState.error ? "border-destructive ring-destructive ring-1" : "",
-							)}
+							aria-invalid={fieldState.invalid || undefined}
+							className="w-full justify-between border-input bg-background px-3 font-normal hover:bg-background"
 						>
 							{field.value || "Select type"}
 							<ChevronDownIcon
@@ -98,7 +80,7 @@ export const ColumnTypeField = <T extends FieldValues>({
 												value={`${type.value} ${type.description}`}
 												onSelect={() => {
 													field.onChange(type.value);
-													onIncompatibleOptions?.(incompatibleOptions(type.value));
+													onPick?.(type.value);
 													setTypePickerOpen(false);
 												}}
 											>

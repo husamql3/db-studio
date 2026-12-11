@@ -40,7 +40,11 @@ export const FORM_COLUMN_TYPES = {
 	},
 	char: { category: "text", description: "Fixed-length character string", arrayable: true },
 	uuid: { category: "text", description: "Universally unique identifier", arrayable: true },
-	boolean: { category: "boolean", description: "Logical boolean (true/false)", arrayable: true },
+	boolean: {
+		category: "boolean",
+		description: "Logical boolean (true/false)",
+		arrayable: true,
+	},
 	date: {
 		category: "datetime",
 		description: "Calendar date (year, month, day)",
@@ -68,7 +72,11 @@ export const FORM_COLUMN_TYPES = {
 		description: "MAC (Media Access Control) address",
 		arrayable: true,
 	},
-	macaddr8: { category: "network", description: "MAC address (EUI-64 format)", arrayable: true },
+	macaddr8: {
+		category: "network",
+		description: "MAC address (EUI-64 format)",
+		arrayable: true,
+	},
 	point: { category: "geometric", description: "Geometric point on a plane" },
 	line: { category: "geometric", description: "Infinite line on a plane" },
 	polygon: { category: "geometric", description: "Closed geometric path on a plane" },

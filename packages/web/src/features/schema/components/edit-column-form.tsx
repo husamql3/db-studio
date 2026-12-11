@@ -11,9 +11,8 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useAlterColumn } from "../hooks/use-alter-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
-import { columnFieldSchema } from "./column-fields/column-field-values";
+import { columnFieldSchema } from "./column-fields/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
-import { DefaultValueField } from "./column-fields/default-value-field";
 import { FormActions } from "./column-fields/form-actions";
 
 const editColumnFormSchema = columnFieldSchema.pick({
@@ -106,10 +105,11 @@ export const EditColumnForm = ({ tableName }: { tableName: string }) => {
 
 						<div className="space-y-2">
 							<Label>Default value</Label>
-							<DefaultValueField
+							<Input
 								id="defaultValue"
+								placeholder="NULL"
+								aria-invalid={Boolean(methods.formState.errors.defaultValue) || undefined}
 								{...methods.register("defaultValue")}
-								invalid={Boolean(methods.formState.errors.defaultValue)}
 							/>
 						</div>
 

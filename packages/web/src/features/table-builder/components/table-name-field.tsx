@@ -17,7 +17,7 @@ export const TableNameField = () => {
 				<Input
 					id="tableName"
 					{...register("tableName")}
-					className={errors.tableName ? "border-destructive ring-destructive ring-1" : ""}
+					aria-invalid={Boolean(errors.tableName) || undefined}
 				/>
 				{errors.tableName && <FieldError errors={[errors.tableName]} />}
 			</div>

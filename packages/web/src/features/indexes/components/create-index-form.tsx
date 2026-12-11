@@ -11,7 +11,6 @@ import {
 	SelectValue,
 } from "@db-studio/ui/select";
 import { Spinner } from "@db-studio/ui/spinner";
-import { cn } from "@db-studio/ui/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
@@ -166,10 +165,8 @@ const CreateIndexFormContent = ({ tableName }: { tableName: string }) => {
 					id="create-index-name"
 					{...register("indexName")}
 					placeholder={`${tableName}_column_idx`}
-					className={cn(
-						"font-mono",
-						errors.indexName && "border-destructive ring-destructive ring-1",
-					)}
+					aria-invalid={Boolean(errors.indexName) || undefined}
+					className="font-mono"
 				/>
 				{errors.indexName && <p className="text-xs text-destructive">Enter an index name.</p>}
 			</div>

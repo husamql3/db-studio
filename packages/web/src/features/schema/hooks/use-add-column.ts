@@ -7,11 +7,6 @@ import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 
-const normalizeAddColumnPayload = (data: FieldDataType): FieldDataType => ({
-	...data,
-	defaultValue: data.defaultValue?.trim() ? data.defaultValue.trim() : undefined,
-});
-
 export const useAddColumn = ({
 	tableName,
 	schemaName,
@@ -32,7 +27,7 @@ export const useAddColumn = ({
 			const res = await addColumnRequest({
 				tableName,
 				schemaName,
-				data: normalizeAddColumnPayload(data),
+				data,
 				db: selectedDatabase,
 			});
 

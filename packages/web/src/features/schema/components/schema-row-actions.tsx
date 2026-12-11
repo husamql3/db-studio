@@ -25,6 +25,7 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRenameColumn } from "../hooks/use-rename-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { columnNameSchema } from "./column-fields/column-field";
 import { DropColumnDialog } from "./drop-column-dialog";
 
 export const SchemaRowActions = ({
@@ -62,9 +63,9 @@ export const SchemaRowActions = ({
 		}
 	};
 
-	const handleRenameColumn = async () => {
+	const handleRenameColumn = async (name: string) => {
 		try {
-			await renameColumn({ newColumnName: newColumnName.trim() });
+			await renameColumn({ newColumnName: name });
 			handleRenameDialogChange(false);
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
@@ -145,10 +146,11 @@ const RenameColumnDialog = ({
 	setNewColumnName: (value: string) => void;
 	isOpen: boolean;
 	onOpenChange: (open: boolean) => void;
-	onRename: () => void;
+	onRename: (name: string) => void;
 	isRenaming: boolean;
 }) => {
-	const isDisabled = !newColumnName.trim() || newColumnName.trim() === columnName;
+	const parsed = columnNameSchema.safeParse(newColumnName);
+	const name = parsed.success && parsed.data !== columnName ? parsed.data : null;
 
 	return (
 		<Dialog
@@ -195,8 +197,8 @@ const RenameColumnDialog = ({
 						Cancel
 					</Button>
 					<Button
-						onClick={onRename}
-						disabled={isDisabled || isRenaming}
+						onClick={() => name && onRename(name)}
+						disabled={!name || isRenaming}
 					>
 						{isRenaming ? "Renaming..." : "Rename Column"}
 					</Button>

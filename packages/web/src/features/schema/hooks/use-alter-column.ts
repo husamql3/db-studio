@@ -11,11 +11,6 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 
-const normalizeAlterColumnPayload = (data: AlterColumnSchemaType): AlterColumnSchemaType => ({
-	...data,
-	defaultValue: data.defaultValue?.trim() ? data.defaultValue.trim() : null,
-});
-
 export const useAlterColumn = ({
 	tableName,
 	schemaName,
@@ -40,7 +35,7 @@ export const useAlterColumn = ({
 				tableName,
 				schemaName,
 				columnName,
-				data: normalizeAlterColumnPayload(data),
+				data,
 				db: selectedDatabase,
 			});
 

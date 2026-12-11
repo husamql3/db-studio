@@ -23,13 +23,14 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { columnNameSchema } from "./column-fields/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
 
 const editTableFormSchema = z.object({
 	fields: z
 		.array(
 			z.object({
-				columnName: z.string().trim().min(1, "Column name is required"),
+				columnName: columnNameSchema,
 				columnType: z.string(),
 			}),
 		)
