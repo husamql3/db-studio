@@ -37,6 +37,7 @@ import {
 	transactionStatements,
 } from "@/adapters/sql.adapter.js";
 import type { ServerAddress } from "@/connection-url.js";
+import type { ConnectorFor } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 import {
@@ -100,9 +101,10 @@ const MYSQL_LOG_LEVELS: Record<string, ServerLogLevel> = {
 };
 
 export class MySqlAdapter extends SqlAdapter<Connection> {
-	private isMariaDb = probeOnce(async (conn: Connection) => {
+	/** Asked once per open connection: every database of a server runs the same software. */
+	private isMariaDb = probeOnce(async (server: ConnectorFor<"mysql">) => {
 		const [row] = await this.rows<{ mariadb: number | string }>(
-			conn,
+			await server.pool(),
 			"SELECT VERSION() LIKE '%MariaDB%' AS mariadb",
 		);
 
@@ -358,7 +360,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		tableName: string,
 	): Promise<ColumnInfoSchemaType[]> {
 		// MariaDB stores JSON as LONGTEXT guarded by a json_valid() column check.
-		const isJsonCheckedText = (await this.isMariaDb(conn))
+		const isJsonCheckedText = (await this.isMariaDb(connector("mysql")))
 			? `EXISTS (
 			    SELECT 1 FROM information_schema.CHECK_CONSTRAINTS cc
 			    WHERE cc.CONSTRAINT_SCHEMA = c.TABLE_SCHEMA
