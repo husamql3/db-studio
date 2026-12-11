@@ -12,25 +12,16 @@ DB_IMAGE="${DB_IMAGE:-clickhouse/clickhouse-server:latest}"
 DATABASE_URL="${DATABASE_URL:-clickhouse://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 HTTP_URL="http://${DB_HOST}:${DB_PORT}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-clickhouse] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-clickhouse] creating clickhouse container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -p "${DB_PORT}:8123" \
-    -e CLICKHOUSE_USER="${DB_USER}" \
-    -e CLICKHOUSE_PASSWORD="${DB_PASSWORD}" \
-    -e CLICKHOUSE_DB="${DB_NAME}" \
-    --ulimit nofile=262144:262144 \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" \
+  -p "${DB_PORT}:8123" \
+  -e CLICKHOUSE_USER="${DB_USER}" \
+  -e CLICKHOUSE_PASSWORD="${DB_PASSWORD}" \
+  -e CLICKHOUSE_DB="${DB_NAME}" \
+  --ulimit nofile=262144:262144 \
+  "${DB_IMAGE}"
 
 echo "[init-db-clickhouse] waiting for clickhouse to answer /ping..."
 until curl -fsS "${HTTP_URL}/ping" 2>/dev/null | grep -q "Ok"; do

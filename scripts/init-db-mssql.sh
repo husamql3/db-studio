@@ -11,23 +11,14 @@ DB_IMAGE="${DB_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}"
 
 DATABASE_URL="${DATABASE_URL:-mssql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-mssql] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-mssql] creating SQL Server container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -e ACCEPT_EULA=Y \
-    -e MSSQL_SA_PASSWORD="${DB_PASSWORD}" \
-    -p "${DB_PORT}:1433" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" \
+  -e ACCEPT_EULA=Y \
+  -e MSSQL_SA_PASSWORD="${DB_PASSWORD}" \
+  -p "${DB_PORT}:1433" \
+  "${DB_IMAGE}"
 
 # Locate sqlcmd — newer images ship mssql-tools18
 SQLCMD=""

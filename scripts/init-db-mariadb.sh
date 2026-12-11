@@ -9,23 +9,14 @@ DB_IMAGE="${DB_IMAGE:-mariadb:11}"
 
 DATABASE_URL="${DATABASE_URL:-mariadb://root@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-mariadb] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-mariadb] creating mariadb container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -e MARIADB_DATABASE="${DB_NAME}" \
-    -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes \
-    -p "${DB_PORT}:3306" \
-    "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" \
+  -e MARIADB_DATABASE="${DB_NAME}" \
+  -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes \
+  -p "${DB_PORT}:3306" \
+  "${DB_IMAGE}"
 
 # The entrypoint's bootstrap server runs with networking disabled, so a TCP
 # connection only succeeds once the real server is up.
