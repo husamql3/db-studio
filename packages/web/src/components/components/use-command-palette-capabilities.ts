@@ -19,24 +19,14 @@ export const useCommandPaletteCapabilities = () => {
 	const readOnly = useIsReadOnlyConnection();
 	const schemaLock = useSchemaLockReason();
 
-	// Record and schema sheets mount per-screen (table-screen.tsx,
-	// schema-screen.tsx), so those commands only run on their own screen.
-	const onTableScreen = Boolean(openTable) && section?.id === "table";
-	const onSchemaScreen = Boolean(openTable) && section?.id === "schema";
-
 	return {
 		section,
 		openTable,
 		hasSection: (id: SectionId) => hasSection(engine, id),
 		canCreateTable: !schemaLock,
-		canEditRecords: onTableScreen && !readOnly,
-		recordsHint: readOnly
-			? READ_ONLY_REASON
-			: !openTable
-				? NO_TABLE_HINT
-				: "Open the table data screen first",
-		canEditSchema: onSchemaScreen && !schemaLock,
-		schemaHint:
-			schemaLock ?? (openTable ? "Open the table schema screen first" : NO_TABLE_HINT),
+		canEditRecords: Boolean(openTable) && !readOnly,
+		recordsHint: readOnly ? READ_ONLY_REASON : NO_TABLE_HINT,
+		canEditSchema: Boolean(openTable) && !schemaLock,
+		schemaHint: schemaLock ?? NO_TABLE_HINT,
 	};
 };
