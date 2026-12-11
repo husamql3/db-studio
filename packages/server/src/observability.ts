@@ -8,6 +8,7 @@ import {
 	DEFAULTS,
 	operationName,
 	POSTHOG,
+	posthogProperties,
 	sentryRelease,
 } from "@db-studio/shared/constants";
 import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
@@ -229,12 +230,7 @@ export const captureServerEvent = (event: ServerEvent): void => {
 	posthog.capture({
 		distinctId: currentState().installationId,
 		event: event.event,
-		properties: {
-			...event.properties,
-			source: "server",
-			app_version: packageJson.version,
-			$geoip_disable: false,
-		},
+		properties: { ...event.properties, ...posthogProperties("server", packageJson.version) },
 	});
 };
 

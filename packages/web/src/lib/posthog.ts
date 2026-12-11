@@ -1,4 +1,4 @@
-import { POSTHOG } from "@db-studio/shared/constants";
+import { POSTHOG, posthogProperties } from "@db-studio/shared/constants";
 import type { TelemetryConfig } from "@db-studio/shared/types";
 import type { PostHog } from "posthog-js";
 import type { SectionId } from "@/lib/sections";
@@ -52,9 +52,7 @@ export const posthogAnalytics = {
 		session?.client.capture(event, {
 			...properties,
 			db_type: getActiveConnection()?.dbType,
-			source: "client",
-			app_version: session.appVersion,
-			$geoip_disable: false,
+			...posthogProperties("client", session.appVersion),
 		});
 	},
 };
