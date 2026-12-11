@@ -20,7 +20,7 @@ type AnalyticsEvents = {
 	chat_opened: void;
 	table_viewed: void;
 	connection_error: { status_bucket: "4xx" | "5xx" | "network" };
-	page_viewed: { page: SectionId | "home" | "connect" };
+	page_viewed: { page: SectionId | "connect" };
 };
 
 let session: { client: PostHog; appVersion: string } | undefined;

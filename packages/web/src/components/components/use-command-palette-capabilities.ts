@@ -1,7 +1,6 @@
-import { useLocation, useParams } from "@tanstack/react-router";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { hasSection, type SectionId } from "@/lib/sections";
+import { hasSection, type SectionId, useOpenTable, useSection } from "@/lib/sections";
 
 export const NO_TABLE_HINT = "Select a table first";
 const FIXED_SCHEMA_HINT = "Not available: this database's tables have a fixed schema";
@@ -12,35 +11,34 @@ const FIXED_SCHEMA_HINT = "Not available: this database's tables have a fixed sc
  * gating rules change independently of the command list's presentation.
  */
 export const useCommandPaletteCapabilities = () => {
-	const { pathname } = useLocation();
-	const routeParams = useParams({ strict: false });
-	const activeTable = (routeParams as { table?: string }).table ?? null;
+	const section = useSection();
+	const openTable = useOpenTable();
 	const engine = useDatabaseEngine();
 	const readOnly = useIsReadOnlyConnection();
 	const canMutateSchema = engine?.schemaMutation !== false && !readOnly;
 
 	// Record and schema sheets mount per-screen (table-screen.tsx,
 	// schema-screen.tsx), so those commands only run on their own screen.
-	const onTableScreen = pathname.startsWith("/table/");
-	const onSchemaScreen = pathname.startsWith("/schema/");
+	const onTableScreen = Boolean(openTable) && section?.id === "table";
+	const onSchemaScreen = Boolean(openTable) && section?.id === "schema";
 
 	return {
-		pathname,
-		activeTable,
+		section,
+		openTable,
 		hasSection: (id: SectionId) => hasSection(engine, id),
 		canCreateTable: canMutateSchema,
-		canEditRecords: Boolean(activeTable) && onTableScreen && !readOnly,
+		canEditRecords: onTableScreen && !readOnly,
 		recordsHint: readOnly
 			? READ_ONLY_REASON
-			: !activeTable
+			: !openTable
 				? NO_TABLE_HINT
 				: "Open the table data screen first",
-		canEditSchema: Boolean(activeTable) && onSchemaScreen && canMutateSchema,
+		canEditSchema: onSchemaScreen && canMutateSchema,
 		schemaHint: readOnly
 			? READ_ONLY_REASON
 			: !canMutateSchema
 				? FIXED_SCHEMA_HINT
-				: !activeTable
+				: !openTable
 					? NO_TABLE_HINT
 					: "Open the table schema screen first",
 	};

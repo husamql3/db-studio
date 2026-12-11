@@ -3,8 +3,8 @@ import { Link, Navigate } from "@tanstack/react-router";
 import { Plus, SquareTerminal } from "lucide-react";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
+import { tableLink } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 
 /** `/` and `/table`: opens the first table, or offers first steps when there is none. */
 export const TablesHomeScreen = () => {
@@ -16,9 +16,7 @@ export const TablesHomeScreen = () => {
 	if (first) {
 		return (
 			<Navigate
-				to="/table/$table"
-				params={{ table: first.tableName }}
-				search={{ [CONSTANTS.TABLE_SCHEMA]: first.schemaName }}
+				{...tableLink(first)}
 				replace
 			/>
 		);

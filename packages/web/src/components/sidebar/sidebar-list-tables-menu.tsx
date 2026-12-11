@@ -21,7 +21,7 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
-import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import {
 	ClipboardCopy,
 	Download,
@@ -39,9 +39,8 @@ import { useCopyTableSchema } from "@/features/table-builder";
 import { useDeleteTable, useExportFile, useRenameTable } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { hasSection, tablePath } from "@/lib/sections";
+import { hasSection, tableLink, tableViewOf, useSection } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
 export const SidebarListTablesMenu = ({
@@ -53,7 +52,7 @@ export const SidebarListTablesMenu = ({
 }) => {
 	const navigate = useNavigate();
 	const params = useParams({ strict: false });
-	const { pathname } = useLocation();
+	const view = tableViewOf(useSection());
 	const openSchema = useTableSchemaName();
 	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
 	const { exportFile, isExportingFile } = useExportFile();
@@ -93,11 +92,7 @@ export const SidebarListTablesMenu = ({
 			handleRenameDialogChange(false);
 
 			if (isOpenTable) {
-				navigate({
-					to: tablePath(pathname),
-					params: { table: trimmed },
-					search: { [CONSTANTS.TABLE_SCHEMA]: schemaName },
-				});
+				navigate(tableLink({ tableName: trimmed, schemaName }, view));
 			}
 		} catch {
 			// Error notification handled by toast.promise in useRenameTable

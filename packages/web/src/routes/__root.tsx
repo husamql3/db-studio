@@ -10,6 +10,7 @@ import {
 	Navigate,
 	Outlet,
 	useLocation,
+	useParams,
 	useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -121,16 +122,15 @@ export const Route = createRootRoute({
 			});
 		}, []);
 
-		useEffect(() => {
-			const page =
-				pathname === "/connect"
-					? "connect"
-					: pathname === "/"
-						? "home"
-						: (sectionOf(pathname)?.id ?? "home");
+		const tableName = useParams({ strict: false, select: (params) => params.table });
 
-			posthogAnalytics.capture("page_viewed", { page });
-		}, [pathname]);
+		useEffect(() => {
+			const page = pathname === "/connect" ? "connect" : sectionOf(pathname)?.id;
+
+			if (page) posthogAnalytics.capture("page_viewed", { page });
+
+			if (page === "table" && tableName) posthogAnalytics.capture("table_viewed");
+		}, [pathname, tableName]);
 
 		// Pieces that query the open database stay out of the Connect page.
 		const isInApp = Boolean(active) && !isConnectPage;

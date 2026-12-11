@@ -17,7 +17,9 @@ const DB_SCOPED_API_PATH = new RegExp(
 
 /** App paths whose second segment names a table or a saved query. */
 const APP_ID_PATH = new RegExp(
-	`/(${[...SECTIONS.filter((section) => section.perTable).map((section) => section.id), "runner"].join("|")})/[^/\\s]+`,
+	`/(${SECTIONS.filter((section) => section.idParam)
+		.map((section) => section.id)
+		.join("|")})/[^/\\s]+`,
 	"g",
 );
 

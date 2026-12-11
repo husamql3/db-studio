@@ -1,12 +1,11 @@
 import type { TableInfoSchemaType } from "@db-studio/shared/types";
 import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { SidebarListTablesMenu } from "@/components/sidebar/sidebar-list-tables-menu";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { tablePath } from "@/lib/sections";
-import { CONSTANTS } from "@/utils/constants";
+import { tableLink, tableViewOf, useSection } from "@/lib/sections";
 
 export const SidebarListTablesItem = ({
 	tableName,
@@ -16,7 +15,7 @@ export const SidebarListTablesItem = ({
 	showSchemaName,
 }: TableInfoSchemaType & { showSchemaName: boolean }) => {
 	const params = useParams({ strict: false });
-	const { pathname } = useLocation();
+	const view = tableViewOf(useSection());
 	const table = params.table;
 	// A link without a schema predates it and matches every same-named table.
 	const openSchema = useTableSchemaName();
@@ -46,11 +45,7 @@ export const SidebarListTablesItem = ({
 				)}
 			>
 				<Link
-					to={tablePath(pathname)}
-					params={{
-						table: tableName,
-					}}
-					search={{ [CONSTANTS.TABLE_SCHEMA]: schemaName }}
+					{...tableLink({ tableName, schemaName }, view)}
 					className="flex-1 flex items-center gap-1 min-w-0 focus:outline-none"
 				>
 					{label}

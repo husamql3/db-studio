@@ -31,6 +31,7 @@ import {
 	tableWidth,
 } from "@/features/visualizer/lib/schema-graph";
 import { useTheme } from "@/hooks/use-theme";
+import { tableLink } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";
 
 const nodeTypes = { table: VisualizerTableNodeView };
@@ -138,13 +139,7 @@ const Canvas = ({ tables, edges }: CanvasProps) => {
 			onNodeMouseEnter={(_, node) => setHovered(node.id)}
 			onNodeMouseLeave={() => setHovered(null)}
 			onNodeClick={(_, node) => focusFromCanvas(node.id === focused ? "" : node.id)}
-			onNodeDoubleClick={(_, node) =>
-				void navigate({
-					to: "/table/$table",
-					params: { table: node.data.table.tableName },
-					search: { [CONSTANTS.TABLE_SCHEMA]: node.data.table.schemaName },
-				})
-			}
+			onNodeDoubleClick={(_, node) => void navigate(tableLink(node.data.table))}
 			onPaneClick={() => focusFromCanvas("")}
 			nodesConnectable={false}
 			colorMode={isDark ? "dark" : "light"}
