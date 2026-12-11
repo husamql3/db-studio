@@ -1,3 +1,4 @@
+import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 import * as monaco from "monaco-editor";
 import type { SchemaGraphTable } from "@/shared/api";
 import { schemaCompletions } from "./schema-completions";
@@ -206,21 +207,6 @@ const SUGGESTIONS = [
 	"LIMIT",
 ];
 
-// The completions serve every SQL engine, so they keep to what most of them share.
-const FUNCTIONS = [
-	"COUNT(*)",
-	"SUM()",
-	"AVG()",
-	"MIN()",
-	"MAX()",
-	"COALESCE()",
-	"CONCAT()",
-	"CURRENT_DATE",
-	"CURRENT_TIMESTAMP",
-];
-
-const DATA_TYPES = ["INTEGER", "VARCHAR", "TEXT", "BOOLEAN", "TIMESTAMP", "DATE"];
-
 const formatSql = (text: string) =>
 	text
 		.replace(/\s+/g, " ")
@@ -314,34 +300,99 @@ const TOKENS: monaco.languages.IMonarchLanguage = {
 	},
 };
 
-const SNIPPETS = [
-	{
-		label: "select-template",
-		insertText: ["SELECT ${1:columns}", "FROM ${2:table}", "WHERE ${3:condition};"].join("\n"),
-		documentation: "SELECT statement template",
+type Snippet = { label: string; insertText: string; documentation: string };
+
+type SqlCompletions = { functions: string[]; types: string[]; snippets: Snippet[] };
+
+const SELECT_SNIPPET: Snippet = {
+	label: "select-template",
+	insertText: ["SELECT ${1:columns}", "FROM ${2:table}", "WHERE ${3:condition};"].join("\n"),
+	documentation: "SELECT statement template",
+};
+
+/** What most SQL engines share; an engine without an entry in SQL_COMPLETIONS gets these. */
+const PORTABLE_SQL: SqlCompletions = {
+	functions: [
+		"COUNT(*)",
+		"SUM()",
+		"AVG()",
+		"MIN()",
+		"MAX()",
+		"COALESCE()",
+		"CONCAT()",
+		"CURRENT_DATE",
+		"CURRENT_TIMESTAMP",
+	],
+	types: ["INTEGER", "VARCHAR", "TEXT", "BOOLEAN", "TIMESTAMP", "DATE"],
+	snippets: [
+		SELECT_SNIPPET,
+		{
+			label: "create-table-template",
+			insertText: [
+				"CREATE TABLE ${1:table_name} (",
+				"    ${2:id} INTEGER PRIMARY KEY,",
+				"    ${3:column_name} ${4:VARCHAR(255)} ${5:NOT NULL}",
+				");",
+			].join("\n"),
+			documentation: "CREATE TABLE template",
+		},
+		{
+			label: "insert-template",
+			insertText: ["INSERT INTO ${1:table} (${2:columns})", "VALUES (${3:values});"].join(
+				"\n",
+			),
+			documentation: "INSERT statement template",
+		},
+	],
+};
+
+const SQL_COMPLETIONS: Partial<Record<DatabaseTypeSchema, SqlCompletions>> = {
+	pg: {
+		functions: [
+			...PORTABLE_SQL.functions,
+			"NOW()",
+			"STRING_AGG()",
+			"ARRAY_AGG()",
+			"JSON_AGG()",
+		],
+		types: [...PORTABLE_SQL.types, "JSON", "JSONB", "UUID", "SERIAL", "BIGSERIAL"],
+		snippets: [
+			SELECT_SNIPPET,
+			{
+				label: "create-table-template",
+				insertText: [
+					"CREATE TABLE ${1:table_name} (",
+					"    ${2:id} SERIAL PRIMARY KEY,",
+					"    ${3:column_name} ${4:VARCHAR(255)} ${5:NOT NULL},",
+					"    created_at TIMESTAMP DEFAULT NOW()",
+					");",
+				].join("\n"),
+				documentation: "CREATE TABLE template",
+			},
+			{
+				label: "insert-template",
+				insertText: [
+					"INSERT INTO ${1:table} (${2:columns})",
+					"VALUES (${3:values})",
+					"RETURNING *;",
+				].join("\n"),
+				documentation: "INSERT statement template",
+			},
+		],
 	},
-	{
-		label: "create-table-template",
-		insertText: [
-			"CREATE TABLE ${1:table_name} (",
-			"    ${2:id} INTEGER PRIMARY KEY,",
-			"    ${3:column_name} ${4:VARCHAR(255)} ${5:NOT NULL}",
-			");",
-		].join("\n"),
-		documentation: "CREATE TABLE template",
-	},
-	{
-		label: "insert-template",
-		insertText: ["INSERT INTO ${1:table} (${2:columns})", "VALUES (${3:values});"].join("\n"),
-		documentation: "INSERT statement template",
-	},
-];
+};
 
 /**
  * Registers the `pgsql` editor language, which every SQL engine's runner uses: highlighting,
- * formatting, and completion of SQL and of the tables and columns `schemaTables` returns when asked.
+ * formatting, and completion of `dbType`'s SQL and of the tables and columns `schemaTables` returns
+ * when asked.
  */
-export const registerSqlLanguage = (schemaTables: () => SchemaGraphTable[]) => {
+export const registerSqlLanguage = (
+	schemaTables: () => SchemaGraphTable[],
+	dbType: DatabaseTypeSchema | null,
+) => {
+	const { functions, types, snippets } = (dbType && SQL_COMPLETIONS[dbType]) || PORTABLE_SQL;
+
 	monaco.languages.register({ id: "pgsql" });
 
 	return [
@@ -391,20 +442,20 @@ export const registerSqlLanguage = (schemaTables: () => SchemaGraphTable[]) => {
 							insertText: kw,
 							range,
 						})),
-						...FUNCTIONS.map((fn) => ({
+						...functions.map((fn) => ({
 							label: fn,
 							kind: monaco.languages.CompletionItemKind.Function,
 							insertText: fn.includes("(*)") ? fn : fn.replace("()", "($0)"),
 							insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
 							range,
 						})),
-						...DATA_TYPES.map((type) => ({
+						...types.map((type) => ({
 							label: type,
 							kind: monaco.languages.CompletionItemKind.TypeParameter,
 							insertText: type,
 							range,
 						})),
-						...SNIPPETS.map((snippet) => ({
+						...snippets.map((snippet) => ({
 							...snippet,
 							kind: monaco.languages.CompletionItemKind.Snippet,
 							insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,

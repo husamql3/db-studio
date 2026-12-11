@@ -4,6 +4,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { toast } from "sonner";
 import { useMonacoEditor } from "@/hooks/use-monaco-editor";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
+import { useDatabaseStore } from "@/stores/database.store";
 import { registerSqlLanguage } from "../sql-language";
 
 export type CodeEditorHandle = { format: () => void };
@@ -32,6 +33,7 @@ export const CodeEditor = ({
 	const { editorRef, create } = useMonacoEditor();
 	const isSql = language === "pgsql";
 	const { tables } = useTablesWithColumns({ enabled: isSql });
+	const { dbType } = useDatabaseStore();
 
 	useImperativeHandle(
 		ref,
@@ -53,7 +55,10 @@ export const CodeEditor = ({
 
 	useEffect(() => {
 		if (!hostRef.current) return;
-		const disposables = isSql ? registerSqlLanguage(() => latest.current.tables ?? []) : [];
+
+		const disposables = isSql
+			? registerSqlLanguage(() => latest.current.tables ?? [], dbType)
+			: [];
 
 		const editor = create(hostRef.current, {
 			value: initialQuery,
@@ -100,7 +105,7 @@ export const CodeEditor = ({
 			for (const disposable of disposables) disposable.dispose();
 			editor.dispose();
 		};
-	}, [initialQuery, language]);
+	}, [initialQuery, language, dbType]);
 
 	return (
 		<div
