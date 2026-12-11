@@ -1,5 +1,5 @@
 import type { DatabaseEngine, FilterType } from "@db-studio/shared/types";
-import { useLocation, useParams } from "@tanstack/react-router";
+import { useLocation, useParams, useSearch } from "@tanstack/react-router";
 import {
 	Braces,
 	Columns3Cog,
@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import type { TableRef } from "@/utils/table-id";
 
 type Section = {
@@ -169,7 +168,7 @@ export const GRID_URL_KEYS = {
 
 /** A link to `table` in `view`, for `<Link>` and `navigate()`, optionally filtering the grid. */
 export const tableLink = (
-	{ tableName, schemaName }: { tableName: string; schemaName?: string },
+	{ tableName, schemaName }: TableRef,
 	view: TableView = "table",
 	filters?: FilterType[],
 ) => ({
@@ -178,10 +177,14 @@ export const tableLink = (
 	search: { tableSchema: schemaName, [GRID_URL_KEYS.FILTERS]: filters },
 });
 
-/** The table the URL shows. */
-export const useOpenTable = () => {
+/**
+ * The table the URL shows, for components outside its screen; the screen gets it from its route.
+ * The schema is read through the router, not nuqs: nuqs does not see router navigations, so a
+ * mounted component would keep the previous table's schema.
+ */
+export const useOpenTable = (): TableRef | undefined => {
 	const tableName = useParams({ strict: false, select: (params) => params.table });
-	const schemaName = useTableSchemaName();
+	const schemaName = useSearch({ strict: false, select: (search) => search.tableSchema });
 
 	return tableName === undefined ? undefined : { tableName, schemaName };
 };
@@ -200,10 +203,7 @@ export const useIsOpenTable = ({ tableName, schemaName }: TableRef) => {
 };
 
 /** A section's link. A table view keeps the open table, so switching views keeps the selection. */
-export const sectionLink = (
-	section: AppSection,
-	openTable: { tableName: string; schemaName?: string } | undefined,
-) =>
+export const sectionLink = (section: AppSection, openTable: TableRef | undefined) =>
 	section.idParam === "table" && openTable
 		? tableLink(openTable, section.id)
 		: { to: `/${section.id}` as const };

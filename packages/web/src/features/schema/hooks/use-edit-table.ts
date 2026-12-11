@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { alterColumn, renameColumn, type ApiError, apiErrorMessage } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export type ColumnChange = {
 	columnName: string;
@@ -37,13 +38,7 @@ export const planColumnChanges = (
 			: [];
 	});
 
-export const useEditTable = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useEditTable = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 

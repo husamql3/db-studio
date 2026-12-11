@@ -18,6 +18,7 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { adjacentPages, type PageCursor, useTableData } from "@/hooks/use-table-data";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { cellText } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import type { RecordFormValues } from "../utils/record-form";
 import { ReferencedTableSortPopup } from "./referenced-table-sort-popup";
 
@@ -29,9 +30,7 @@ export const ReferencedTable = ({
 	schemaName,
 	referencedColumn,
 	columnName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	referencedColumn: string;
 	columnName: string;
 }) => {

@@ -14,6 +14,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Filter, X } from "lucide-react";
 import { useState } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
+import type { TableRef } from "@/utils/table-id";
 
 /** Edits a copy of `filters` and hands the result to `onApply`, so callers keep the state. */
 export const FilterPopup = ({
@@ -22,9 +23,7 @@ export const FilterPopup = ({
 	filters,
 	onApply,
 	variant = "toolbar",
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	filters: FilterType[];
 	onApply: (filters: FilterType[]) => void;
 	/** "sheet" labels the trigger and makes the popover modal, for use inside a sheet. */

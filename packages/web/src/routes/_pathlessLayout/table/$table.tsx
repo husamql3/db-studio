@@ -9,6 +9,12 @@ export const Route = createFileRoute("/_pathlessLayout/table/$table")({
 
 function RouteComponent() {
 	const { table } = Route.useParams();
+	const { tableSchema } = Route.useSearch();
 
-	return <TableScreen tableName={table} />;
+	return (
+		<TableScreen
+			tableName={table}
+			schemaName={tableSchema}
+		/>
+	);
 }

@@ -12,6 +12,7 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { Download, EllipsisVertical } from "lucide-react";
 import { type TableAction, useTableActions } from "@/features/tables";
+import type { TableRef } from "@/utils/table-id";
 
 const ActionItem = ({ action }: { action: TableAction }) => (
 	<DropdownMenuItem
@@ -25,14 +26,8 @@ const ActionItem = ({ action }: { action: TableAction }) => (
 	</DropdownMenuItem>
 );
 
-export const SidebarListTablesMenu = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName?: string;
-}) => {
-	const actions = useTableActions({ tableName, schemaName });
+export const SidebarListTablesMenu = (table: TableRef) => {
+	const actions = useTableActions(table);
 
 	const items = (group: TableAction["group"]) =>
 		actions
@@ -50,7 +45,7 @@ export const SidebarListTablesMenu = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					aria-label={`Actions for ${tableName}`}
+					aria-label={`Actions for ${table.tableName}`}
 					onClick={(e) => {
 						// The row is a link: opening the menu must not navigate.
 						e.stopPropagation();

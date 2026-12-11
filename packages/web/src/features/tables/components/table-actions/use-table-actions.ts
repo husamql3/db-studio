@@ -68,8 +68,7 @@ export const useTableActions = (table: TableRef | undefined): TableAction[] => {
 						group: "copy" as const,
 						keywords: ["copy", "schema", "ddl", "clipboard"],
 						disabledReason: isCopyingSchema ? "Copying the schema..." : undefined,
-						run: ({ tableName, schemaName }: TableRef) =>
-							void copyTableSchema(tableName, schemaName),
+						run: (target: TableRef) => void copyTableSchema(target),
 					},
 				]
 			: []),
@@ -91,7 +90,7 @@ export const useTableActions = (table: TableRef | undefined): TableAction[] => {
 			group: "change",
 			keywords: ["edit", "alter", "columns", "table"],
 			disabledReason: schemaLock,
-			run: ({ tableName, schemaName }) => openEditTable({ tableName, schemaName }),
+			run: openEditTable,
 		},
 		...EXPORTS.map(({ format, label }) => ({
 			id: `export-${format}`,

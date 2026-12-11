@@ -9,10 +9,14 @@ export const Route = createFileRoute("/_pathlessLayout/indexes/$table")({
 
 function RouteComponent() {
 	const { table } = Route.useParams();
+	const { tableSchema } = Route.useSearch();
 
 	return (
 		<main className="flex-1 flex flex-col overflow-hidden">
-			<IndexesScreen tableName={table} />
+			<IndexesScreen
+				tableName={table}
+				schemaName={tableSchema}
+			/>
 		</main>
 	);
 }

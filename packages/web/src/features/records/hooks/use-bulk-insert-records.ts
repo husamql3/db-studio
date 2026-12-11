@@ -9,15 +9,10 @@ import {
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 import type { BulkInsertFormat } from "../stores/bulk-insert.store";
 
-export const useBulkInsertRecords = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useBulkInsertRecords = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 

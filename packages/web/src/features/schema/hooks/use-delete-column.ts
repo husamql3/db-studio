@@ -8,10 +8,10 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-type DeleteColumnParams = Omit<DeleteColumnParamsSchemaType, "db" | "schemaName"> & {
-	schemaName: string | undefined;
-};
+type DeleteColumnParams = TableRef &
+	Pick<DeleteColumnParamsSchemaType, "columnName" | "cascade">;
 
 export const useDeleteColumn = () => {
 	const queryClient = useQueryClient();

@@ -14,15 +14,14 @@ import { Switch } from "@db-studio/ui/switch";
 import { ArrowUpDown, X } from "lucide-react";
 import { useState } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
+import type { TableRef } from "@/utils/table-id";
 
 export const ReferencedTableSortPopup = ({
 	tableName,
 	schemaName,
 	sorts,
 	onApply,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	sorts: Sort[];
 	onApply: (sorts: Sort[]) => void;
 }) => {

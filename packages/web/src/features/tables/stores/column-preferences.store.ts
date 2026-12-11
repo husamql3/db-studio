@@ -1,17 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { TableRef } from "@/utils/table-id";
 
 export type ColumnPrefs = {
 	order: string[];
 	hidden: string[];
 };
 
-type ColumnPrefKeyParts = {
-	dbType: string;
-	database: string;
-	schemaName: string | undefined;
-	tableName: string;
-};
+type ColumnPrefKeyParts = TableRef & { dbType: string; database: string };
 
 export const EMPTY_COLUMN_PREFS: ColumnPrefs = { order: [], hidden: [] };
 

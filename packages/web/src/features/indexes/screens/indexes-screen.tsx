@@ -8,8 +8,8 @@ import { useMemo } from "react";
 import { copyCellAccessory } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
 import { useReadOnlyReason } from "@/features/connections";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { CreateIndexForm } from "../components/create-index-form";
 import { DropIndexDialog } from "../components/drop-index-dialog";
 import { IndexRowActions } from "../components/index-row-actions";
@@ -21,16 +21,14 @@ const KIND_LABEL: Record<(typeof INDEX_KINDS)[number], string | null> = {
 	index: null,
 };
 
-export const IndexesScreen = ({ tableName }: { tableName: string }) => {
-	const schemaName = useTableSchemaName();
-
+export const IndexesScreen = (table: TableRef) => {
 	const {
 		tableIndexes,
 		isLoadingTableIndexes,
 		isRefetchingTableIndexes,
 		errorTableIndexes,
 		refetchTableIndexes,
-	} = useTableIndexes({ tableName, schemaName });
+	} = useTableIndexes(table);
 
 	const { openOverlay } = useOverlayStore();
 	const readOnlyReason = useReadOnlyReason();
@@ -159,8 +157,7 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<TableSubScreen
-			tableName={tableName}
-			schemaName={schemaName}
+			{...table}
 			subject="indexes"
 			isLoading={isLoadingTableIndexes}
 			error={errorTableIndexes}
@@ -192,14 +189,8 @@ export const IndexesScreen = ({ tableName }: { tableName: string }) => {
 					</Button>
 				</div>
 			)}
-			<CreateIndexForm
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
-			<DropIndexDialog
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
+			<CreateIndexForm {...table} />
+			<DropIndexDialog {...table} />
 		</TableSubScreen>
 	);
 };

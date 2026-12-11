@@ -164,7 +164,7 @@ const DeleteTableConfirm = ({ table }: { table: TableRef }) => {
 	const { deleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleDelete = async () => {
-		const result = await deleteTable(table.tableName, table.schemaName);
+		const result = await deleteTable(table);
 
 		if (!result) return;
 
@@ -220,7 +220,7 @@ const ForceDeleteTableConfirm = ({
 	const { forceDeleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleForceDelete = async () => {
-		if (!(await forceDeleteTable(table.tableName, table.schemaName))) return;
+		if (!(await forceDeleteTable(table))) return;
 
 		close("tables.force-delete-table");
 

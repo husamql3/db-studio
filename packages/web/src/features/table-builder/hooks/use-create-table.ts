@@ -25,7 +25,8 @@ export const useCreateTable = () => {
 		},
 		onSuccess: async (_message, { tableName }) => {
 			await queryClient.invalidateQueries({ queryKey: tableKeys.lists() });
-			void navigate(tableLink({ tableName }));
+			// The table lands in the connection's default schema, which the form does not name.
+			void navigate(tableLink({ tableName, schemaName: undefined }));
 
 			posthogAnalytics.capture("table_created");
 		},

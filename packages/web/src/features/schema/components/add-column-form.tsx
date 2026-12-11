@@ -3,6 +3,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useAddColumn } from "../hooks/use-add-column";
 import { columnFieldSchema, DEFAULT_COLUMN_FIELD } from "./column-fields/column-field";
 import { ColumnFieldsHeader, ColumnFieldsRow } from "./column-fields/column-fields-row";
@@ -12,11 +13,9 @@ const addColumnFormSchema = z.object({ fields: z.tuple([columnFieldSchema]) });
 
 type AddColumnFormValues = z.infer<typeof addColumnFormSchema>;
 
-type TableProps = { tableName: string; schemaName: string | undefined };
-
 // Rendered inside the sheet, which unmounts its content on close, so every open starts
 // from a blank form.
-const AddColumnFormContent = (table: TableProps) => {
+const AddColumnFormContent = (table: TableRef) => {
 	const { closeOverlay } = useOverlayStore();
 	const { addColumn, isAddingColumn } = useAddColumn(table);
 
@@ -51,7 +50,7 @@ const AddColumnFormContent = (table: TableProps) => {
 	);
 };
 
-export const AddColumnForm = (table: TableProps) => {
+export const AddColumnForm = (table: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 
 	return (

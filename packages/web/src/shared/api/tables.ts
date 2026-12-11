@@ -15,6 +15,7 @@ import type {
 	TableInfoSchemaType,
 	TableSchemaResult,
 } from "@db-studio/shared/types";
+import type { TableRef } from "@/utils/table-id";
 import { api } from "./client";
 
 type TableDataParams = {
@@ -29,12 +30,15 @@ type TableDataParams = {
 	filters?: string;
 };
 
+/** A listed table. JSON leaves out an undefined schema, which reads the same. */
+export type ListedTable = TableInfoSchemaType & TableRef;
+
 export const getTables = (db?: string | null) =>
-	api.get<BaseResponse<TableInfoSchemaType[]>>("/tables", {
+	api.get<BaseResponse<ListedTable[]>>("/tables", {
 		params: { db },
 	});
 
-export type SchemaGraphTable = TableInfoSchemaType & { columns: ColumnInfoSchemaType[] };
+export type SchemaGraphTable = ListedTable & { columns: ColumnInfoSchemaType[] };
 
 export const getSchemaGraph = (db?: string | null) =>
 	api.get<BaseResponse<SchemaGraphTable[]>>("/tables/graph", {

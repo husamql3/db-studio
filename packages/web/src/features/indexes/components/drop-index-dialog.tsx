@@ -8,16 +8,11 @@ import {
 	DialogTitle,
 } from "@db-studio/ui/dialog";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useDropIndex } from "../hooks/use-drop-index";
 import { useIndexDropStore } from "../stores/index-drop.store";
 
-export const DropIndexDialog = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const DropIndexDialog = ({ tableName, schemaName }: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { droppingIndex } = useIndexDropStore();
 	const { dropIndex, isDroppingIndex } = useDropIndex({ tableName, schemaName });

@@ -9,8 +9,8 @@ import { copyCellAccessory } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
 import { useSchemaLockReason } from "@/features/connections";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { AddColumnForm } from "../components/add-column-form";
 import { DropColumnDialog } from "../components/drop-column-dialog";
 import { EditColumnForm } from "../components/edit-column-form";
@@ -18,16 +18,14 @@ import { RenameColumnDialog } from "../components/rename-column-dialog";
 import { SchemaRowActions } from "../components/schema-row-actions";
 import { TypeBadge } from "../components/type-badge";
 
-export const SchemaScreen = ({ tableName }: { tableName: string }) => {
-	const schemaName = useTableSchemaName();
-
+export const SchemaScreen = (table: TableRef) => {
 	const {
 		tableCols,
 		isLoadingTableCols,
 		isRefetchingTableCols,
 		errorTableCols,
 		refetchTableCols,
-	} = useTableCols({ tableName, schemaName });
+	} = useTableCols(table);
 
 	const { openOverlay } = useOverlayStore();
 	const schemaLock = useSchemaLockReason();
@@ -172,8 +170,7 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<TableSubScreen
-			tableName={tableName}
-			schemaName={schemaName}
+			{...table}
 			subject="schema"
 			isLoading={isLoadingTableCols}
 			error={errorTableCols}
@@ -190,22 +187,10 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				data={tableCols ?? []}
 				renderCellAccessory={copyCellAccessory}
 			/>
-			<AddColumnForm
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
-			<EditColumnForm
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
-			<RenameColumnDialog
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
-			<DropColumnDialog
-				tableName={tableName}
-				schemaName={schemaName}
-			/>
+			<AddColumnForm {...table} />
+			<EditColumnForm {...table} />
+			<RenameColumnDialog {...table} />
+			<DropColumnDialog {...table} />
 		</TableSubScreen>
 	);
 };

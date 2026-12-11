@@ -1,4 +1,3 @@
-import type { TableInfoSchemaType } from "@db-studio/shared/types";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -45,7 +44,7 @@ import {
 } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
-import { tableId } from "@/utils/table-id";
+import { tableId, type TableRef } from "@/utils/table-id";
 import { useCommandPaletteCapabilities } from "./use-command-palette-capabilities";
 import { useCommandPaletteState } from "./use-command-palette-state";
 
@@ -90,7 +89,7 @@ export function CommandPalette() {
 	const tableActions = useTableActions(openTable);
 
 	// The link sets the whole search, so the previous table's sort, filters and page don't leak in.
-	const handleNavigateToTable = (table: TableInfoSchemaType) =>
+	const handleNavigateToTable = (table: TableRef) =>
 		handleAction(() => navigate(tableLink(table)));
 
 	/** A sheet its screen mounts: go to that screen (the open table's), then open the sheet. */
