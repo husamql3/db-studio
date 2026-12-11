@@ -27,7 +27,7 @@ export const useTableModel = ({
 	tableCols?: ColumnInfoSchemaType[];
 	tableDataRows: TableRecord[];
 }) => {
-	const { sort, order } = useGridUrl();
+	const [sorted] = useGridUrl().sorts;
 	const { editReason } = useTableCapabilities(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
 	const editScope = useEditScope({ tableName, schemaName }, tableCols);
@@ -71,9 +71,12 @@ export const useTableModel = ({
 	if (editReason && editingCell) setEditingCell(null);
 
 	// The server sorts the page; the state only marks the sorted column's header.
+	const sortedColumn = sorted?.columnName;
+	const sortedDesc = sorted?.direction === "desc";
+
 	const sorting = useMemo(
-		() => (sort && order ? [{ id: sort, desc: order === "desc" }] : []),
-		[sort, order],
+		() => (sortedColumn ? [{ id: sortedColumn, desc: sortedDesc }] : []),
+		[sortedColumn, sortedDesc],
 	);
 
 	// Rows and columns move under a range when the data, sort or visible columns change.

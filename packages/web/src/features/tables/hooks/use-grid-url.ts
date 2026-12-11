@@ -34,9 +34,12 @@ const FIRST_PAGE = { cursor: null, direction: null };
  */
 export const useGridUrl = () => {
 	const [state, setState] = useQueryStates(gridUrlParsers, { urlKeys });
+	const { sort, order } = state;
 
 	return {
 		...state,
+		/** The one sort the server applies: ascending unless the link names an order. */
+		sorts: sort ? [{ columnName: sort, direction: order ?? "asc" }] : [],
 		/** Null leaves the rows in the table's order. */
 		setSort: (sort: { column: string; order: SortDirection } | null) =>
 			setState({ ...FIRST_PAGE, sort: sort?.column ?? null, order: sort?.order ?? null }),
@@ -49,8 +52,7 @@ export const useGridUrl = () => {
 
 /** The page of the table the main grid shows. */
 export const useGridPage = ({ tableName, schemaName }: TableRef): TablePageParams => {
-	const { cursor, direction, limit, sort, order, filters } = useGridUrl();
-	const sorts = sort ? [{ columnName: sort, direction: order ?? "asc" }] : [];
+	const { cursor, direction, limit, sorts, filters } = useGridUrl();
 
 	return { tableName, schemaName, cursor, direction, limit, sorts, filters };
 };
