@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { create } from "zustand";
-import type { EditScope } from "@/features/tables/table.types";
+import type { EditScope, TableRecord } from "@/features/tables/table.types";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { readCellValue, sameCellValue } from "@/utils/cell-codec";
 import { stableStringify } from "@/utils/stable-stringify";
@@ -55,7 +55,7 @@ type UpdateCellStore = {
 	) => CellUpdate | null;
 	/** The value a cell shows: its draft, else its stored value. */
 	getShownValue: (
-		rowData: Record<string, unknown>,
+		rowData: TableRecord,
 		column: ColumnInfoSchemaType,
 		scope: EditScope,
 	) => CellUpdate["newValue"];

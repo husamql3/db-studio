@@ -92,22 +92,6 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	return router;
 };
 
-const page = (data: Record<string, unknown>[]) => ({
-	data: {
-		data: {
-			data,
-			meta: {
-				limit: 50,
-				total: data.length,
-				hasNextPage: false,
-				hasPreviousPage: false,
-				nextCursor: null,
-				prevCursor: null,
-			},
-		},
-	},
-});
-
 describe("TableTabContainer", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
@@ -212,7 +196,21 @@ describe("TableTabContainer", () => {
 					data: [column("id", { dataType: "number", isPrimaryKey: true }), column("name")],
 				},
 			},
-			"GET /tables/users/data": page([]),
+			"GET /tables/users/data": {
+				data: {
+					data: {
+						data: [],
+						meta: {
+							limit: 50,
+							total: 0,
+							hasNextPage: false,
+							hasPreviousPage: false,
+							nextCursor: null,
+							prevCursor: null,
+						},
+					},
+				},
+			},
 		});
 
 		useUpdateCellStore.getState().setUpdate({ id: 1, name: "Ada" }, "name", "Grace", "Ada", {
