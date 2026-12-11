@@ -118,7 +118,7 @@ describe("cellText", () => {
 	});
 
 	it("shows a value JSON cannot write without throwing", () => {
-		const circular: Record<string, unknown> = {};
+		const circular: { self?: object } = {};
 		circular.self = circular;
 
 		expect(cellText(circular)).toBe("[object Object]");

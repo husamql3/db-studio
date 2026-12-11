@@ -359,7 +359,6 @@ const TableSelectCell = memo(
 		fromOption,
 	}: CellVariantProps & {
 		options: readonly string[];
-		/** The option a value shows as, and the value a picked option writes. */
 		toOption: (value: unknown) => string;
 		fromOption: (option: string) => string | boolean;
 	}) => {

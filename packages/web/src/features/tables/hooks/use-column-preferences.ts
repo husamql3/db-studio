@@ -35,7 +35,6 @@ export const useColumnPreferences = ({
 	// reconciles them with the columns the table has now.
 	const prefs = prefsByTable[makeColumnPrefKey(key)] ?? EMPTY_COLUMN_PREFS;
 
-	// An update that reconciles to the stored state leaves the store, and so its readers, alone.
 	const update = useCallback(
 		(next: ColumnPrefs) => {
 			const reconciled = reconcileColumnPrefs(schemaCols, next);

@@ -22,7 +22,6 @@ export const useSchemaChoice = (list: { schemaName?: string | null }[], selected
 	const schema = showDropdown && schemas.includes(selected) ? selected : CONSTANTS.ALL_SCHEMAS;
 	const showsSchemas = schema === CONSTANTS.ALL_SCHEMAS && schemas.length > 1;
 
-	/** What goes before a name: its schema while more than one is in view, except the default. */
 	const schemaPrefix = (schemaName: string | null | undefined) =>
 		showsSchemas && schemaName && schemaName !== engine?.defaultSchema
 			? `${schemaName}.`
