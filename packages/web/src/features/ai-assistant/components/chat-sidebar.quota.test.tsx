@@ -5,6 +5,8 @@
  * 1. While it loads, a "Fix with AI" prompt waits unsent, so the click seems to do nothing.
  * 2. While it loads, the send button is disabled.
  * 3. A quota the proxy reported as used up still lets a message go out.
+ * 4. A reply that started while the quota loaded cannot be stopped once the quota turns out
+ *    unavailable, because the Stop button shares the send button's disabled state.
  */
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -51,6 +53,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	chat.isLoading = false;
 	sendMessage.mockReset();
 	useOverlayStore.setState(useOverlayStore.getInitialState(), true);
 	useAssistantRequestStore.setState(useAssistantRequestStore.getInitialState(), true);
@@ -85,5 +88,21 @@ describe("hosted quota", () => {
 
 		expect(sendMessage).not.toHaveBeenCalled();
 		expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+	});
+
+	it("keeps Stop usable while a reply streams, even once the quota turns out unavailable", async () => {
+		chat.isLoading = true;
+		fakeServer(
+			{ "GET /chat/limit": { data: { limit: 3, used: 0, remaining: 0, unavailable: true } } },
+			rootApi,
+		);
+		renderAssistant();
+
+		await act(async () => {
+			useOverlayStore.getState().openOverlay("chat.assistant");
+		});
+
+		expect(await screen.findByText(/AI service is currently unreachable/)).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
 	});
 });
