@@ -21,8 +21,10 @@ ensure_container "${DB_CONTAINER}" \
   -p "${DB_PORT}:5432" \
   "${DB_IMAGE}"
 
-echo "[init-db-pgsql] waiting for postgres to accept connections..."
-until docker exec "${DB_CONTAINER}" pg_isready -U "${DB_USER}" -d "${DB_NAME}" >/dev/null 2>&1; do
+# The entrypoint's init server listens only on its socket, so a TCP connection only
+# succeeds once the real server is up.
+echo "[init-db-pgsql] waiting for postgres to accept TCP connections..."
+until docker exec "${DB_CONTAINER}" pg_isready -h 127.0.0.1 -U "${DB_USER}" -d "${DB_NAME}" >/dev/null 2>&1; do
   sleep 0.5
 done
 

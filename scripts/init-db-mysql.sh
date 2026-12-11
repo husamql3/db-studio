@@ -18,8 +18,10 @@ ensure_container "${DB_CONTAINER}" \
   -p "${DB_PORT}:3306" \
   "${DB_IMAGE}"
 
-echo "[init-db-mysql] waiting for mysql to accept connections..."
-until docker exec "${DB_CONTAINER}" mysql -uroot -e "SELECT 1" >/dev/null 2>&1; do
+# The entrypoint's bootstrap server runs with networking disabled, so a TCP
+# connection only succeeds once the real server is up.
+echo "[init-db-mysql] waiting for mysql to accept TCP connections..."
+until docker exec "${DB_CONTAINER}" mysql --protocol=tcp -h127.0.0.1 -uroot -e "SELECT 1" >/dev/null 2>&1; do
   sleep 1
 done
 
