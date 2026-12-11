@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
 DB_NAME="${DB_NAME:-dbstudio}"
 DB_USER="${DB_USER:-sa}"
 DB_PASSWORD="${DB_PASSWORD:-DbStudio1!}"
@@ -14,6 +12,7 @@ DB_IMAGE="${DB_IMAGE:-mcr.microsoft.com/mssql/server:2022-latest}"
 DATABASE_URL="${DATABASE_URL:-mssql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
   if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
@@ -287,15 +286,6 @@ IF NOT EXISTS (
 GO
 SQL
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-mssql] done. DATABASE_URL=${DATABASE_URL}"

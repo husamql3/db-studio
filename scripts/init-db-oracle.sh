@@ -15,6 +15,7 @@ READY_TIMEOUT="${READY_TIMEOUT:-300}"
 DATABASE_URL="${DATABASE_URL:-oracle://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_SERVICE}}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if ! command -v bun >/dev/null 2>&1; then
   echo "[init-db-oracle] bun is not installed or not in PATH"
@@ -111,15 +112,6 @@ JS
   CONNECT_STRING="${DB_HOST}:${DB_PORT}/${DB_SERVICE}" \
   bun -e "${SEED_SCRIPT}")
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-oracle] done. DATABASE_URL=${DATABASE_URL}"

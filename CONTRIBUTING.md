@@ -79,7 +79,8 @@ db-studio is organized as a Bun and Turborepo monorepo with the following struct
 
 Copy the checked-in environment template, then set your database connection string in
 `DATABASE_URL`. The template lists an example URL for every engine, and the seed scripts below
-write the URL of the database they seed into `.env` for you.
+write the URL of the database they seed into `.env` for you (the D1 script prints its URL
+instead, since it carries your Cloudflare API token).
 
 ```bash
 cp .env.example .env

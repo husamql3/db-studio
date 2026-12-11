@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
 DB_NAME="${DB_NAME:-dbstudio}"
 DB_PORT="${DB_PORT:-3306}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
@@ -12,6 +10,7 @@ DB_IMAGE="${DB_IMAGE:-mysql:8.0}"
 DATABASE_URL="${DATABASE_URL:-mysql://root@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
   if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
@@ -125,15 +124,6 @@ ON DUPLICATE KEY UPDATE
   created_at = VALUES(created_at);
 SQL
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-mysql] done. DATABASE_URL=${DATABASE_URL}"

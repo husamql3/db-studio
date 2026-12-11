@@ -33,6 +33,7 @@ esac
 DATABASE_URL="${DATABASE_URL:-sqlite://${DB_URL_PATH}}"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
 mkdir -p "${DB_DIR}"
 
@@ -150,15 +151,6 @@ INSERT OR IGNORE INTO employees (full_name, email, department_id, employment_typ
   ('Dan Lee',      'dan@corp.example',   (SELECT id FROM departments WHERE name = 'Operations'),  'part_time',   52000.00, '2023-11-20');
 SQL
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db] done. DATABASE_URL=${DATABASE_URL}"
