@@ -23,8 +23,10 @@ export const SidebarWrapper = ({ children }: { children: ReactNode }) => {
 
 		Object.assign(document.body.style, { cursor: "col-resize", userSelect: "none" });
 
-		// Covers the page so iframes and other elements under the pointer cannot take the drag.
+		// Covers the page so iframes and other elements under the pointer cannot take the drag. While
+		// it exists, index.css turns off the content's margin transition so it follows the pointer.
 		const overlay = document.createElement("div");
+		overlay.id = "resize-overlay";
 		overlay.style.cssText = "position:fixed;inset:0;z-index:9999;cursor:col-resize;";
 		document.body.appendChild(overlay);
 
