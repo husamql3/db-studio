@@ -53,7 +53,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 | `packages/server` | Elysia API server on Node (`@elysiajs/node`) + CLI (`npx db-studio`) |
 | `packages/web` | React 19 web app (Vite, TanStack Router/Query/Table) |
 | `packages/shared` | Shared types and constants |
-| `packages/ui` | shadcn/ui primitives and the data grid the web app renders |
+| `packages/ui` | shadcn/ui primitives, and the data grid the web app renders with the row and column virtualizers (`useRowVirtualizer`, `useColumnVirtualizer`) the tables grid shares |
 | `packages/proxy` | Cloudflare Workers proxy (rate limiting via Upstash Redis) |
 | `packages/desktop` | Electron desktop shell: starts the server CLI as a child process and opens its web app |
 | `www` | Marketing/docs site (TanStack Start + Fumadocs, deploys to Cloudflare) |
@@ -115,7 +115,7 @@ src/
   lib/              — app-wide modules with setup or state: sections, query client, telemetry,
                       Sentry, PostHog, Monaco and theme
   utils/            — React-free helpers more than one feature uses (cell codec, clipboard,
-                      TSV, table ids) and app constants
+                      TSV, table ids, platform) and app constants
   routes/           — file-based routes; each renders one screen (a feature screen, or a shared
                       placeholder from `components/` such as `NoTableSelected`), and the screen
                       renders its own `<main>`
@@ -503,7 +503,7 @@ const addColumn = (data: FieldDataType) =>
 **Rules**:
 - Always use `toast.promise` — never call `toast.success` / `toast.error` manually around mutations
 - `success` callback receives the mutation return value; prefer server message with a fallback string
-- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap().then(() => true, () => false)`, or `.unwrap().catch(() => undefined)` when callers read the result, so it never rejects (the toast already reported the failure) and callers branch on it: `if (await createTable(data)) close()`
+- `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap().then(() => true, () => false)`, or `.unwrap().catch(() => undefined)` when callers read the result (`useRedisKeyMutations` resolves a 412 to `"conflict"` and any other failure to `undefined`), so it never rejects (the toast already reported the failure) and callers branch on it: `if (await createTable(data)) close()`
 - `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
 
 ### Client API (`src/shared/api/`)
