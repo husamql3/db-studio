@@ -12,7 +12,8 @@ vi.mock("@/drivers.js", () => ({
 }));
 
 import { parseConnectionUrl } from "@/connection-url.js";
-import { CONNECTORS, checkConnection, STARTUP_TIMEOUT_MS } from "@/connectors/index.js";
+import { CONNECTORS, checkConnection } from "@/connectors/index.js";
+import { STARTUP_TIMEOUT_MS } from "@/connectors/limits.js";
 
 describe("database startup check", () => {
 	it("bounds the PostgreSQL startup query", async () => {

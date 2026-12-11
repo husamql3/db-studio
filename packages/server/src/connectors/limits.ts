@@ -5,6 +5,12 @@
  */
 export const CONNECT_TIMEOUT_MS = 10_000;
 
+/**
+ * How long opening a connection may take before it fails: the connect, then the first query. Longer
+ * than CONNECT_TIMEOUT_MS, so a slow connect fails with the driver's own message.
+ */
+export const STARTUP_TIMEOUT_MS = CONNECT_TIMEOUT_MS + 5_000;
+
 /** Connections one pool holds at most, and how long an idle one stays open. */
 export const POOL_MAX = 10;
 export const POOL_IDLE_MS = 30_000;
