@@ -6,11 +6,11 @@ export * from "./alter-column.types.js";
 
 export * from "./api-response.types.js";
 
-export * from "./bulk-insert-records.type.js";
+export * from "./bulk-insert-records.types.js";
 
 export * from "./chat.types.js";
 
-export * from "./column.type.js";
+export * from "./column.types.js";
 
 export * from "./column-info.types.js";
 
@@ -40,7 +40,7 @@ export * from "./index-info.types.js";
 
 export * from "./key-browser.types.js";
 
-export * from "./rate-limit-response.type.js";
+export * from "./rate-limit-response.types.js";
 
 export * from "./rename-column.types.js";
 
@@ -52,7 +52,7 @@ export * from "./server-logs.types.js";
 
 export * from "./table-data.types.js";
 
-export * from "./table-info.type.js";
+export * from "./table-info.types.js";
 
 export * from "./table-schema.types.js";
 
