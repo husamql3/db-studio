@@ -24,6 +24,7 @@ import {
 	VisualizerTableNodeView,
 } from "@/features/visualizer/components/visualizer-table-node";
 import {
+	columnHandle,
 	type GraphEdge,
 	type GraphTable,
 	layoutGraph,
@@ -68,9 +69,9 @@ const layoutNodes = ({ tables, edges }: CanvasProps): VisualizerTableNode[] => {
 const toFlowEdge = (edge: GraphEdge, highlighted: boolean, dimmed: boolean): Edge => ({
 	id: edge.id,
 	source: edge.target,
-	sourceHandle: `${edge.targetColumn}-r`,
+	sourceHandle: columnHandle(edge.targetColumn, "right"),
 	target: edge.source,
-	targetHandle: `${edge.sourceColumn}-l`,
+	targetHandle: columnHandle(edge.sourceColumn, "left"),
 	type: "smoothstep",
 	animated: highlighted,
 	zIndex: highlighted ? 1 : 0,

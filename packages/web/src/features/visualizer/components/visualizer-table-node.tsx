@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
 import { ColumnKeyIcon } from "@/features/schema";
-import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
+import { columnHandle, type GraphTable } from "@/features/visualizer/lib/schema-graph";
 import { tableLink } from "@/lib/sections";
 
 export const HEADER_HEIGHT = 36;
@@ -79,7 +79,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="target"
 						position={Position.Left}
-						id={`${column.columnName}-l`}
+						id={columnHandle(column.columnName, "left")}
 						isConnectable={false}
 						className={rowHandle}
 					/>
@@ -91,7 +91,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="source"
 						position={Position.Right}
-						id={`${column.columnName}-r`}
+						id={columnHandle(column.columnName, "right")}
 						isConnectable={false}
 						className={rowHandle}
 					/>
