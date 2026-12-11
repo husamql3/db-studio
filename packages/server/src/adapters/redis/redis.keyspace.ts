@@ -122,7 +122,7 @@ const countTypes = async (client: Redis): Promise<TypeCounts> => {
 	};
 };
 
-/** The keys of each type in `db`, kept 30s: a write drops them. */
+/** The keys of each type in `db`, kept `COUNT_TTL_MS`: a write drops them. */
 export const typeCounts = async (db: string): Promise<TypeCounts> => {
 	const client = await readClient(db);
 	const cached = typeCountCache.get(client);

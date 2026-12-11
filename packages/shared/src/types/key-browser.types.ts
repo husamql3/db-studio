@@ -92,7 +92,7 @@ export type KeyScanResultSchemaType = {
 export const keyDetailsQuerySchema = databaseSchema.extend({
 	cursor: keyCursorSchema.optional(),
 	limit: z.coerce.number().int().min(1).max(500).default(KEY_DETAILS_PAGE_SIZE),
-	/** A string's whole value, up to KEY_STRING_FULL_BYTES, instead of its first 256 KiB. */
+	/** A string's whole value, up to KEY_STRING_FULL_BYTES, instead of its preview. */
 	full: z.stringbool().default(false),
 	/** A stream's order: oldest entries first, or newest first. */
 	direction: z.enum(["forward", "backward"]).default("forward"),

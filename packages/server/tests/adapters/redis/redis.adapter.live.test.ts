@@ -70,7 +70,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		await closeAllConnections();
 	});
 
-	// Through the adapter, so the type counts it keeps for 30s are dropped too.
+	// Through the adapter, so the type counts it caches are dropped too.
 	beforeEach(async () => {
 		adapter = new RedisAdapter();
 		await adapter.executeQuery({ db: DB, query: "FLUSHDB" });
