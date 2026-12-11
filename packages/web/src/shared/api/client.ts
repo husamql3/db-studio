@@ -162,6 +162,13 @@ export const rootApi = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 /** Scoped to the active connection's engine routes. */
 export const api = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 
+// Engine routes require a `db` query parameter, empty until a database is selected.
+api.interceptors.request.use((config) => {
+	config.params = { ...config.params, db: config.params?.db ?? "" };
+
+	return config;
+});
+
 /** Points every request at `next`: its connection ID, and its engine's routes for `api`. */
 export const setActiveConnection = (next: ActiveConnection | null): void => {
 	active = next;

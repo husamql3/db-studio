@@ -25,7 +25,7 @@ export const createRecord = ({
 	api.post<BaseResponse<string>>(
 		"/records",
 		{ tableName, data },
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const updateRecords = ({
@@ -57,7 +57,7 @@ export const updateRecords = ({
 			primaryKey: primaryKey || undefined,
 			primaryKeys: primaryKeys?.length ? primaryKeys : undefined,
 		},
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const bulkInsertRecords = ({
@@ -74,7 +74,7 @@ export const bulkInsertRecords = ({
 	api.post<BaseResponse<BulkInsertResult>>(
 		"/records/bulk",
 		{ tableName, records },
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const deleteRecords = ({
@@ -94,7 +94,7 @@ export const deleteRecords = ({
 		force ? "/records/force" : "/records",
 		{
 			data: { tableName, primaryKeys },
-			params: { db: db ?? "", schemaName },
+			params: { db, schemaName },
 			// Rows that other rows reference answer 409 with `fkViolation` and `relatedRecords`;
 			// any other conflict answers 409 with an error body.
 			validateStatus: (status) => (status >= 200 && status < 300) || status === 409,

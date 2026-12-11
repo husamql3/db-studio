@@ -1,7 +1,9 @@
 import { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestReporter } from "@/lib/sentry";
+import { fakeServer } from "../../../tests/api";
 import { api, watchRequests } from "./client";
+import { getTables } from "./tables";
 
 const sentry = { addBreadcrumb: vi.fn(), captureException: vi.fn() };
 
@@ -113,5 +115,16 @@ describe("API error reporting", () => {
 			details: 'No table "ghost"',
 			status: 404,
 		});
+	});
+});
+
+describe("Engine requests", () => {
+	it("name the selected database, or an empty one before any is selected", async () => {
+		const sent = fakeServer({ "GET /tables": { data: { data: [] } } });
+
+		await getTables("shop");
+		await getTables(null);
+
+		expect(sent.map((request) => request.params)).toEqual([{ db: "shop" }, { db: "" }]);
 	});
 });
