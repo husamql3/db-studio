@@ -1,37 +1,19 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.types";
+import { editScope, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableTextCell } from "./table-cell-variant";
 
-const editScope = { id: "users", keyColumns: ["id"] };
 const row = { id: 1, name: "Ada", tags: ["a"] };
 
-const renderTextCell = (col = column("name")) => {
-	const cell = {
-		id: `1_${col.columnName}`,
-		getValue: () => row[col.columnName],
-		row: { id: "1", original: row },
-		column: { id: col.columnName, columnDef: { meta: { column: col } } },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
-
+const renderTextCell = (col = column("name")) =>
 	render(
-		<TableTextCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
+		<GridCell
 			column={col}
-			isEditing
-			isFocused
-			isSelected={false}
+			row={row}
 		/>,
 	);
-};
 
 describe("TableTextCell", () => {
 	beforeEach(() => {

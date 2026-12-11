@@ -3,39 +3,23 @@
 process.env.TZ = "Europe/Istanbul";
 
 import type { StandardizedDataType } from "@db-studio/shared/types";
-import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.types";
+import { editScope, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableDateCell } from "./table-cell-variant";
 
-const editScope = { id: "users", keyColumns: ["id"] };
 const onCellEditingStop = vi.fn();
 
-const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) => {
-	const cell = {
-		id: "1_day",
-		getValue: () => row.day,
-		row: { id: "1", original: row },
-		column: { id: "day" },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: { onCellEditingStop, editScope } } } as Table<TableRecord>;
-
+const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) =>
 	render(
-		<TableDateCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
+		<GridCell
 			column={column("day", { dataType: "date", dataTypeLabel, isNullable: false })}
-			isEditing
-			isFocused
-			isSelected={false}
+			row={row}
+			onCellEditingStop={onCellEditingStop}
 		/>,
 	);
-};
 
 const staged = (row: TableRecord) =>
 	useUpdateCellStore.getState().getUpdate(row, "day", editScope)?.newValue;

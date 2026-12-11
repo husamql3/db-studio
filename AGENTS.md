@@ -619,8 +619,9 @@ this test fail?* If the answer is no, delete it. In particular, never write:
 - Web: `cd packages/web && bunx vitest run src/path/to/file.test.ts` (happy-dom). Helpers in
   `packages/web/tests/`: `fakeServer(routes, client?)` answers `api` (or `rootApi`) requests and
   returns what was sent, `connectTo(dbType, readOnly?)` opens a connection, `column(name, overrides)`
-  builds a column, `giveElementsAViewport()` gives every element an 800×600 viewport so a
-  virtualized grid renders rows.
+  builds a column, `<GridCell column row />` renders the grid's cell for a column of one row
+  (staging edits under `editScope`), `giveElementsAViewport()` gives every element an 800×600
+  viewport so a virtualized grid renders rows.
 - Path aliases: see [Import Aliases](#import-aliases).
 - Naming: `[file-name].test.ts`, colocated with the source in `packages/web` and `www`;
   under `packages/server/tests/[area]/` for the server.
