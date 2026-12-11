@@ -13,6 +13,7 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { tableLink } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { cellText } from "@/utils/cell-codec";
 import { type FkPreview, useFkPreviewStore } from "../stores/fk-preview.store";
 import { toColumnDef } from "../utils/column-def";
 
@@ -56,7 +57,11 @@ const FkDrawerContent = ({ tableName, schemaName, columnName, value }: FkPreview
 	});
 
 	const columns = useMemo<ColumnDef<TableRecord>[]>(
-		() => tableCols?.map((col) => toColumnDef(col)) ?? [],
+		() =>
+			tableCols?.map((col) => ({
+				...toColumnDef(col),
+				cell: ({ getValue }) => cellText(getValue()),
+			})) ?? [],
 		[tableCols],
 	);
 
