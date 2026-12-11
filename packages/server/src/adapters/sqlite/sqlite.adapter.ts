@@ -2,6 +2,7 @@ import {
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type ConnectionInfoSchemaType,
+	DATA_TYPE_OF_LABEL,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
 	type FieldDataType,
@@ -51,7 +52,6 @@ import {
 	recreateTableWithColumn,
 	sqliteFilters,
 	sqliteKeyset,
-	mapSqliteToDataType,
 	standardizeSqliteDataTypeLabel,
 } from "./sqlite.query-builder.js";
 
@@ -336,12 +336,12 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			return columns.map((col) => {
 				const fk = fkMap.get(col.name);
-				const nativeType = col.type.toLowerCase();
+				const dataTypeLabel = standardizeSqliteDataTypeLabel(col.type);
 
 				return {
 					columnName: col.name,
-					dataType: mapSqliteToDataType(nativeType),
-					dataTypeLabel: standardizeSqliteDataTypeLabel(nativeType),
+					dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+					dataTypeLabel,
 					isNullable: col.notnull === 0 && col.pk === 0,
 					columnDefault: col.dflt_value,
 					isPrimaryKey: col.pk > 0,

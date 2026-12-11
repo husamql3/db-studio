@@ -48,7 +48,6 @@ import {
 	qualifiedTable,
 	quotePgIdent,
 	schemaOf,
-	mapPostgresToDataType,
 	standardizeDataTypeLabel,
 } from "./pg.query-builder.js";
 
@@ -511,11 +510,7 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 			return {
 				columnName: r.columnName,
-				...listedOrTyped(
-					parsedEnumValues,
-					mapPostgresToDataType(r.dataType),
-					standardizeDataTypeLabel(r.dataType),
-				),
+				...listedOrTyped(parsedEnumValues, standardizeDataTypeLabel(r.dataType)),
 				isNullable: r.isNullable,
 				columnDefault: r.columnDefault,
 				isPrimaryKey: r.isPrimaryKey,

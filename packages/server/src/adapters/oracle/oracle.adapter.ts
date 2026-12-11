@@ -11,6 +11,7 @@ import type {
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
+import { DATA_TYPE_OF_LABEL } from "@db-studio/shared/types";
 import type { Connection, Metadata, Results } from "oracledb";
 import type {
 	AlterColumnParams,
@@ -50,7 +51,6 @@ import {
 	mapColumnTypeToOracle,
 	oracleFilters,
 	oraclePlaceholder,
-	mapOracleToDataType,
 	standardizeOracleDataTypeLabel,
 } from "./oracle.query-builder.js";
 
@@ -594,12 +594,12 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 			return columns.map((col) => {
 				const fk = references.get(col.COLUMN_NAME);
-				const type = formatColumnType(col);
+				const dataTypeLabel = standardizeOracleDataTypeLabel(formatColumnType(col));
 
 				return {
 					columnName: col.COLUMN_NAME,
-					dataType: mapOracleToDataType(type),
-					dataTypeLabel: standardizeOracleDataTypeLabel(type),
+					dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+					dataTypeLabel,
 					isNullable: col.NULLABLE === "Y",
 					// An identity's DATA_DEFAULT names its system sequence (ISEQ$$_n); show the clause instead.
 					columnDefault: col.GENERATION_TYPE

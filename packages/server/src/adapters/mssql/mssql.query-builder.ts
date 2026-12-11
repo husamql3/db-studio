@@ -1,4 +1,4 @@
-import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
+import { StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
@@ -98,46 +98,6 @@ export function formatMssqlDefaultValue(
 	if (trimmed === "true" || trimmed === "false") return trimmed === "true" ? "1" : "0";
 
 	return defaultValue.trim();
-}
-
-export function mapMssqlToDataType(mssqlDataType: string): DataTypes {
-	const normalized = mssqlDataType?.toLowerCase().trim() || "";
-
-	if (
-		normalized === "tinyint" ||
-		normalized === "smallint" ||
-		normalized === "int" ||
-		normalized === "bigint" ||
-		normalized === "decimal" ||
-		normalized === "numeric" ||
-		normalized === "float" ||
-		normalized === "real" ||
-		normalized === "money" ||
-		normalized === "smallmoney"
-	) {
-		return DataTypes.number;
-	}
-
-	if (normalized === "bit") {
-		return DataTypes.boolean;
-	}
-
-	if (
-		normalized === "date" ||
-		normalized === "datetime" ||
-		normalized === "datetime2" ||
-		normalized === "smalldatetime" ||
-		normalized === "datetimeoffset"
-	) {
-		return DataTypes.date;
-	}
-
-	// JSON (SQL Server 2016+)
-	if (normalized === "json") {
-		return DataTypes.json;
-	}
-
-	return DataTypes.text;
 }
 
 export function standardizeMssqlDataTypeLabel(mssqlDataType: string): StandardizedDataType {

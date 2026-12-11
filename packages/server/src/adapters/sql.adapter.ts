@@ -3,6 +3,7 @@ import {
 	type BulkInsertResult,
 	type ColumnInfoSchemaType,
 	type CreateTableSchemaType,
+	DATA_TYPE_OF_LABEL,
 	DATABASE_ENGINES,
 	type DatabaseSchemaType,
 	type DatabaseTypeSchema,
@@ -91,12 +92,11 @@ export type BindValue = (column: string, value: unknown, bind: Bind) => string;
  */
 export const listedOrTyped = (
 	enumValues: string[] | null,
-	dataType: DataTypes,
 	dataTypeLabel: StandardizedDataType,
 ) =>
 	enumValues
 		? { dataType: DataTypes.enum, dataTypeLabel: StandardizedDataType.enum, enumValues }
-		: { dataType, dataTypeLabel, enumValues };
+		: { dataType: DATA_TYPE_OF_LABEL[dataTypeLabel], dataTypeLabel, enumValues };
 
 /**
  * A JSON object or array, which a driver will not bind as a value. A Date or Buffer read from
