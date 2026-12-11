@@ -133,7 +133,7 @@ export const useRedisKeyMutations = () => {
 					() => true,
 					() => false,
 				),
-		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 409. */
+		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 412. */
 		applyAction: (key: string, data: KeyActionSchemaType) =>
 			toast
 				.promise(actionMutation.mutateAsync({ key, data }), {
@@ -143,7 +143,7 @@ export const useRedisKeyMutations = () => {
 				})
 				.unwrap()
 				.catch((error: ApiError) => error),
-		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 409. */
+		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 412. */
 		deleteKey: (key: string, expectedRevision: string, force: boolean) =>
 			toast
 				.promise(deleteMutation.mutateAsync({ key, expectedRevision, force }), {

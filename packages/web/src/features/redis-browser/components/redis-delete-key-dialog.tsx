@@ -51,7 +51,7 @@ const DeleteKeyConfirm = ({ keyParam, revision, label, onDeleted }: DeleteKeyPro
 		const result = await deleteKey(keyParam, revision, conflict);
 
 		if (result instanceof Error) {
-			if (result.status === 409) setConflict(true);
+			if (result.status === 412) setConflict(true);
 
 			return;
 		}

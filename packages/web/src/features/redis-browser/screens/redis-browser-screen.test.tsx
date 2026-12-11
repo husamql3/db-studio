@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
-import { fakeServer } from "../../../../tests/api";
+import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
 import { encodeTextValue } from "../lib/redis-value-codec";
 import { RedisBrowserScreen } from "./redis-browser-screen";
@@ -60,31 +60,30 @@ describe("Open in runner", () => {
 });
 
 describe("Delete key", () => {
-	// Another client changed the key, so the delete answers a 409 revision conflict.
-	it("keeps the dialog through a revision conflict and offers to delete anyway", async () => {
-		const key = encodeTextValue("session:1");
+	const key = encodeTextValue("session:1");
+
+	const detail: KeyDetailsResultSchemaType = {
+		key,
+		type: "hash",
+		ttlMs: -1,
+		memoryBytes: 64,
+		length: 0,
+		revision: "rev-1",
+		value: { kind: "hash", entries: [] },
+		nextCursor: null,
+		hasMore: false,
+	};
+
+	const openDeleteDialog = async (
+		deleteAnswer: (request: SentRequest) => { status?: number; data: unknown },
+	) => {
 		useDatabaseStore.setState({ selectedDatabase: "0" });
 		useOverlayStore.setState({ openOverlays: [] });
 		connectTo("redis");
 
-		const detail: KeyDetailsResultSchemaType = {
-			key,
-			type: "hash",
-			ttlMs: -1,
-			memoryBytes: 64,
-			length: 0,
-			revision: "rev-1",
-			value: { kind: "hash", entries: [] },
-			nextCursor: null,
-			hasMore: false,
-		};
-
 		const sent = fakeServer({
 			[`GET /keys/${key.base64}`]: { data: { data: detail } },
-			[`DELETE /keys/${key.base64}`]: ({ params }) =>
-				params.force
-					? { data: { data: { deleted: true } } }
-					: { status: 409, data: { error: "The key changed since it was read" } },
+			[`DELETE /keys/${key.base64}`]: deleteAnswer,
 		});
 
 		render(
@@ -101,11 +100,93 @@ describe("Delete key", () => {
 		await user.click(await screen.findByRole("button", { name: "Delete" }));
 		const dialog = await screen.findByRole("alertdialog");
 		await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+		return { sent, dialog, user };
+	};
+
+	// Another client changed the key, so the delete answers a 412 revision conflict.
+	it("keeps the dialog through a revision conflict and offers to delete anyway", async () => {
+		const { sent, dialog, user } = await openDeleteDialog(({ params }) =>
+			params.force
+				? { data: { data: { deleted: true } } }
+				: { status: 412, data: { error: "The key changed since it was read" } },
+		);
+
 		await user.click(await within(dialog).findByRole("button", { name: "Delete anyway" }));
 
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 		expect(
 			sent.filter(({ method }) => method === "DELETE").map(({ params }) => params.force),
 		).toEqual([false, true]);
+	});
+
+	// 409 also means the connection closed; deleting anyway would fail the same way forever.
+	it("does not offer to delete anyway when the connection closed", async () => {
+		const { dialog } = await openDeleteDialog(() => ({
+			status: 409,
+			data: { error: "The connection closed. Reload the page." },
+		}));
+
+		await waitFor(() =>
+			expect(within(dialog).getByRole("button", { name: "Delete" })).toBeEnabled(),
+		);
+		expect(within(dialog).queryByText("Revision conflict")).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByRole("button", { name: "Delete anyway" }),
+		).not.toBeInTheDocument();
+	});
+});
+
+describe("Rename key", () => {
+	// 409 also means the new name exists; overwriting skips only the revision check, so it
+	// would fail the same way.
+	it("does not offer to overwrite a rename onto a key that exists", async () => {
+		const key = encodeTextValue("a");
+		useDatabaseStore.setState({ selectedDatabase: "0" });
+		useOverlayStore.setState({ openOverlays: [] });
+		connectTo("redis");
+
+		const detail: KeyDetailsResultSchemaType = {
+			key,
+			type: "string",
+			ttlMs: -1,
+			memoryBytes: 64,
+			length: 1,
+			revision: "rev-1",
+			value: { kind: "string", value: encodeTextValue("x"), truncated: false },
+			nextCursor: null,
+			hasMore: false,
+		};
+
+		const sent = fakeServer({
+			[`GET /keys/${key.base64}`]: { data: { data: detail } },
+			[`POST /keys/${key.base64}/actions`]: {
+				status: 409,
+				data: { error: "Key already exists" },
+			},
+		});
+
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<NuqsTestingAdapter searchParams={{ key: key.base64 }}>
+					<TooltipProvider>
+						<RedisBrowserScreen />
+					</TooltipProvider>
+				</NuqsTestingAdapter>
+			</QueryClientProvider>,
+		);
+
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole("button", { name: "Edit" }));
+		const name = screen.getByRole("textbox", { name: "Rename key" });
+		await user.clear(name);
+		await user.type(name, "b{Enter}");
+
+		await waitFor(() => expect(sent.some(({ method }) => method === "POST")).toBe(true));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Rename key" })).toBeEnabled(),
+		);
+		expect(screen.queryByText("Revision conflict")).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Overwrite" })).not.toBeInTheDocument();
 	});
 });

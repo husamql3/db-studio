@@ -99,7 +99,7 @@ const RedisKeyScreen = () => {
 		});
 
 		if (result instanceof Error) {
-			if (result.status === 409) setConflictOperation(operation);
+			if (result.status === 412) setConflictOperation(operation);
 
 			return false;
 		}
