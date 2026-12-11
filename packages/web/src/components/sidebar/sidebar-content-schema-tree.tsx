@@ -5,7 +5,7 @@ import { cn } from "@db-studio/ui/utils";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { CONSTANTS } from "@/utils/constants";

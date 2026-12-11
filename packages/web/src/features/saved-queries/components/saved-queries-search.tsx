@@ -1,7 +1,7 @@
 import { Button } from "@db-studio/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Plus } from "lucide-react";
-import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useQueriesStore } from "../stores/queries.store";
 
 export const SavedQueriesSearch = ({
