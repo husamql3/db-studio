@@ -26,7 +26,6 @@ type TableDataParams = {
 	cursor?: string | null;
 	direction?: string | null;
 	sort?: string;
-	order?: string | null;
 	filters?: string;
 };
 
@@ -59,7 +58,6 @@ export const getTableData = ({
 	cursor,
 	direction,
 	sort,
-	order,
 	filters,
 }: TableDataParams) =>
 	api.get<BaseResponse<TableDataResultSchemaType>>(
@@ -72,7 +70,6 @@ export const getTableData = ({
 				cursor: cursor ?? undefined,
 				direction: direction ?? undefined,
 				sort,
-				order: order ?? undefined,
 				filters,
 			},
 		},
