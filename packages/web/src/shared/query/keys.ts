@@ -31,7 +31,7 @@ export const tableKeys = {
 	// Under the list key, so invalidating the tables list refreshes the visualizer too.
 	graph: (db?: string | null) => ["tablesList", db, "graph"] as const,
 	columnsByTable: (tableName: string) => ["tableColumns", tableName] as const,
-	columns: (tableName?: string, db?: string | null, schemaName?: string) =>
+	columns: (tableName: string, db?: string | null, schemaName?: string) =>
 		["tableColumns", tableName, db, schemaName] as const,
 	dataByTable: (tableName: string) => ["tableData", tableName] as const,
 	data: (params: TableDataParams) => ["tableData", params.tableName, params] as const,

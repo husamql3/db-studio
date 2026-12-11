@@ -6,7 +6,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 export const useRoutines = () => {
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { data, isLoading, isRefetching, error, refetch } = useQuery({
+	const { data, isLoading, error } = useQuery({
 		queryKey: routineKeys.database(selectedDatabase),
 		queryFn: () => getRoutines(selectedDatabase),
 		select: (response) => response.data.data,
@@ -16,8 +16,6 @@ export const useRoutines = () => {
 	return {
 		routines: data,
 		isLoadingRoutines: isLoading,
-		isRefetchingRoutines: isRefetching,
 		errorRoutines: error,
-		refetchRoutines: refetch,
 	};
 };
