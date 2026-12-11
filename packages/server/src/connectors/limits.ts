@@ -7,7 +7,8 @@ export const CONNECT_TIMEOUT_MS = 10_000;
 
 /**
  * How long opening a connection may take before it fails: the connect, then the first query. Longer
- * than CONNECT_TIMEOUT_MS, so a slow connect fails with the driver's own message.
+ * than CONNECT_TIMEOUT_MS, so a slow connect fails with the driver's own message. ClickHouse's HTTP
+ * client has no connect timeout, only one for the whole request, so its slow connect ends here.
  */
 export const STARTUP_TIMEOUT_MS = CONNECT_TIMEOUT_MS + 5_000;
 
