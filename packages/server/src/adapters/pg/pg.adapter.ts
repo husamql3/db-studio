@@ -61,12 +61,13 @@ const LOG_TAIL_BYTES = 1024 * 1024;
 
 export class PgAdapter extends SqlAdapter<PgQueryable> {
 	/** CockroachDB speaks the PostgreSQL protocol but has no pg_database_size(). */
-	private supportsDatabaseSize = probeOnce(async (pool: PgPool) => {
-		const { rows } = await pool.query(
+	private supportsDatabaseSize = probeOnce(async (conn: PgQueryable) => {
+		const [row] = await this.rows<{ supported: boolean }>(
+			conn,
 			`SELECT to_regprocedure('pg_database_size(name)') IS NOT NULL AS "supported"`,
 		);
 
-		return rows[0]?.supported === true;
+		return row?.supported === true;
 	});
 
 	protected readonly quoteIdentifier = quotePgIdent;
@@ -204,7 +205,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		const table = qualifiedTable(tableName, schemaName);
 
 		// The COUNT(*) subquery only runs when the CASE reaches it.
-		const { rows } = await conn.query(
+		const [row] = await this.rows<{ total: string; estimated: boolean }>(
+			conn,
 			`SELECT CASE WHEN reltuples >= $1 THEN reltuples::bigint
 					ELSE (SELECT COUNT(*) FROM ${table}) END as total,
 				reltuples >= $1 as estimated
@@ -212,18 +214,18 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			[EXACT_COUNT_LIMIT, table],
 		);
 
-		return { total: Number(rows[0].total), estimated: rows[0].estimated === true };
+		return { total: Number(row?.total), estimated: row?.estimated === true };
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		const pool = await connector("pg").pool();
+		return this.connect("", async (conn) => {
+			const size = (await this.supportsDatabaseSize(conn))
+				? "pg_size_pretty(pg_database_size(d.datname))"
+				: "'unknown'";
 
-		const size = (await this.supportsDatabaseSize(pool))
-			? "pg_size_pretty(pg_database_size(d.datname))"
-			: "'unknown'";
-
-		const { rows } = await pool.query(`
-				SELECT
+			return this.rows<DatabaseInfoSchemaType>(
+				conn,
+				`SELECT
 					d.datname as name,
 					${size} as size,
 					pg_catalog.pg_get_userbyid(d.datdba) as owner,
@@ -231,10 +233,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				FROM pg_catalog.pg_database d
 				WHERE d.datistemplate = false
 					AND (d.datname NOT IN ('postgres', 'rdsadmin') OR d.datname = current_database())
-				ORDER BY d.datname;
-			`);
-
-		return rows;
+				ORDER BY d.datname`,
+			);
+		});
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
@@ -262,10 +263,10 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 	}
 
 	async getRoutines({ db }: DbParams): Promise<RoutineInfoSchemaType[]> {
-		const pool = await connector("pg").pool(db);
-
-		const { rows } = await pool.query<RoutineInfoSchemaType>(`
-			SELECT p.proname AS "routineName",
+		return this.connect(db, (conn) =>
+			this.rows<RoutineInfoSchemaType>(
+				conn,
+				`SELECT p.proname AS "routineName",
 				n.nspname AS "schemaName",
 				CASE p.prokind WHEN 'p' THEN 'procedure' ELSE 'function' END AS "routineType",
 				pg_get_function_identity_arguments(p.oid) AS signature,
@@ -284,10 +285,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 						AND d.objid = p.oid
 						AND d.deptype = 'e'
 				)
-			ORDER BY n.nspname, p.proname, signature
-		`);
-
-		return rows;
+			ORDER BY n.nspname, p.proname, signature`,
+			),
+		);
 	}
 
 	/**
@@ -346,7 +346,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		conn: PgQueryable,
 		{ tableName, schemaName, cascade }: DeleteTableParams,
 	) {
-		await conn.query(
+		await this.execute(
+			conn,
 			`DROP TABLE ${qualifiedTable(tableName, schemaName)} ${cascade ? "CASCADE" : "RESTRICT"}`,
 		);
 	}
@@ -370,169 +371,60 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return super.renameTable({ ...params, schemaName: row?.schema ?? undefined });
 	}
 
+	/** The table's DDL, each part as PostgreSQL itself writes it. */
 	async getTableSchema({ tableName, schemaName, db }: TableParams): Promise<string> {
-		const pool = await connector("pg").pool(db);
-		const schema = schemaOf("$1", "$2");
-		const values = [tableName, schemaName ?? null];
-
-		const { rows: tableRows } = await pool.query<{ schemaName: string }>(
-			`SELECT table_schema as "schemaName" FROM information_schema.tables WHERE table_schema = ${schema} AND table_name = $1`,
-			values,
-		);
-
-		const tableSchema = tableRows[0]?.schemaName;
-
-		if (!tableSchema) throw this.tableMissing(tableName);
-
-		interface ColumnInfo {
-			column_name: string;
-			data_type: string;
-			udt_name: string;
-			is_nullable: string;
-			column_default: string | null;
-			character_maximum_length: number | null;
-			numeric_precision: number | null;
-			numeric_scale: number | null;
-		}
-
-		interface ConstraintInfo {
-			constraint_name: string;
-			constraint_type: string;
-			column_name: string;
-			foreign_table_name: string | null;
-			foreign_column_name: string | null;
-		}
-
-		interface IndexInfo {
-			indexname: string;
-			indexdef: string;
-		}
-
-		const { rows: columns } = await pool.query<ColumnInfo>(
-			`SELECT column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length, numeric_precision, numeric_scale
-			 FROM information_schema.columns WHERE table_schema = ${schema} AND table_name = $1 ORDER BY ordinal_position`,
-			values,
-		);
-
-		const { rows: constraints } = await pool.query<ConstraintInfo>(
-			`SELECT tc.constraint_name, tc.constraint_type, kcu.column_name, ccu.table_name AS foreign_table_name, ccu.column_name AS foreign_column_name
-			 FROM information_schema.table_constraints tc
-			 JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-			 LEFT JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name = ccu.constraint_name AND tc.table_schema = ccu.table_schema AND tc.constraint_type = 'FOREIGN KEY'
-			 WHERE tc.table_schema = ${schema} AND tc.table_name = $1 ORDER BY tc.constraint_type, tc.constraint_name`,
-			values,
-		);
-
-		const { rows: indexes } = await pool.query<IndexInfo>(
-			`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = ${schema} AND tablename = $1
-			 AND indexname NOT IN (SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema = ${schema} AND table_name = $1 AND constraint_type = 'PRIMARY KEY')`,
-			values,
-		);
-
-		const formatType = (col: ColumnInfo): string => {
-			const {
-				data_type,
-				udt_name,
-				character_maximum_length,
-				numeric_precision,
-				numeric_scale,
-			} = col;
-
-			if (data_type === "USER-DEFINED") return udt_name;
-
-			if (data_type === "ARRAY") return `${udt_name.replace(/^_/, "")}[]`;
-
-			if (
-				(data_type === "character varying" || data_type === "varchar") &&
-				character_maximum_length
-			)
-				return `varchar(${character_maximum_length})`;
-
-			if (data_type === "character" && character_maximum_length)
-				return `char(${character_maximum_length})`;
-
-			if (data_type === "numeric" && numeric_precision !== null) {
-				return numeric_scale !== null && numeric_scale > 0
-					? `numeric(${numeric_precision}, ${numeric_scale})`
-					: `numeric(${numeric_precision})`;
-			}
-
-			if (data_type === "timestamp with time zone") return "timestamp with time zone";
-
-			if (data_type === "timestamp without time zone") return "timestamp";
-
-			const typeMap: Record<string, string> = {
-				"character varying": "varchar",
-				character: "char",
-				"double precision": "float8",
-				integer: "integer",
-				bigint: "bigint",
-				smallint: "smallint",
-				boolean: "boolean",
-				text: "text",
-				uuid: "uuid",
-				json: "json",
-				jsonb: "jsonb",
-				date: "date",
-				time: "time",
-				bytea: "bytea",
-			};
-
-			return typeMap[data_type] || data_type;
-		};
-
-		const lines: string[] = [`create table ${tableSchema}.${tableName} (`];
-
-		const colDefs = columns.map((col) => {
-			let def = `  ${col.column_name} ${formatType(col)}`;
-
-			if (col.is_nullable === "NO") def += " not null";
-
-			if (col.column_default !== null) def += ` default ${col.column_default}`;
-
-			return def;
-		});
-
-		const constraintMap = new Map<string, ConstraintInfo[]>();
-
-		for (const c of constraints) {
-			const arr = constraintMap.get(c.constraint_name) ?? [];
-			arr.push(c);
-			constraintMap.set(c.constraint_name, arr);
-		}
-
-		const constraintDefs: string[] = [];
-
-		for (const [name, cols] of constraintMap) {
-			const first = cols[0];
-			const colNames = cols.map((c) => c.column_name).join(", ");
-
-			if (first.constraint_type === "PRIMARY KEY") {
-				constraintDefs.push(`  constraint ${name} primary key (${colNames})`);
-			} else if (first.constraint_type === "FOREIGN KEY") {
-				constraintDefs.push(
-					`  constraint ${name} foreign key (${colNames}) references ${first.foreign_table_name} (${first.foreign_column_name})`,
-				);
-			} else if (first.constraint_type === "UNIQUE") {
-				constraintDefs.push(`  constraint ${name} unique (${colNames})`);
-			}
-		}
-
-		lines.push([...colDefs, ...constraintDefs].join(",\n"));
-		lines.push(") tablespace pg_default;");
-
-		for (const idx of indexes) {
-			const isUnique = [...constraintMap.values()].some(
-				(c) => c[0].constraint_type === "UNIQUE" && c[0].constraint_name === idx.indexname,
+		return this.transaction(db, async (conn) => {
+			const [table] = await this.rows<{ oid: number }>(
+				conn,
+				"SELECT oid FROM pg_catalog.pg_class WHERE oid = to_regclass($1) AND relkind IN ('r', 'p')",
+				[qualifiedTable(tableName, schemaName)],
 			);
 
-			if (!isUnique) {
-				lines.push("");
-				lines.push(`${idx.indexdef};`);
-			}
-		}
+			if (!table) throw this.tableMissing(tableName);
 
-		return lines.join("\n");
+			// With only pg_catalog on search_path, PostgreSQL writes every other name with its schema,
+			// as pg_dump does, so the text runs on any search_path.
+			await this.execute(conn, "SET LOCAL search_path TO pg_catalog");
+
+			const [ddl] = await this.rows<{
+				name: string;
+				columns: string[];
+				constraints: string[];
+				indexes: string[];
+			}>(
+				conn,
+				`SELECT $1::oid::regclass::text AS name,
+					ARRAY(
+						SELECT format('%I %s', a.attname, format_type(a.atttypid, a.atttypmod))
+							|| CASE WHEN a.attnotnull THEN ' not null' ELSE '' END
+							|| COALESCE(' default ' || pg_get_expr(d.adbin, d.adrelid), '')
+						FROM pg_attribute a
+						LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.attgenerated = ''
+						WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
+						ORDER BY a.attnum
+					) AS columns,
+					ARRAY(
+						SELECT format('constraint %I %s', conname, pg_get_constraintdef(oid))
+						FROM pg_constraint WHERE conrelid = $1::oid AND contype IN ('p', 'u', 'f')
+						ORDER BY contype, conname
+					) AS constraints,
+					ARRAY(
+						SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i
+						WHERE i.indrelid = $1::oid AND NOT EXISTS (
+							SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid AND c.contype IN ('p', 'u')
+						)
+						ORDER BY i.indexrelid
+					) AS indexes`,
+				[table.oid],
+			);
+
+			return [
+				`create table ${ddl.name} (`,
+				[...ddl.columns, ...ddl.constraints].map((line) => `  ${line}`).join(",\n"),
+				") tablespace pg_default;",
+				...ddl.indexes.flatMap((index) => ["", `${index};`]),
+			].join("\n");
+		});
 	}
 
 	async getTableColumns({
@@ -540,8 +432,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		db,
 		schemaName,
 	}: TableParams): Promise<ColumnInfoSchemaType[]> {
-		const schema = schemaOf("$1", "$2");
-
+		// Keys come from pg_constraint, which pairs each foreign key column with the column it
+		// references; a column in several foreign keys shows the first by name.
 		const rows = await this.connect(db, (conn) =>
 			this.rows<{
 				columnName: string;
@@ -556,30 +448,41 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				enumValues: string[] | string | null;
 			}>(
 				conn,
-				`SELECT
-				c.column_name as "columnName", c.data_type as "dataType", c.udt_name as "udtName",
-				c.is_nullable = 'YES' as "isNullable", c.column_default as "columnDefault",
-				CASE WHEN pk.column_name IS NOT NULL THEN true ELSE false END as "isPrimaryKey",
-				CASE WHEN fk.column_name IS NOT NULL THEN true ELSE false END as "isForeignKey",
-				fk.referenced_schema as "referencedSchema", fk.referenced_table as "referencedTable",
-				fk.referenced_column as "referencedColumn",
-				CASE WHEN c.data_type = 'USER-DEFINED' THEN
-					(SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder) FROM pg_type t JOIN pg_enum e ON t.oid = e.enumtypid WHERE t.typname = c.udt_name)
-				ELSE NULL END as "enumValues"
-			FROM information_schema.columns c
-			LEFT JOIN (
-				SELECT ku.column_name FROM information_schema.table_constraints tc
-				JOIN information_schema.key_column_usage ku ON tc.constraint_name = ku.constraint_name AND tc.table_schema = ku.table_schema
-				WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
-			) pk ON c.column_name = pk.column_name
-			LEFT JOIN (
-				SELECT kcu.column_name, ccu.table_schema AS referenced_schema, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column
-				FROM information_schema.table_constraints tc
-				JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-				JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name = ccu.constraint_name AND tc.table_schema = ccu.table_schema
-				WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ${schema} AND tc.table_name = $1
-			) fk ON c.column_name = fk.column_name
-			WHERE c.table_schema = ${schema} AND c.table_name = $1 ORDER BY c.ordinal_position;`,
+				`WITH target AS (
+					SELECT s.name, to_regclass(quote_ident(s.name) || '.' || quote_ident($1::text)) AS oid
+					FROM (SELECT ${schemaOf("$1", "$2")} AS name) s
+				)
+				SELECT c.column_name AS "columnName", c.data_type AS "dataType",
+					c.is_nullable = 'YES' AS "isNullable", c.column_default AS "columnDefault",
+					EXISTS (
+						SELECT 1 FROM pg_constraint con
+						JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = ANY(con.conkey)
+						WHERE con.contype = 'p' AND con.conrelid = target.oid AND a.attname = c.column_name
+					) AS "isPrimaryKey",
+					fk.table IS NOT NULL AS "isForeignKey",
+					fk.schema AS "referencedSchema", fk.table AS "referencedTable", fk.column AS "referencedColumn",
+					CASE WHEN c.data_type = 'USER-DEFINED' THEN (
+						SELECT array_agg(e.enumlabel ORDER BY e.enumsortorder)
+						FROM pg_type t
+						JOIN pg_namespace tn ON tn.oid = t.typnamespace
+						JOIN pg_enum e ON e.enumtypid = t.oid
+						WHERE t.typname = c.udt_name AND tn.nspname = c.udt_schema
+					) END AS "enumValues"
+				FROM target
+				JOIN information_schema.columns c ON c.table_schema = target.name AND c.table_name = $1
+				LEFT JOIN LATERAL (
+					SELECT rn.nspname AS "schema", rt.relname AS "table", ra.attname AS "column"
+					FROM pg_constraint con
+					CROSS JOIN unnest(con.conkey, con.confkey) AS k(attnum, refnum)
+					JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
+					JOIN pg_class rt ON rt.oid = con.confrelid
+					JOIN pg_namespace rn ON rn.oid = rt.relnamespace
+					JOIN pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.refnum
+					WHERE con.contype = 'f' AND con.conrelid = target.oid AND a.attname = c.column_name
+					ORDER BY con.conname
+					LIMIT 1
+				) fk ON true
+				ORDER BY c.ordinal_position`,
 				[tableName, schemaName ?? null],
 			),
 		);
@@ -621,93 +524,87 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 
 		const table = qualifiedTable(tableName, schemaName);
 
-		await this.transaction(db, async (client) => {
-			await this.requireColumn(client, tableName, columnName, schemaName);
-			await client.query(
-				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} TYPE ${columnType}`,
-			);
-			await client.query(
-				`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} ${isNullable ? "DROP" : "SET"} NOT NULL`,
-			);
+		const column = `ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)}`;
+		const value = defaultValue?.trim();
 
-			if (defaultValue?.trim()) {
-				await client.query(
-					`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} SET DEFAULT ${defaultValue.trim()}`,
-				);
-			} else {
-				await client.query(
-					`ALTER TABLE ${table} ALTER COLUMN ${quotePgIdent(columnName)} DROP DEFAULT`,
-				);
-			}
+		await this.transaction(db, async (conn) => {
+			await this.requireColumn(conn, tableName, columnName, schemaName);
+			await this.execute(conn, `${column} TYPE ${columnType}`);
+			await this.execute(conn, `${column} ${isNullable ? "DROP" : "SET"} NOT NULL`);
+			await this.execute(
+				conn,
+				value ? `${column} SET DEFAULT ${value}` : `${column} DROP DEFAULT`,
+			);
 		});
 	}
 
 	async getServerLogs({ db }: DbParams): Promise<ServerLogsResult> {
-		const pool = await connector("pg").pool(db);
-
-		try {
-			const {
-				rows: [settings],
-			} = await pool.query<{ collector: string; destination: string; offset: string }>(
-				`${SERVER_LOGS_MARKER} SELECT current_setting('logging_collector') AS collector,
-					current_setting('log_destination') AS destination,
-					EXTRACT(EPOCH FROM (now() AT TIME ZONE current_setting('log_timezone'))
-						- (now() AT TIME ZONE 'UTC')) / 60 AS offset`,
-			);
-
-			if (settings.collector !== "on") {
-				return logsUnavailable(
-					"logging_collector is off, so PostgreSQL writes its log to stderr, outside the database. Turn it on to read the log here.",
+		return this.connect(db, async (conn) => {
+			try {
+				const [settings] = await this.rows<{
+					collector: string;
+					destination: string;
+					offset: string;
+				}>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT current_setting('logging_collector') AS collector,
+						current_setting('log_destination') AS destination,
+						EXTRACT(EPOCH FROM (now() AT TIME ZONE current_setting('log_timezone'))
+							- (now() AT TIME ZONE 'UTC')) / 60 AS offset`,
 				);
-			}
 
-			// jsonlog and csvlog carry the SQLSTATE and backend type that stderr leaves out.
-			const destinations = settings.destination.split(",").map((d) => d.trim());
+				if (settings.collector !== "on") {
+					return logsUnavailable(
+						"logging_collector is off, so PostgreSQL writes its log to stderr, outside the database. Turn it on to read the log here.",
+					);
+				}
 
-			const format: PgLogFormat =
-				(["jsonlog", "csvlog"] as const).find((f) => destinations.includes(f)) ?? "stderr";
+				// jsonlog and csvlog carry the SQLSTATE and backend type that stderr leaves out.
+				const destinations = settings.destination.split(",").map((d) => d.trim());
 
-			const {
-				rows: [file],
-			} = await pool.query<{ path: string | null; size: string | null }>(
-				`${SERVER_LOGS_MARKER} SELECT path, (pg_stat_file(path)).size AS size
-					FROM pg_current_logfile($1) AS path`,
-				[format],
-			);
+				const format: PgLogFormat =
+					(["jsonlog", "csvlog"] as const).find((f) => destinations.includes(f)) ?? "stderr";
 
-			if (!file.path || file.size === null) {
-				return logsUnavailable("PostgreSQL has not opened a log file yet.");
-			}
-
-			const size = Number(file.size);
-			const offset = Math.max(0, size - LOG_TAIL_BYTES);
-
-			const {
-				rows: [chunk],
-			} = await pool.query<{ data: Buffer }>(
-				`${SERVER_LOGS_MARKER} SELECT pg_read_binary_file($1, $2, $3) AS data`,
-				[file.path, offset, size - offset],
-			);
-
-			return {
-				available: true,
-				source: `${file.path} (${format})`,
-				entries: newestEntries(
-					parsePgLog(chunk.data.toString("utf8"), format, {
-						logUtcOffsetMinutes: Number(settings.offset),
-						truncatedStart: offset > 0,
-					}),
-				),
-			};
-		} catch (e) {
-			if (isPgError(e) && e.code === "42501") {
-				return logsUnavailable(
-					"Reading the server log needs superuser, or: GRANT pg_monitor, pg_read_server_files TO <user>;",
+				const [file] = await this.rows<{ path: string | null; size: string | null }>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT path, (pg_stat_file(path)).size AS size
+						FROM pg_current_logfile($1) AS path`,
+					[format],
 				);
-			}
 
-			throw e;
-		}
+				if (!file.path || file.size === null) {
+					return logsUnavailable("PostgreSQL has not opened a log file yet.");
+				}
+
+				const size = Number(file.size);
+				const offset = Math.max(0, size - LOG_TAIL_BYTES);
+
+				const [chunk] = await this.rows<{ data: Buffer }>(
+					conn,
+					`${SERVER_LOGS_MARKER} SELECT pg_read_binary_file($1, $2, $3) AS data`,
+					[file.path, offset, size - offset],
+				);
+
+				return {
+					available: true,
+					source: `${file.path} (${format})`,
+					entries: newestEntries(
+						parsePgLog(chunk.data.toString("utf8"), format, {
+							logUtcOffsetMinutes: Number(settings.offset),
+							truncatedStart: offset > 0,
+						}),
+					),
+				};
+			} catch (e) {
+				if (isPgError(e) && e.code === "42501") {
+					return logsUnavailable(
+						"Reading the server log needs superuser, or: GRANT pg_monitor, pg_read_server_files TO <user>;",
+					);
+				}
+
+				throw e;
+			}
+		});
 	}
 
 	protected async runStatement(conn: PgQueryable, statement: string) {
@@ -770,12 +667,9 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return undefined;
 	}
 
-	protected async listIndexes(
-		pool: PgQueryable,
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<Array<IndexInfoSchemaType & { schemaName: string }>> {
-		const { rows } = await pool.query(
+	protected listIndexes(conn: PgQueryable, tableName: string, schemaName: string | undefined) {
+		return this.rows<IndexInfoSchemaType & { schemaName: string }>(
+			conn,
 			`SELECT
 				ic.relname AS "indexName",
 				n.nspname AS "schemaName",
@@ -801,8 +695,6 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			 ORDER BY i.indisprimary DESC, ic.relname`,
 			[qualifiedTable(tableName, schemaName)],
 		);
-
-		return rows;
 	}
 
 	protected async primaryKey(conn: PgQueryable, tableName: string, schemaName?: string) {

@@ -149,15 +149,14 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return undefined;
 	}
 
-	private async serializeSchemaChange<T>(
-		change: (client: SqliteClient) => Promise<T>,
-	): Promise<T> {
-		const client = await connector("sqlite").client();
-		let queued = this.schemaChanges.get(client);
+	private serializeSchemaChange<T>(change: (client: SqliteClient) => Promise<T>): Promise<T> {
+		return this.connect("", (client) => {
+			let queued = this.schemaChanges.get(client);
 
-		if (!queued) this.schemaChanges.set(client, (queued = serialized()));
+			if (!queued) this.schemaChanges.set(client, (queued = serialized()));
 
-		return queued(() => change(client));
+			return queued(() => change(client));
+		});
 	}
 
 	protected readonly quoteIdentifier = quoteSqliteIdent;
@@ -220,17 +219,17 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		const { name, size } = await (await connector("sqlite").client()).info();
+		const { name, size } = await this.connect("", (client) => client.info());
 
 		return [{ name, size, owner: "", encoding: "UTF-8" }];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return { db: (await (await connector("sqlite").client()).info()).name };
+		return { db: (await this.connect("", (client) => client.info())).name };
 	}
 
 	async getDatabaseConnectionInfo(): Promise<ConnectionInfoSchemaType> {
-		const { name, version } = await (await connector("sqlite").client()).info();
+		const { name, version } = await this.connect("", (client) => client.info());
 
 		return {
 			host: null,
@@ -295,11 +294,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		);
 	}
 
-	async getTableSchema({ tableName }: TableParams): Promise<string> {
-		const [row] = await this.rows<{ sql: string }>(
-			await connector("sqlite").client(),
-			`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
-			[tableName],
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
+		const [row] = await this.connect(db, (client) =>
+			this.rows<{ sql: string }>(
+				client,
+				`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
+				[tableName],
+			),
 		);
 
 		if (!row) throw this.tableMissing(tableName);
@@ -307,46 +308,46 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return row.sql;
 	}
 
-	async getTableColumns({ tableName }: TableParams): Promise<ColumnInfoSchemaType[]> {
-		const client = await connector("sqlite").client();
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
+		return this.connect(db, async (client) => {
+			await this.requireTable(client, tableName);
 
-		await this.requireTable(client, tableName);
+			const columns = await this.rows<TableInfoRow>(
+				client,
+				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
+			);
 
-		const columns = await this.rows<TableInfoRow>(
-			client,
-			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-		);
+			const fks = await this.rows<FkRow>(
+				client,
+				`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
+			);
 
-		const fks = await this.rows<FkRow>(
-			client,
-			`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
-		);
+			const fkMap = new Map<string, { table: string; column: string | null }>();
 
-		const fkMap = new Map<string, { table: string; column: string | null }>();
+			// A key that names no columns references the parent's primary key, column for column.
+			for (const fk of fks)
+				fkMap.set(fk.from, {
+					table: fk.table,
+					column: fk.to ?? (await this.primaryKey(client, fk.table))[fk.seq] ?? null,
+				});
 
-		// A key that names no columns references the parent's primary key, column for column.
-		for (const fk of fks)
-			fkMap.set(fk.from, {
-				table: fk.table,
-				column: fk.to ?? (await this.primaryKey(client, fk.table))[fk.seq] ?? null,
+			return columns.map((col) => {
+				const fk = fkMap.get(col.name);
+				const nativeType = col.type.toLowerCase();
+
+				return {
+					columnName: col.name,
+					dataType: mapSqliteToDataType(nativeType),
+					dataTypeLabel: standardizeSqliteDataTypeLabel(nativeType),
+					isNullable: col.notnull === 0 && col.pk === 0,
+					columnDefault: col.dflt_value,
+					isPrimaryKey: col.pk > 0,
+					isForeignKey: fkMap.has(col.name),
+					referencedTable: fk?.table ?? null,
+					referencedColumn: fk?.column ?? null,
+					enumValues: null,
+				};
 			});
-
-		return columns.map((col) => {
-			const fk = fkMap.get(col.name);
-			const nativeType = col.type.toLowerCase();
-
-			return {
-				columnName: col.name,
-				dataType: mapSqliteToDataType(nativeType),
-				dataTypeLabel: standardizeSqliteDataTypeLabel(nativeType),
-				isNullable: col.notnull === 0 && col.pk === 0,
-				columnDefault: col.dflt_value,
-				isPrimaryKey: col.pk > 0,
-				isForeignKey: fkMap.has(col.name),
-				referencedTable: fk?.table ?? null,
-				referencedColumn: fk?.column ?? null,
-				enumValues: null,
-			};
 		});
 	}
 
@@ -454,6 +455,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	async updateRecords({
+		db,
 		params,
 	}: RecordWrite<UpdateRecordsSchemaType>): Promise<{ updatedCount: number }> {
 		const { tableName } = params;
@@ -463,49 +465,50 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 		const where = keyColumns.map((column) => `${quoteSqliteIdent(column)} = ?`).join(" AND ");
 
-		const client = await connector("sqlite").client();
-		this.assertWholeKey(await this.primaryKey(client, tableName), keyColumns);
+		return this.connect(db, async (client) => {
+			this.assertWholeKey(await this.primaryKey(client, tableName), keyColumns);
 
-		// A batch is one transaction, and the guard after each UPDATE fails it with an integer
-		// overflow when that UPDATE matched no row, rolling back every earlier UPDATE. RAISE()
-		// would name the row but only works inside a trigger.
-		const statements = groups.flatMap(({ keyValues, rowUpdates }) => [
-			stmt(
-				`UPDATE ${quoteSqliteIdent(tableName)} SET ${rowUpdates.map((u) => `${quoteSqliteIdent(u.columnName)} = ?`).join(", ")} WHERE ${where}`,
-				[...rowUpdates.map((u) => u.value), ...keyValues],
-			),
-			"SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END",
-		]);
-
-		try {
-			const results = await client.batch(statements, "write");
-
-			return {
-				updatedCount: results.reduce(
-					(total, result, i) => (i % 2 === 0 ? total + result.rowsAffected : total),
-					0,
+			// A batch is one transaction, and the guard after each UPDATE fails it with an integer
+			// overflow when that UPDATE matched no row, rolling back every earlier UPDATE. RAISE()
+			// would name the row but only works inside a trigger.
+			const statements = groups.flatMap(({ keyValues, rowUpdates }) => [
+				stmt(
+					`UPDATE ${quoteSqliteIdent(tableName)} SET ${rowUpdates.map((u) => `${quoteSqliteIdent(u.columnName)} = ?`).join(", ")} WHERE ${where}`,
+					[...rowUpdates.map((u) => u.value), ...keyValues],
 				),
-			};
-		} catch (e) {
-			if (!(e instanceof Error && e.message.includes("integer overflow"))) throw e;
+				"SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END",
+			]);
 
-			const found = await client.batch(
-				groups.map(({ keyValues }) =>
-					stmt(
-						`SELECT 1 FROM ${quoteSqliteIdent(tableName)} WHERE ${where} LIMIT 1`,
-						keyValues,
+			try {
+				const results = await client.batch(statements, "write");
+
+				return {
+					updatedCount: results.reduce(
+						(total, result, i) => (i % 2 === 0 ? total + result.rowsAffected : total),
+						0,
 					),
-				),
-				"read",
-			);
+				};
+			} catch (e) {
+				if (!(e instanceof Error && e.message.includes("integer overflow"))) throw e;
 
-			const missing = groups.find((_, i) => found[i].rows.length === 0);
+				const found = await client.batch(
+					groups.map(({ keyValues }) =>
+						stmt(
+							`SELECT 1 FROM ${quoteSqliteIdent(tableName)} WHERE ${where} LIMIT 1`,
+							keyValues,
+						),
+					),
+					"read",
+				);
 
-			if (!missing) throw e;
-			throw new HTTPException(404, {
-				message: `Record with ${this.describeKey(keyColumns, missing.keyValues)} not found in table "${tableName}"`,
-			});
-		}
+				const missing = groups.find((_, i) => found[i].rows.length === 0);
+
+				if (!missing) throw e;
+				throw new HTTPException(404, {
+					message: `Record with ${this.describeKey(keyColumns, missing.keyValues)} not found in table "${tableName}"`,
+				});
+			}
+		});
 	}
 
 	/**
@@ -517,13 +520,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	async forceDeleteRecords({
 		tableName,
 		primaryKeys,
+		db,
 	}: DeleteRecordParams): Promise<{ deletedCount: number }> {
 		const pkColumn = primaryKeys[0].columnName;
 		const pkValues = primaryKeys.map((pk) => pk.value);
 		const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 
-		try {
-			const client = await connector("sqlite").client();
+		return this.connect(db, async (client) => {
 			this.assertDeletableKey(await this.primaryKey(client, tableName));
 			const fksByParent = await this.foreignKeysByParent(client);
 			const deletes: SqlStatement[] = [];
@@ -543,28 +546,29 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			await plan(tableName, rootPredicate, [tableName]);
 
-			const results = await client.batch(deletes, "write");
+			try {
+				const results = await client.batch(deletes, "write");
 
-			return { deletedCount: results.reduce((sum, r) => sum + r.rowsAffected, 0) };
-		} catch (e) {
-			if (this.isFkViolation(e))
-				throw new HTTPException(409, {
-					message: `Cannot force delete from "${tableName}": rows are still referenced through a foreign key cycle`,
-				});
-			throw e;
-		}
+				return { deletedCount: results.reduce((sum, r) => sum + r.rowsAffected, 0) };
+			} catch (e) {
+				if (this.isFkViolation(e))
+					throw new HTTPException(409, {
+						message: `Cannot force delete from "${tableName}": rows are still referenced through a foreign key cycle`,
+					});
+				throw e;
+			}
+		});
 	}
 
 	/** One write batch, SQLite's only transaction. */
 	override async bulkInsertRecords({
 		tableName,
 		records,
+		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const client = await connector("sqlite").client();
+		await this.connect(db, async (client) => {
+			const insert = await this.inserter(client, tableName);
 
-		const insert = await this.inserter(client, tableName);
-
-		try {
 			const statements = await Promise.all(
 				records.map(async (record) => {
 					const { sql, values } = await insert(record);
@@ -573,14 +577,16 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				}),
 			);
 
-			await client.batch(statements, "write");
-		} catch (error) {
-			if (error instanceof Error && "statementIndex" in error) {
-				throw this.recordInsertFailure(error, Number(error.statementIndex));
-			}
+			try {
+				await client.batch(statements, "write");
+			} catch (error) {
+				if (error instanceof Error && "statementIndex" in error) {
+					throw this.recordInsertFailure(error, Number(error.statementIndex));
+				}
 
-			throw error;
-		}
+				throw error;
+			}
+		});
 
 		return bulkInserted(records.length);
 	}
