@@ -16,14 +16,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useAiQuota } from "../hooks/use-ai-quota";
 import { starterSuggestions } from "../utils/starter-suggestions";
 import { Conversation, ConversationContent, ConversationScrollButton } from "./conversation";
-import { LoadingText } from "./loading-text";
-import {
-	Message,
-	MessageBranch,
-	MessageBranchContent,
-	MessageContent,
-	MessageResponse,
-} from "./message";
+import { Message, MessageContent, MessageResponse } from "./message";
 import {
 	PromptInput,
 	PromptInputBody,
@@ -31,25 +24,12 @@ import {
 	PromptInputSubmit,
 	PromptInputTextarea,
 } from "./prompt-input";
-import { Reasoning, ReasoningContent, ReasoningTrigger } from "./reasoning";
+import { Reasoning } from "./reasoning";
+import { Shimmer } from "./shimmer";
 import { Suggestion, Suggestions } from "./suggestion";
 
-interface ChatController {
-	clear: () => void;
-	isLoading: boolean;
-}
-
-interface ChatSidebarContentProps {
-	db: string;
-	onControllerReady: (controller: ChatController) => void;
-}
-
-// `useChat` captures `body` only at initial mount (via useMemo([clientId])).
-// Keying this inner component on `db` forces a remount when the database
-// changes, so the ChatClient is rebuilt with a fresh body.
-const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) => {
+const ChatSidebarContent = ({ db }: { db: string }) => {
 	const [text, setText] = useState("");
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const { openOverlay } = useOverlayStore();
 
 	const { pendingPrompt, consumePrompt, draftingQuery, stopDraftingQuery } =
@@ -67,12 +47,11 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 	const { includeSchemaInAiContext, model } = useAiSettingsStore();
 	const { provider, isByokReady, usesHostedQuota, refetchRateLimit, canSend } = useAiQuota();
 
-	const { messages, sendMessage, isLoading, clear, stop } = useChat({
+	const { messages, sendMessage, isLoading, error, stop } = useChat({
 		connection: fetchServerSentEvents(chatUrl(), () => ({ headers: requestHeaders() })),
 		body: { db, includeSchema: includeSchemaInAiContext },
 		byok: aiByok,
 		forwardedProps: { provider, model },
-		onError: (error) => setErrorMessage(error.message),
 		onFinish: () => {
 			// Only the hosted provider spends the shared quota. React Query's manual
 			// `refetch()` runs even while the query is disabled, so refetching
@@ -93,30 +72,11 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 		if (draftingQuery) textareaRef.current?.focus();
 	}, [draftingQuery]);
 
-	useEffect(() => {
-		onControllerReady({
-			clear: () => {
-				clear();
-				setText("");
-				setErrorMessage(null);
-			},
-			isLoading,
-		});
-	}, [clear, isLoading, onControllerReady]);
+	const send = (message: string) => {
+		if (!message || isLoading || !canSend) return;
 
-	const handleSubmit = (message: string) => {
-		if (!message || isLoading) return;
-
-		setErrorMessage(null);
 		stopDraftingQuery();
-		sendMessage(message);
-		setText("");
-	};
-
-	const handleSuggestionClick = (suggestion: string) => {
-		setErrorMessage(null);
-		stopDraftingQuery();
-		sendMessage(suggestion);
+		void sendMessage(message);
 		setText("");
 	};
 
@@ -124,8 +84,6 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 		stop();
 		setText("");
 	};
-
-	const status = isLoading ? "streaming" : "ready";
 
 	return (
 		<div className="relative flex size-full flex-col divide-y overflow-hidden">
@@ -140,52 +98,43 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 						</div>
 					) : (
 						<>
-							{messages.map((message) => {
-								const thinkingParts = message.parts.filter((part) => part.type === "thinking");
+							{messages.map((message, index) => {
+								const thinking = message.parts
+									.flatMap((part) => (part.type === "thinking" ? [part.content] : []))
+									.join("\n");
 
-								const textContent = message.parts.reduce<string>(
-									(acc, part) => (part.type === "text" ? acc + (part.content ?? "") : acc),
-									"",
-								);
+								const answer = message.parts
+									.flatMap((part) => (part.type === "text" ? [part.content] : []))
+									.join("");
 
-								const hasThinking = thinkingParts.length > 0;
+								const isThinking =
+									isLoading &&
+									index === messages.length - 1 &&
+									message.parts.at(-1)?.type === "thinking";
 
 								return (
-									<MessageBranch
-										defaultBranch={0}
+									<Message
 										key={message.id}
+										from={message.role === "user" ? "user" : "assistant"}
 									>
-										<MessageBranchContent>
-											<Message from={message.role === "user" ? "user" : "assistant"}>
-												<div>
-													{hasThinking && message.role === "assistant" && (
-														<Reasoning duration={0}>
-															<ReasoningTrigger />
-															<ReasoningContent>
-																{thinkingParts.map((part) => part.content).join("\n")}
-															</ReasoningContent>
-														</Reasoning>
-													)}
-													<MessageContent>
-														<MessageResponse>{textContent}</MessageResponse>
-													</MessageContent>
-												</div>
-											</Message>
-										</MessageBranchContent>
-									</MessageBranch>
+										<div>
+											{thinking && message.role === "assistant" && (
+												<Reasoning isStreaming={isThinking}>{thinking}</Reasoning>
+											)}
+											<MessageContent>
+												<MessageResponse>{answer}</MessageResponse>
+											</MessageContent>
+										</div>
+									</Message>
 								);
 							})}
 
 							{isLoading && (
-								<MessageBranch defaultBranch={0}>
-									<MessageBranchContent>
-										<Message from="assistant">
-											<MessageContent>
-												<LoadingText>Thinking...</LoadingText>
-											</MessageContent>
-										</Message>
-									</MessageBranchContent>
-								</MessageBranch>
+								<Message from="assistant">
+									<MessageContent>
+										<Shimmer className="font-medium">Thinking...</Shimmer>
+									</MessageContent>
+								</Message>
 							)}
 						</>
 					)}
@@ -194,9 +143,9 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 			</Conversation>
 
 			<div className="grid shrink-0 gap-4 pt-3">
-				{errorMessage && (
+				{error && (
 					<div className="mx-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-						{errorMessage}
+						{error.message}
 					</div>
 				)}
 				{!canSend && (
@@ -222,7 +171,7 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 						{suggestions.map((suggestion) => (
 							<Suggestion
 								key={suggestion}
-								onClick={() => handleSuggestionClick(suggestion)}
+								onClick={() => send(suggestion)}
 								suggestion={suggestion}
 								size="lg"
 							>
@@ -233,7 +182,7 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 				)}
 
 				<div className="w-full px-4 pb-4">
-					<PromptInput onSubmit={handleSubmit}>
+					<PromptInput onSubmit={() => send(text)}>
 						<PromptInputBody>
 							<PromptInputTextarea
 								ref={textareaRef}
@@ -250,8 +199,8 @@ const ChatSidebarContent = ({ db, onControllerReady }: ChatSidebarContentProps) 
 						<PromptInputFooter>
 							<PromptInputSubmit
 								className="h-8!"
-								status={status}
-								onClick={isLoading ? handleStop : undefined}
+								isStreaming={isLoading}
+								onStop={handleStop}
 								disabled={!canSend}
 							/>
 						</PromptInputFooter>
@@ -268,9 +217,7 @@ export const ChatSidebar = () => {
 	const { includeSchemaInAiContext, provider, model } = useAiSettingsStore();
 	const { rateLimit, hasPersonalKey } = useAiQuota();
 	const { stopDraftingQuery } = useAssistantRequestStore();
-
-	const [controller, setController] = useState<ChatController | null>(null);
-	const controllerSetterRef = useRef((next: ChatController) => setController(next));
+	const [chatNumber, setChatNumber] = useState(0);
 
 	return (
 		<SheetSidebar
@@ -290,13 +237,12 @@ export const ChatSidebar = () => {
 						</Tooltip>
 					)}
 
-					{selectedDatabase && controller && (
+					{selectedDatabase && (
 						<Button
 							type="button"
 							variant="outline"
 							size="lg"
-							onClick={controller.clear}
-							disabled={controller.isLoading}
+							onClick={() => setChatNumber((count) => count + 1)}
 						>
 							<Plus className="size-4 mr-1" />
 							New Chat
@@ -333,9 +279,8 @@ export const ChatSidebar = () => {
 		>
 			{selectedDatabase ? (
 				<ChatSidebarContent
-					key={`${selectedDatabase}:${includeSchemaInAiContext}:${provider}:${model}`}
+					key={`${chatNumber}:${selectedDatabase}:${includeSchemaInAiContext}:${provider}:${model}`}
 					db={selectedDatabase}
-					onControllerReady={controllerSetterRef.current}
 				/>
 			) : (
 				<div className="flex items-center justify-center h-full text-muted-foreground p-8">
