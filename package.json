@@ -44,7 +44,7 @@
     "test": "turbo run test",
     "test:server": "turbo run test --filter=db-studio",
     "prepare": "husky",
-    "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist www/node_modules www/dist bun.lockb .turbo",
+    "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist www/node_modules www/dist .turbo",
     "knip": "knip"
   },
   "dependencies": {

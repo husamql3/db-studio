@@ -34,7 +34,6 @@ export default {
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 
-		// 301 www (and any other non-canonical host alias) to the apex domain
 		if (url.hostname !== SITE.host && url.hostname.endsWith(`.${SITE.host}`)) {
 			url.hostname = SITE.host;
 

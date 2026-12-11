@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "portless run",
-    "dev:app": "vite --port=${PORT:-3001}",
+    "dev:app": "vite",
     "build": "vite build",
     "typecheck": "bun check",
     "start": "portless web.db-studio bun run start:app",
@@ -79,10 +79,5 @@
   },
   "peerDependencies": {
     "typescript": "^7.0.2"
-  },
-  "engines": {
-    "node": ">=20.x",
-    "bun": ">=1.2.19"
-  },
-  "packageManager": "bun@1.4.4"
+  }
 }

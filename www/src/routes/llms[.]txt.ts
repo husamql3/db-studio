@@ -19,7 +19,7 @@ ${SITE_PAGES.map(({ path, title, description }) => `- [${title}](${SITE.url}${pa
 
 ## Supported databases
 
-${PRODUCTS.map(({ name, scheme, slug }) => `- [${name}](${SITE.url}/docs/databases#${slug}): \`${scheme}://\``).join("\n")}
+${PRODUCTS.map(({ name, scheme, docsPath }) => `- [${name}](${SITE.url}${docsPath}): \`${scheme}://\``).join("\n")}
 
 ## Features
 
@@ -27,7 +27,6 @@ ${FEATURES.map(({ title, description }) => `- ${title}: ${description}`).join("\
 
 ## Optional
 
-- [OpenAPI spec](${SITE.url}/openapi.json): the API of the server db-studio runs locally
 - [GitHub](${SITE.github}): source code and issues
 `;
 

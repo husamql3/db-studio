@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import path from "node:path";
+import { DEFAULTS } from "@db-studio/shared/constants";
 import { app } from "electron";
 import type { Logger } from "./log";
 
@@ -39,7 +40,7 @@ export const startServer = async (
 	const entry = path.join(serverDir, dev ? "dist/index.js" : "index.js");
 	// Dev runs the workspace node_modules, built for the system Node ABI. Packaged runs Electron
 	// as Node against the staged install.
-	const command = dev ? (process.env.DB_STUDIO_DESKTOP_NODE ?? "node") : process.execPath;
+	const command = dev ? "node" : process.execPath;
 	const port = await freePort();
 	const url = `http://127.0.0.1:${port}`;
 
@@ -62,6 +63,7 @@ export const startServer = async (
 			// The log file wants plain text; picocolors (the CLI's colors) lets NO_COLOR win over
 			// an inherited FORCE_COLOR.
 			NO_COLOR: "1",
+			// As packages/server's dev:app runs the server.
 			...(dev && {
 				DB_STUDIO_TELEMETRY: "0",
 				DB_STUDIO_PROXY_URL:
@@ -98,7 +100,7 @@ export const startServer = async (
 		const deadline = Date.now() + READY_TIMEOUT_MS;
 
 		for (;;) {
-			const ready = fetch(`${url}/api/connections`, {
+			const ready = fetch(`${url}${DEFAULTS.API_PREFIX}/connections`, {
 				signal: AbortSignal.timeout(2_000),
 			}).then(
 				(response) => response.ok,
@@ -107,7 +109,8 @@ export const startServer = async (
 
 			if (await Promise.race([ready, exited])) return { url, child, output };
 
-			if (Date.now() > deadline) throw new Error("The server did not answer within 20 s.");
+			if (Date.now() > deadline)
+				throw new Error(`The server did not answer within ${READY_TIMEOUT_MS / 1000} s.`);
 			await Promise.race([new Promise((r) => setTimeout(r, READY_POLL_MS)), exited]);
 		}
 	} catch (error) {

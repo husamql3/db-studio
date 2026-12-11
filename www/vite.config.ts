@@ -8,13 +8,11 @@ import mdx from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
 import * as MdxConfig from "./source.config";
 
+const port = Number.parseInt(process.env.PORT ?? "3000", 10);
+
 const config = defineConfig({
-	server: {
-		port: Number.parseInt(process.env.PORT ?? "3000", 10),
-	},
-	preview: {
-		port: Number.parseInt(process.env.PORT ?? "3000", 10),
-	},
+	server: { port },
+	preview: { port },
 	resolve: { tsconfigPaths: true },
 	plugins: [
 		cloudflare({ viteEnvironment: { name: "ssr" } }),

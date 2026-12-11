@@ -54,17 +54,20 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 
 **Flags:**
 
-| Flag                       | Description                                   | Example                                          |
-| -------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| `-e, --env <path>`         | Use a specific `.env` file                    | `npx db-studio --env .env.local`                 |
-| `-n, --var-name <name>`    | Read a different environment variable         | `npx db-studio --var-name MY_DB_URL`             |
-| `-p, --port <number>`      | Change the server port (default: 3333)        | `npx db-studio --port 4000`                      |
-| `-d, --database-url <url>` | Pass the connection string directly           | `npx db-studio -d "postgresql://localhost/mydb"` |
-| `--open`                   | Open db-studio in your browser once it starts | `npx db-studio --open`                           |
-| `--no-open`                | Do not open the browser (the default)         | `npx db-studio --no-open`                        |
-| `-s, --status`             | Check the connection only, without the UI     | `npx db-studio --status`                         |
-| `-v, --version`            | Show the installed version                    | `npx db-studio --version`                        |
-| `-h, --help`               | Show all options                              | `npx db-studio --help`                           |
+| Flag                       | Description                                              | Example                                          |
+| -------------------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| `-e, --env <path>`         | Use a specific `.env` file                               | `npx db-studio --env .env.local`                 |
+| `--no-env`                 | Do not read a `.env` file                                | `npx db-studio --no-env`                         |
+| `-n, --var-name <name>`    | Read a different environment variable                    | `npx db-studio --var-name MY_DB_URL`             |
+| `-p, --port <number>`      | Change the server port (default: 3333)                   | `npx db-studio --port 4000`                      |
+| `--host <address>`         | Listen on another address (default: 127.0.0.1)           | `npx db-studio --host 0.0.0.0`                   |
+| `-d, --database-url <url>` | Pass the connection string directly                      | `npx db-studio -d "postgresql://localhost/mydb"` |
+| `--no-database-url`        | Start on the Connect page, even when a URL is configured | `npx db-studio --no-database-url`                |
+| `--open`                   | Open db-studio in your browser once it starts            | `npx db-studio --open`                           |
+| `--no-open`                | Do not open the browser (the default)                    | `npx db-studio --no-open`                        |
+| `-s, --status`             | Show whether a database URL is configured, then exit     | `npx db-studio --status`                         |
+| `-v, --version`            | Show the installed version                               | `npx db-studio --version`                        |
+| `-h, --help`               | Show all options                                         | `npx db-studio --help`                           |
 
 Full documentation: [dbstudio.sh](https://dbstudio.sh)
 

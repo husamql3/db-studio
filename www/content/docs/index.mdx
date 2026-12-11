@@ -1,11 +1,11 @@
 ---
 title: Introduction
 description: "What db-studio is and what it does: a local, open-source database GUI for browsing and editing tables, running queries, managing indexes, and importing or exporting data."
-lastmod: "2026-10-18"
+lastmod: "2026-12-11"
 ---
 
 import { AI_PROVIDER_LIST } from "@/lib/content/ai";
-import { ENGINE_NAMES } from "@/lib/content/engines";
+import { ENGINE_NAMES, LIVE_MODE_DOES } from "@/lib/content/engines";
 import { SITE } from "@/lib/site";
 
 {SITE.slogan}
@@ -35,7 +35,7 @@ db-studio gives you a clean, spreadsheet-like interface to browse and manage you
 ## What Can You Do?
 
 - **Browse tables** like a spreadsheet with easy editing
-- **Live mode** refreshes the grid every second and highlights changed rows and cells
+- **Live mode** {LIVE_MODE_DOES}
 - **Run SQL queries** with a built-in editor that has autocomplete
 - **Manage your data** - add, edit, delete rows and columns
 - **Manage indexes** - see, create, and drop [indexes](/docs/indexes)

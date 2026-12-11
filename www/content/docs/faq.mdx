@@ -1,8 +1,7 @@
 ---
 title: FAQ
 description: "Answers about connection safety, anonymous usage data and how to opt out, the AI assistant, Prisma and Drizzle projects, multiple databases, and fixing connection problems."
-index: 3
-lastmod: "2026-10-18"
+lastmod: "2026-12-11"
 ---
 
 import { BYOK_LIMIT, DEFAULTS, LIMIT } from "@db-studio/shared/constants";
@@ -61,21 +60,7 @@ Every connection you open is saved automatically. On the Connect page, you can f
 
 To switch databases on the same server, use the database selector in the sidebar footer.
 
-To keep different connections open at the same time, run separate instances in different terminals with different ports and env files:
-
-```bash
-# Dev database (terminal 1)
-npx db-studio --env .env.dev --port 3333
-
-# Production database (terminal 2)
-npx db-studio --env .env.prod --port 3334
-```
-
-Or use direct connection strings:
-
-```bash
-npx db-studio --database-url postgresql://localhost:5432/devdb --port 3333
-```
+To keep different connections open at the same time, open each in its own browser tab. Every tab keeps its own connection, so connecting in one tab leaves the others where they are.
 
 </Accordion>
 

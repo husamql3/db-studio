@@ -8,12 +8,13 @@ Two kinds of script:
 
 - **In-process** scripts open `DATABASE_URL` the way the CLI opens `--database-url` and call the
   Elysia app with `app.handle`, with no port and no build.
-- **CLI** scripts start the built CLI on a free port, so they can run side by side. Run
+- **CLI** scripts start the built CLI on a free port without reading a `.env` file, so they can
+  run side by side and give the same artifact on every machine. Run
   `bun run prepack` first (it builds the web app and the server into `dist/`). Those that take
   `[build]` run a snapshot in `e2e/artifacts/builds/<build>/` instead of `dist/`. Browser scripts
   use Chrome; set `PERF_BROWSER_CHANNEL` to use another Playwright channel.
 
-`e2e/lib.ts` holds what they share: `inProcessApp`, `startCli`, `requireDatabaseUrl`,
+`e2e/lib.ts` holds what they share: `inProcessApp`, `appRequest`, `startCli`, `requireDatabaseUrl`,
 `normalize`, `writeArtifact`, `launchBrowser`, and `assert`/`assertEqual`/`checks` (the PASS/FAIL
 tally and exit code).
 
@@ -31,7 +32,7 @@ seeds one.
 ## PostgreSQL
 
 - `audit-regressions.ts`: force delete, rollback of a failed save, NULL-aware paging (also MySQL). `DATABASE_URL=postgresql://... bunx tsx e2e/audit-regressions.ts`
-- `row-estimates.ts`: large tables report estimates, others exact counts (also MySQL, SQL Server). `DATABASE_URL=postgresql://... bun run e2e:row-estimates`
+- `row-estimates.ts`: large tables report estimates, others exact counts (also MySQL, SQL Server). `DATABASE_URL=postgresql://... bunx tsx e2e/row-estimates.ts`
 - `read-only-writes.ts`: writes on a read-only connection answer 403 (also MySQL, DuckDB). `DATABASE_URL=postgresql://... bunx tsx e2e/read-only-writes.ts`
 - `pg-constraint-violation.ts`: constraint violations answer 409. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-constraint-violation.ts`
 - `pg-invalid-data.ts`: values of the wrong type answer 400. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-invalid-data.ts`
@@ -42,10 +43,10 @@ seeds one.
 - `pg-permission-denied.ts`: missing privileges answer 403 (superuser URL). `DATABASE_URL=postgresql://... bunx tsx e2e/pg-permission-denied.ts`
 - `http-surface.ts` (source server on a free port, needs `packages/web/dist`): pins routing, errors, CORS, static files and chat streaming for diffing two versions. `DATABASE_URL=postgresql://... bunx tsx e2e/http-surface.ts <label>`
 - `shutdown.ts` (CLI): Ctrl+C and SIGTERM answer the request in flight and exit within 5 s. `DATABASE_URL=postgresql://... bunx tsx e2e/shutdown.ts [build]`
-- `grid-clipboard.ts` (CLI, browser): range selection, copy and paste in the grid. `DATABASE_URL=postgresql://... bun run e2e:grid-clipboard`
-- `schema-routing.ts` (CLI, browser, `init-db:pgsql` seed): same-named tables in two schemas. `DATABASE_URL=postgresql://... bun run e2e:schema-routing [build]`
-- `visualizer.ts` (CLI, browser, `init-db:pgsql` seed): the schema visualizer. `DATABASE_URL=postgresql://... bun run e2e:visualizer [build]`
-- `grid.ts` (CLI, browser, `perf-seed.sql`): each cell editor and page change. `DATABASE_URL=postgresql://.../dbstudio_perf bun run e2e:grid [build]`
+- `grid-clipboard.ts` (CLI, browser): range selection, copy and paste in the grid. `DATABASE_URL=postgresql://... bunx tsx e2e/grid-clipboard.ts`
+- `schema-routing.ts` (CLI, browser, `init-db:pgsql` seed): same-named tables in two schemas. `DATABASE_URL=postgresql://... bunx tsx e2e/schema-routing.ts [build]`
+- `visualizer.ts` (CLI, browser, `init-db:pgsql` seed): the schema visualizer. `DATABASE_URL=postgresql://... bunx tsx e2e/visualizer.ts [build]`
+- `grid.ts` (CLI, browser, `perf-seed.sql`): each cell editor and page change. `DATABASE_URL=postgresql://.../dbstudio_perf bunx tsx e2e/grid.ts [build]`
 - `perf.ts` (CLI, browser, `perf-seed.sql`): benchmarks build snapshots run by run; see its header. `DATABASE_URL=postgresql://.../dbstudio_perf bun run e2e:perf <build> [build ...]`
 
 ## MySQL
@@ -83,8 +84,9 @@ seeds one.
 
 ## No database
 
-- `read-only.ts`: read-only connections on scratch DuckDB and SQLite files; set `PG_URL`, `MYSQL_URL` or `CLICKHOUSE_URL` to add those engines. `bun run e2e:read-only`
-- `connect-flow.ts` (CLI, browser): connect and switch from the browser against scratch SQLite files. `bun run e2e:connect-flow`
+- `read-only.ts`: read-only connections on scratch DuckDB and SQLite files; set `PG_URL`, `MYSQL_URL` or `CLICKHOUSE_URL` to add those engines. `bunx tsx e2e/read-only.ts`
+- `connect-flow.ts` (CLI, browser): connect and switch from the browser against scratch SQLite files. `bunx tsx e2e/connect-flow.ts`
+- `first-table.ts` (CLI, browser): where the app lands after connecting, with and without tables, against scratch SQLite files. `bunx tsx e2e/first-table.ts`
 - `missing-web-build.ts`: a server without a web build answers 404 with build instructions. `bunx tsx e2e/missing-web-build.ts`
 
 ## Website

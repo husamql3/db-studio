@@ -1,7 +1,7 @@
 ---
 title: Running db studio with Docker
 description: "Run db-studio in a Docker container, no local Node or Bun needed"
-lastmod: "2026-10-25"
+lastmod: "2026-12-11"
 ---
 
 Run `db-studio` in a container. There is no published image yet. Building it from source directly.
@@ -13,7 +13,7 @@ docker run --rm -p 127.0.0.1:3333:3333 -v db-studio-config:/home/node/config db-
 
 Open `http://127.0.0.1:3333` and pick a database connection string/url in the browser.
 
-> **Publish the port on `127.0.0.1`.** db-studio has no login and holds your saved database passwords. Publishing on loopback stops other machines from reaching it. The server also rejects any request whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]`, which blocks DNS-rebinding attacks from web pages in your own browser.
+> **Publish the port on `127.0.0.1`.** db-studio holds your saved database passwords, and its [password](#password) travels in plain text over HTTP. Publishing on loopback stops other machines from reaching it. The server also rejects any request whose `Host` header is not a loopback name (`localhost`, a `*.localhost` name, `127.0.0.1` or `[::1]`) or listed in `ALLOWED_HOSTS`, which blocks DNS-rebinding attacks from web pages in your own browser.
 
 ### Docker Compose
 

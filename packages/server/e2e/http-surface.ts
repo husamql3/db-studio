@@ -112,14 +112,10 @@ await new Promise<void>((resolve) => fakeProxy.listen(0, "127.0.0.1", resolve));
 // SAFETY: a TCP server listening on a host and port has an AddressInfo address.
 const proxyPort = (fakeProxy.address() as AddressInfo).port;
 
-const serverDir = fileURLToPath(new URL("..", import.meta.url));
-
 // The source server serves the workspace's web build, packages/web/dist.
 const server = await startCli({
-	cli: path.join(serverDir, "src/index.ts"),
+	cli: fileURLToPath(new URL("../src/index.ts", import.meta.url)),
 	args: ["--database-url", databaseUrl],
-	cwd: serverDir,
-	readyPath: "/api/databases/current",
 	env: {
 		NODE_OPTIONS: `--import ${import.meta.resolve("tsx")}`,
 		ALLOWED_ORIGINS: "https://allowed.example",

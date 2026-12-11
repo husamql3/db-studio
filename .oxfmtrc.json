@@ -13,11 +13,8 @@
 	"bracketSpacing": true,
 	"singleAttributePerLine": true,
 	"ignorePatterns": [
-		"packages/ui/src/**/*.css",
-		"packages/web/src/index.css",
 		"packages/web/src/routeTree.gen.ts",
 		"packages/server/e2e/artifacts",
-		"www/src/styles.css",
 		"www/src/routeTree.gen.ts",
 		"www/src/components/ui/tabs.tsx",
 		"www/src/components/tabs.tsx",

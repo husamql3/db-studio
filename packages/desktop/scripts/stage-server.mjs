@@ -1,7 +1,8 @@
 // Builds `server-stage/server/`: the server CLI with its JS dependencies bundled into index.js,
-// plus the per-platform native packages that bundle loads at runtime. Packaged into `resources/server` by electron-builder (see electron-builder.yml
-// `extraResources`). The extra nesting matters: electron-builder silently drops a top-level
-// `node_modules` from any copied folder, but keeps nested ones. The native deps (@libsql/*,
+// plus the per-platform native packages that bundle loads at runtime. electron-builder packages
+// it into `resources/server` (see `extraResources` in electron-builder.yml). The extra nesting
+// matters: electron-builder silently drops a top-level `node_modules` from any copied folder,
+// but keeps nested ones. The native deps (@libsql/*,
 // @duckdb/node-bindings-*) are per-platform optional packages with N-API prebuilds, so no
 // Electron-ABI rebuild is needed, but npm must pick the ones for the target, not the host:
 // macOS x64 is built on an arm64 runner.
@@ -90,7 +91,7 @@ await build({
 	bundle: true,
 	platform: "node",
 	format: "esm",
-	// Electron's own Node runs this bundle (ELECTRON_RUN_AS_NODE): Electron 45 ships Node 24.
+	// Electron's own Node runs this bundle (ELECTRON_RUN_AS_NODE): the target of tsup.config.ts.
 	target: "node24",
 	external: ["*.node"],
 	logLevel: "error",

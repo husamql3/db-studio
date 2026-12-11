@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "portless www.db-studio bun run preview:app",
     "preview:app": "vite preview --host",
-    "deploy": "bun run build && wrangler deploy",
+    "deploy": "wrangler deploy",
     "deploy:preview": "bun run build && wrangler deploy --env preview",
     "cf-typegen": "wrangler types",
     "check-meta": "bunx check-site-meta",
@@ -59,8 +59,5 @@
     "vite": "8.3.5",
     "vitest": "^5.0.5",
     "wrangler": "^4.156.0"
-  },
-  "overrides": {
-    "esbuild": "0.28.2"
   }
 }

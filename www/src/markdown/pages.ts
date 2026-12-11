@@ -72,8 +72,7 @@ ${INSTALL_COMMANDS.npx}    # or: ${INSTALL_COMMANDS.yarn} / ${INSTALL_COMMANDS.p
 ${LANDING.engines.description}
 
 ${PRODUCTS.map(
-	({ name, slug, scheme }) =>
-		`- [${name}](${SITE.url}/docs/databases#${slug}) — \`${scheme}://\``,
+	({ name, docsPath, scheme }) => `- [${name}](${SITE.url}${docsPath}) — \`${scheme}://\``,
 ).join("\n")}
 
 ## ${LANDING.features.title}
@@ -118,7 +117,7 @@ ${page.highlights.map(({ title, text }) => `- **${title}** — ${text}`).join("\
 
 ${page.limits.map((limit) => `- ${limit}`).join("\n")}
 
-Full details: [${page.name} docs](${SITE.url}/docs/databases#${page.slug})
+Full details: [${page.name} docs](${SITE.url}${page.docsPath})
 
 ## FAQ
 

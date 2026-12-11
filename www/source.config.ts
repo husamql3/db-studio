@@ -36,7 +36,6 @@ const remarkMarkdownValues = () => (tree: MarkdownNode, file: MarkdownFile) => {
 export const docs = defineDocs({
 	dir: "content/docs",
 	docs: {
-		// lastmod is the date the page's content last changed, for the sitemap; bump it with substantive edits.
 		schema: pageSchema.extend({ lastmod: z.iso.date() }),
 		// Each page's Markdown, for agents that ask for text/markdown (src/server.ts).
 		postprocess: { includeProcessedMarkdown: { output: "function", headingIds: false } },

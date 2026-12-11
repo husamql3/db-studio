@@ -3,13 +3,13 @@ import { DATABASE_ENGINES } from "@db-studio/shared/types";
 /** The copy of a product's GUI landing page; the engine's traits add the rest. */
 export type EnginePage = {
 	title: string;
-	/** The date the page's copy last changed, for the sitemap; bump it with substantive edits. */
 	lastmod: string;
 	description: string;
 	headline: string;
 	intro: string;
 	command: string;
 	highlights: { title: string; text: string }[];
+	/** What works differently, beyond what the engine's traits say; also listed on /docs/databases. */
 	limits: string[];
 	faq: { question: string; answer: string }[];
 };
@@ -17,7 +17,7 @@ export type EnginePage = {
 const { duckdb } = DATABASE_ENGINES.duckdb.protocols;
 const { clickhouse, clickhouses } = DATABASE_ENGINES.clickhouse.protocols;
 
-/** Landing copy for "DuckDB GUI" searches. Keep claims in sync with content/docs/databases.mdx. */
+/** Landing copy for "DuckDB GUI" searches. */
 export const DUCKDB_PAGE: EnginePage = {
 	title: "DuckDB GUI: browse, edit and query .duckdb files",
 	lastmod: "2026-11-06",
@@ -74,7 +74,7 @@ export const DUCKDB_PAGE: EnginePage = {
 	],
 };
 
-/** Landing copy for "ClickHouse GUI" searches. Keep claims in sync with content/docs/databases.mdx. */
+/** Landing copy for "ClickHouse GUI" searches. */
 export const CLICKHOUSE_PAGE: EnginePage = {
 	title: "ClickHouse GUI: browse tables and run SQL",
 	lastmod: "2026-11-06",

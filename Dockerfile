@@ -19,9 +19,9 @@ COPY packages/web/package.json ./packages/web/
 
 COPY www/package.json ./www/
 
-# install dependencies
-# `--ignore-scripts` is passed due to `msw` postinstall
-# scripts was failling
+# `--ignore-scripts`: the root `prepare` script (husky) needs
+# .git, which .dockerignore leaves out, and the server build
+# needs no Electron binary download
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
@@ -37,10 +37,8 @@ WORKDIR /app
 COPY --from=build /app/packages/server/package.json ./
 COPY --from=build /app/packages/server/dist ./dist
 
-# `devDependencies` aren't needed at runtime, we're deleting
-# them before installing. `npm` rejects the `workspaces:*`
-# also, we ommited `--ignore-scripts` from this step, we
-# already added it to the runtime stage
+# npm rejects the `workspace:*` devDependencies, and the
+# runtime needs none of them
 RUN npm pkg delete devDependencies && npm install --omit=dev
 
 # create a config directory and privialge the user node
