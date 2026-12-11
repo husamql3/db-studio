@@ -17,7 +17,7 @@ import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import { getByokKey } from "@tanstack/ai/byok/server";
 import { env } from "cloudflare:workers";
 import { Hono } from "hono";
-import { createProxyLimiter, keyGenerator } from "./limit";
+import { keyGenerator, proxyLimiter } from "./limit";
 import { errorType, type ProxyEnv, requestId, writeLog } from "./log";
 import { getRedisStore, RATE_LIMIT_PREFIX } from "./redis";
 
@@ -25,7 +25,7 @@ const app = new Hono<ProxyEnv>();
 
 app.use("/*", requestId);
 
-app.use("/chat", createProxyLimiter());
+app.use("/chat", proxyLimiter);
 
 app.post("/chat", async (c) => {
 	// Declared out here so a failure log can say which provider and model it was for.
@@ -135,11 +135,13 @@ app.post("/chat", async (c) => {
 /** GET /chat/limit reports how many hosted-key messages the caller has left today. */
 app.get("/chat/limit", async (c) => {
 	try {
-		if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
+		const store = getRedisStore(RATE_LIMIT_PREFIX);
+
+		if (!store) {
 			return c.json({ limit: LIMIT, used: 0, remaining: LIMIT } satisfies RateLimitResponse);
 		}
 
-		const hits = await getRedisStore(RATE_LIMIT_PREFIX).get(keyGenerator(c));
+		const hits = await store.get(keyGenerator(c));
 		// The store reads a key the limiter has not created yet as NaN hits.
 		const used = hits?.totalHits || 0;
 
