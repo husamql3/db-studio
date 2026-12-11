@@ -24,12 +24,11 @@ const keyEntries = (entries: ServerLogEntrySchemaType[]) => {
 	});
 };
 
-const matchesSearch = (entry: ServerLogEntrySchemaType, search: string) =>
-	!search ||
+const matchesSearch = (entry: ServerLogEntrySchemaType, needle: string) =>
 	[entry.message, entry.statement, entry.source, entry.code, ...Object.values(entry.detail)]
 		.join(" ")
 		.toLowerCase()
-		.includes(search.toLowerCase());
+		.includes(needle);
 
 const Notice = ({ title, body }: { title: string; body: string }) => (
 	<div className="size-full flex flex-col items-center justify-center gap-2 px-6 text-center">
@@ -56,8 +55,10 @@ export const LogsScreen = () => {
 
 	const entries = serverLogs?.available ? serverLogs.entries : [];
 
+	const needle = search.trim().toLowerCase();
+
 	const visible = keyEntries(entries).filter(
-		({ entry }) => !hiddenLevels.has(entry.level) && matchesSearch(entry, search),
+		({ entry }) => !hiddenLevels.has(entry.level) && matchesSearch(entry, needle),
 	);
 
 	const levelCounts = new Map<ServerLogLevel, number>();

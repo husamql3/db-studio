@@ -91,17 +91,20 @@ const SecretInput = ({
  * percent-encoded) and connected through the same flow as a pasted URL.
  */
 export const ConnectFieldsForm = ({
+	scheme,
+	onSchemeChange,
 	onConnect,
 	isConnecting,
 	onEdit,
 }: {
+	scheme: string;
+	onSchemeChange: (scheme: string) => void;
 	onConnect: (url: string) => void;
 	isConnecting: boolean;
 	/** Called on every change, to clear a previous failure. */
 	onEdit: () => void;
 }) => {
 	const id = useId();
-	const [scheme, setScheme] = useState(FORM_ENGINES[0].scheme);
 	const [fields, setFields] = useState<ConnectionFields>(EMPTY_FIELDS);
 	const engine = FORM_ENGINES.find((e) => e.scheme === scheme) ?? FORM_ENGINES[0];
 	const exampleHost = /^[^:]+:\/\/([^/?]*)/.exec(engine.example)?.[1];
@@ -141,7 +144,7 @@ export const ConnectFieldsForm = ({
 				<Select
 					value={engine.scheme}
 					onValueChange={(value) => {
-						setScheme(value);
+						onSchemeChange(value);
 						onEdit();
 					}}
 				>

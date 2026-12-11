@@ -30,7 +30,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  * stage edits; a paste with values a column cannot take is previewed first.
  */
 export const useGridClipboard = (table: Table<TableRecord>) => {
-	const { getShownValue, setUpdates } = useUpdateCellStore();
+	const { getShownValue, setUpdates } = useUpdateCellStore.getState();
 	const [preview, setPreview] = useState<PastePreview | null>(null);
 	const meta = table.options.meta;
 

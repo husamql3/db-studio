@@ -119,7 +119,6 @@ export const RowDetailsSheet = ({
 
 	const open = isOverlayOpen("tables.row-details");
 	const row = rowIndex === null ? undefined : rows[rowIndex];
-	const isBusy = isSaving;
 
 	const { methods, isDirty, keyDirty } = useRowDetailsForm({
 		tableCols,
@@ -135,15 +134,15 @@ export const RowDetailsSheet = ({
 	}, [rowIndex, rows, request]);
 
 	const requestClose = () => {
-		if (!isBusy) request("close");
+		if (!isSaving) request("close");
 	};
 
 	const requestNavigate = (index: number) => {
-		if (!isBusy && index >= 0 && index < rows.length) request(index);
+		if (!isSaving && index >= 0 && index < rows.length) request(index);
 	};
 
 	const requestDelete = () => {
-		if (row && !isBusy && !deleteReason) request({ delete: row });
+		if (row && !isSaving && !deleteReason) request({ delete: row });
 	};
 
 	const doSave = async (values: Record<string, unknown>) => {
@@ -201,8 +200,8 @@ export const RowDetailsSheet = ({
 			event.preventDefault();
 			requestNavigate(event.key === "ArrowUp" ? rowIndex - 1 : rowIndex + 1);
 		},
-		{ enabled: open && !isBusy },
-		[open, isBusy, rowIndex, rows.length],
+		{ enabled: open && !isSaving },
+		[open, isSaving, rowIndex, rows.length],
 	);
 
 	return (
@@ -221,7 +220,7 @@ export const RowDetailsSheet = ({
 							variant="ghost"
 							size="icon-sm"
 							aria-label="Previous row"
-							disabled={!canPrev || isBusy}
+							disabled={!canPrev || isSaving}
 							onClick={() => rowIndex !== null && requestNavigate(rowIndex - 1)}
 						>
 							<ChevronUp className="size-4" />
@@ -231,7 +230,7 @@ export const RowDetailsSheet = ({
 							variant="ghost"
 							size="icon-sm"
 							aria-label="Next row"
-							disabled={!canNext || isBusy}
+							disabled={!canNext || isSaving}
 							onClick={() => rowIndex !== null && requestNavigate(rowIndex + 1)}
 						>
 							<ChevronDown className="size-4" />
@@ -285,7 +284,7 @@ export const RowDetailsSheet = ({
 									type="button"
 									variant="destructive"
 									size="lg"
-									disabled={isBusy || Boolean(deleteReason)}
+									disabled={isSaving || Boolean(deleteReason)}
 									title={deleteReason}
 									onClick={requestDelete}
 								>
@@ -298,7 +297,7 @@ export const RowDetailsSheet = ({
 										type="button"
 										variant="outline"
 										size="lg"
-										disabled={isBusy}
+										disabled={isSaving}
 										onClick={requestClose}
 									>
 										Close
@@ -306,7 +305,7 @@ export const RowDetailsSheet = ({
 									<Button
 										type="submit"
 										size="lg"
-										disabled={isBusy || Boolean(editReason) || !isDirty}
+										disabled={isSaving || Boolean(editReason) || !isDirty}
 										title={editReason}
 									>
 										Save changes

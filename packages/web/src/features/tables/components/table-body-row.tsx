@@ -1,5 +1,11 @@
 import { cn } from "@db-studio/ui/utils";
-import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack/react-table";
+import {
+	type Cell,
+	type ColumnSizingState,
+	flexRender,
+	type Row,
+	type TableMeta,
+} from "@tanstack/react-table";
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
@@ -9,11 +15,13 @@ import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableBodyRowProps {
 	row: Row<TableRecord>;
-	/**
-	 * Not read here, but what the cells read through the table: selection, column sizes and
-	 * order, the focused and edited cell. New values re-render the row.
-	 */
-	tableState: TableState;
+	/** The row's cells in column order; new when the columns change. */
+	cells: Cell<TableRecord, unknown>[];
+	/** Not read here, but what the row selector shows. */
+	isSelected: boolean;
+	/** Not read here, but what each cell's width reads through its column. */
+	columnSizing: ColumnSizingState;
+	/** What the cells read through the table: the focused, edited and selected cells. */
 	tableMeta: TableMeta<TableRecord> | undefined;
 	virtualColumns: VirtualItem[];
 	virtualPaddingLeft: number | undefined;
@@ -26,6 +34,7 @@ interface TableBodyRowProps {
 /** Memoized so a vertical scroll renders only the rows coming into view. */
 export const TableBodyRow = memo(function TableBodyRow({
 	row,
+	cells,
 	tableMeta,
 	virtualColumns,
 	virtualPaddingLeft,
@@ -33,9 +42,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 	virtualRow,
 	isMenuOpen,
 }: TableBodyRowProps) {
-	const visibleCells = row.getVisibleCells();
-	const { highlightedRowIds } = useLiveModeStore();
-	const isRowHighlighted = highlightedRowIds.has(row.id);
+	const isRowHighlighted = useLiveModeStore((state) => state.highlightedRowIds.has(row.id));
 
 	return (
 		<tr
@@ -48,6 +55,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 					"bg-emerald-500/15 dark:bg-emerald-500/20 transition-colors duration-1000 ease-in-out",
 			)}
 			style={{
+				height: virtualRow.size,
 				transform: `translateY(${virtualRow.start}px)`, //this should always be a `style` as it changes on scroll
 			}}
 		>
@@ -55,12 +63,12 @@ export const TableBodyRow = memo(function TableBodyRow({
 				<td style={{ display: "flex", width: virtualPaddingLeft }} />
 			) : null}
 			{virtualColumns.map((vc) => {
-				const cell = visibleCells[vc.index];
+				const cell = cells[vc.index];
 
 				return (
 					<td
 						key={cell.id}
-						className="group relative flex border-r border-border h-8"
+						className="group relative flex self-stretch border-r border-border"
 						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -1,4 +1,3 @@
-import { HOSTED_AI_PROVIDER } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { SheetClose } from "@db-studio/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
@@ -46,8 +45,27 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 	);
 
 	const { includeSchemaInAiContext, model } = useAiSettingsStore();
-	const { provider, isByokReady, usesHostedQuota, refetchRateLimit, canSend } = useAiQuota();
+
+	const {
+		provider,
+		isByokReady,
+		usesHostedQuota,
+		isLoadingRateLimit,
+		errorRateLimit,
+		refetchRateLimit,
+		canSend,
+	} = useAiQuota();
+
 	const providerLabel = aiProviderOption(provider)?.label;
+
+	const cannotSendReason =
+		canSend || isLoadingRateLimit
+			? undefined
+			: !usesHostedQuota
+				? `Add a ${providerLabel} API key to use this provider.`
+				: errorRateLimit
+					? `The hosted AI limit is unavailable right now. Add a personal ${providerLabel} key to continue.`
+					: `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`;
 
 	const { messages, sendMessage, isLoading, error, stop } = useChat({
 		connection: fetchServerSentEvents(chatUrl, () => ({ headers: requestHeaders() })),
@@ -150,13 +168,9 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 						{error.message}
 					</div>
 				)}
-				{!canSend && (
+				{cannotSendReason && (
 					<div className="mx-4 rounded-lg border p-3 text-sm">
-						<p className="text-muted-foreground">
-							{provider === HOSTED_AI_PROVIDER
-								? `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`
-								: `Add a ${providerLabel} API key to use this provider.`}
-						</p>
+						<p className="text-muted-foreground">{cannotSendReason}</p>
 						<Button
 							type="button"
 							variant="outline"

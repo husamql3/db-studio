@@ -1,4 +1,8 @@
-import { DATABASE_ENGINES, pastedUrlDbType } from "@db-studio/shared/types";
+import {
+	DATABASE_ENGINES,
+	dbTypeFromProtocol,
+	pastedUrlDbType,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
 import { Input } from "@db-studio/ui/input";
@@ -19,21 +23,17 @@ import { ConnectFieldsForm } from "./connect-fields-form";
 export const ConnectUrlForm = () => {
 	const [mode, setMode] = useState<"url" | "fields">("url");
 	const [url, setUrl] = useState("");
+	const [scheme, setScheme] = useState(FORM_ENGINES[0].scheme);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
 	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
 
-	const engine = pastedUrlDbType(url);
+	const urlEngine = pastedUrlDbType(url);
+	const engine = mode === "url" ? urlEngine : dbTypeFromProtocol(scheme);
+	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
 
-	// Only the URL mode knows its engine before submit; the fields form picks its own.
-	const noReadOnly = mode === "url" && engine && !DATABASE_ENGINES[engine].readOnly;
-
-	const connect = (target: string) => {
-		const targetEngine = pastedUrlDbType(target);
-		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
-
-		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
-	};
+	const connect = (target: string) =>
+		connectUrl({ url: target, readOnly: readOnly && !noReadOnly });
 
 	return (
 		<div className="space-y-2">
@@ -80,9 +80,9 @@ export const ConnectUrlForm = () => {
 								aria-describedby="connect-url-hint"
 								className="h-full rounded-r-none pr-36 font-mono focus-visible:ring-inset"
 							/>
-							{engine && (
+							{urlEngine && (
 								<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] uppercase text-muted-foreground">
-									{DATABASE_ENGINES[engine].label}
+									{DATABASE_ENGINES[urlEngine].label}
 								</span>
 							)}
 						</div>
@@ -111,6 +111,8 @@ export const ConnectUrlForm = () => {
 
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
+					scheme={scheme}
+					onSchemeChange={setScheme}
 					onConnect={connect}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}

@@ -400,7 +400,6 @@ const TableSelectCell = memo(
 							className="min-w-[calc(var(--radix-select-trigger-width)+16px)]"
 							onEscapeKeyDown={draft.cancel}
 							onPointerDownOutside={(e) => {
-								// Close the select and keep the value
 								e.preventDefault();
 								draft.end();
 							}}
@@ -538,7 +537,7 @@ TableDateCell.displayName = "TableDateCell";
 
 export const TableJsonCell = memo(
 	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
-		const { tabSize } = usePersonalPreferencesStore().editor;
+		const tabSize = usePersonalPreferencesStore((state) => state.editor.tabSize);
 
 		// The editor shows the value indented, the cell on one line.
 		const draft = useCellDraft({

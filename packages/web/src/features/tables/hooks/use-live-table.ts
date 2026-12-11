@@ -27,15 +27,17 @@ export const useLiveTable = ({
 }: UseLiveTableProps) => {
 	const canLiveMode = useDatabaseEngine()?.liveMode ?? false;
 
-	const { isLive, pauseLive, setStatus, triggerPulse, setHighlights, reset } =
-		useLiveModeStore();
+	const isLive = useLiveModeStore((state) => state.isLive);
+
+	const { pauseLive, setStatus, triggerPulse, setHighlights, reset } =
+		useLiveModeStore.getState();
 
 	const { selectedDatabase } = useDatabaseStore();
-	const { updates } = useUpdateCellStore();
-	const { isDirty: isRowDetailsDirty } = useRowDetailsStore();
+	const hasDrafts = useUpdateCellStore((state) => state.updates.size > 0);
+	const isRowDetailsDirty = useRowDetailsStore((state) => state.isDirty);
 	const isRecordFormOpen = useIsRecordFormOpen();
 
-	const isEditing = isEditingCell || updates.size > 0 || isRecordFormOpen || isRowDetailsDirty;
+	const isEditing = isEditingCell || hasDrafts || isRecordFormOpen || isRowDetailsDirty;
 
 	const prevRowsRef = useRef<TableRecord[] | null>(null);
 	const refetchRef = useRef(refetchTableData);

@@ -30,6 +30,7 @@ export const TableBody = ({
 
 	const virtualRows = rowVirtualizer.getVirtualItems();
 	const virtualColumns = columnVirtualizer.getVirtualItems();
+	const { columnSizing } = table.getState();
 	const [menuRowIndex, setMenuRowIndex] = useState<number>();
 
 	return (
@@ -59,7 +60,9 @@ export const TableBody = ({
 						<TableBodyRow
 							key={row.id}
 							row={row}
-							tableState={table.getState()}
+							cells={row.getVisibleCells()}
+							isSelected={row.getIsSelected()}
+							columnSizing={columnSizing}
 							tableMeta={table.options.meta}
 							virtualColumns={virtualColumns}
 							virtualPaddingLeft={virtualPaddingLeft}

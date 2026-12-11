@@ -2,8 +2,9 @@ import type { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 
-// Every grid row is one h-8 line plus its 1px bottom border, so rows are never measured:
-// measuring each mounted row forced a synchronous layout per row on every render and scroll.
+// A grid row's height, its bottom border included; each row takes it from the virtualizer.
+// Rows are never measured: measuring each mounted row forced a synchronous layout per row on
+// every render and scroll.
 const ROW_HEIGHT = 33;
 
 export const useRowVirtualizer = (

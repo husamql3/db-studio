@@ -150,8 +150,6 @@ const getBaseUrl = (): string => {
 	return globalThis.location?.origin ?? DEV_API_ORIGIN;
 };
 
-// The API lives under API_PREFIX so it never collides with SPA routes served from the same
-// origin. See db-studio#214.
 export const apiBaseUrl = `${getBaseUrl()}${DEFAULTS.API_PREFIX}`;
 
 export const rootApi = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));

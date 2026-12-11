@@ -3,7 +3,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import type { ComponentType } from "react";
 import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.types";
-import { cellText } from "@/utils/cell-codec";
+import { cellText, readCellValue } from "@/utils/cell-codec";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import {
 	CellContent,
@@ -76,7 +76,7 @@ export const TableCell = ({
 					title={meta.editReason}
 					className="pr-7"
 				>
-					<CellContent value={cell.getValue()} />
+					<CellContent value={readCellValue(cell.getValue(), column)} />
 				</TableCellWrapper>
 				{copy}
 			</>
