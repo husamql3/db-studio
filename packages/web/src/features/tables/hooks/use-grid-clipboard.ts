@@ -4,8 +4,8 @@ import { type ClipboardEvent, useState } from "react";
 import { toast } from "sonner";
 import type { TableRecord } from "@/features/tables/table.type";
 import { cellText, parseCellText, readCellValue, sameCellValue } from "@/utils/cell-codec";
+import { parseTsv, toTsv } from "@/utils/tsv";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { parseClipboardText, toClipboardText } from "../utils/grid-clipboard";
 
 type PastedChange = { rowData: TableRecord; column: ColumnInfoSchemaType; value: unknown };
 
@@ -103,7 +103,7 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 				.map((row) => columns.map((column) => cellText(currentValue(row.original, column)))),
 		];
 
-		event.clipboardData.setData("text/plain", toClipboardText(lines));
+		event.clipboardData.setData("text/plain", toTsv(lines));
 		event.preventDefault();
 	};
 
@@ -121,7 +121,7 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		}
 
 		const columns = bounds.columns.slice(bounds.left);
-		let cells = parseClipboardText(text);
+		let cells = parseTsv(text);
 
 		// A range copied from this grid starts with its column names.
 		if (cells.length > 1 && cells[0].every((name, i) => name === columns[i]?.columnName)) {

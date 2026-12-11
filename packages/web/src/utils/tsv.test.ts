@@ -8,26 +8,26 @@
  * - copied text with a tab, newline or quote in a value pastes back into the wrong cells.
  */
 import { describe, expect, it } from "vitest";
-import { parseClipboardText, toClipboardText } from "./grid-clipboard";
+import { parseTsv, toTsv } from "./tsv";
 
-describe("parseClipboardText", () => {
+describe("parseTsv", () => {
 	it("keeps an empty cell in a single pasted column", () => {
-		expect(parseClipboardText("a\n\nc\n")).toEqual([["a"], [""], ["c"]]);
+		expect(parseTsv("a\n\nc\n")).toEqual([["a"], [""], ["c"]]);
 	});
 
 	it("drops only the trailing line break, also CRLF", () => {
-		expect(parseClipboardText("1\t2\r\n3\t4\r\n")).toEqual([
+		expect(parseTsv("1\t2\r\n3\t4\r\n")).toEqual([
 			["1", "2"],
 			["3", "4"],
 		]);
 	});
 
 	it("reads a quoted cell with a tab, newline and escaped quote as one cell", () => {
-		expect(parseClipboardText('"a\tb\nc ""d"""\tx')).toEqual([['a\tb\nc "d"', "x"]]);
+		expect(parseTsv('"a\tb\nc ""d"""\tx')).toEqual([['a\tb\nc "d"', "x"]]);
 	});
 
 	it("keeps a quote inside an unquoted cell", () => {
-		expect(parseClipboardText('5" screen\tok')).toEqual([['5" screen', "ok"]]);
+		expect(parseTsv('5" screen\tok')).toEqual([['5" screen', "ok"]]);
 	});
 
 	it("round-trips copied values that hold tabs, newlines and quotes", () => {
@@ -37,6 +37,6 @@ describe("parseClipboardText", () => {
 			["tab\there", ""],
 		];
 
-		expect(parseClipboardText(toClipboardText(rows))).toEqual(rows);
+		expect(parseTsv(toTsv(rows))).toEqual(rows);
 	});
 });

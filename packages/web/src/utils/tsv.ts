@@ -2,14 +2,14 @@ const quote = (value: string) =>
 	/[\t\n\r"]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
 /** Tab-separated text that spreadsheets paste into the same cells. */
-export const toClipboardText = (rows: string[][]) =>
+export const toTsv = (rows: string[][]) =>
 	rows.map((row) => row.map(quote).join("\t")).join("\n");
 
 /**
- * Spreadsheet clipboard text to rows of cells. Unlike the CSV import, a blank line is a row
- * with one empty cell, and only a cell that starts with a quote is quoted.
+ * Tab-separated text, as spreadsheets copy and export it, to rows of cells. Unlike CSV, a
+ * blank line is a row with one empty cell, and only a cell that starts with a quote is quoted.
  */
-export const parseClipboardText = (text: string): string[][] => {
+export const parseTsv = (text: string): string[][] => {
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let i = 0;

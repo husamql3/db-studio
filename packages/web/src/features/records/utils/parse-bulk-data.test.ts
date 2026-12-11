@@ -34,6 +34,14 @@ describe("parseBulkData", () => {
 			expect(result).toEqual([{ name: "John", age: 30, email: "john@example.com" }]);
 		});
 
+		it("should read cells pasted from a spreadsheet, where a quote inside a cell is literal", () => {
+			const input = 'item\tsize\n12" ruler\tsmall\n"two\nlines"\tlarge';
+			expect(parseBulkData(input, [])).toEqual([
+				{ item: '12" ruler', size: "small" },
+				{ item: "two\nlines", size: "large" },
+			]);
+		});
+
 		it("should keep a quoted newline inside its field", () => {
 			// Splitting lines first turned this into three records, one with a made-up id.
 			const input = 'id,note\n1,"first line\nsecond line"\r\n2,ok';

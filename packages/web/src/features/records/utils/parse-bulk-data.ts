@@ -1,9 +1,11 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { parseCellText } from "@/utils/cell-codec";
+import { parseTsv } from "@/utils/tsv";
 
 /**
- * Records from CSV (comma, tab or semicolon separated) or JSON text. JSON values are kept as
- * written; CSV text is read as the value its column in `tableCols` takes.
+ * Records from CSV (comma or semicolon separated), tab-separated spreadsheet text, or JSON.
+ * JSON values are kept as written; other text is read as the value its column in `tableCols`
+ * takes.
  */
 export const parseBulkData = (
 	input: string,
@@ -41,7 +43,9 @@ const parseCSV = (
 	tableCols: ColumnInfoSchemaType[],
 ): Record<string, unknown>[] => {
 	const delimiter = detectDelimiter(input.split("\n", 1)[0]);
-	const [headerRow, ...rows] = parseCSVRows(input, delimiter);
+
+	const [headerRow, ...rows] =
+		delimiter === "\t" ? parseTsv(input) : parseCSVRows(input, delimiter);
 
 	if (!headerRow) {
 		throw new Error("No data to parse");
