@@ -3,10 +3,13 @@ import { Button } from "@db-studio/ui/button";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ColumnFieldsHeader, DEFAULT_COLUMN_FIELD } from "@/features/schema";
 import type { AddTableFormData } from "@/features/table-builder/types";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { AddForeignKeyForm } from "./add-foreign-key/add-foreign-key-form";
 import { FieldRow } from "./field-row";
 
 export const FormContent = () => {
 	const { control } = useFormContext<AddTableFormData>();
+	const hasForeignKeys = Boolean(useDatabaseEngine()?.foreignKeys);
 
 	const { fields, append, remove } = useFieldArray({ control, name: "fields" });
 
@@ -90,6 +93,8 @@ export const FormContent = () => {
 					Add New Column
 				</Button>
 			</div>
+
+			{hasForeignKeys && <AddForeignKeyForm />}
 		</div>
 	);
 };

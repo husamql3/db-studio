@@ -3,46 +3,49 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@db-studio/ui/shee
 import { useFormContext } from "react-hook-form";
 import type { AddTableFormData } from "@/features/table-builder/types";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { useForeignKeyStore } from "../../stores/foreign-key.store";
 import { ForeignKeySelectorField } from "./foreign-key-selector-field";
 import { ReferencedTableField } from "./referenced-table-field";
 
-export const AddForeignKeyForm = ({ index }: { index: number }) => {
-	const { closeOverlay, isOverlayOpen } = useOverlayStore();
-	const { setValue } = useFormContext<AddTableFormData>();
+const close = () => useOverlayStore.getState().closeOverlay("table-builder.add-foreign-key");
 
-	const resetForeignKey = () => {
-		setValue(`fields.${index}.foreignKey`, undefined);
-		closeOverlay(`table-builder.add-foreign-key-${index}`);
-	};
+/** The foreign key of the column row `openForeignKey` names. */
+export const AddForeignKeyForm = () => {
+	const { isOverlayOpen } = useOverlayStore();
+	const { index } = useForeignKeyStore();
+	const { setValue } = useFormContext<AddTableFormData>();
 
 	return (
 		<Sheet
-			open={isOverlayOpen(`table-builder.add-foreign-key-${index}`)}
+			open={isOverlayOpen("table-builder.add-foreign-key")}
 			onOpenChange={(open) => {
-				if (!open) {
-					closeOverlay(`table-builder.add-foreign-key-${index}`);
-				}
+				if (!open) close();
 			}}
 		>
 			<SheetContent className="max-w-lg!">
 				<SheetHeader>
 					<SheetTitle>Add foreign key relationship</SheetTitle>
 				</SheetHeader>
-				<div className="flex flex-col justify-between px-5 py-6 h-full flex-1">
-					<div className="space-y-6 flex-1">
-						<ReferencedTableField index={index} />
-						<ForeignKeySelectorField index={index} />
-					</div>
+				{index !== null && (
+					<div className="flex flex-col justify-between px-5 py-6 h-full flex-1">
+						<div className="space-y-6 flex-1">
+							<ReferencedTableField index={index} />
+							<ForeignKeySelectorField index={index} />
+						</div>
 
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={resetForeignKey}
-					>
-						<span className="text-xs">Reset Foreign Key</span>
-					</Button>
-				</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => {
+								setValue(`fields.${index}.foreignKey`, undefined);
+								close();
+							}}
+						>
+							<span className="text-xs">Reset Foreign Key</span>
+						</Button>
+					</div>
+				)}
 			</SheetContent>
 		</Sheet>
 	);

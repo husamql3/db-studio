@@ -3,7 +3,7 @@ import { onConnectionReset } from "@/stores/connection-reset";
 
 type OverlayId =
 	| "table-builder.create-table"
-	| `table-builder.add-foreign-key-${number}`
+	| "table-builder.add-foreign-key"
 	| "schema.add-column"
 	| "schema.edit-column"
 	| "schema.rename-column"
