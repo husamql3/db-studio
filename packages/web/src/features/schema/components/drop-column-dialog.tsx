@@ -35,9 +35,10 @@ export const DropColumnDialog = ({
 		onOpenChange(next);
 	};
 
-	const handleDrop = () => {
-		deleteColumn({ tableName, schemaName, columnName, cascade });
-		handleOpenChange(false);
+	const handleDrop = async () => {
+		if (await deleteColumn({ tableName, schemaName, columnName, cascade })) {
+			handleOpenChange(false);
+		}
 	};
 
 	return (

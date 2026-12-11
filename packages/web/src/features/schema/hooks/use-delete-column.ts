@@ -29,11 +29,17 @@ export const useDeleteColumn = () => {
 	});
 
 	const deleteColumn = (params: DeleteColumnParams) =>
-		toast.promise(deleteColumnAsync(params), {
-			loading: "Deleting column...",
-			success: (message) => message || "Column deleted successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to delete column"),
-		});
+		toast
+			.promise(deleteColumnAsync(params), {
+				loading: "Deleting column...",
+				success: (message) => message || "Column deleted successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete column"),
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		deleteColumn,
