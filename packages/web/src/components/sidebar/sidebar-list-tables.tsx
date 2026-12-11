@@ -1,3 +1,4 @@
+import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
 import { useQueryState } from "nuqs";
 import { useEffect, useMemo } from "react";
@@ -5,6 +6,7 @@ import { SidebarListTablesItem } from "@/components/sidebar/sidebar-list-tables-
 import { EditTableSheet } from "@/features/schema";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
+import { type ApiError, apiErrorMessage } from "@/shared/api";
 import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
@@ -42,7 +44,13 @@ export const SidebarListTables = () => {
 
 	const engine = useDatabaseEngine();
 
-	const { tablesList = [], isLoadingTablesList, errorTablesList } = useTablesList();
+	const {
+		tablesList = [],
+		isLoadingTablesList,
+		errorTablesList,
+		isFetchingTablesList,
+		refetchTablesList,
+	} = useTablesList();
 
 	const schemas = useMemo(
 		() =>
@@ -93,9 +101,30 @@ export const SidebarListTables = () => {
 	}
 
 	if (errorTablesList) {
+		// SAFETY: the error comes from an API request, and every failed request rejects with ApiError.
+		const { status } = errorTablesList as ApiError;
+
 		return (
-			<div className="flex-1 overflow-y-auto pb-3 h-full flex items-center justify-center">
-				Error: {errorTablesList.message}
+			<div
+				role="alert"
+				className="flex-1 h-full flex flex-col items-center justify-center gap-2 px-4 pb-3 text-center text-xs"
+			>
+				<p className="font-medium">
+					{/* The server answers 503 when the database refuses, drops or times out the connection. */}
+					{status === 503 ? "Database unreachable" : "Could not load tables"}
+				</p>
+				<p className="text-muted-foreground break-words">
+					{apiErrorMessage(errorTablesList, "Something went wrong")}
+				</p>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={isFetchingTablesList}
+					onClick={() => void refetchTablesList()}
+				>
+					Retry
+				</Button>
 			</div>
 		);
 	}
