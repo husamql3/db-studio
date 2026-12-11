@@ -2,8 +2,6 @@ import { type KeyboardEvent, useCallback, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useOverlayStore } from "@/stores/overlay.store";
 
-export type CommandPaletteMode = "all" | "tables";
-
 /**
  * Open/close, search mode, and the global hotkey for the command palette.
  * Kept apart from the command list so adding or regrouping commands never
@@ -11,7 +9,7 @@ export type CommandPaletteMode = "all" | "tables";
  */
 export const useCommandPaletteState = () => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const [mode, setMode] = useState<CommandPaletteMode>("all");
+	const [mode, setMode] = useState<"all" | "tables">("all");
 	const [inputValue, setInputValue] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 
@@ -45,13 +43,13 @@ export const useCommandPaletteState = () => {
 	const switchToTablesMode = useCallback(() => {
 		setMode("tables");
 		setInputValue("");
-		setTimeout(() => inputRef.current?.focus(), 0);
+		inputRef.current?.focus();
 	}, []);
 
 	const switchToAllMode = useCallback(() => {
 		setMode("all");
 		setInputValue("");
-		setTimeout(() => inputRef.current?.focus(), 0);
+		inputRef.current?.focus();
 	}, []);
 
 	const handleInputChange = useCallback(
@@ -99,7 +97,7 @@ export const useCommandPaletteState = () => {
 	useHotkeys(
 		"ctrl+k, meta+k",
 		(event) => {
-			if ((event.target as HTMLElement | null)?.closest?.(".monaco-editor")) return;
+			if (event.target instanceof Element && event.target.closest(".monaco-editor")) return;
 			event.preventDefault();
 			// Read live state so the toggle always runs through the reset path.
 			handleOpenChange(!useOverlayStore.getState().isOverlayOpen("command-palette.root"));

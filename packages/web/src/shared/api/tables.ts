@@ -17,7 +17,7 @@ import type {
 } from "@db-studio/shared/types";
 import { api } from "./client";
 
-export type TableDataParams = {
+type TableDataParams = {
 	tableName: string;
 	schemaName?: string;
 	db?: string;
