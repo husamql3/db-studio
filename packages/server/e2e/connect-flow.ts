@@ -25,7 +25,7 @@
  * scratch directory as `<tmp>`.
  */
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,17 +68,14 @@ const notesIn = async (file: string) => {
 	return rows.map(({ id, body }) => ({ id: Number(id), body }));
 };
 
-await writeFile(join(dir, "empty.env"), "");
-
 const {
 	child: server,
 	base: BASE,
 	port: PORT,
 } = await startCli({
-	args: ["-e", "empty.env"],
+	args: ["--no-database-url"],
 	cwd: dir,
-	env: { DATABASE_URL: undefined, DB_STUDIO_CONFIG_DIR: configDir },
-	readyPath: "/api/connections",
+	env: { DB_STUDIO_CONFIG_DIR: configDir },
 });
 
 /** Status of a request whose Host header names another site, as a rebinding page would send. */

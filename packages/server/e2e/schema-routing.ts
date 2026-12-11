@@ -12,7 +12,7 @@
  * - both same-named sidebar entries highlight at once.
  *
  *   DATABASE_URL=postgresql://dbstudio:dbstudio@127.0.0.1:5434/dbstudio \
- *     bun run --cwd packages/server e2e:schema-routing [build]
+ *     bunx tsx packages/server/e2e/schema-routing.ts [build]
  *
  * [build] names a snapshot in e2e/artifacts/builds/ and defaults to dist/. Screenshots and a
  * JSON summary go to e2e/artifacts/schema-routing-<build>/.

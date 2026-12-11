@@ -1,7 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { type AddressInfo, createServer as createNetServer } from "node:net";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -130,7 +129,32 @@ export const checks = () => {
 
 export type ApiResponse = { status: number; body: unknown };
 
-const currentSchema = z.object({ data: z.object({ db: z.string() }) });
+/**
+ * Sends a request to the server app in-process (`app.handle`, no port) the way the web app
+ * does: `body` as JSON, and `connectionId` as the tab's `X-Connection-Id`.
+ */
+export const appRequest = (
+	app: { handle: (request: Request) => Promise<Response> },
+	method: string,
+	pathname: string,
+	{ body, connectionId }: { body?: unknown; connectionId?: string } = {},
+) => {
+	const headers: Record<string, string> = {};
+
+	if (body !== undefined) headers["Content-Type"] = "application/json";
+
+	if (connectionId) headers["X-Connection-Id"] = connectionId;
+
+	return app.handle(
+		new Request(new URL(pathname, "http://localhost"), {
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		}),
+	);
+};
+
+export const currentDatabaseSchema = z.object({ data: z.object({ db: z.string() }) });
 
 const rowsSchema = z.object({
 	data: z.object({ rows: z.array(z.record(z.string(), z.unknown())) }),
@@ -168,19 +192,13 @@ export const inProcessApp = async (url = requireDatabaseUrl().url) => {
 		pathname: string,
 		body?: unknown,
 	): Promise<ApiResponse> => {
-		const response = await app.handle(
-			new Request(new URL(pathname, "http://localhost"), {
-				method,
-				headers: body === undefined ? {} : { "Content-Type": "application/json" },
-				body: body === undefined ? undefined : JSON.stringify(body),
-			}),
-		);
+		const response = await appRequest(app, method, pathname, { body });
 
 		return { status: response.status, body: await parseBody(response) };
 	};
 
 	const current = await request("GET", "/api/databases/current");
-	const opened = currentSchema.safeParse(current.body);
+	const opened = currentDatabaseSchema.safeParse(current.body);
 
 	if (!opened.success) {
 		throw new Error(`Could not open DATABASE_URL: ${JSON.stringify(current.body)}`);
@@ -237,37 +255,30 @@ process.once("exit", () => {
 });
 
 /**
- * Starts the built CLI on `port` (a free one by default) and resolves once `readyPath` answers
- * 200. It runs in a temporary directory, so a developer's .env is not picked up.
+ * Starts the built CLI on 127.0.0.1:`port` (a free one by default) without reading a .env file,
+ * and resolves once it answers. It opens its startup database, if any, before it listens.
  */
 export const startCli = async ({
 	cli = cliPath(),
 	args = [],
 	env = {},
-	cwd = tmpdir(),
+	cwd,
 	port,
-	readyPath = "/api/databases",
 }: {
 	cli?: string;
 	args?: string[];
-	env?: Record<string, string | undefined>;
+	env?: Record<string, string>;
 	cwd?: string;
 	port?: number;
-	readyPath?: string;
 } = {}) => {
 	const listenPort = port ?? (await freePort());
 	const base = `http://127.0.0.1:${listenPort}`;
 
-	const child = spawn("node", [cli, "--no-open", "-p", String(listenPort), ...args], {
-		cwd,
-		env: {
-			...process.env,
-			DB_STUDIO_TELEMETRY: "0",
-			HOST: "127.0.0.1",
-			...env,
-		},
-		stdio: ["ignore", "ignore", "pipe"],
-	});
+	const child = spawn(
+		"node",
+		[cli, "--no-env", "--host", "127.0.0.1", "-p", String(listenPort), ...args],
+		{ cwd, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", "pipe"] },
+	);
 
 	children.add(child);
 	const exited = new Promise<number | null>((resolve) => child.once("exit", resolve));
@@ -289,7 +300,7 @@ export const startCli = async ({
 			throw new Error(`server not ready after 30s: ${stderr}`);
 		}
 
-		const ready = await fetch(`${base}${readyPath}`).then(
+		const ready = await fetch(`${base}/api/connections`).then(
 			(response) => response.ok,
 			() => false,
 		);

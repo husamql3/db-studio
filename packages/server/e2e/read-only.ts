@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { checks, databaseName, writeArtifact } from "./lib.js";
+import { appRequest, checks, databaseName, writeArtifact } from "./lib.js";
 
 const dir = await mkdtemp(path.join(tmpdir(), "db-studio-read-only-"));
 
@@ -33,20 +33,7 @@ const { createServer } = await import("../src/app.js");
 const { app } = createServer();
 
 const call = async (method: string, route: string, body?: unknown, connectionId?: string) => {
-	const headers: Record<string, string> = {};
-
-	if (body !== undefined) headers["Content-Type"] = "application/json";
-
-	if (connectionId) headers["X-Connection-Id"] = connectionId;
-
-	const res = await app.handle(
-		new Request(new URL(`/api${route}`, "http://localhost"), {
-			method,
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
-		}),
-	);
-
+	const res = await appRequest(app, method, `/api${route}`, { body, connectionId });
 	const text = await res.text();
 
 	return { status: res.status, text, json: JSON.parse(text) };

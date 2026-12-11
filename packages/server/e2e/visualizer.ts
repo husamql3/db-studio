@@ -12,7 +12,7 @@
  * - double-clicking a table does not open its data.
  *
  *   DATABASE_URL=postgresql://dbstudio:dbstudio@127.0.0.1:5434/dbstudio \
- *     bun run --cwd packages/server e2e:visualizer [build]
+ *     bunx tsx packages/server/e2e/visualizer.ts [build]
  *
  * [build] names a snapshot in e2e/artifacts/builds/ and defaults to dist/. Nothing is written to
  * the database. Screenshots and a JSON summary go to e2e/artifacts/visualizer-<build>/.
