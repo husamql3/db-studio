@@ -13,7 +13,7 @@ import {
 import { z } from "zod";
 import { urlDbType } from "../src/connection-url.js";
 
-// Every script runs before the server code is imported, so nothing it starts reports telemetry.
+// The CLIs a script starts inherit this and report no telemetry; in-process apps never start it.
 process.env.DB_STUDIO_TELEMETRY = "0";
 
 export const ARTIFACTS_DIR = fileURLToPath(new URL("./artifacts/", import.meta.url));
@@ -177,8 +177,8 @@ const parseBody = async (response: Response): Promise<Json> => {
 };
 
 /**
- * Opens `url` the way the server opens `--database-url` and serves the real app in-process
- * (`app.handle`, no port). `call` and `query` go to this engine's routes with `db` set to the
+ * Registers `url` as an open connection directly, without `connect()`'s ping or save, and serves
+ * the real app in-process (`app.handle`, no port). `call` and `query` go to this engine's routes with `db` set to the
  * connected database; `request` takes a full `/api/...` path.
  */
 export const inProcessApp = async (url = requireDatabaseUrl().url) => {

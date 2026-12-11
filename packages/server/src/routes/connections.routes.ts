@@ -4,7 +4,6 @@ import { connect, connectSaved, getConnectionsState, updateConnection } from "@/
 import { deleteSavedConnection } from "@/connections-store.js";
 import { SAMPLE_DATABASE_NAME, sampleDatabaseUrl } from "@/sample-database.js";
 
-// Saved URLs never leave the server; the browser refers to them by id and sees masked URLs.
 // Every change answers with the requesting tab's connections state, so the browser never rebuilds it.
 export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 	.get("/", async () => ({ data: await getConnectionsState() }))

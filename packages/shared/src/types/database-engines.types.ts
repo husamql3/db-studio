@@ -54,12 +54,16 @@ export const EDITOR_LANGUAGES: Record<EditorLanguage, EditorLanguageTraits> = {
 };
 
 interface DatabaseEngineBase {
+	/** The engine's name wherever the app and the website show it. */
 	label: string;
 	/** URL schemes; the first is canonical. */
 	protocols: Readonly<Record<string, ProtocolTraits>>;
+	/** What a table holds: rows, documents, or keys (a key-value engine also has the key browser). */
 	dataModel: DataModel;
 	editorLanguage: EditorLanguage;
+	/** The grid offers Live mode, which polls the open page and highlights the rows that changed. */
 	liveMode: boolean;
+	/** The table and routine lists and the schema diagram offer a dropdown of their schemas. */
 	schemaSelector: boolean;
 	/** Grid edits can set a cell to its column default (`UPDATE … SET c = DEFAULT`). */
 	cellDefault: boolean;
