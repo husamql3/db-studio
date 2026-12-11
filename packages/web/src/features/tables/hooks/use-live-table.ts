@@ -17,7 +17,7 @@ interface UseLiveTableProps {
 	tableDataRows: TableRecord[];
 	/** React Query's refetch: a failed fetch resolves with isError instead of rejecting. */
 	refetchTableData: () => Promise<{ isError: boolean }>;
-	isEditingCell?: boolean;
+	isEditingCell: boolean;
 }
 
 export const useLiveTable = ({
@@ -25,7 +25,7 @@ export const useLiveTable = ({
 	keyColumns,
 	tableDataRows,
 	refetchTableData,
-	isEditingCell = false,
+	isEditingCell,
 }: UseLiveTableProps) => {
 	const canLiveMode = useDatabaseEngine()?.liveMode ?? false;
 
@@ -43,10 +43,6 @@ export const useLiveTable = ({
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
 	const pollInFlightRef = useRef(false);
-	const tableNameRef = useRef(tableName);
-	tableNameRef.current = tableName;
-	const selectedDatabaseRef = useRef(selectedDatabase);
-	selectedDatabaseRef.current = selectedDatabase;
 
 	useEffect(() => {
 		if (isLive && isEditing) {
@@ -68,9 +64,7 @@ export const useLiveTable = ({
 	}, [tableDataRows, isLive, keyColumns, triggerPulse, setHighlights]);
 
 	const executePoll = useCallback(async () => {
-		if (typeof document !== "undefined" && document.hidden) {
-			return;
-		}
+		if (document.hidden) return;
 
 		if (isEditing) {
 			pauseLive();
@@ -80,23 +74,15 @@ export const useLiveTable = ({
 
 		if (pollInFlightRef.current) return;
 
+		// Leaving Live mode, the table or the database bumps the generation.
 		const currentGeneration = useLiveModeStore.getState().generation;
-		const currentTable = tableNameRef.current;
-		const currentDatabase = selectedDatabaseRef.current;
 		pollInFlightRef.current = true;
 
 		try {
 			const res = await refetchRef.current();
 			const liveState = useLiveModeStore.getState();
 
-			if (
-				liveState.generation !== currentGeneration ||
-				!liveState.isLive ||
-				tableNameRef.current !== currentTable ||
-				selectedDatabaseRef.current !== currentDatabase
-			) {
-				return;
-			}
+			if (liveState.generation !== currentGeneration) return;
 
 			setStatus(res.isError ? "disconnected" : "healthy");
 		} finally {
@@ -124,9 +110,7 @@ export const useLiveTable = ({
 		if (!isLive || !canLiveMode) return;
 
 		const handleVisibilityChange = () => {
-			if (!document.hidden && isLive) {
-				executePoll();
-			}
+			if (!document.hidden) executePoll();
 		};
 
 		document.addEventListener("visibilitychange", handleVisibilityChange);
