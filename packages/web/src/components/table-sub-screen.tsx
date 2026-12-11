@@ -99,7 +99,6 @@ export const TableSubScreen = ({
 	);
 };
 
-/** The schema and indexes screens before a table is chosen. */
 export const NoTableSelected = ({ subject }: { subject: string }) => (
 	<main className="flex-1 flex items-center justify-center">
 		Select a table to view its {subject}

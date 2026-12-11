@@ -5,6 +5,8 @@ import { DialogContext } from "../dialog-context";
 import { cn } from "../utils";
 
 function Popover({ modal, ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+	// A modal dialog's scroll lock swallows wheel events outside it, and the popover renders in a
+	// portal outside it. Only a modal popover, with its own lock, scrolls there.
 	const inDialog = useContext(DialogContext);
 
 	return (

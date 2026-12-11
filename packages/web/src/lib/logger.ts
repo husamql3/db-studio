@@ -9,7 +9,6 @@ const timestamp = () =>
 		fractionalSecondDigits: 3,
 	});
 
-/** Every API request in the browser console, for development. */
 export const requestLogger: RequestWatcher = {
 	sent(config) {
 		const method = config.method?.toUpperCase() ?? "GET";

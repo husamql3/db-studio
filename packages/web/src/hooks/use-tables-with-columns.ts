@@ -3,7 +3,6 @@ import { getSchemaGraph } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 
-/** Every table of the selected database with its columns, in one request. */
 export const useTablesWithColumns = ({ enabled = true }: { enabled?: boolean } = {}) => {
 	const { selectedDatabase } = useDatabaseStore();
 

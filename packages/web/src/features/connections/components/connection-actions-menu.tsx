@@ -22,7 +22,6 @@ import { useRef } from "react";
 import { useManageConnection } from "../hooks/use-manage-connection";
 import { ConnectionColorDot } from "./connection-color-dot";
 
-/** The "…" menu of a saved connection: rename, color, read-only, delete. */
 export const ConnectionActionsMenu = ({
 	connection,
 	onRename,
