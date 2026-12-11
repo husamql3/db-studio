@@ -2,17 +2,13 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import type { CellUpdate } from "../stores/update-cell.store";
 import { useUpdateRecords } from "./use-update-records";
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 const col = (columnName: string, isPrimaryKey = false) =>
 	column(columnName, { isPrimaryKey, isNullable: !isPrimaryKey });

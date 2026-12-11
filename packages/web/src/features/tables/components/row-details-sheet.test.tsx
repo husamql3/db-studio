@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { rootApi } from "@/shared/api/client";
 import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -77,10 +77,6 @@ let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
 /** The record saves the sheet sent, as the server received them. */
 const saves = () => sent.filter((request) => request.method === "PATCH");
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 const renderSheet = (rowIndex = 0) => {
 	useRowDetailsStore.getState().request(rowIndex);

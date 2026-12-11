@@ -8,7 +8,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
 import { fakeServer } from "../../../../../tests/api";
@@ -18,10 +18,6 @@ import { useUpdateCellStore } from "../../stores/update-cell.store";
 import { ClearBtn } from "./clear-btn";
 import { ReviewBtn } from "./review-btn";
 import { SaveBtn } from "./save-btn";
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("note")];
 const row = { id: 1, note: "Ada" };
