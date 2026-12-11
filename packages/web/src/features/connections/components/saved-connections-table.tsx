@@ -149,7 +149,7 @@ export const SavedConnectionsTable = () => {
 			))}
 			{visible.length === 0 && (
 				<p className="px-3 py-6 text-center text-xs text-muted-foreground">
-					No saved connection matches "{query}".
+					No saved connection matches “{query.trim()}”.
 				</p>
 			)}
 		</div>
