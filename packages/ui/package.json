@@ -12,7 +12,6 @@
 		"./src/**/*.css"
 	],
 	"scripts": {
-		"build": "bun check",
 		"typecheck": "bun check",
 		"storybook": "storybook dev -p 6006 -c .storybook",
 		"build-storybook": "storybook build -c .storybook"
@@ -62,10 +61,5 @@
 	"peerDependencies": {
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1"
-	},
-	"engines": {
-		"node": ">=20.x",
-		"bun": ">=1.2.19"
-	},
-	"packageManager": "bun@1.4.4"
+	}
 }

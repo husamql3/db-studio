@@ -13,3 +13,11 @@ export const DEFAULTS = {
 
 /** The release Sentry files the server's and the web app's reports and source maps under. */
 export const sentryRelease = (version: string) => `db-studio@${version}`;
+
+/** The Sentry organization the server's and the web app's release builds upload source maps to. */
+export const SENTRY_UPLOAD = {
+	org: "husamql3",
+	url: "https://de.sentry.io",
+	sourcemaps: { filesToDeleteAfterUpload: "dist/**/*.map" },
+	silent: true,
+};

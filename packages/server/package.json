@@ -33,6 +33,9 @@
     "url": "https://github.com/husamql3/db-studio/issues"
   },
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
   "bin": {
     "db-studio": "./dist/index.js"
   },

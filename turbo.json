@@ -7,8 +7,7 @@
         "^build"
       ],
       "outputs": [
-        "dist/**",
-        ".vercel/**"
+        "dist/**"
       ],
       "env": [
         "NODE_ENV"
@@ -39,14 +38,6 @@
       "outputs": [
         "dist-electron/**"
       ]
-    },
-    "@db-studio/shared#build": {
-      "outputs": [],
-      "cache": true
-    },
-    "@db-studio/ui#build": {
-      "outputs": [],
-      "cache": true
     },
     "dev": {
       "cache": false,
@@ -113,9 +104,6 @@
       "cache": false,
       "outputs": []
     },
-    "clean": {
-      "cache": false
-    },
     "start": {
       "dependsOn": [
         "build"
@@ -125,7 +113,6 @@
     }
   },
   "globalDependencies": [
-    "tsconfig.json",
     "package.json",
     "turbo.json",
     ".env",
