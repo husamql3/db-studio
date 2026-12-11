@@ -15,7 +15,7 @@ describe("useLiveTable", () => {
 		useLiveModeStore.getState().reset();
 		useUpdateCellStore.getState().clearUpdates();
 		useOverlayStore.getState().closeAllOverlays();
-		useRowDetailsStore.getState().clearRowDetails();
+		useRowDetailsStore.getState().closeRowDetails();
 	});
 
 	afterEach(() => {
@@ -148,8 +148,7 @@ describe("useLiveTable", () => {
 
 		act(() => {
 			useLiveModeStore.getState().setLive(true);
-			useOverlayStore.getState().openOverlay("tables.row-details");
-			useRowDetailsStore.getState().setDirty(true);
+			useRowDetailsStore.setState({ rowIndex: 0, isDirty: true });
 		});
 		rerender();
 

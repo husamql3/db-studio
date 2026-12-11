@@ -1,3 +1,4 @@
+import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -5,10 +6,13 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rootApi } from "@/shared/api/client";
+import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import type { TableRecord } from "../table.type";
 import { RowDetailsSheet } from "./row-details-sheet";
@@ -55,6 +59,11 @@ const makeRows = () => [
 	},
 ];
 
+const connections: ConnectionsStateSchemaType = {
+	connections: [],
+	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
+};
+
 const fixtures = {
 	cols: [] as ReturnType<typeof makeCols>,
 	rows: [] as TableRecord[],
@@ -75,8 +84,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 
 const renderSheet = (rowIndex = 0) => {
-	useOverlayStore.getState().openOverlay("tables.row-details");
-	useRowDetailsStore.getState().selectRowDetails(rowIndex);
+	useRowDetailsStore.setState({ rowIndex });
 	render(
 		<RowDetailsSheet
 			tableName="users"
@@ -102,9 +110,13 @@ describe("RowDetailsSheet", () => {
 					: { status: fixtures.saveStatus, data: { error: "boom" } },
 		});
 
+		fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
+
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 		});
+
+		queryClient.setQueryData(connectionKeys.state(), connections);
 
 		wrapper = ({ children }) => (
 			<NuqsTestingAdapter>
@@ -114,7 +126,7 @@ describe("RowDetailsSheet", () => {
 			</NuqsTestingAdapter>
 		);
 		useOverlayStore.setState({ openOverlays: [] });
-		useRowDetailsStore.setState({ rowIndex: null });
+		useRowDetailsStore.getState().closeRowDetails();
 		user = userEvent.setup();
 	});
 
@@ -353,8 +365,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("asks before dropping a dirty row that falls off the page", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(2);
+		useRowDetailsStore.setState({ rowIndex: 2 });
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -390,9 +401,60 @@ describe("RowDetailsSheet", () => {
 		});
 	});
 
+	it("asks before a row opened from the grid drops unsaved changes", async () => {
+		// The grid's "Open row details" button, beside the open sheet.
+		const GridRowButton = ({ rowIndex }: { rowIndex: number }) => {
+			const { table } = useTableModel({
+				tableName: "users",
+				tableCols: fixtures.cols,
+				tableDataRows: fixtures.rows,
+			});
+
+			return (
+				<table>
+					<tbody>
+						<tr>
+							<td>
+								<button
+									type="button"
+									onClick={() => table.options.meta?.onRowDetailsOpen?.(rowIndex)}
+								>
+									Open row {rowIndex + 1}
+								</button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			);
+		};
+
+		useRowDetailsStore.setState({ rowIndex: 0 });
+		render(
+			<>
+				<GridRowButton rowIndex={1} />
+				<RowDetailsSheet
+					tableName="users"
+					rows={fixtures.rows}
+				/>
+			</>,
+			{ wrapper },
+		);
+
+		const nameInput = await screen.findByDisplayValue("Ada");
+		await user.clear(nameInput);
+		await user.type(nameInput, "Grace");
+		await user.click(screen.getByRole("button", { name: "Open row 2" }));
+
+		expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
+		expect(screen.getByDisplayValue("Grace")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+		expect(await screen.findByDisplayValue("Bob")).toBeInTheDocument();
+	});
+
 	it("resets all fields when untouched draft receives refreshed row data", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.setState({ rowIndex: 0 });
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -417,8 +479,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("preserves dirty fields when refreshed row has the same record identity", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.setState({ rowIndex: 0 });
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -446,8 +507,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("resets to new record values when row identity changes underneath", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.setState({ rowIndex: 0 });
 
 		const { rerender } = render(
 			<RowDetailsSheet

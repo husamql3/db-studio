@@ -35,8 +35,6 @@ import { useUpdateRecords } from "../hooks/use-update-records";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { isGeneratedColumn } from "../utils/row-details-utils";
 
-type PendingAction = null | "close" | "delete" | number;
-
 const RowDetailsField = ({
 	column,
 	value,
@@ -111,30 +109,20 @@ export const RowDetailsSheet = ({
 	rows: TableRecord[];
 }) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const { rowIndex, selectRowDetails, clearRowDetails } = useRowDetailsStore();
+
+	const { rowIndex, pendingAction, request, discardChanges, keepEditing, closeRowDetails } =
+		useRowDetailsStore();
+
 	const schemaName = useTableSchemaName();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 	const { saveRecords, isSaving } = useUpdateRecords(tableName);
 	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });
 
-	// Confirmation dialogs go through the overlay registry; the local state below
-	// is the payload each one acts on, never its open flag.
-	const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 	// The values a save waiting for the primary key confirmation writes.
 	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);
 
-	const openDiscardConfirm = (action: PendingAction) => {
-		setPendingAction(action);
-		openOverlay("tables.row-discard-changes");
-	};
-
-	const closeDiscardConfirm = () => {
-		setPendingAction(null);
-		closeOverlay("tables.row-discard-changes");
-	};
-
-	const open = isOverlayOpen("tables.row-details") && rowIndex !== null;
+	const open = rowIndex !== null;
 	const row = rowIndex === null ? undefined : rows[rowIndex];
 	const isBusy = isSaving || isDeletingCells;
 
@@ -149,65 +137,19 @@ export const RowDetailsSheet = ({
 
 	// The selected index can fall off the page after the data changes.
 	useEffect(() => {
-		if (open && rowIndex !== null && !rows[rowIndex]) {
-			if (isDirty) {
-				openDiscardConfirm("close");
-			} else {
-				clearRowDetails();
-				closeOverlay("tables.row-details");
-			}
-		}
-	}, [open, rowIndex, rows, isDirty, clearRowDetails, closeOverlay]);
-
-	const closeSheet = () => {
-		clearRowDetails();
-		closeOverlay("tables.row-change-primary-key");
-		closeOverlay("tables.row-delete-record");
-		closeOverlay("tables.row-discard-changes");
-		closeOverlay("tables.row-details");
-	};
+		if (rowIndex !== null && !rows[rowIndex]) request("close");
+	}, [rowIndex, rows, request]);
 
 	const requestClose = () => {
-		if (isBusy) return;
-
-		if (isDirty) {
-			openDiscardConfirm("close");
-		} else {
-			closeSheet();
-		}
+		if (!isBusy) request("close");
 	};
 
 	const requestNavigate = (index: number) => {
-		if (isBusy || index === rowIndex || index < 0 || index >= rows.length) return;
-
-		if (isDirty) {
-			openDiscardConfirm(index);
-		} else {
-			selectRowDetails(index);
-		}
+		if (!isBusy && index >= 0 && index < rows.length) request(index);
 	};
 
 	const requestDelete = () => {
-		if (isBusy || deleteReason) return;
-
-		if (isDirty) {
-			openDiscardConfirm("delete");
-		} else {
-			openOverlay("tables.row-delete-record");
-		}
-	};
-
-	const confirmDiscard = () => {
-		const action = pendingAction;
-		closeDiscardConfirm();
-
-		if (action === "close") {
-			closeSheet();
-		} else if (action === "delete") {
-			openOverlay("tables.row-delete-record");
-		} else if (typeof action === "number") {
-			selectRowDetails(action);
-		}
+		if (!isBusy && !deleteReason) request("delete");
 	};
 
 	const doSave = async (values: Record<string, unknown>) => {
@@ -222,7 +164,7 @@ export const RowDetailsSheet = ({
 				})),
 			);
 			reset(getValues());
-			closeSheet();
+			closeRowDetails();
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
 		}
@@ -263,7 +205,7 @@ export const RowDetailsSheet = ({
 			const result = await deleteCells([row]);
 
 			if (result.deletedCount > 0) {
-				closeSheet();
+				closeRowDetails();
 			}
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
@@ -283,7 +225,7 @@ export const RowDetailsSheet = ({
 			requestNavigate(event.key === "ArrowUp" ? rowIndex - 1 : rowIndex + 1);
 		},
 		{ enabled: open && !isBusy },
-		[open, isBusy, rowIndex, rows.length, isDirty],
+		[open, isBusy, rowIndex, rows.length],
 	);
 
 	return (
@@ -414,9 +356,9 @@ export const RowDetailsSheet = ({
 			</SheetSidebar>
 
 			<AlertDialog
-				open={isOverlayOpen("tables.row-discard-changes")}
+				open={pendingAction !== null}
 				onOpenChange={(isOpen) => {
-					if (!isOpen) closeDiscardConfirm();
+					if (!isOpen) keepEditing();
 				}}
 			>
 				<AlertDialogContent>
@@ -428,7 +370,7 @@ export const RowDetailsSheet = ({
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDiscard}>Discard changes</AlertDialogAction>
+						<AlertDialogAction onClick={discardChanges}>Discard changes</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>

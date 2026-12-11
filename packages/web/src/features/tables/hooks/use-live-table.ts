@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
+import { useIsRecordFormOpen } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
@@ -33,15 +33,10 @@ export const useLiveTable = ({
 
 	const { selectedDatabase } = useDatabaseStore();
 	const { updates } = useUpdateCellStore();
-	const { openOverlays } = useOverlayStore();
 	const { isDirty: isRowDetailsDirty } = useRowDetailsStore();
+	const isRecordFormOpen = useIsRecordFormOpen();
 
-	const hasCellUpdates = updates.size > 0;
-	const hasOpenRecordOverlay = openOverlays.some((id) => id.startsWith("records."));
-	const hasDirtyRowDetails = isRowDetailsDirty && openOverlays.includes("tables.row-details");
-
-	const isEditing =
-		isEditingCell || hasCellUpdates || hasOpenRecordOverlay || hasDirtyRowDetails;
+	const isEditing = isEditingCell || updates.size > 0 || isRecordFormOpen || isRowDetailsDirty;
 
 	const prevRowsRef = useRef<TableRecord[] | null>(null);
 	const refetchRef = useRef(refetchTableData);

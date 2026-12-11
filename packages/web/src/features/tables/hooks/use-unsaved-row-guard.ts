@@ -1,5 +1,4 @@
 import { useBlocker } from "@tanstack/react-router";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 
@@ -15,9 +14,8 @@ const leavesPage = (from?: { pathname: string }, to?: { pathname: string }) =>
  * so the browser asks first while any exists.
  */
 export const useUnsavedRowGuard = (scopeId: string) => {
-	const { clearRowDetails } = useRowDetailsStore();
+	const { closeRowDetails } = useRowDetailsStore();
 	const { clearUpdates } = useUpdateCellStore();
-	const { closeOverlay } = useOverlayStore();
 
 	// Read through getState so the predicates never block on a stale render.
 	const { status, current, next, proceed, reset } = useBlocker({
@@ -32,8 +30,7 @@ export const useUnsavedRowGuard = (scopeId: string) => {
 	return {
 		isBlocked: status === "blocked",
 		discardAndContinue: () => {
-			clearRowDetails();
-			closeOverlay("tables.row-details");
+			closeRowDetails();
 
 			if (leavesPage(current, next)) clearUpdates(scopeId);
 			proceed?.();

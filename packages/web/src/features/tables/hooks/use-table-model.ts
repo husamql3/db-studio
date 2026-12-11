@@ -7,7 +7,6 @@ import type {
 	TableRecord,
 } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { TableCell } from "../components/table-cell";
 import { TableSelector } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
@@ -146,10 +145,7 @@ export const useTableModel = ({
 		[editingCell, handleCellNavigate],
 	);
 
-	const handleRowDetailsOpen = useCallback((rowIndex: number) => {
-		useRowDetailsStore.getState().selectRowDetails(rowIndex);
-		useOverlayStore.getState().openOverlay("tables.row-details");
-	}, []);
+	const openRowDetails = useRowDetailsStore((state) => state.request);
 
 	// A press starts a range at the cell, Shift extends the current one, and dragging stretches it.
 	const handleCellMouseDown = useCallback(
@@ -229,7 +225,7 @@ export const useTableModel = ({
 			onCellEditingStart: handleCellEditingStart,
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
-			onRowDetailsOpen: handleRowDetailsOpen,
+			onRowDetailsOpen: openRowDetails,
 			getIsCellSelected,
 		}),
 		[
@@ -245,7 +241,7 @@ export const useTableModel = ({
 			handleCellEditingStart,
 			handleCellEditingStop,
 			handleCellNavigate,
-			handleRowDetailsOpen,
+			openRowDetails,
 			getIsCellSelected,
 		],
 	);
