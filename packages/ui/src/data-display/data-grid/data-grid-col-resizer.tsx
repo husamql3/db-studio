@@ -44,21 +44,18 @@ function DataGridColumnResizerImpl<TRow>({
 	);
 }
 
-export const DataGridColumnResizer = memo(
-	DataGridColumnResizerImpl,
-	(prev: DataGridColumnResizerProps<any>, next: DataGridColumnResizerProps<any>) => {
-		const prevColumn = prev.header.column;
-		const nextColumn = next.header.column;
+export const DataGridColumnResizer = memo(DataGridColumnResizerImpl, (prev, next) => {
+	const prevColumn = prev.header.column;
+	const nextColumn = next.header.column;
 
-		if (
-			prevColumn.getIsResizing() !== nextColumn.getIsResizing() ||
-			prevColumn.getSize() !== nextColumn.getSize()
-		) {
-			return false;
-		}
+	if (
+		prevColumn.getIsResizing() !== nextColumn.getIsResizing() ||
+		prevColumn.getSize() !== nextColumn.getSize()
+	) {
+		return false;
+	}
 
-		if (prev.label !== next.label) return false;
+	if (prev.label !== next.label) return false;
 
-		return true;
-	},
-) as typeof DataGridColumnResizerImpl;
+	return true;
+}) as typeof DataGridColumnResizerImpl;

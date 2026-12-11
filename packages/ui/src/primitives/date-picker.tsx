@@ -49,15 +49,11 @@ interface DatePickerProps {
 	onChange?: (date: Date | null | undefined) => void;
 	placeholder?: string;
 	className?: string;
-	disabled?: boolean;
-	startYear?: number;
-	endYear?: number;
 	icon?: boolean;
 	isFormatted?: boolean;
 	showTime?: boolean;
 	/** Offers the NULL preset. */
 	nullable?: boolean;
-	modal?: boolean;
 	/** Controls the calendar; leave unset to let the trigger open and close it. */
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
@@ -70,14 +66,10 @@ export function DatePicker({
 	onChange,
 	placeholder = "Pick a date",
 	className,
-	disabled,
-	startYear = 1980,
-	endYear = new Date().getFullYear() + 10,
 	icon = true,
 	isFormatted = true,
 	showTime = false,
 	nullable = false,
-	modal,
 	open: openProp,
 	onOpenChange,
 	onEscapeKeyDown,
@@ -163,7 +155,6 @@ export function DatePicker({
 
 	return (
 		<Popover
-			modal={modal}
 			open={open}
 			onOpenChange={setOpen}
 		>
@@ -175,7 +166,6 @@ export function DatePicker({
 						!value && "text-muted-foreground",
 						className,
 					)}
-					disabled={disabled}
 				>
 					{icon && <CalendarIcon className="mr-2 size-4" />}
 					{displayValue}
@@ -246,8 +236,8 @@ export function DatePicker({
 						required
 						onSelect={handleSelect}
 						selected={value || undefined}
-						startMonth={new Date(startYear, 0)}
-						endMonth={new Date(endYear, 11)}
+						startMonth={new Date(1980, 0)}
+						endMonth={new Date(today.getFullYear() + 10, 11)}
 					/>
 					{showTime && (
 						<div className="flex border-l">
