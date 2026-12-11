@@ -24,8 +24,6 @@ export const DataGridBodyRow = <TRow,>({
 
 	return (
 		<tr
-			data-index={virtualRow.index}
-			key={row.id}
 			className="flex absolute w-fit border-b items-center text-sm hover:bg-accent/20 data-[state=open]:bg-accent/40 [&_svg]:size-4"
 			style={{
 				height: virtualRow.size,

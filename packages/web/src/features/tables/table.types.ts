@@ -47,7 +47,6 @@ declare module "@tanstack/react-table" {
 
 		getIsCellSelected?: (rowIndex: number, columnId: string) => boolean;
 
-		onCellDoubleClick?: (rowIndex: number, columnId: string) => void;
 		onCellMouseDown?: (rowIndex: number, columnId: string, event: React.MouseEvent) => void;
 		onCellMouseEnter?: (rowIndex: number, columnId: string, event: React.MouseEvent) => void;
 		onCellEditingStop?: (opts?: { direction?: NavigationDirection }) => void;

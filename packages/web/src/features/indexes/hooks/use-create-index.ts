@@ -26,10 +26,7 @@ export const useCreateIndex = ({ tableName, schemaName }: TableRef) => {
 			return res.data.data;
 		},
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({
-				queryKey: indexKeys.byTable(tableName),
-				exact: false,
-			});
+			await queryClient.invalidateQueries({ queryKey: indexKeys.byTable(tableName) });
 		},
 	});
 

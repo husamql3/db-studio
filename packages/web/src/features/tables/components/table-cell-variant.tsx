@@ -400,7 +400,6 @@ const TableSelectCell = memo(
 							className="min-w-[calc(var(--radix-select-trigger-width)+16px)]"
 							onEscapeKeyDown={draft.cancel}
 							onPointerDownOutside={(e) => {
-								// Close the select and keep the value
 								e.preventDefault();
 								draft.end();
 							}}

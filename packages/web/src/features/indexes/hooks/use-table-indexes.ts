@@ -17,7 +17,7 @@ export const useTableIndexes = ({ tableName, schemaName }: TableRef) => {
 		queryKey: indexKeys.table(tableName, selectedDatabase, schemaName),
 		queryFn: () => getTableIndexes(tableName, selectedDatabase, schemaName),
 		select: (res) => res.data.data,
-		enabled: !!tableName && !!selectedDatabase,
+		enabled: !!selectedDatabase,
 	});
 
 	return {

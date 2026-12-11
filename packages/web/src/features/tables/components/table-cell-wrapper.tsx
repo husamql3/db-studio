@@ -118,7 +118,7 @@ export function TableCellWrapper({
 		(event: MouseEvent) => {
 			if (!isEditing) {
 				event.preventDefault();
-				meta?.onCellDoubleClick?.(rowIndex, columnId);
+				meta?.onCellEditingStart?.(rowIndex, columnId);
 			}
 		},
 		[meta, rowIndex, columnId, isEditing],

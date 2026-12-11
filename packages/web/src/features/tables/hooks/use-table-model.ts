@@ -88,13 +88,6 @@ export const useTableModel = ({
 		setFocusedCell({ rowIndex, columnId });
 	}, []);
 
-	const handleCellDoubleClick = useCallback(
-		(rowIndex: number, columnId: string) => {
-			if (!editReason) setEditingCell({ rowIndex, columnId });
-		},
-		[editReason],
-	);
-
 	const handleCellEditingStart = useCallback(
 		(rowIndex: number, columnId: string) => {
 			if (!editReason) setEditingCell({ rowIndex, columnId });
@@ -218,7 +211,6 @@ export const useTableModel = ({
 			onCellClick: handleCellClick,
 			onCellMouseDown: handleCellMouseDown,
 			onCellMouseEnter: handleCellMouseEnter,
-			onCellDoubleClick: handleCellDoubleClick,
 			onCellEditingStart: handleCellEditingStart,
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
@@ -234,7 +226,6 @@ export const useTableModel = ({
 			handleCellClick,
 			handleCellMouseDown,
 			handleCellMouseEnter,
-			handleCellDoubleClick,
 			handleCellEditingStart,
 			handleCellEditingStop,
 			handleCellNavigate,
