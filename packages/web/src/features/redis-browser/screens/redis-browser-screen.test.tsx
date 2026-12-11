@@ -4,14 +4,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useQueriesStore } from "@/stores/queries.store";
+import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer } from "../../../../tests/api";
 import { encodeTextValue } from "../components/redis-value";
 import { RedisBrowserScreen } from "./redis-browser-screen";
-
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 
 describe("Open in runner", () => {
 	// The runner reads a backslash inside quotes as "take the next character as is", so
@@ -51,6 +49,9 @@ describe("Open in runner", () => {
 
 		await userEvent.click(await screen.findByRole("button", { name: /Runner/ }));
 
-		expect(useQueriesStore.getState().queries.at(-1)?.query).toBe(command);
+		expect(useRunnerRequestStore.getState().request).toMatchObject({
+			query: command,
+			run: false,
+		});
 	});
 });
