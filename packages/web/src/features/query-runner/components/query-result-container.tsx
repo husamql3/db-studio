@@ -7,6 +7,7 @@ import { Braces, Download, X } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { ReportProblemLink } from "@/components/report-problem-link";
 import { askAssistant } from "@/features/ai-assistant";
 import { RUNNER_STATE_KEYS } from "../constants";
 import { resultsToCsv } from "../utils/export-results";
@@ -67,6 +68,7 @@ export const QueryResultContainer = ({
 						>
 							Suggest fix
 						</Button>
+						{error && <ReportProblemLink error={error} />}
 					</div>
 				</div>
 			);
@@ -106,7 +108,7 @@ export const QueryResultContainer = ({
 				{results.message ?? "0 rows returned"}
 			</p>
 		);
-	}, [showAs, results, errorMessage, lastExecutedQuery]);
+	}, [showAs, results, error, errorMessage, lastExecutedQuery]);
 
 	return (
 		<section

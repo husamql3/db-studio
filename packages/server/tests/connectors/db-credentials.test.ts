@@ -60,6 +60,12 @@ vi.mock("ioredis", () => ({
 		connect() {
 			return Promise.resolve();
 		}
+		on() {
+			return this;
+		}
+		off() {
+			return this;
+		}
 		info() {
 			return Promise.resolve("redis_version:7.2.0\r\nredis_mode:standalone\r\n");
 		}
