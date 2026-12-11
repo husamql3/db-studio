@@ -16,7 +16,6 @@ export function useTheme() {
 	};
 }
 
-/** Applies the resolved theme to the page; the root route calls it once. */
 export const useApplyTheme = () => {
 	const { resolvedTheme } = useTheme();
 

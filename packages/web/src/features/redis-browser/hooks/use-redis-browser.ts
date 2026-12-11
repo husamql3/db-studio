@@ -139,7 +139,10 @@ export const useRedisKeyMutations = () => {
 					() => true,
 					() => false,
 				),
-		/** Never rejects: resolves to the result, "conflict" when the key changed since it was read, or undefined on another failure. */
+		/**
+		 * Never rejects: resolves to the result, to "conflict" when the key changed since it was
+		 * read, or to undefined on another failure.
+		 */
 		applyAction: (key: string, data: KeyActionSchemaType) =>
 			toast
 				.promise(actionMutation.mutateAsync({ key, data }), {
@@ -149,7 +152,7 @@ export const useRedisKeyMutations = () => {
 				})
 				.unwrap()
 				.catch(revisionConflict),
-		/** Never rejects: resolves to the result, "conflict" when the key changed since it was read, or undefined on another failure. */
+		/** Never rejects, like applyAction. */
 		deleteKey: (key: string, expectedRevision: string, force: boolean) =>
 			toast
 				.promise(deleteMutation.mutateAsync({ key, expectedRevision, force }), {

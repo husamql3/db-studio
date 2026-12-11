@@ -39,7 +39,8 @@ export const TableCell = ({
 	const column = cell.column.columnDef.meta?.column;
 	const columnId = cell.column.id;
 
-	// A selector must return a stable value: a JSON value is parsed anew on every call, its text is not.
+	// A store selector must return a stable value: a JSON value is parsed anew on every call,
+	// its text is not.
 	const copyText = useUpdateCellStore((state) =>
 		meta && column
 			? cellText(state.getShownValue(cell.row.original, column, meta.editScope))

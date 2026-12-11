@@ -6,7 +6,6 @@ import type { RefObject } from "react";
 // measuring each mounted row forced a synchronous layout per row on every render and scroll.
 const ROW_HEIGHT = 33;
 
-/** The rows of a grid that scrolls in `scrollRef`. */
 export const useRowVirtualizer = (
 	count: number,
 	scrollRef: RefObject<HTMLDivElement | null>,
