@@ -1,3 +1,4 @@
+import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,15 @@ const QUERY = "SELECT * FROM items LIMIT 5;";
 const answer = (language: string, code = QUERY) =>
 	`Here you go:\n\n\`\`\`${language}\n${code}\n\`\`\`\n`;
 
+/** The answer inside the app's router, which knows the page it is on. */
+const renderAnswer = (markdown: string) => {
+	const routeTree = createRootRoute({
+		component: () => <MessageResponse>{markdown}</MessageResponse>,
+	});
+
+	render(<RouterProvider router={createRouter({ routeTree, history })} />);
+};
+
 describe("query code block actions", () => {
 	beforeEach(() => {
 		history.push("/table");
@@ -20,7 +30,7 @@ describe("query code block actions", () => {
 
 	it("copies the query and confirms it", async () => {
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+		renderAnswer(answer("sql"));
 
 		await user.click(await screen.findByRole("button", { name: "Copy" }));
 
@@ -33,7 +43,7 @@ describe("query code block actions", () => {
 		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
 			new DOMException("Document is not focused.", "NotAllowedError"),
 		);
-		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+		renderAnswer(answer("sql"));
 
 		await user.click(await screen.findByRole("button", { name: "Copy" }));
 
@@ -42,7 +52,7 @@ describe("query code block actions", () => {
 
 	it("opens the query in the runner page from another page", async () => {
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+		renderAnswer(answer("sql"));
 
 		await user.click(await screen.findByRole("button", { name: "Open in Runner" }));
 
@@ -56,7 +66,7 @@ describe("query code block actions", () => {
 	it("runs the query in the runner already open, without navigating", async () => {
 		history.push("/runner/q1");
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("postgresql")}</MessageResponse>);
+		renderAnswer(answer("postgresql"));
 
 		expect(
 			await screen.findByRole("button", { name: "Insert into Runner" }),
@@ -71,7 +81,7 @@ describe("query code block actions", () => {
 	});
 
 	it("offers only Copy for a language the connected engine cannot run", async () => {
-		render(<MessageResponse>{answer("json", '{ "a": 1 }')}</MessageResponse>);
+		renderAnswer(answer("json", '{ "a": 1 }'));
 
 		expect(await screen.findByRole("button", { name: "Copy" })).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
