@@ -764,6 +764,8 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 		const mongoDb = await connector("mongodb").db(db);
 		const collection = mongoDb.collection(tableName);
 
+		this.assertWholeKey(["_id"], keyColumns);
+
 		let totalUpdated = 0;
 		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
@@ -786,7 +788,8 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 
 			const result = await collection.updateOne(filter, { $set: updateSet });
 
-			if (result.matchedCount === 0) throw this.recordMissing(tableName, keyColumns, keyValues);
+			if (result.matchedCount === 0)
+				throw this.recordMissing(tableName, keyColumns, keyValues);
 
 			totalUpdated += result.modifiedCount;
 		}

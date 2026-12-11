@@ -108,7 +108,7 @@ describe("MongoAdapter.updateRecords", () => {
 		mockGetMongoDb.mockResolvedValue({ collection: () => ({ updateOne }) });
 	});
 
-	it("filters on every key column of a composite key", async () => {
+	it("refuses an update keyed on a field other than _id instead of writing an arbitrary match", async () => {
 		await expect(
 			new MongoAdapter().updateRecords({
 				db: "appdb",
@@ -122,12 +122,9 @@ describe("MongoAdapter.updateRecords", () => {
 					},
 				],
 			}),
-		).resolves.toEqual({ updatedCount: 1 });
+		).rejects.toMatchObject({ status: 400 });
 
-		expect(updateOne).toHaveBeenCalledWith(
-			{ tenant_id: 7, user_id: 42 },
-			{ $set: { name: "Grace" } },
-		);
+		expect(updateOne).not.toHaveBeenCalled();
 	});
 
 	it("rejects an attempt to update the immutable _id field", async () => {

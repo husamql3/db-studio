@@ -267,6 +267,19 @@ export abstract class BaseAdapter implements IDbAdapter {
 	}
 
 	/**
+	 * An update matched on part of a primary key would write every row sharing those
+	 * values, so the request must name every key column of the table.
+	 */
+	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
+		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
+
+		if (missing.length > 0)
+			throw new HTTPException(400, {
+				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
+			});
+	}
+
+	/**
 	 * The column a delete matches its rows on: the table's key column, or on a keyless table the
 	 * one the request names. A delete carries one column per row, so on a composite key, or on a
 	 * column that is not the key, it would match every row sharing that value; both answer 400.

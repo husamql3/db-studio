@@ -271,19 +271,6 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 	/** How a page continues from the one before: after its cursor row, or by OFFSET. */
 	protected abstract readonly paging: KeysetDialect | "offset";
 
-	/**
-	 * An update matched on part of a primary key would write every row sharing those
-	 * values, so the request must name every key column of the table.
-	 */
-	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
-		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
-
-		if (missing.length > 0)
-			throw new HTTPException(400, {
-				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
-			});
-	}
-
 	protected abstract connect<T>(db: string, work: (conn: Conn) => Promise<T>): Promise<T>;
 
 	protected abstract rows<T = Record<string, unknown>>(
