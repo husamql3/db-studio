@@ -1,20 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useRunnerRequestStore } from "@/features/query-runner/stores/runner-request.store";
+import { history } from "@/lib/history";
 import { useDatabaseStore } from "@/stores/database.store";
+import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { MessageResponse } from "./message";
-
-const router = vi.hoisted(() => ({ pathname: "/table", navigate: vi.fn() }));
-
-vi.mock("@tanstack/react-router", () => ({
-	useNavigate: () => router.navigate,
-	useRouterState: ({
-		select,
-	}: {
-		select: (state: { location: { pathname: string } }) => boolean;
-	}) => select({ location: { pathname: router.pathname } }),
-}));
 
 const QUERY = "SELECT * FROM items LIMIT 5;";
 
@@ -23,8 +13,7 @@ const answer = (language: string, code = QUERY) =>
 
 describe("query code block actions", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		router.pathname = "/table";
+		history.push("/table");
 		useDatabaseStore.setState({ dbType: "pg" });
 		useRunnerRequestStore.setState({ request: null });
 	});
@@ -39,6 +28,18 @@ describe("query code block actions", () => {
 		expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
 	});
 
+	it("leaves Copy as it was when the clipboard refuses the write", async () => {
+		const user = userEvent.setup();
+		vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+			new DOMException("Document is not focused.", "NotAllowedError"),
+		);
+		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+
+		await user.click(await screen.findByRole("button", { name: "Copy" }));
+
+		expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+	});
+
 	it("opens the query in the runner page from another page", async () => {
 		const user = userEvent.setup();
 		render(<MessageResponse>{answer("sql")}</MessageResponse>);
@@ -49,11 +50,11 @@ describe("query code block actions", () => {
 			query: QUERY,
 			run: false,
 		});
-		expect(router.navigate).toHaveBeenCalledWith({ to: "/runner" });
+		expect(window.location.pathname).toBe("/runner");
 	});
 
 	it("runs the query in the runner already open, without navigating", async () => {
-		router.pathname = "/runner/q1";
+		history.push("/runner/q1");
 		const user = userEvent.setup();
 		render(<MessageResponse>{answer("postgresql")}</MessageResponse>);
 
@@ -66,7 +67,7 @@ describe("query code block actions", () => {
 			query: QUERY,
 			run: true,
 		});
-		expect(router.navigate).not.toHaveBeenCalled();
+		expect(window.location.pathname).toBe("/runner/q1");
 	});
 
 	it("offers only Copy for a language the connected engine cannot run", async () => {

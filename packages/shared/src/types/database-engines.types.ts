@@ -5,26 +5,52 @@ type ForeignKeyAction = (typeof FOREIGN_KEY_ACTIONS)[number];
 
 export type DataModel = "relational" | "document" | "key-value";
 
-type EditorLanguage = "pgsql" | "json" | "plaintext";
+/** The query runner's editor language; `pgsql` is every SQL engine's, not PostgreSQL's alone. */
+export type EditorLanguage = "pgsql" | "json" | "plaintext";
 
-/**
- * The code fence tags whose blocks the runner of each editor language runs. The chat assistant is
- * asked for the first.
- */
-export const RUNNABLE_FENCES: Record<EditorLanguage, readonly [string, ...string[]]> = {
-	pgsql: [
-		"sql",
-		"pgsql",
-		"postgres",
-		"postgresql",
-		"mysql",
-		"tsql",
-		"sqlite",
-		"plsql",
-		"clickhouse",
-	],
-	json: ["json"],
-	plaintext: ["redis"],
+type EditorLanguageTraits = {
+	/** Code fence tags whose blocks the runner runs; the chat assistant is asked for the first. */
+	fences: readonly [string, ...string[]];
+	/** The runner's text before anything is typed. */
+	placeholder: string;
+	/** Commands that destroy data, so they run only once the user types their name. */
+	confirmCommands: readonly string[];
+};
+
+export const EDITOR_LANGUAGES: Record<EditorLanguage, EditorLanguageTraits> = {
+	pgsql: {
+		fences: [
+			"sql",
+			"pgsql",
+			"postgres",
+			"postgresql",
+			"mysql",
+			"tsql",
+			"sqlite",
+			"plsql",
+			"duckdb",
+			"clickhouse",
+		],
+		placeholder: "-- Your query here...\n",
+		confirmCommands: [],
+	},
+	json: {
+		fences: ["json"],
+		// One operation of the payload MongoDB's runner reads (`mongoQuerySchema` on the server).
+		placeholder: `{
+  "collection": "your_collection",
+  "operation": "find",
+  "filter": {},
+  "sort": { "_id": 1 },
+  "limit": 50
+}`,
+		confirmCommands: [],
+	},
+	plaintext: {
+		fences: ["redis"],
+		placeholder: "PING",
+		confirmCommands: ["FLUSHDB", "FLUSHALL"],
+	},
 };
 
 interface DatabaseEngineBase {
