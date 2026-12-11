@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Sourced by the init-db scripts that seed a local database.
+# Sourced by the init-db scripts that seed a local database:
+# `write_database_url <url>` points the server at it through DATABASE_URL in the root .env.
 
-# Sets DATABASE_URL in the root .env to $1, replacing the line that has one or adding it, so the
-# server opens the database just seeded.
 write_database_url() {
   local env_file content
   env_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.env"
