@@ -1,20 +1,24 @@
 import {
-	API_DB_RESOURCES,
+	apiPathParts,
 	DEFAULTS,
 	HEADERS,
 	operationName,
 	sentryRelease,
 } from "@db-studio/shared/constants";
-import { DATABASE_TYPES, type TelemetryConfig } from "@db-studio/shared/types";
+import type { TelemetryConfig } from "@db-studio/shared/types";
 import { SECTIONS } from "@/lib/sections";
 import { type RequestWatcher, watchRequests } from "@/shared/api";
 
 type Sentry = Pick<typeof import("@sentry/react"), "addBreadcrumb" | "captureException">;
 
-const DB_SCOPED_API_PATH = new RegExp(
-	`${DEFAULTS.API_PREFIX}/(?:${DATABASE_TYPES.join("|")})/(${API_DB_RESOURCES.join("|")})(?:/\\S*)?`,
-	"g",
-);
+const API_PATH = new RegExp(`${DEFAULTS.API_PREFIX}(/\\S*)`, "g");
+
+/** An engine's API path keeps only its resource: what follows names a table or a key. */
+const scrubApiPath = (path: string, relative: string): string => {
+	const { dbType, resource } = apiPathParts(relative);
+
+	return dbType && resource ? `${DEFAULTS.API_PREFIX}/${resource}` : path;
+};
 
 /** App paths whose second segment names a table or a saved query. */
 const APP_ID_PATH = new RegExp(
@@ -152,7 +156,7 @@ export const initSentry = async ({ installationId }: TelemetryConfig): Promise<v
 		beforeSendSpan(span) {
 			const description = span.description
 				?.replace(/[?#].*$/, "")
-				.replace(DB_SCOPED_API_PATH, `${DEFAULTS.API_PREFIX}/$1`)
+				.replace(API_PATH, scrubApiPath)
 				.replace(APP_ID_PATH, "/$1/:id");
 
 			return { ...span, description, data: {} };

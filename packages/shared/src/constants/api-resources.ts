@@ -16,29 +16,28 @@ export const API_DB_RESOURCES = [
 	"logs",
 ] as const;
 
-const API_RESOURCES: ReadonlySet<string> = new Set([
-	...API_ROOT_RESOURCES,
-	...API_DB_RESOURCES,
-]);
-
-const ENGINE_SEGMENTS: ReadonlySet<string> = new Set(DATABASE_TYPES);
+const API_RESOURCES = [...API_ROOT_RESOURCES, ...API_DB_RESOURCES];
 
 /**
- * The telemetry name of a request: its method and the resource its path names, or `other`, so
- * names stay a fixed set and never carry a table or query name. `path` is relative to
- * `API_PREFIX`, with or without its `/:dbType` segment.
+ * The engine and the resource an API path names, each undefined where it names none. `path` is
+ * relative to `API_PREFIX`: `/:dbType/:resource/...`, or `/:resource/...` for a root resource
+ * or a request whose base URL already holds the engine.
  */
-export const operationName = (
-	method: string | undefined,
-	path: string | undefined,
-): string => {
-	const segments = (path ?? "")
+export const apiPathParts = (path: string | undefined) => {
+	const [first, second] = (path ?? "")
 		.replace(/[?#].*$/, "")
 		.split("/")
 		.filter(Boolean);
 
-	const [first, second] = segments;
-	const resource = first && ENGINE_SEGMENTS.has(first) ? second : first;
+	const dbType = DATABASE_TYPES.find((type) => type === first);
+	const segment = dbType ? second : first;
 
-	return `${method?.toLowerCase() ?? "unknown"}_${resource && API_RESOURCES.has(resource) ? resource : "other"}`;
+	return { dbType, resource: API_RESOURCES.find((resource) => resource === segment) };
 };
+
+/**
+ * The telemetry name of a request: its method and the resource its path names, or `other`, so
+ * names stay a fixed set and never carry a table or query name.
+ */
+export const operationName = (method: string | undefined, path: string | undefined): string =>
+	`${method?.toLowerCase() ?? "unknown"}_${apiPathParts(path).resource ?? "other"}`;

@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEFAULTS, operationName, POSTHOG, sentryRelease } from "@db-studio/shared/constants";
 import {
-	DATABASE_TYPES,
-	type DatabaseTypeSchema,
-	type TelemetryConfig,
-} from "@db-studio/shared/types";
+	apiPathParts,
+	DEFAULTS,
+	operationName,
+	POSTHOG,
+	sentryRelease,
+} from "@db-studio/shared/constants";
+import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
 import { stateDir, type TelemetryOptions } from "@/config.js";
@@ -155,18 +157,18 @@ export const outcomeForStatus = (status: number): Outcome => {
 	return "success";
 };
 
-const DB_TYPE_PATH = new RegExp(
-	`^${DEFAULTS.API_PREFIX}/(${DATABASE_TYPES.join("|")})(?=/|$)`,
-);
+/** `pathname` relative to `API_PREFIX`; undefined outside the API. */
+const apiPath = (pathname: string): string | undefined =>
+	pathname.startsWith(`${DEFAULTS.API_PREFIX}/`)
+		? pathname.slice(DEFAULTS.API_PREFIX.length)
+		: undefined;
 
 /** Paths outside the API report as "other". */
 export const operationForRequest = (method: string, pathname: string): string =>
-	pathname.startsWith(`${DEFAULTS.API_PREFIX}/`)
-		? operationName(method, pathname.slice(DEFAULTS.API_PREFIX.length))
-		: operationName(method, undefined);
+	operationName(method, apiPath(pathname));
 
 export const databaseTypeForRequest = (pathname: string): DatabaseTypeSchema | undefined =>
-	pathname.match(DB_TYPE_PATH)?.[1] as DatabaseTypeSchema | undefined;
+	apiPathParts(apiPath(pathname)).dbType;
 
 export const initServerObservability = (telemetry: TelemetryOptions): void => {
 	options = telemetry;
