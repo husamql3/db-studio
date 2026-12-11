@@ -1,3 +1,4 @@
+import { DEFAULT_FOREIGN_KEY_ACTION } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import {
 	Command,
@@ -74,8 +75,8 @@ export const ReferencedTableField = ({ index }: { index: number }) => {
 												onSelect={() => {
 													// A new table's columns differ, so the picked column resets.
 													field.onChange({
-														onUpdate: field.value?.onUpdate ?? "NO ACTION",
-														onDelete: field.value?.onDelete ?? "NO ACTION",
+														onUpdate: field.value?.onUpdate ?? DEFAULT_FOREIGN_KEY_ACTION,
+														onDelete: field.value?.onDelete ?? DEFAULT_FOREIGN_KEY_ACTION,
 														referencedTable: table.tableName,
 														referencedColumn: "",
 													});

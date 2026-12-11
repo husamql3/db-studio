@@ -14,7 +14,7 @@ import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { cn } from "@db-studio/ui/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, KeyRound, Link2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { z } from "zod";
@@ -23,13 +23,15 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { columnNameSchema } from "./column-fields/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
+import { ColumnKeyIcon } from "./column-key-icon";
 
 const editTableFormSchema = z.object({
 	fields: z
 		.array(
 			z.object({
-				columnName: z.string().trim().min(1, "Column name is required"),
+				columnName: columnNameSchema,
 				columnType: z.string(),
 			}),
 		)
@@ -273,19 +275,7 @@ const ColumnRow = ({
 		<div className={cn("grid grid-cols-3 gap-4 px-5 py-3", change && "bg-primary/5")}>
 			<div className="col-span-1 flex min-w-0 flex-col gap-1.5">
 				<span className="flex items-center gap-1.5">
-					{col.isPrimaryKey ? (
-						<KeyRound
-							aria-label="Primary key"
-							className="size-3.5 shrink-0 text-amber-500"
-						/>
-					) : col.isForeignKey ? (
-						<Link2
-							aria-label={`References ${col.referencedTable}.${col.referencedColumn}`}
-							className="size-3.5 shrink-0 text-sky-500"
-						/>
-					) : (
-						<span className="size-3.5 shrink-0" />
-					)}
+					<ColumnKeyIcon column={col} />
 					<span className="truncate font-mono text-sm font-medium">{col.columnName}</span>
 				</span>
 				<div className="flex min-w-0 flex-wrap items-center gap-1 pl-5">

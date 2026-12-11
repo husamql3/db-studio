@@ -13,12 +13,7 @@ const makeDetail = (
 	type: value.kind,
 	ttlMs: -1,
 	memoryBytes: 64,
-	length:
-		"entries" in value
-			? value.entries.length
-			: "members" in value
-				? value.members.length
-				: null,
+	length: "entries" in value ? value.entries.length : null,
 	revision: "rev-1",
 	value,
 	nextCursor: null,

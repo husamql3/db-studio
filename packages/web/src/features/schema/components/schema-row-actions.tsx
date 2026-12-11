@@ -21,22 +21,20 @@ import { Label } from "@db-studio/ui/label";
 import { EllipsisVertical, Pencil, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useRenameColumn } from "../hooks/use-rename-column";
-import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { openEditColumn } from "../stores/schema-edit.store";
+import { columnNameSchema } from "./column-fields/column-field";
 import { DropColumnDialog } from "./drop-column-dialog";
 
 export const SchemaRowActions = ({
 	col,
 	tableName,
+	schemaName,
 }: {
 	col: ColumnInfoSchemaType;
 	tableName: string;
+	schemaName: string | undefined;
 }) => {
-	const { openOverlay } = useOverlayStore();
-	const { setEditingColumn } = useSchemaEditStore();
-	const schemaName = useTableSchemaName();
 	const readOnly = useIsReadOnlyConnection();
 
 	const { renameColumn, isRenamingColumn } = useRenameColumn({
@@ -49,11 +47,6 @@ export const SchemaRowActions = ({
 	const [isDropDialogOpen, setIsDropDialogOpen] = useState(false);
 	const [newColumnName, setNewColumnName] = useState(col.columnName);
 
-	const handleEditColumn = () => {
-		setEditingColumn(col);
-		openOverlay("schema.edit-column");
-	};
-
 	const handleRenameDialogChange = (open: boolean) => {
 		setIsRenameDialogOpen(open);
 
@@ -62,9 +55,9 @@ export const SchemaRowActions = ({
 		}
 	};
 
-	const handleRenameColumn = async () => {
+	const handleRenameColumn = async (name: string) => {
 		try {
-			await renameColumn({ newColumnName: newColumnName.trim() });
+			await renameColumn({ newColumnName: name });
 			handleRenameDialogChange(false);
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
@@ -90,7 +83,7 @@ export const SchemaRowActions = ({
 					className="w-48"
 				>
 					<DropdownMenuGroup>
-						<DropdownMenuItem onClick={handleEditColumn}>
+						<DropdownMenuItem onClick={() => openEditColumn(col)}>
 							<Pencil className="size-4" />
 							Edit Column
 						</DropdownMenuItem>
@@ -145,10 +138,11 @@ const RenameColumnDialog = ({
 	setNewColumnName: (value: string) => void;
 	isOpen: boolean;
 	onOpenChange: (open: boolean) => void;
-	onRename: () => void;
+	onRename: (name: string) => void;
 	isRenaming: boolean;
 }) => {
-	const isDisabled = !newColumnName.trim() || newColumnName.trim() === columnName;
+	const parsed = columnNameSchema.safeParse(newColumnName);
+	const name = parsed.success && parsed.data !== columnName ? parsed.data : null;
 
 	return (
 		<Dialog
@@ -195,8 +189,8 @@ const RenameColumnDialog = ({
 						Cancel
 					</Button>
 					<Button
-						onClick={onRename}
-						disabled={isDisabled || isRenaming}
+						onClick={() => name && onRename(name)}
+						disabled={!name || isRenaming}
 					>
 						{isRenaming ? "Renaming..." : "Rename Column"}
 					</Button>

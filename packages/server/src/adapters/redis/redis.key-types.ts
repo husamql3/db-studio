@@ -34,7 +34,7 @@ export type WholeValue =
 	| { kind: "string"; value: Leaf }
 	| { kind: "hash"; entries: Array<{ field: Leaf; value: Leaf }> }
 	| { kind: "list"; entries: Leaf[] }
-	| { kind: "set"; members: Leaf[] }
+	| { kind: "set"; entries: Leaf[] }
 	| { kind: "zset"; entries: Array<{ member: Leaf; score: ZsetScore }> }
 	| { kind: "stream"; id: string; fields: Array<{ field: Leaf; value: Leaf }> };
 
@@ -57,7 +57,7 @@ const writeValue = (tx: ChainableCommander, key: string | Buffer, value: WholeVa
 			tx.rpush(key, ...value.entries.map(bytes));
 			break;
 		case "set":
-			tx.sadd(key, ...value.members.map(bytes));
+			tx.sadd(key, ...value.entries.map(bytes));
 			break;
 		case "zset":
 			tx.zadd(
@@ -214,7 +214,7 @@ export const KEY_TYPES = {
 		commands: "SMEMBERS / SADD",
 		read: async (client: Redis, key: string) => ({ value: await client.smembers(key) }),
 		shape: "a JSON array of at least one member",
-		value: elements.transform((members): WholeValue => ({ kind: "set", members })),
+		value: elements.transform((entries): WholeValue => ({ kind: "set", entries })),
 	},
 	zset: {
 		table: "zsets",

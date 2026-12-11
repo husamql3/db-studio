@@ -95,8 +95,12 @@ This is a **Bun + Turbo monorepo** with these packages:
 src/
   features/
     query-runner/   — SQL editor, query execution, result display
-    schema/         — column list, add/edit column forms
-    table-builder/  — create table form, foreign key builder
+    schema/         — column list, add/edit column forms, edit-table sheet; the column row
+                      (`ColumnFieldsRow`) and `columnFieldSchema` that table-builder reuses
+    table-builder/  — create table form, foreign key builder (actions from the engine's `foreignKeys` trait)
+    indexes/        — index list, create and drop index
+    visualizer/     — schema diagram of tables and foreign keys
+    redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `lib/redis-key-types.ts`
     tables/         — table grid, cell editing, pagination, exports
     records/        — add record form, bulk insert sheets, FK reference picker
     ai-assistant/   — chat sidebar, askAssistant(prompt), hosted quota (useAiQuota)
@@ -152,6 +156,8 @@ Two export paths:
 - `DATABASE_TYPES = ["pg", "mysql", "mssql", "mongodb", "sqlite", "redis", "duckdb", "oracle", "clickhouse"]` in `database.types.ts`
 - `DATABASE_ENGINES` in `database-engines.types.ts` — per-engine traits, each field commented there (label, URL protocols, data model, editor language, and the capability flags the routes and web gate on); web reads it via `useDatabaseEngine()`
 - `DataTypes` — the cell variants a column type maps to
+- `FORM_COLUMN_TYPES` and `MONGO_BSON_TYPES` in `column.type.ts` — the column types the add-column and create-table forms offer (category, description, whether it can be an array); `mongo.bson.ts` is keyed by `MONGO_BSON_TYPES`
+- `key-browser.types.ts` — the Redis key browser contract: `REDIS_KEY_TYPES`, `redisBytesText` (the bytes-to-text rule), `redisKeyParam`/`redisKeyFromParam` (the empty key is `-` in URLs), `quoteRedisArg` (the runner's quoting), `KEY_DETAILS_PAGE_SIZE`, `KEY_STRING_FULL_BYTES`, `KEY_RAW_CHUNK_BYTES`; every collection value, a set's too, carries `entries`
 
 ## Tooling
 
@@ -320,21 +326,8 @@ Rules:
 
 All sheets, drawers, and modal overlays are controlled through a single typed registry.
 Never create a new ad-hoc `isOpen` boolean in a store or component for a named overlay.
-
-```ts
-type OverlayId =
-  | "table-builder.create-table"
-  | `table-builder.add-foreign-key-${number}`
-  | "schema.add-column"
-  | "schema.edit-column"
-  | "records.add-record"
-  | "records.bulk-insert"
-  | "records.bulk-insert-csv"
-  | "records.bulk-insert-excel"
-  | "records.bulk-insert-json"
-  | "records.record-reference"
-  | "chat.assistant";
-```
+The `OverlayId` union in `overlay.store.ts` names every overlay as `<feature>.<overlay>`
+(for example `schema.edit-column`, `indexes.drop-index`, `redis-browser.create-key`).
 
 **Usage**:
 ```ts
@@ -352,6 +345,13 @@ isOverlayOpen("records.add-record");
 
 To add a new overlay: add its ID to the `OverlayId` union in `overlay.store.ts`, then
 render the overlay component wherever it belongs (route screen or app shell).
+
+An overlay that needs a payload (the column or index it edits) keeps it in its feature store,
+next to an `openX(payload)` helper that sets the payload and opens the overlay, such as
+`openEditColumn(column)` and `openEditTable(table)` in `schema-edit.store.ts` or
+`openDropIndex(index)` in `index-drop.store.ts`. The schema, index and table-builder forms render
+inside their sheet, so a form unmounts and resets on close, and close their overlay once the save
+succeeds.
 
 ### Server Routes (Elysia)
 

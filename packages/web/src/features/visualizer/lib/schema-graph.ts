@@ -1,6 +1,5 @@
 import { graphlib, layout } from "@dagrejs/dagre";
 import type { SchemaGraphTable } from "@/shared/api";
-import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
 
 export type GraphTable = SchemaGraphTable & { id: string };
@@ -13,16 +12,9 @@ export type GraphEdge = {
 	targetColumn: string;
 };
 
-/**
- * Keeps the tables of the selected schema (ALL_SCHEMAS keeps every table) and turns each FK
- * column into an edge. FKs into a table outside the selection are dropped.
- */
-export const buildSchemaGraph = (tables: SchemaGraphTable[], schema: string) => {
-	const visible = (
-		schema === CONSTANTS.ALL_SCHEMAS
-			? tables
-			: tables.filter((table) => table.schemaName === schema)
-	).map((table) => ({ ...table, id: tableId(table) }));
+/** Turns each FK column into an edge; an FK into a table that is not listed is dropped. */
+export const buildSchemaGraph = (tables: SchemaGraphTable[]) => {
+	const visible = tables.map((table) => ({ ...table, id: tableId(table) }));
 
 	const edges: GraphEdge[] = visible.flatMap((table) =>
 		table.columns.flatMap((column) => {
@@ -91,7 +83,6 @@ export const neighbourhood = (edges: GraphEdge[], id: string) => {
 	return { tables, columns, edgeIds };
 };
 
-/** Box width from the longest column name and type, clamped to 220–420px. */
 export const tableWidth = (table: SchemaGraphTable) => {
 	const longest = Math.max(
 		table.tableName.length,

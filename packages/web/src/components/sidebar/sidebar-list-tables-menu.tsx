@@ -34,7 +34,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useSchemaEditStore } from "@/features/schema";
+import { openEditTable } from "@/features/schema";
 import { useCopyTableSchema } from "@/features/table-builder";
 import { useDeleteTable, useExportFile, useRenameTable } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
@@ -60,7 +60,6 @@ export const SidebarListTablesMenu = ({
 	const { deleteTable, forceDeleteTable, isDeletingTable } = useDeleteTable();
 	const { renameTable, isRenamingTable } = useRenameTable({ tableName, schemaName });
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const { setEditingTable } = useSchemaEditStore();
 	const engine = useDatabaseEngine();
 	const readOnlyReason = useIsReadOnlyConnection() ? READ_ONLY_REASON : undefined;
 	const [newTableName, setNewTableName] = useState(tableName);
@@ -194,10 +193,7 @@ export const SidebarListTablesMenu = ({
 							<DropdownMenuItem
 								disabled={Boolean(readOnlyReason)}
 								title={readOnlyReason}
-								onClick={() => {
-									setEditingTable({ tableName, schemaName });
-									openOverlay("schema.edit-table");
-								}}
+								onClick={() => openEditTable({ tableName, schemaName })}
 							>
 								<Pencil className="size-4" />
 								Edit table

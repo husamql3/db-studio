@@ -10,8 +10,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@db-studio/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { ArrowRight, Pencil, RefreshCw, Terminal, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useReducer, useState } from "react";
+import { type ReactNode, useEffect, useReducer } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { useSyncedDraft } from "../hooks/use-synced-draft";
+import { formatBytes, formatDuration, ttlMsFromSeconds } from "../lib/redis-format";
 import { RedisValueInput } from "./redis-value";
 import type { RedisAct } from "./redis-value-editors";
 
@@ -22,30 +24,6 @@ const TTL_PRESETS = [
 	{ label: "1d", ttlMs: 86_400_000 },
 	{ label: "7d", ttlMs: 604_800_000 },
 ] as const;
-
-const formatBytes = (bytes: number | null): string => {
-	if (bytes === null) return "—";
-
-	if (bytes < 1_024) return `${bytes} B`;
-
-	if (bytes < 1_048_576) return `${(bytes / 1_024).toFixed(1)} KiB`;
-
-	return `${(bytes / 1_048_576).toFixed(1)} MiB`;
-};
-
-const formatDuration = (ms: number): string => {
-	const seconds = Math.max(0, Math.ceil(ms / 1_000));
-
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-
-	if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-	const hours = Math.floor(minutes / 60);
-
-	if (hours < 24) return `${hours}h ${minutes % 60}m`;
-
-	return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-};
 
 /** Re-renders once a second while `active`, so TTLs count down live. */
 const useSecondTick = (active: boolean) => {
@@ -58,11 +36,6 @@ const useSecondTick = (active: boolean) => {
 	}, [active]);
 };
 
-/**
- * Key toolbar: name + copy, type badge, live stats, refresh, open-in-runner,
- * rename/TTL popover, and delete. Mount with `key={detail.key.base64}` so the
- * rename/TTL drafts reset when the selected key changes.
- */
 export const RedisKeyHeader = ({
 	detail,
 	label,
@@ -88,8 +61,12 @@ export const RedisKeyHeader = ({
 	onOpenRunner: () => void;
 	onDelete: () => void;
 }) => {
-	const [rename, setRename] = useState<EncodedRedisValueSchemaType | null>(detail.key);
-	const [ttl, setTtl] = useState("");
+	const [rename, setRename] = useSyncedDraft<EncodedRedisValueSchemaType | null>(
+		detail.key,
+		detail.key.base64,
+	);
+
+	const [ttl, setTtl] = useSyncedDraft("", detail.key.base64);
 	useSecondTick(detail.ttlMs > 0);
 
 	const remainingMs =
@@ -264,7 +241,7 @@ export const RedisKeyHeader = ({
 											event.preventDefault();
 
 											if (pending) return;
-											act({ action: "setTtl", ttlMs: ttl ? Number(ttl) * 1_000 : null });
+											act({ action: "setTtl", ttlMs: ttlMsFromSeconds(ttl) });
 										}}
 									>
 										<Input

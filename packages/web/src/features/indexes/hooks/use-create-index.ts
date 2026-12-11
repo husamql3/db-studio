@@ -8,7 +8,6 @@ import {
 } from "@/shared/api";
 import { indexKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 
 export const useCreateIndex = ({
 	tableName,
@@ -18,7 +17,6 @@ export const useCreateIndex = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: createIndexMutation, isPending: isCreatingIndex } = useMutation<
@@ -41,16 +39,17 @@ export const useCreateIndex = ({
 				queryKey: indexKeys.byTable(tableName),
 				exact: false,
 			});
-			closeOverlay("indexes.create-index");
 		},
 	});
 
 	const createIndex = async (data: CreateIndexSchemaType) =>
-		toast.promise(createIndexMutation(data), {
-			loading: "Creating index...",
-			success: (message) => message || "Index created successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to create index"),
-		});
+		toast
+			.promise(createIndexMutation(data), {
+				loading: "Creating index...",
+				success: (message) => message || "Index created successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to create index"),
+			})
+			.unwrap();
 
 	return {
 		createIndex,
