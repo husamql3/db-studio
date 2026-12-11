@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 interface DataGridBodyRowProps<TRow> {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
 	row: Row<TRow>;
-	rowVirtualizer: Virtualizer<HTMLDivElement, HTMLTableRowElement>;
 	renderCellAccessory?: (value: unknown) => ReactNode;
 	virtualPaddingLeft: number | undefined;
 	virtualPaddingRight: number | undefined;
@@ -16,7 +15,6 @@ export const DataGridBodyRow = <TRow,>({
 	columnVirtualizer,
 	renderCellAccessory,
 	row,
-	rowVirtualizer,
 	virtualPaddingLeft,
 	virtualPaddingRight,
 	virtualRow,
@@ -27,7 +25,6 @@ export const DataGridBodyRow = <TRow,>({
 	return (
 		<tr
 			data-index={virtualRow.index}
-			ref={(node) => rowVirtualizer.measureElement(node)}
 			key={row.id}
 			className="flex absolute w-fit border-b items-center text-sm hover:bg-accent/20 data-[state=open]:bg-accent/40 [&_svg]:size-4"
 			style={{
