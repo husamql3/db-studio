@@ -33,6 +33,7 @@ describe.skipIf(!ADMIN_URL)("MySQL catalog reads", () => {
 
 		expect(response.status).toBe(200);
 
+		// SAFETY: the status is 200, and every 200 answer of the API carries its result in `data`.
 		return ((await response.json()) as { data: T }).data;
 	};
 

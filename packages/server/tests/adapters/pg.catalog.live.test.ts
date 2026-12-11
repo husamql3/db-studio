@@ -46,6 +46,7 @@ describe.skipIf(!ADMIN_URL)("PostgreSQL catalog reads", () => {
 
 		expect(response.status).toBe(200);
 
+		// SAFETY: the status is 200, and every 200 answer of the API carries its result in `data`.
 		return ((await response.json()) as { data: T }).data;
 	};
 
@@ -138,7 +139,7 @@ describe.skipIf(!ADMIN_URL)("PostgreSQL catalog reads", () => {
 	// These drop each table and create it again from its DDL, so they run last.
 	describe("table DDL", () => {
 		/** What makes the table what it is: its columns, constraints and indexes, as PostgreSQL writes them. */
-		const shapeOf = async (tableName: string) => {
+		const definitionOf = async (tableName: string) => {
 			const table = `"${SCHEMA}"."${tableName}"`;
 
 			const { rows: columns } = await admin.query(
@@ -167,12 +168,12 @@ describe.skipIf(!ADMIN_URL)("PostgreSQL catalog reads", () => {
 		/** Drops the table and runs its DDL in the admin session: the table it makes must match. */
 		const expectRecreated = async (tableName: string) => {
 			const ddl = await get<{ schema: string }>(tableName, "schema");
-			const before = await shapeOf(tableName);
+			const before = await definitionOf(tableName);
 
 			await admin.query(`DROP TABLE "${SCHEMA}"."${tableName}"`);
 			await admin.query(ddl.schema);
 
-			expect(await shapeOf(tableName)).toEqual(before);
+			expect(await definitionOf(tableName)).toEqual(before);
 		};
 
 		it("quotes mixed-case and reserved-word names", async () => {

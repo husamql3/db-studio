@@ -23,6 +23,7 @@ const run = randomUUID().slice(0, 8);
 const PARENT = `dbstudio_test_parent_${run}`;
 const CHILD = `dbstudio_test_child_${run}`;
 const TYPES = `dbstudio_test_types_${run}`;
+const TYPES_COPY = `dbstudio_test_types_copy_${run}`;
 
 describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 	const url = new URL(ADMIN_URL ?? "mssql://localhost/master");
@@ -36,6 +37,7 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 
 		expect(response.status).toBe(200);
 
+		// SAFETY: the status is 200, and every 200 answer of the API carries its result in `data`.
 		return ((await response.json()) as { data: T }).data;
 	};
 
@@ -73,7 +75,9 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 
 	afterAll(async () => {
 		await closeAllConnections();
-		await admin.query(`DROP TABLE IF EXISTS dbo.${CHILD}, dbo.${PARENT}, dbo.${TYPES};`);
+		await admin.query(
+			`DROP TABLE IF EXISTS dbo.${CHILD}, dbo.${PARENT}, dbo.${TYPES}, dbo.${TYPES_COPY};`,
+		);
 		await admin.close();
 	});
 
@@ -103,24 +107,23 @@ describe.skipIf(!ADMIN_URL)("SQL Server catalog reads", () => {
 		]);
 	});
 
+	// The DDL runs under another name, so other test files listing tables never see one vanish.
 	it("writes table DDL that recreates every column type as it was", async () => {
-		const shape = async () =>
+		const definition = async (tableName: string) =>
 			(
 				await admin.query(`
 					SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION,
 						NUMERIC_SCALE, DATETIME_PRECISION, IS_NULLABLE, COLUMN_DEFAULT
 					FROM INFORMATION_SCHEMA.COLUMNS
-					WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = '${TYPES}'
+					WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = '${tableName}'
 					ORDER BY ORDINAL_POSITION
 				`)
 			).recordset;
 
-		const before = await shape();
 		const { schema } = await get<{ schema: string }>(`/tables/${TYPES}/schema`);
 
-		await admin.query(`DROP TABLE dbo.${TYPES}`);
-		await admin.query(schema);
+		await admin.query(schema.replace(`[${TYPES}]`, `[${TYPES_COPY}]`));
 
-		expect(await shape()).toEqual(before);
+		expect(await definition(TYPES_COPY)).toEqual(await definition(TYPES));
 	});
 });
