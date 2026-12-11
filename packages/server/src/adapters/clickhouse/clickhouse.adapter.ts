@@ -32,11 +32,11 @@ import type {
 import {
 	assertForeignKeys,
 	BaseAdapter,
-	bulkInserted,
 	type DriverErrorClass,
 	probeOnce,
 	READ_ONLY_MESSAGE,
 } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	logDetail,
 	logsUnavailable,

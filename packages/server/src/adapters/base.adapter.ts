@@ -123,14 +123,6 @@ export const probeOnce = <K extends object, V>(probe: (client: K) => Promise<V>)
 	};
 };
 
-/** The answer to a bulk insert that wrote every record. */
-export const bulkInserted = (count: number): BulkInsertResult => ({
-	success: true,
-	message: `Successfully inserted ${count} record${count !== 1 ? "s" : ""}`,
-	successCount: count,
-	failureCount: 0,
-});
-
 /** 400 when a foreign key asks for an action `engine` cannot take, or `engine` has none. */
 export const assertForeignKeys = (
 	engine: DatabaseTypeSchema,

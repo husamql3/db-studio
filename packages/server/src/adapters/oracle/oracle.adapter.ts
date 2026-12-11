@@ -19,11 +19,8 @@ import type {
 	DeleteTableParams,
 	TableParams,
 } from "@/adapters/adapter.interface.js";
-import {
-	bulkInserted,
-	type DriverErrorClass,
-	type StatementResult,
-} from "@/adapters/base.adapter.js";
+import { type DriverErrorClass, type StatementResult } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	logDetail,
 	logsUnavailable,

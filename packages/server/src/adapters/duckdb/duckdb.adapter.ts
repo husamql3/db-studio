@@ -26,12 +26,12 @@ import type {
 	TableParams,
 } from "@/adapters/adapter.interface.js";
 import {
-	bulkInserted,
 	type DriverErrorClass,
 	NO_STATEMENT_MESSAGE,
 	READ_ONLY_MESSAGE,
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,

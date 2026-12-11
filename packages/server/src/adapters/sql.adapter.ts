@@ -40,12 +40,12 @@ import {
 	answering,
 	assertForeignKeys,
 	BaseAdapter,
-	bulkInserted,
 	type DriverErrorClass,
 	EXACT_COUNT_LIMIT,
 	notImplemented,
 	type StatementResult,
 } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	buildFilterConditions,
 	createBinds,

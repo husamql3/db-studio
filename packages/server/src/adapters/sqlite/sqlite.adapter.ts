@@ -22,7 +22,8 @@ import type {
 	TableParams,
 	UpdateRecordsParams,
 } from "@/adapters/adapter.interface.js";
-import { bulkInserted, type DriverErrorClass } from "@/adapters/base.adapter.js";
+import type { DriverErrorClass } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type InlineConstraints,
 	type ReferencingKey,
