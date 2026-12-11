@@ -1,7 +1,11 @@
 import type {
+	AddRecordSchemaType,
 	BaseResponse,
+	BulkInsertRecordsSchemaType,
 	BulkInsertResult,
 	DeleteRecordResult,
+	DeleteRecordSchemaType,
+	UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
 import { api } from "./client";
 
@@ -21,7 +25,7 @@ export const createRecord = ({
 }) =>
 	api.post<BaseResponse<string>>(
 		"/records",
-		{ tableName, data },
+		{ tableName, data } satisfies AddRecordSchemaType,
 		{ params: { db, schemaName } },
 	);
 
@@ -45,7 +49,7 @@ export const updateRecords = ({
 }) =>
 	api.patch<BaseResponse<string>>(
 		"/records",
-		{ tableName, updates, primaryKeys },
+		{ tableName, updates, primaryKeys } satisfies UpdateRecordsSchemaType,
 		{ params: { db, schemaName } },
 	);
 
@@ -62,7 +66,7 @@ export const bulkInsertRecords = ({
 }) =>
 	api.post<BaseResponse<BulkInsertResult>>(
 		"/records/bulk",
-		{ tableName, records },
+		{ tableName, records } satisfies BulkInsertRecordsSchemaType,
 		{ params: { db, schemaName } },
 	);
 
@@ -80,6 +84,6 @@ export const deleteRecords = ({
 	db?: string | null;
 }) =>
 	api.delete<BaseResponse<DeleteRecordResult>>(force ? "/records/force" : "/records", {
-		data: { tableName, primaryKeys },
+		data: { tableName, primaryKeys } satisfies DeleteRecordSchemaType,
 		params: { db, schemaName },
 	});
