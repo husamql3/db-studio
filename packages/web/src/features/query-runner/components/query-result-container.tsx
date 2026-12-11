@@ -1,15 +1,20 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
+import { DataGrid } from "@db-studio/ui/data-grid";
 import { Spinner } from "@db-studio/ui/spinner";
+import { cn } from "@db-studio/ui/utils";
+import type { ColumnDef } from "@tanstack/react-table";
 import JsonView from "@uiw/react-json-view";
 import { X } from "lucide-react";
+import { useMemo } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { useTheme } from "@/hooks/use-theme";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
+import { formatCellValue } from "@/utils/format-cell-value";
 import type { useExecuteQuery } from "../hooks/use-execute-query";
 import type { ResultView } from "../result-view";
-import { TableView } from "./table-view";
 
 const QueryError = ({ error, query }: { error: ApiError; query: string }) => (
 	<div className="flex h-full p-2">
@@ -30,6 +35,40 @@ const QueryError = ({ error, query }: { error: ApiError; query: string }) => (
 		</div>
 	</div>
 );
+
+type ResultRow = ExecuteQueryResult["rows"][number];
+
+const ResultGrid = ({ result }: { result: ExecuteQueryResult }) => {
+	const columns = useMemo(
+		() =>
+			result.columns.map((name): ColumnDef<ResultRow> => ({
+				id: name,
+				header: name,
+				// Not accessorKey: a dot in a result column's name is not a path.
+				accessorFn: (row) => row[name],
+				cell: ({ getValue }) => formatCellValue(getValue()),
+			})),
+		[result.columns],
+	);
+
+	const isEmpty = result.rows.length === 0;
+
+	return (
+		// Without rows the grid keeps its header's height, so the note sits right under it.
+		<div className={cn("flex flex-col", !isEmpty && "h-full")}>
+			<DataGrid
+				columns={columns}
+				data={result.rows}
+				renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+			/>
+			{isEmpty && (
+				<p className="flex h-24 items-center justify-center text-muted-foreground">
+					0 rows returned
+				</p>
+			)}
+		</div>
+	);
+};
 
 const QueryResult = ({ result, view }: { result: ExecuteQueryResult; view: ResultView }) => {
 	const { isDark } = useTheme();
@@ -56,7 +95,7 @@ const QueryResult = ({ result, view }: { result: ExecuteQueryResult; view: Resul
 
 	// Column headers stay visible for a read that matched nothing.
 	if (result.rows.length > 0 || result.columns.length > 0) {
-		return <TableView results={result} />;
+		return <ResultGrid result={result} />;
 	}
 
 	return (
