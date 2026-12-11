@@ -1,8 +1,8 @@
 import { EDITOR_LANGUAGES } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Check, Copy, Play, SquareTerminal } from "lucide-react";
-import { useEffect, useState } from "react";
 import { CodeBlock, type CustomRenderer, type CustomRendererProps } from "streamdown";
+import { useCopy } from "@/components/copy-button";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { openInRunner, useRunnerOpen } from "@/stores/runner-request.store";
 
@@ -14,15 +14,8 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 	const runnable =
 		!!engine && EDITOR_LANGUAGES[engine.editorLanguage].fences.includes(language);
 
-	const [copied, setCopied] = useState(false);
+	const { copied, copy } = useCopy();
 	const query = code.trimEnd();
-
-	useEffect(() => {
-		if (!copied) return;
-		const timer = setTimeout(() => setCopied(false), 2000);
-
-		return () => clearTimeout(timer);
-	}, [copied]);
 
 	return (
 		<CodeBlock
@@ -34,9 +27,7 @@ const QueryCodeBlock = ({ code, language, isIncomplete }: CustomRendererProps) =
 				type="button"
 				variant="ghost"
 				size="sm"
-				onClick={() => {
-					void navigator.clipboard.writeText(query).then(() => setCopied(true));
-				}}
+				onClick={() => void copy(query)}
 			>
 				{copied ? <Check /> : <Copy />}
 				{copied ? "Copied" : "Copy"}

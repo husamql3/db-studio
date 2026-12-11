@@ -19,6 +19,30 @@ const VARIANTS = {
 const ICON_TRANSITION =
 	"transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)]";
 
+/** Copies text; `copied` turns true for a moment once the clipboard accepted it. A refused write changes nothing. */
+export const useCopy = () => {
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		if (!copied) return;
+		const timeout = window.setTimeout(() => setCopied(false), 1200);
+
+		return () => window.clearTimeout(timeout);
+	}, [copied]);
+
+	const copy = async (text: string) => {
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			return;
+		}
+
+		setCopied(true);
+	};
+
+	return { copied, copy };
+};
+
 /**
  * Copies `value`, or what `getValue` returns at click time, and flashes a check mark.
  * An empty `value` renders nothing.
@@ -40,14 +64,7 @@ export const CopyButton = ({
 	tooltip?: boolean;
 	className?: string;
 }) => {
-	const [copied, setCopied] = useState(false);
-
-	useEffect(() => {
-		if (!copied) return;
-		const timeout = window.setTimeout(() => setCopied(false), 1200);
-
-		return () => window.clearTimeout(timeout);
-	}, [copied]);
+	const { copied, copy } = useCopy();
 
 	if (!getValue && value === "") return null;
 
@@ -56,16 +73,9 @@ export const CopyButton = ({
 			type="button"
 			className={cn(VARIANTS[variant], className)}
 			aria-label={copied ? copiedLabel : label}
-			onClick={async (event) => {
+			onClick={(event) => {
 				event.stopPropagation();
-
-				try {
-					await navigator.clipboard.writeText(getValue ? getValue() : value);
-				} catch {
-					return;
-				}
-
-				setCopied(true);
+				void copy(getValue ? getValue() : value);
 			}}
 		>
 			<span className="relative inline-flex items-center justify-center">
