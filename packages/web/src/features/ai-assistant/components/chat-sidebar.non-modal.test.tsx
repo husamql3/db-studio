@@ -11,12 +11,12 @@ vi.mock("../hooks/use-ai-quota", () => ({
 
 vi.mock("@/hooks/use-tables-list", () => ({ useTablesList: () => ({ tablesList: [] }) }));
 
-const isOpen = () => useOverlayStore.getState().isOverlayOpen("chat.assistant");
+const isOpen = () => useOverlayStore.getState().isOverlayOpen("ai-assistant.chat");
 
 describe("ChatSidebar", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: null });
-		useOverlayStore.setState({ openOverlays: ["chat.assistant"] });
+		useOverlayStore.setState({ openOverlays: ["ai-assistant.chat"] });
 	});
 
 	it("keeps the page behind it usable, and stays open while it is used", async () => {

@@ -267,12 +267,12 @@ export const ChatSidebar = () => {
 			modal={false}
 			onFocusOutside={(event) => event.preventDefault()}
 			onPointerDownOutside={(event) => event.preventDefault()}
-			open={isOverlayOpen("chat.assistant")}
+			open={isOverlayOpen("ai-assistant.chat")}
 			size="max-w-2xl!"
 			contentClassName="p-0 flex flex-col h-[calc(100vh-4rem)] flex-1"
 			onOpenChange={(open) => {
 				if (!open) {
-					closeOverlay("chat.assistant");
+					closeOverlay("ai-assistant.chat");
 					stopDraftingQuery();
 				}
 			}}

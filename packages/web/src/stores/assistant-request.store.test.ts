@@ -27,7 +27,7 @@ describe("opening the assistant", () => {
 		askAssistant("Explain the orders table");
 		askAssistant("And the customers table");
 		openAssistant();
-		useOverlayStore.getState().closeOverlay("chat.assistant");
+		useOverlayStore.getState().closeOverlay("ai-assistant.chat");
 		draftQueryWithAssistant();
 
 		expect(capture.mock.calls).toEqual([["chat_opened"], ["chat_opened"]]);

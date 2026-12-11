@@ -24,11 +24,11 @@ type OverlayId =
 	| "tables.delete-table"
 	| "tables.force-delete-table"
 	| "tables.fk-preview"
-	| "command-palette.root"
+	| "command-palette.dialog"
 	| "redis-browser.create-key"
 	| "redis-browser.delete-key"
 	| "settings.app"
-	| "chat.assistant";
+	| "ai-assistant.chat";
 
 type OverlayState = {
 	openOverlays: OverlayId[];

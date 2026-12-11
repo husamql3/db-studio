@@ -9,17 +9,17 @@ export const useCommandPaletteState = () => {
 	const [inputValue, setInputValue] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	const open = isOverlayOpen("command-palette.root");
+	const open = isOverlayOpen("command-palette.dialog");
 
 	const handleOpenChange = useCallback(
 		(isOpen: boolean) => {
 			if (isOpen) {
-				openOverlay("command-palette.root");
+				openOverlay("command-palette.dialog");
 
 				return;
 			}
 
-			closeOverlay("command-palette.root");
+			closeOverlay("command-palette.dialog");
 			setMode("all");
 			setInputValue("");
 		},
@@ -94,7 +94,7 @@ export const useCommandPaletteState = () => {
 			if (event.target instanceof Element && event.target.closest(".monaco-editor")) return;
 			event.preventDefault();
 			// Read live state so the toggle always runs through the reset path.
-			handleOpenChange(!useOverlayStore.getState().isOverlayOpen("command-palette.root"));
+			handleOpenChange(!useOverlayStore.getState().isOverlayOpen("command-palette.dialog"));
 		},
 		{ enableOnFormTags: true, enableOnContentEditable: true },
 	);

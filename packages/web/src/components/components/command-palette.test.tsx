@@ -43,7 +43,7 @@ describe("CommandPalette search modes", () => {
 	beforeEach(() => {
 		connectTo("pg");
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
-		useOverlayStore.setState({ openOverlays: ["command-palette.root"] });
+		useOverlayStore.setState({ openOverlays: ["command-palette.dialog"] });
 		fakeServer({ "GET /tables": { data: { data: [{ tableName: "orders", rowCount: 1 }] } } });
 	});
 
@@ -67,7 +67,7 @@ describe("CommandPalette on a read-only connection", () => {
 	beforeEach(() => {
 		connectTo("pg", true);
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
-		useOverlayStore.setState({ openOverlays: ["command-palette.root"] });
+		useOverlayStore.setState({ openOverlays: ["command-palette.dialog"] });
 		fakeServer({ "GET /tables": { data: { data: [{ tableName: "orders", rowCount: 1 }] } } });
 	});
 

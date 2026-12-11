@@ -14,7 +14,7 @@ export const AssistantSidebar = () => {
 	const { isOverlayOpen } = useOverlayStore();
 	const [mounted, setMounted] = useState(false);
 
-	if (isOverlayOpen("chat.assistant") && !mounted) setMounted(true);
+	if (isOverlayOpen("ai-assistant.chat") && !mounted) setMounted(true);
 
 	return (
 		mounted && (
