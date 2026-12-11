@@ -65,6 +65,9 @@ const MYSQL_TABLE_ACCESS_DENIED = 1142;
 const MYSQL_NO_SUCH_TABLE = 1146;
 const MYSQL_READ_ONLY = 1792;
 
+/** ER_UNSUPPORTED_PS: the prepared protocol refuses the statement; the text protocol takes it. */
+const MYSQL_UNSUPPORTED_PS = 1295;
+
 /**
  * The user may not reach a database (1044), table (1142), column (1143) or routine (1370), or
  * lacks a privilege the statement needs (1227). MySQL files these under SQLSTATE class 42 too.
@@ -336,7 +339,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		);
 
 		const row = (rows as Array<Record<string, string>>)[0];
-		const createTableSql = row?.["Create Table"] ?? row?.create_table ?? "";
+		const createTableSql = row?.["Create Table"] ?? "";
 
 		if (!createTableSql) {
 			throw new HTTPException(500, {
@@ -513,12 +516,12 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 	}
 
 	protected async runStatement(conn: Connection, statement: string) {
-		// The prepared protocol refuses some statements (CREATE FUNCTION, CREATE PROCEDURE, …,
-		// ER_UNSUPPORTED_PS); those go through the text protocol instead.
+		// The prepared protocol refuses some statements (CREATE FUNCTION, CREATE PROCEDURE, …);
+		// those go through the text protocol instead.
 		const [result, fields] = (await conn
 			.execute(statement)
 			.catch((error: unknown) =>
-				error instanceof Error && "errno" in error && error.errno === 1295
+				error instanceof Error && "errno" in error && error.errno === MYSQL_UNSUPPORTED_PS
 					? conn.query(statement)
 					: Promise.reject(error),
 			)) as [RowDataPacket[] | ResultSetHeader, FieldPacket[]];
