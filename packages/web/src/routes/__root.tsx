@@ -28,7 +28,6 @@ import { useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
 import { sectionOf } from "@/lib/sections";
 import { initTelemetry } from "@/lib/telemetry";
-import type { ApiError } from "@/shared/api";
 
 const connectDevtoolsServerBus =
 	import.meta.env.DEV && import.meta.env.VITE_TANSTACK_SERVER_BUS === "true";
@@ -49,8 +48,7 @@ const ConnectedApp = () => {
 
 	useEffect(() => {
 		if (error) {
-			// SAFETY: both queries are API requests, and every failed request rejects with ApiError.
-			const { status } = error as ApiError;
+			const { status } = error;
 			posthogAnalytics.capture("connection_error", {
 				status_bucket: status ? (status >= 500 ? "5xx" : "4xx") : "network",
 			});

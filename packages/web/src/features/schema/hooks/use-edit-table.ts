@@ -47,12 +47,8 @@ export const useEditTable = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: editTableMutation, isPending: isEditingTable } = useMutation<
-		number,
-		ApiError,
-		ColumnChange[]
-	>({
-		mutationFn: async (changes) => {
+	const { mutateAsync: editTableMutation, isPending: isEditingTable } = useMutation({
+		mutationFn: async (changes: ColumnChange[]) => {
 			for (const { columnName, alter, newColumnName } of changes) {
 				if (alter) {
 					await alterColumn({

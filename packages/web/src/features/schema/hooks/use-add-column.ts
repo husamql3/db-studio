@@ -16,12 +16,8 @@ export const useAddColumn = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation<
-		string,
-		ApiError,
-		FieldDataType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation({
+		mutationFn: async (data: FieldDataType) => {
 			const res = await addColumnRequest({
 				tableName,
 				schemaName,

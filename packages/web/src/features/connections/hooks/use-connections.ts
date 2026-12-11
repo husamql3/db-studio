@@ -101,21 +101,18 @@ export const useConnect = () => {
 	const switchTo = useSwitchConnection();
 	const { active } = useConnections();
 
-	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
-		mutationFn: async (data) => (await connectUrl(data)).data.data,
+	const urlMutation = useMutation({
+		mutationFn: async (data: ConnectUrlSchemaType) => (await connectUrl(data)).data.data,
 		onSuccess: switchTo,
 	});
 
-	const savedMutation = useMutation<
-		ConnectionsStateSchemaType,
-		ApiError,
-		ConnectionSummarySchemaType
-	>({
-		mutationFn: async ({ id }) => (await connectSavedConnection(id)).data.data,
+	const savedMutation = useMutation({
+		mutationFn: async ({ id }: ConnectionSummarySchemaType) =>
+			(await connectSavedConnection(id)).data.data,
 		onSuccess: switchTo,
 	});
 
-	const sampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const sampleMutation = useMutation({
 		mutationFn: async () => (await connectSampleDatabase()).data.data,
 		onSuccess: switchTo,
 	});

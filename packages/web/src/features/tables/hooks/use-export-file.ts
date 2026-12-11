@@ -14,11 +14,7 @@ type ExportFileParams = {
 export const useExportFile = () => {
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation<
-		void,
-		ApiError,
-		ExportFileParams
-	>({
+	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation({
 		mutationFn: async ({ tableName, schemaName, format }: ExportFileParams) => {
 			const response = await exportTable({
 				tableName,

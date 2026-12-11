@@ -20,12 +20,8 @@ export const useCreateRecord = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation<
-		string,
-		ApiError,
-		RecordValues
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation({
+		mutationFn: async (data: RecordValues) => {
 			const res = await createRecordRequest({
 				tableName,
 				schemaName,

@@ -14,12 +14,8 @@ export const useDropIndex = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: dropIndexMutation, isPending: isDroppingIndex } = useMutation<
-		string,
-		ApiError,
-		string
-	>({
-		mutationFn: async (indexName) => {
+	const { mutateAsync: dropIndexMutation, isPending: isDroppingIndex } = useMutation({
+		mutationFn: async (indexName: string) => {
 			const res = await dropIndexRequest({
 				tableName,
 				schemaName,

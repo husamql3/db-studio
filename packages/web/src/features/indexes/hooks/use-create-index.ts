@@ -19,12 +19,8 @@ export const useCreateIndex = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createIndexMutation, isPending: isCreatingIndex } = useMutation<
-		string,
-		ApiError,
-		CreateIndexSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createIndexMutation, isPending: isCreatingIndex } = useMutation({
+		mutationFn: async (data: CreateIndexSchemaType) => {
 			const res = await createIndexRequest({
 				tableName,
 				schemaName,

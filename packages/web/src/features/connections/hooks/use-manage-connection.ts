@@ -23,15 +23,12 @@ export const useManageConnection = (connection: ConnectionSummarySchemaType) => 
 	const showState = (state: ConnectionsStateSchemaType) =>
 		queryClient.setQueryData(connectionKeys.state(), state);
 
-	const updateMutation = useMutation<
-		ConnectionsStateSchemaType,
-		ApiError,
-		UpdateConnectionSchemaType
-	>({
-		mutationFn: async (data) => (await updateConnection(connection.id, data)).data.data,
+	const updateMutation = useMutation({
+		mutationFn: async (data: UpdateConnectionSchemaType) =>
+			(await updateConnection(connection.id, data)).data.data,
 	});
 
-	const deleteMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const deleteMutation = useMutation({
 		mutationFn: async () => (await deleteConnection(connection.id)).data.data,
 		onSuccess: showState,
 	});

@@ -16,12 +16,8 @@ export const useCreateTable = () => {
 	const navigate = useNavigate();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createTableMutation, isPending: isCreatingTable } = useMutation<
-		string,
-		ApiError,
-		CreateTableSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createTableMutation, isPending: isCreatingTable } = useMutation({
+		mutationFn: async (data: CreateTableSchemaType) => {
 			const res = await createTableRequest(data, selectedDatabase);
 
 			return res.data.data;

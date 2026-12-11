@@ -1,4 +1,3 @@
-import type { DeleteRecordResult } from "@db-studio/shared/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { TableRecord } from "@/features/tables/table.type";
@@ -24,8 +23,8 @@ export const useDeleteCells = ({
 		mutateAsync,
 		isPending: isDeletingCells,
 		reset: resetDeleteResult,
-	} = useMutation<DeleteRecordResult, ApiError, { rows: TableRecord[]; force: boolean }>({
-		mutationFn: async ({ rows, force }) => {
+	} = useMutation({
+		mutationFn: async ({ rows, force }: { rows: TableRecord[]; force: boolean }) => {
 			// Rows are identified as an update identifies them.
 			const keyColumns = getIdentityColumnNames(tableCols);
 
