@@ -131,7 +131,9 @@ const setupInterceptors = (instance: AxiosInstance) => {
 	return instance;
 };
 
-export const getBaseUrl = (): string => {
+const DEV_API_ORIGIN = "https://api.db-studio.localhost";
+
+const getBaseUrl = (): string => {
 	if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
 
 	if (
@@ -143,14 +145,14 @@ export const getBaseUrl = (): string => {
 		return `${window.location.protocol}//api.db-studio.localhost:${window.location.port}`;
 	}
 
-	if (import.meta.env.DEV) return DEFAULTS.BASE_URL;
+	if (import.meta.env.DEV) return DEV_API_ORIGIN;
 
-	return globalThis.location?.origin ?? DEFAULTS.BASE_URL;
+	return globalThis.location?.origin ?? DEV_API_ORIGIN;
 };
 
 // The API lives under API_PREFIX so it never collides with SPA routes served from the same
 // origin. See db-studio#214.
-const apiBaseUrl = `${getBaseUrl()}${DEFAULTS.API_PREFIX}`;
+export const apiBaseUrl = `${getBaseUrl()}${DEFAULTS.API_PREFIX}`;
 
 export const rootApi = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 

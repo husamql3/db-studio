@@ -50,7 +50,7 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 	const providerLabel = aiProviderOption(provider)?.label;
 
 	const { messages, sendMessage, isLoading, error, stop } = useChat({
-		connection: fetchServerSentEvents(chatUrl(), () => ({ headers: requestHeaders() })),
+		connection: fetchServerSentEvents(chatUrl, () => ({ headers: requestHeaders() })),
 		body: { db, includeSchema: includeSchemaInAiContext },
 		byok: aiByok,
 		forwardedProps: { provider, model },

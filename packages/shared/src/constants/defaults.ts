@@ -1,7 +1,6 @@
 export const DEFAULTS = {
 	PORT: 3333,
 	VAR_NAME: "DATABASE_URL",
-	BASE_URL: "https://api.db-studio.localhost",
 	/**
 	 * URL namespace for all HTTP API routes. The API and the SPA are served
 	 * from the same origin in self-hosted mode, so the API is mounted under
