@@ -344,6 +344,17 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		return value;
 	}
 
+	/** The DEFAULT expression a request's `defaultValue` asks for; null for none or a blank one. */
+	protected defaultExpression(
+		conn: Conn,
+		defaultValue: string | null | undefined,
+		type: string,
+	): string | null {
+		const value = defaultValue?.trim();
+
+		return value ? this.defaultSql(conn, value, type) : null;
+	}
+
 	/**
 	 * A column as CREATE TABLE and ADD COLUMN write it: its type, then what numbers it or its
 	 * DEFAULT, then NOT NULL, with PRIMARY KEY and UNIQUE where `inline` says (see
@@ -359,8 +370,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 		const valueSql = () => {
 			if (isAutoIncrement(field)) return this.autoIncrementSql(tableName, field);
-			const value = field.defaultValue?.trim();
-			const expression = value && this.defaultSql(conn, value, type);
+			const expression = this.defaultExpression(conn, field.defaultValue, type);
 
 			return expression ? `DEFAULT ${expression}` : "";
 		};
@@ -520,8 +530,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 
 		await this.transaction(db, async (conn) => {
 			const type = this.columnType(conn, { columnType, isArray: false });
-			const value = defaultValue?.trim();
-			const expression = value && this.defaultSql(conn, value, type);
+			const expression = this.defaultExpression(conn, defaultValue, type);
 
 			await this.requireColumn(conn, tableName, columnName, schemaName);
 			await this.execute(conn, `${column} TYPE ${type}`);

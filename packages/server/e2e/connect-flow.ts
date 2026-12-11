@@ -29,6 +29,7 @@ import { mkdtemp, readFile, realpath, rename, rm, stat } from "node:fs/promises"
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { HEADERS } from "@db-studio/shared/constants";
 import { createClient } from "@libsql/client";
 import type { Page } from "playwright-core";
 import { ARTIFACTS_DIR, launchBrowser, startCli, writeArtifact } from "./lib.js";
@@ -137,8 +138,11 @@ const shot = async (page: Page, name: string) => {
 
 /** Status of a database request from a tab that works with connection `id`. */
 const tablesStatusFrom = async (id: string) =>
-	(await fetch(`${BASE}/api/sqlite/tables?db=main`, { headers: { "X-Connection-Id": id } }))
-		.status;
+	(
+		await fetch(`${BASE}/api/sqlite/tables?db=main`, {
+			headers: { [HEADERS.CONNECTION_ID]: id },
+		})
+	).status;
 
 const browser = await launchBrowser();
 

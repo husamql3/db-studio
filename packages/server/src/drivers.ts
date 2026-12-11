@@ -2,7 +2,7 @@ import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 
 /**
  * Database drivers are imported when the first connection to their engine opens: importing all
- * nine up front took longer than the rest of the server's startup.
+ * of them up front took longer than the rest of the server's startup.
  */
 const imports = {
 	pg: () => import("pg"),

@@ -30,7 +30,6 @@ export const clickhouseConnector = (url: ConnectionUrl, readOnly: boolean) => {
 	const client = (database = "") => clients.get(database || url.database || "default");
 
 	return {
-		/** The client for `database`, or for the URL's own database (`default` without one). */
 		client,
 		ping: async () => {
 			await (await client()).query({ query: "SELECT 1" });

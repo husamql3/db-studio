@@ -4,11 +4,16 @@ import { type AddressInfo, createServer as createNetServer } from "node:net";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { DATABASE_ENGINES, type DatabaseTypeSchema } from "@db-studio/shared/types";
+import { HEADERS } from "@db-studio/shared/constants";
+import {
+	currentDatabaseSchema,
+	DATABASE_ENGINES,
+	type DatabaseTypeSchema,
+} from "@db-studio/shared/types";
 import { z } from "zod";
 import { urlDbType } from "../src/connection-url.js";
 
-// Every script runs before the server code is imported, so nothing it starts reports telemetry.
+// The CLIs a script starts inherit this and report no telemetry; in-process apps never start it.
 process.env.DB_STUDIO_TELEMETRY = "0";
 
 export const ARTIFACTS_DIR = fileURLToPath(new URL("./artifacts/", import.meta.url));
@@ -143,7 +148,7 @@ export const appRequest = (
 
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 
-	if (connectionId) headers["X-Connection-Id"] = connectionId;
+	if (connectionId) headers[HEADERS.CONNECTION_ID] = connectionId;
 
 	return app.handle(
 		new Request(new URL(pathname, "http://localhost"), {
@@ -154,11 +159,11 @@ export const appRequest = (
 	);
 };
 
-export const currentDatabaseSchema = z.object({ data: z.object({ db: z.string() }) });
+/** The `data` of a `{ data }` response body, parsed by `schema`. */
+export const dataOf = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> =>
+	schema.parse(z.object({ data: z.unknown() }).parse(body).data);
 
-const rowsSchema = z.object({
-	data: z.object({ rows: z.array(z.record(z.string(), z.unknown())) }),
-});
+const rowsSchema = z.object({ rows: z.array(z.record(z.string(), z.unknown())) });
 
 /** The JSON body, or the text when it is not JSON. */
 const parseBody = async (response: Response): Promise<Json> => {
@@ -172,8 +177,8 @@ const parseBody = async (response: Response): Promise<Json> => {
 };
 
 /**
- * Opens `url` the way the server opens `--database-url` and serves the real app in-process
- * (`app.handle`, no port). `call` and `query` go to this engine's routes with `db` set to the
+ * Registers `url` as an open connection directly, without `connect()`'s ping or save, and serves
+ * the real app in-process (`app.handle`, no port). `call` and `query` go to this engine's routes with `db` set to the
  * connected database; `request` takes a full `/api/...` path.
  */
 export const inProcessApp = async (url = requireDatabaseUrl().url) => {
@@ -198,13 +203,12 @@ export const inProcessApp = async (url = requireDatabaseUrl().url) => {
 	};
 
 	const current = await request("GET", "/api/databases/current");
-	const opened = currentDatabaseSchema.safeParse(current.body);
 
-	if (!opened.success) {
+	if (current.status !== 200) {
 		throw new Error(`Could not open DATABASE_URL: ${JSON.stringify(current.body)}`);
 	}
 
-	const { db } = opened.data.data;
+	const { db } = dataOf(currentDatabaseSchema, current.body);
 
 	const call = (method: string, route: string, body?: unknown) => {
 		const target = new URL(`/api/${dbType}${route}`, "http://localhost");
@@ -220,7 +224,7 @@ export const inProcessApp = async (url = requireDatabaseUrl().url) => {
 
 		if (status !== 200) throw new Error(`${sql}: ${status} ${JSON.stringify(body)}`);
 
-		return rowsSchema.parse(body).data.rows;
+		return dataOf(rowsSchema, body).rows;
 	};
 
 	return { app, dbType, db, request, call, query, close: closeAllConnections };

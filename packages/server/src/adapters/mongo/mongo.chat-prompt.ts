@@ -1,4 +1,5 @@
 import type { ChatPromptParts } from "@/adapters/adapter.interface.js";
+import { MONGO_OPERATIONS } from "./mongo.runner.js";
 
 /** The chat assistant's instructions for MongoDB: the query shape the adapter's executeQuery reads. */
 export const mongoChatPrompt = ({
@@ -34,7 +35,7 @@ ${context}
 Return a JSON object with the following shape:
 {
   "collection": "collectionName",
-  "operation": "find|aggregate|insertOne|insertMany|updateOne|updateMany|deleteOne|deleteMany|count",
+  "operation": "${MONGO_OPERATIONS.join("|")}",
   "filter": { ... },
   "pipeline": [ ... ],
   "document": { ... } | [ ... ],

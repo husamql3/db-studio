@@ -52,9 +52,7 @@ const toApiError = (
 
 	return {
 		status: 500,
-		body: {
-			error: e instanceof Error ? sanitizeErrorMessage(e.message) : "Internal server error",
-		},
+		body: { error: e instanceof Error ? e.message : "Internal server error" },
 	};
 };
 
@@ -71,7 +69,12 @@ export function handleError(e: unknown, request: Request): Response {
 	});
 	captureServerError(e, { operation, status, dbType });
 
-	return Response.json({ ...body, requestId: currentRequestId() } satisfies ApiError, {
-		status,
-	});
+	return Response.json(
+		{
+			...body,
+			error: sanitizeErrorMessage(body.error),
+			requestId: currentRequestId(),
+		} satisfies ApiError,
+		{ status },
+	);
 }

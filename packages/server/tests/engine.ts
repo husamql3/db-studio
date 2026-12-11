@@ -6,8 +6,8 @@ import type { SqlParam } from "@/sqlite-client.js";
 let opened = 0;
 
 /**
- * A scratch SQLite or DuckDB file in a temporary directory, opened through its real connector
- * the way the server opens a `--database-url`, so adapters under test reach it with no mocks.
+ * A scratch SQLite or DuckDB file in a temporary directory, registered as an open connection
+ * with its real connector, so adapters under test reach it with no mocks.
  * `exec` runs statements in order, `rows` reads one query's rows as objects, and `close` closes
  * every open connection and deletes the directory.
  */

@@ -6,17 +6,17 @@ them from `packages/server`. Each file's header lists the failures it covers.
 
 Two kinds of script:
 
-- **In-process** scripts open `DATABASE_URL` the way the CLI opens `--database-url` and call the
-  Elysia app with `app.handle`, with no port and no build.
+- **In-process** scripts register `DATABASE_URL` as an open connection (without the ping and
+  save of a real connect) and call the Elysia app with `app.handle`, with no port and no build.
 - **CLI** scripts start the built CLI on a free port without reading a `.env` file, so they can
   run side by side and give the same artifact on every machine. Run
   `bun run prepack` first (it builds the web app and the server into `dist/`). Those that take
   `[build]` run a snapshot in `e2e/artifacts/builds/<build>/` instead of `dist/`. Browser scripts
   use Chrome; set `PERF_BROWSER_CHANNEL` to use another Playwright channel.
 
-`e2e/lib.ts` holds what they share: `inProcessApp`, `appRequest`, `startCli`, `requireDatabaseUrl`,
-`normalize`, `writeArtifact`, `launchBrowser`, and `assert`/`assertEqual`/`checks` (the PASS/FAIL
-tally and exit code).
+`e2e/lib.ts` holds what they share: `inProcessApp`, `appRequest`, `dataOf` (a `{ data }` body
+read with a shared schema), `startCli`, `requireDatabaseUrl`, `normalize`, `writeArtifact`,
+`launchBrowser`, and `assert`/`assertEqual`/`checks` (the PASS/FAIL tally and exit code).
 
 Use a disposable database: most scripts create and drop `dbstudio_*` tables, and two runs
 sharing one database drop each other's tables. `bun run init-db:<engine>` from the repo root

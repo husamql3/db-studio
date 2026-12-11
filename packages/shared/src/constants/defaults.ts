@@ -10,6 +10,12 @@ export const DEFAULTS = {
 	API_PREFIX: "/api",
 };
 
+/** The PostHog project the server's and the web app's events go to. */
+export const POSTHOG = {
+	key: "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd",
+	host: "https://eu.i.posthog.com",
+};
+
 /** The release Sentry files the server's and the web app's reports and source maps under. */
 export const sentryRelease = (version: string) => `db-studio@${version}`;
 

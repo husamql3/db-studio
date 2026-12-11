@@ -41,14 +41,14 @@ const mongoQuerySchema = z.discriminatedUnion("operation", [
 	}),
 	z.object({
 		collection: z.string().min(1),
-		operation: z.enum(["updateOne", "updateMany"]),
+		operation: z.literal(["updateOne", "updateMany"]),
 		filter,
 		update: z.union([document, z.array(document)]),
 		options,
 	}),
 	z.object({
 		collection: z.string().min(1),
-		operation: z.enum(["deleteOne", "deleteMany"]),
+		operation: z.literal(["deleteOne", "deleteMany"]),
 		filter,
 		options,
 	}),
@@ -56,6 +56,11 @@ const mongoQuerySchema = z.discriminatedUnion("operation", [
 ]);
 
 type MongoQuery = z.output<typeof mongoQuerySchema>;
+
+/** The operations the runner's payload can name. */
+export const MONGO_OPERATIONS = mongoQuerySchema.options.flatMap((option) => [
+	...option.shape.operation.values,
+]);
 
 interface Outcome {
 	rows?: Document[];

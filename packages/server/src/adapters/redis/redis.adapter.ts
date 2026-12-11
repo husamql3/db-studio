@@ -383,6 +383,7 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 
 	protected override async deleteRows({ tableName, primaryKeys, db }: DeleteRecordParams) {
 		this.typeOf(tableName);
+		this.deleteKeyColumn([KEY_COLUMN.columnName], primaryKeys);
 
 		return writeTo(db, (client) => client.del(...primaryKeys.map((pk) => String(pk.value))));
 	}

@@ -630,8 +630,7 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 			if (!column) throw this.columnMissing(tableName, columnName);
 
 			const type = this.columnType(conn, { columnType, isArray: false });
-			const value = defaultValue?.trim();
-			const expression = value && this.defaultSql(conn, value);
+			const expression = this.defaultExpression(conn, defaultValue, type);
 			let definition = `${ident(columnName)} ${type}`;
 
 			if (expression) definition += ` DEFAULT ${expression}`;

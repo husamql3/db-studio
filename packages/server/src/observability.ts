@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { DEFAULTS, operationName, sentryRelease } from "@db-studio/shared/constants";
 import {
-	DATABASE_TYPES,
-	type DatabaseTypeSchema,
-	type TelemetryConfig,
-} from "@db-studio/shared/types";
+	apiPathParts,
+	DEFAULTS,
+	operationName,
+	POSTHOG,
+	sentryRelease,
+} from "@db-studio/shared/constants";
+import type { DatabaseTypeSchema, TelemetryConfig } from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
 import { stateDir, type TelemetryOptions } from "@/config.js";
@@ -106,7 +108,6 @@ let options: TelemetryOptions = { enabled: false };
 const OFFICIAL_SENTRY_DSN =
 	"https://a1e890d1105f1f27fcb1dbead71c30dd@o4509725125181440.ingest.de.sentry.io/4512040493383760";
 
-const OFFICIAL_POSTHOG_KEY = "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd";
 const currentState = (): TelemetryState => (state ??= readState());
 
 const isTelemetryEnabled = (): boolean => options.enabled && currentState().enabled;
@@ -156,18 +157,18 @@ export const outcomeForStatus = (status: number): Outcome => {
 	return "success";
 };
 
-const DB_TYPE_PATH = new RegExp(
-	`^${DEFAULTS.API_PREFIX}/(${DATABASE_TYPES.join("|")})(?=/|$)`,
-);
+/** `pathname` relative to `API_PREFIX`; undefined outside the API. */
+const apiPath = (pathname: string): string | undefined =>
+	pathname.startsWith(`${DEFAULTS.API_PREFIX}/`)
+		? pathname.slice(DEFAULTS.API_PREFIX.length)
+		: undefined;
 
 /** Paths outside the API report as "other". */
 export const operationForRequest = (method: string, pathname: string): string =>
-	pathname.startsWith(`${DEFAULTS.API_PREFIX}/`)
-		? operationName(method, pathname.slice(DEFAULTS.API_PREFIX.length))
-		: operationName(method, undefined);
+	operationName(method, apiPath(pathname));
 
 export const databaseTypeForRequest = (pathname: string): DatabaseTypeSchema | undefined =>
-	pathname.match(DB_TYPE_PATH)?.[1] as DatabaseTypeSchema | undefined;
+	apiPathParts(apiPath(pathname)).dbType;
 
 export const initServerObservability = (telemetry: TelemetryOptions): void => {
 	options = telemetry;
@@ -207,11 +208,11 @@ export const initServerObservability = (telemetry: TelemetryOptions): void => {
 		});
 	}
 
-	const posthogKey = telemetry.posthogKey ?? OFFICIAL_POSTHOG_KEY;
+	const posthogKey = telemetry.posthogKey ?? POSTHOG.key;
 
 	if (posthogKey && !posthog) {
 		posthog = new PostHog(posthogKey, {
-			host: telemetry.posthogHost ?? "https://eu.i.posthog.com",
+			host: telemetry.posthogHost ?? POSTHOG.host,
 			flushAt: 20,
 			flushInterval: 10_000,
 			requestTimeout: 2_000,

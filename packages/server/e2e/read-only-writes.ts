@@ -4,12 +4,8 @@ import { rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-	appRequest,
-	currentDatabaseSchema,
-	requireDatabaseUrl,
-	writeArtifact,
-} from "./lib.js";
+import { currentDatabaseSchema } from "@db-studio/shared/types";
+import { appRequest, dataOf, requireDatabaseUrl, writeArtifact } from "./lib.js";
 
 // Regression for DB-STUDIO-SERVER-V: read-only writes answered 500 and went to Sentry.
 // Query-runner inserts, grid inserts/edits/deletes/force deletes/bulk inserts and table deletion
@@ -58,7 +54,7 @@ const current = await appRequest(app, "GET", "/api/databases/current", {
 	connectionId: writable,
 });
 
-const { db } = currentDatabaseSchema.parse(await current.json()).data;
+const { db } = dataOf(currentDatabaseSchema, await current.json());
 
 try {
 	const created = await query(

@@ -94,6 +94,31 @@ describe("Error Handler Middleware", () => {
 		});
 	});
 
+	// A driver message can carry the connection's credentials (the libSQL client's https URL with
+	// its authToken). With a connection open, the engine's classifier answered it unredacted.
+	describe("Credentials in error messages", () => {
+		const TOKEN_MESSAGE =
+			"SERVER_ERROR: https://my-db-org.turso.io/v2/pipeline?authToken=eyJhbGci.secret failed";
+
+		it.each([
+			["a driver error the engine classifies", new Error(TOKEN_MESSAGE)],
+			[
+				"an HTTPException built from a driver error",
+				new HTTPException(503, { message: TOKEN_MESSAGE }),
+			],
+		])("redacts them from %s", async (_, error) => {
+			app.get("/api/sqlite/test", () => {
+				throw error;
+			});
+
+			const res = await app.handle(new Request("http://localhost/api/sqlite/test"));
+			const { error: message } = await res.json();
+
+			expect(message).not.toContain("eyJhbGci.secret");
+			expect(message).toContain("authToken=[redacted]");
+		});
+	});
+
 	describe("Error logging", () => {
 		/** Errors are logged as one structured JSON line on stderr, not via console.error. */
 		const captureStderr = () => {

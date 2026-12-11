@@ -24,11 +24,12 @@
  * the `bun run init-db:redis` container) and flushes that database before each test. When no
  * Redis answers there, the suite is skipped.
  */
-import type { AddRecordSchemaType } from "@db-studio/shared/types";
+import type { AddRecordSchemaType, KeyActionSchemaType } from "@db-studio/shared/types";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
 import { REDIS_TABLES } from "@/adapters/redis/redis.key-types.js";
+import { createServer } from "@/app.js";
 import {
 	closeAllConnections,
 	createConnection,
@@ -272,6 +273,24 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(await raw.hgetall("h")).toEqual({ name: "alice" });
 		});
 
+		// Each value was deleted as a key name, so a row keyed on `value` deleted the key it named.
+		it("deletes by the key column only, refusing a delete keyed on another column", async () => {
+			await raw.mset("session:1", "x", "s", "session:1");
+
+			const remove = (columnName: string, value: string) =>
+				adapter.deleteRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: [{ columnName, value }],
+				});
+
+			await expect(remove("value", "session:1")).rejects.toMatchObject({ status: 400 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", "session:1"]);
+
+			expect(await remove("key", "s")).toMatchObject({ deletedCount: 1 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", null]);
+		});
+
 		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
 			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
 
@@ -351,29 +370,58 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(await raw.pttl("greeting")).toBeGreaterThan(55_000);
 		});
 
-		it("refuses a write made against a value that changed since it was read", async () => {
-			await raw.set("greeting", "hello");
+		describe("through the route", () => {
+			const { app } = createServer();
 
-			const { revision } = await adapter.getKeyDetails({
-				db: DB,
-				key: b64("greeting"),
-				limit: 100,
-				full: false,
-				direction: "forward",
-			});
+			const revisionOf = async (key: string) =>
+				(
+					await adapter.getKeyDetails({
+						db: DB,
+						key: b64(key),
+						limit: 100,
+						full: false,
+						direction: "forward",
+					})
+				).revision;
 
-			await raw.set("greeting", "changed elsewhere");
+			const act = (key: string, body: KeyActionSchemaType) =>
+				app.handle(
+					new Request(`http://localhost/api/redis/keys/${b64(key)}/actions?db=${DB}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(body),
+					}),
+				);
 
-			await expect(
-				adapter.applyKeyAction({
-					db: DB,
-					key: b64("greeting"),
+			// The web offers "Overwrite" only for a 412; a 409 there would offer it for any conflict.
+			it("answers 412 for a write made against a value that changed since it was read", async () => {
+				await raw.set("greeting", "hello");
+				const revision = await revisionOf("greeting");
+				await raw.set("greeting", "changed elsewhere");
+
+				const res = await act("greeting", {
 					expectedRevision: revision,
 					force: false,
 					operation: { action: "setString", value: encoded("hi") },
-				}),
-			).rejects.toMatchObject({ status: 409 });
-			expect(await raw.get("greeting")).toBe("changed elsewhere");
+				});
+
+				expect(res.status).toBe(412);
+				expect(await raw.get("greeting")).toBe("changed elsewhere");
+			});
+
+			it("answers 409, not 412, for a rename onto a key that exists", async () => {
+				await raw.set("a", "first");
+				await raw.set("b", "second");
+
+				const res = await act("a", {
+					expectedRevision: await revisionOf("a"),
+					force: false,
+					operation: { action: "rename", newKey: encoded("b") },
+				});
+
+				expect(res.status).toBe(409);
+				expect(await raw.mget("a", "b")).toEqual(["first", "second"]);
+			});
 		});
 
 		it("lists binary key names intact, with type and TTL", async () => {

@@ -75,7 +75,7 @@ export const main = async () => {
 	}
 
 	// Ctrl+C or SIGTERM: let open requests finish, then close the database connections, whose
-	// idle timeout would otherwise keep the process alive for 30 s. Registered before listen()
+	// idle timeout would otherwise keep the process alive. Registered before listen()
 	// so it runs before srvx's own handler, which would stop the server without waiting.
 	const stop = async () => {
 		const deadline = new Promise((resolve) => setTimeout(resolve, 5_000));
