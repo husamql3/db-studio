@@ -2,6 +2,7 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableJsonCell } from "./table-cell-variant";
 
@@ -15,6 +16,7 @@ vi.mock("./json-editor", () => ({
 	),
 }));
 
+const editScope = { id: "users", keyColumns: ["id"] };
 const rowData = { id: 1, metadata: { status: 200 } };
 
 const renderJsonCell = (value: unknown = rowData.metadata) => {
@@ -25,14 +27,14 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 		column: { id: "metadata" },
 	} as Cell<TableRecord, unknown>;
 
-	const table = { options: { meta: {} } } as Table<TableRecord>;
+	const table = { options: { meta: { editScope } } } as Table<TableRecord>;
 
 	return render(
 		<TableJsonCell
 			cell={cell}
 			table={table}
 			rowIndex={0}
-			columnId="metadata"
+			column={column("metadata", { dataType: "json", dataTypeLabel: "jsonb" })}
 			isEditing
 			isFocused
 			isSelected={false}
@@ -40,7 +42,8 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 	);
 };
 
-const getUpdate = () => useUpdateCellStore.getState().getUpdate(rowData, "metadata");
+const getUpdate = () =>
+	useUpdateCellStore.getState().getUpdate(rowData, "metadata", editScope);
 
 describe("TableJsonCell", () => {
 	beforeEach(() => {

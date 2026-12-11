@@ -7,9 +7,8 @@ import { useTableData } from "@/hooks/use-table-data";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useEditScope } from "../hooks/use-edit-scope";
-import { useGridPage } from "../hooks/use-grid-page";
+import { useGridPage } from "../hooks/use-grid-url";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
@@ -58,19 +57,12 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 
 	// A stale selection must never survive a table switch or unmount.
 	useEffect(() => {
-		return () => {
-			useRowDetailsStore.getState().clearRowDetails();
-			const { closeOverlay } = useOverlayStore.getState();
-			closeOverlay("tables.row-change-primary-key");
-			closeOverlay("tables.row-delete-record");
-			closeOverlay("tables.row-discard-changes");
-			closeOverlay("tables.row-details");
-		};
+		return () => useRowDetailsStore.getState().closeRowDetails();
 	}, [tableName]);
 
 	useLiveTable({
 		tableName,
-		tableCols,
+		keyColumns: editScope.keyColumns,
 		tableDataRows,
 		refetchTableData: () => {
 			// Each Live poll also refreshes the sidebar row counts.

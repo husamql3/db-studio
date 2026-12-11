@@ -11,8 +11,8 @@ import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
-import { CONSTANTS } from "@/utils/constants";
 import { formatCellValue } from "@/utils/format-cell-value";
+import { filteredGridSearch } from "../hooks/use-grid-url";
 import { toColumnDef } from "../utils/column-def";
 
 export const FkDrawerContent = ({
@@ -52,7 +52,7 @@ export const FkDrawerContent = ({
 		navigate({
 			to: "/table/$table",
 			params: { table: referencedTable },
-			search: { filters: [filter], [CONSTANTS.TABLE_SCHEMA]: schemaName },
+			search: filteredGridSearch([filter], schemaName),
 		});
 	};
 

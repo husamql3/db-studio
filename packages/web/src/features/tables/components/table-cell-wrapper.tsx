@@ -22,8 +22,8 @@ const NAVIGATION_KEYS: Partial<Record<string, NavigationDirection>> = {
 	Tab: "right",
 };
 
-interface TableCellWrapperProps<TData> extends ComponentProps<"div"> {
-	cell: Cell<TData, unknown>;
+interface TableCellWrapperProps extends ComponentProps<"div"> {
+	cell: Cell<TableRecord, unknown>;
 	table: Table<TableRecord>;
 	rowIndex: number;
 	columnId: string;
@@ -37,7 +37,7 @@ interface TableCellWrapperProps<TData> extends ComponentProps<"div"> {
 	editorOpen?: boolean;
 }
 
-export function TableCellWrapper<TData>({
+export function TableCellWrapper({
 	table,
 	cell,
 	rowIndex,
@@ -51,7 +51,7 @@ export function TableCellWrapper<TData>({
 	onClick: onClickProp,
 	onKeyDown: onKeyDownProp,
 	...props
-}: TableCellWrapperProps<TData>) {
+}: TableCellWrapperProps) {
 	const { getUpdate } = useUpdateCellStore();
 
 	const meta = table.options.meta;
@@ -72,8 +72,8 @@ export function TableCellWrapper<TData>({
 		if (isFocused && !isEditing) elementRef.current?.focus();
 	}, [isFocused, isEditing]);
 
-	const rowData = cell.row.original as Record<string, unknown>;
-	const hasUpdate = !!getUpdate(rowData, columnId, table.options.meta?.editScope);
+	const rowData = cell.row.original;
+	const hasUpdate = !!meta && !!getUpdate(rowData, columnId, meta.editScope);
 
 	const onClick = useCallback(
 		(event: MouseEvent<HTMLDivElement>) => {

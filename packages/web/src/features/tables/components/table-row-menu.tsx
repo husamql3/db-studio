@@ -7,17 +7,16 @@ import {
 import { Braces, CopyPlus, FileCode } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
-import { useIsReadOnlyConnection } from "@/features/connections";
 import { openAddRecord } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { toDuplicateValues, toInsertStatement } from "../utils/row-actions";
-import { copyTextToClipboard } from "../utils/row-details-utils";
 
 const copy = (text: string, success: string) =>
-	toast.promise(copyTextToClipboard(text), {
+	toast.promise(navigator.clipboard.writeText(text), {
 		success,
 		error: "Could not write to the clipboard",
 	});
@@ -37,7 +36,7 @@ export const TableRowMenu = ({
 	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const dialect = useDatabaseEngine()?.sqlInsert;
-	const readOnly = useIsReadOnlyConnection();
+	const { insertReason } = useTableCapabilities();
 
 	return (
 		<ContextMenu onOpenChange={onOpenChange}>
@@ -64,7 +63,7 @@ export const TableRowMenu = ({
 						</ContextMenuItem>
 					) : null}
 					<ContextMenuItem
-						disabled={readOnly || !tableCols}
+						disabled={Boolean(insertReason) || !tableCols}
 						onClick={() => {
 							if (!tableCols) return;
 							openAddRecord(toDuplicateValues(row, tableCols));

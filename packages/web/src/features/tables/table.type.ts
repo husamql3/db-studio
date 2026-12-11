@@ -1,9 +1,7 @@
-import type { DataTypes, StandardizedDataType } from "@db-studio/shared/types";
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import type { RowData } from "@tanstack/react-table";
 
 export type TableRecord = Record<string, unknown>;
-
-type CellVariant = DataTypes;
 
 /** The table a draft cell edit belongs to, and the columns that tell its rows apart. */
 export type EditScope = {
@@ -33,23 +31,16 @@ export type NavigationDirection =
 
 declare module "@tanstack/react-table" {
 	interface ColumnMeta<TData extends RowData, TValue> {
-		variant?: CellVariant; // Generic type for cell rendering (text/boolean/number/enum/json/date/array)
-		dataTypeLabel?: StandardizedDataType; // Exact database type (int/varchar/timestamp/etc.)
-		isPrimaryKey?: boolean;
-		isForeignKey?: boolean;
-		referencedTable?: string | null;
-		referencedSchema?: string;
-		referencedColumn?: string | null;
-		enumValues?: string[] | null;
-		isNullable?: boolean;
+		/** The table column a grid column shows; the row selector has none. */
+		column?: ColumnInfoSchemaType;
 		/** The column declares a default and the engine can write it from the grid. */
 		hasDefault?: boolean;
 	}
 
 	interface TableMeta<TData extends RowData> {
-		editScope?: EditScope;
-		canMutateRows?: boolean;
-		rowMutationReason?: string;
+		editScope: EditScope;
+		/** Why the rows cannot be edited; undefined when they can. */
+		editReason?: string;
 		focusedCell?: CellPosition | null;
 		editingCell?: CellPosition | null;
 		selection?: CellRange | null;

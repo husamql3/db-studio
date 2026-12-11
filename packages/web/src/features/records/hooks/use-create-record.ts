@@ -42,19 +42,14 @@ export const useCreateRecord = ({
 		},
 	});
 
-	const createRecord = async (
-		data: RecordValues,
-		options: {
-			onSuccess?: () => void;
-			onError?: (error: ApiError) => void;
-		},
-	) => {
-		return toast.promise(createRecordMutation(data, options), {
-			loading: "Creating record...",
-			success: (message) => message || "Record created successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to create record"),
-		});
-	};
+	const createRecord = (data: RecordValues) =>
+		toast
+			.promise(createRecordMutation(data), {
+				loading: "Creating record...",
+				success: (message) => message || "Record created successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to create record"),
+			})
+			.unwrap();
 
 	return {
 		createRecord,

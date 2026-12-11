@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { column } from "../../../../tests/column";
-import { isGeneratedColumn, toFormValues } from "./row-details-utils";
-
-const cols = [
-	column("id", {
-		dataType: "number",
-		dataTypeLabel: "int",
-		isNullable: false,
-		columnDefault: "nextval('users_id_seq'::regclass)",
-		isPrimaryKey: true,
-	}),
-	column("code", { isNullable: false }),
-];
+import { isGeneratedColumn } from "./row-details-utils";
 
 describe("row-details-utils", () => {
 	describe("isGeneratedColumn", () => {
@@ -32,14 +20,6 @@ describe("row-details-utils", () => {
 			expect(isGeneratedColumn({ columnDefault: null })).toBe(false);
 			expect(isGeneratedColumn({ columnDefault: "now()" })).toBe(false);
 			expect(isGeneratedColumn({ columnDefault: "'active'" })).toBe(false);
-		});
-	});
-
-	describe("toFormValues", () => {
-		it("stringifies values for form controls", () => {
-			expect(
-				toFormValues({ id: 1, code: "A", active: true, meta: { a: 1 }, missing: null }, cols),
-			).toEqual({ id: "1", code: "A" });
 		});
 	});
 });

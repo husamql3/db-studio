@@ -49,6 +49,12 @@ const stageEdit = (scope = SCOPE) =>
 		.getState()
 		.setUpdate({ id: 1, name: "Ada" }, "name", "Ada King", "Ada", scope);
 
+/** The row-details sheet open on row 0 with an unsaved edit. */
+const openDirtyRow = () => {
+	useRowDetailsStore.getState().request(0);
+	useRowDetailsStore.getState().setDirty(true);
+};
+
 const renderGuard = () => render(<UnsavedRowGuardDialog scopeId={SCOPE.id} />);
 
 describe("UnsavedRowGuardDialog", () => {
@@ -58,7 +64,7 @@ describe("UnsavedRowGuardDialog", () => {
 		useOverlayStore.setState({ openOverlays: [] });
 		blocker.current = undefined;
 		blocker.next = undefined;
-		useRowDetailsStore.setState({ rowIndex: null, isDirty: false });
+		useRowDetailsStore.getState().closeRowDetails();
 		useUpdateCellStore.getState().clearUpdates();
 	});
 
@@ -82,8 +88,7 @@ describe("UnsavedRowGuardDialog", () => {
 	it("keeps the draft when the prompt is dismissed", async () => {
 		const user = userEvent.setup();
 		blocker.status = "blocked";
-		useRowDetailsStore.setState({ rowIndex: 0, isDirty: true });
-		useOverlayStore.getState().openOverlay("tables.row-details");
+		openDirtyRow();
 		renderGuard();
 
 		await user.click(screen.getByRole("button", { name: "Keep editing" }));
@@ -97,8 +102,7 @@ describe("UnsavedRowGuardDialog", () => {
 	it("closes the sheet and resumes navigation when the draft is discarded", async () => {
 		const user = userEvent.setup();
 		blocker.status = "blocked";
-		useRowDetailsStore.setState({ rowIndex: 0, isDirty: true });
-		useOverlayStore.getState().openOverlay("tables.row-details");
+		openDirtyRow();
 		renderGuard();
 
 		await user.click(screen.getByRole("button", { name: "Discard changes" }));
@@ -106,6 +110,22 @@ describe("UnsavedRowGuardDialog", () => {
 		expect(blocker.proceed).toHaveBeenCalledTimes(1);
 		expect(useRowDetailsStore.getState().isDirty).toBe(false);
 		expect(useOverlayStore.getState().openOverlays).not.toContain("tables.row-details");
+	});
+
+	it("closes the row's open confirmation along with the discarded draft", async () => {
+		// Browser back to the same table's previous filters, while "Change the primary key?" is up.
+		const user = userEvent.setup();
+		blocker.status = "blocked";
+		blocker.current = customers;
+		blocker.next = nextPage;
+		openDirtyRow();
+		useOverlayStore.getState().openOverlay("tables.row-change-primary-key");
+		renderGuard();
+
+		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+		expect(blocker.proceed).toHaveBeenCalledTimes(1);
+		expect(useOverlayStore.getState().openOverlays).toEqual([]);
 	});
 
 	it("blocks leaving the table while it has staged cell edits", () => {
@@ -153,7 +173,7 @@ describe("UnsavedRowGuardDialog", () => {
 		blocker.status = "blocked";
 		blocker.current = customers;
 		blocker.next = nextPage;
-		useRowDetailsStore.setState({ rowIndex: 0, isDirty: true });
+		openDirtyRow();
 		stageEdit();
 		renderGuard();
 

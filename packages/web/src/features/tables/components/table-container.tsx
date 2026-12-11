@@ -1,6 +1,6 @@
 import type { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useGridClipboard } from "../hooks/use-grid-clipboard";
 import { PastePreviewDialog } from "./paste-preview-dialog";
@@ -18,7 +18,6 @@ export const TableContainer = ({
 }) => {
 	const visibleColumns = table.getVisibleLeafColumns();
 
-	// The virtualizers need to know the scrollable container element
 	const tableContainerRef = useRef<HTMLDivElement | null>(null);
 	const { onCopy, onPaste, preview, stagePreview, closePreview } = useGridClipboard(table);
 
@@ -28,18 +27,16 @@ export const TableContainer = ({
 		tableContainerRef.current?.scrollTo({ top: 0 });
 	}, [pageKey]);
 
-	// we are using a slightly different virtualization strategy for columns (compared to virtual rows) in order to support dynamic row heights
 	const columnVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableCellElement>({
 		count: visibleColumns.length,
-		estimateSize: (index) => visibleColumns[index].getSize(), //estimate width of each column for accurate scrollbar dragging
+		estimateSize: (index) => visibleColumns[index].getSize(),
 		getScrollElement: () => tableContainerRef.current,
 		horizontal: true,
-		overscan: 3, // how many columns to render on each side off screen each way (adjust this for performance)
+		overscan: 3,
 	});
 
 	const virtualColumns = columnVirtualizer.getVirtualItems();
 
-	//different virtualization strategy for columns - instead of absolute and translateY, we add empty columns to the left and right
 	let virtualPaddingLeft: number | undefined;
 	let virtualPaddingRight: number | undefined;
 
@@ -75,8 +72,8 @@ export const TableContainer = ({
 					columnVirtualizer={columnVirtualizer}
 					table={table}
 					tableName={tableName}
-					tableContainerRef={tableContainerRef as RefObject<HTMLDivElement>}
-					virtualPaddingLeft={virtualPaddingLeft as number | undefined}
+					tableContainerRef={tableContainerRef}
+					virtualPaddingLeft={virtualPaddingLeft}
 					virtualPaddingRight={virtualPaddingRight}
 				/>
 			</table>

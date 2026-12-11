@@ -6,4 +6,8 @@ export { BulkInsertSheet } from "./components/bulk-insert-sheet";
 
 export { RecordFormProvider } from "./components/record-form-provider";
 
+export { useIsRecordFormOpen } from "./hooks/use-is-record-form-open";
+
 export { openAddRecord } from "./stores/add-record.store";
+
+export { type RecordFormValues, readFormValues, toFormValues } from "./utils/record-form";

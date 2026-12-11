@@ -3,10 +3,9 @@ import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
-import { CopyButton } from "@/components/copy-button";
 import type { TableRecord } from "@/features/tables/table.type";
-import { formatCellValue } from "@/utils/format-cell-value";
 import { useLiveModeStore } from "../stores/live-mode.store";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableBodyRowProps {
 	row: Row<TableRecord>;
@@ -24,10 +23,7 @@ interface TableBodyRowProps {
 	isMenuOpen: boolean;
 }
 
-/**
- * Memoized so a vertical scroll renders only the rows coming into view; before, every visible
- * row and cell re-rendered on each scroll frame.
- */
+/** Memoized so a vertical scroll renders only the rows coming into view. */
 export const TableBodyRow = memo(function TableBodyRow({
 	row,
 	tableMeta,
@@ -56,7 +52,6 @@ export const TableBodyRow = memo(function TableBodyRow({
 			}}
 		>
 			{virtualPaddingLeft ? (
-				// fake empty column to the left for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingLeft }} />
 			) : null}
 			{virtualColumns.map((vc) => {
@@ -66,12 +61,10 @@ export const TableBodyRow = memo(function TableBodyRow({
 					<td
 						key={cell.id}
 						className="group relative flex border-r border-border h-8"
-						style={{
-							width: vc.index === 0 ? "64px" : cell.column.getSize(),
-						}}
+						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
-						{vc.index === 0 ? (
+						{cell.column.id === SELECT_COLUMN_ID && (
 							<button
 								type="button"
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"
@@ -81,14 +74,11 @@ export const TableBodyRow = memo(function TableBodyRow({
 							>
 								<Maximize2 className="size-3.5!" />
 							</button>
-						) : (
-							<CopyButton value={formatCellValue(cell.getValue())} />
 						)}
 					</td>
 				);
 			})}
 			{virtualPaddingRight ? (
-				// fake empty column to the right for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingRight }} />
 			) : null}
 		</tr>

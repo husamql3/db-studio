@@ -11,6 +11,7 @@ import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rootApi } from "@/shared/api/client";
@@ -21,11 +22,6 @@ import { AddRecordMenu } from "../components/header/add-record-menu";
 import { useTableModel } from "./use-table-model";
 
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
 
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
@@ -45,7 +41,7 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 
 	return {
 		opened: result.current.isEditingCell,
-		reason: result.current.table.options.meta?.rowMutationReason,
+		reason: result.current.table.options.meta?.editReason,
 	};
 };
 
@@ -68,7 +64,9 @@ const openConnection = (readOnly: boolean) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	queryClient.setQueryData(connectionKeys.state(), state);
 	wrapper = ({ children }) => (
-		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		<NuqsTestingAdapter>
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		</NuqsTestingAdapter>
 	);
 };
 
@@ -114,5 +112,30 @@ describe("AddRecordMenu", () => {
 		render(<AddRecordMenu />, { wrapper });
 
 		expect(screen.getByRole("button", { name: "Add records to the table" })).toBeEnabled();
+	});
+});
+
+describe("row selector column", () => {
+	it("stays apart from a table column named select", () => {
+		const { result } = renderHook(
+			() =>
+				useTableModel({
+					tableName: "t",
+					tableCols: [column("select"), column("note")],
+					tableDataRows: [{ select: "a", note: "b" }],
+				}),
+			{ wrapper },
+		);
+
+		act(() => result.current.table.setColumnSizing({ select: 300 }));
+
+		const [selector, select] = result.current.table.getVisibleLeafColumns();
+		const cells = result.current.table.getRowModel().rows[0].getVisibleCells();
+
+		// The row renders its cells keyed by these ids.
+		expect(new Set(cells.map((cell) => cell.id)).size).toBe(3);
+		expect(select.getSize()).toBe(300);
+		// The width the row and header draw it at, which the column virtualizer adds up.
+		expect(selector.getSize()).toBe(64);
 	});
 });

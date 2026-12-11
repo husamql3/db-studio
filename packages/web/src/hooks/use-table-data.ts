@@ -1,4 +1,8 @@
-import type { FilterType } from "@db-studio/shared/types";
+import type {
+	FilterType,
+	SortDirection,
+	TableDataResultSchemaType,
+} from "@db-studio/shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTableData } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
@@ -17,6 +21,15 @@ export type TablePageParams = {
 	order: string | null;
 	filters: FilterType[];
 };
+
+/** A page the server lists from a cursor it returned: "asc" reads on from it, "desc" back. */
+export type PageCursor = { cursor: string; direction: SortDirection };
+
+/** The pages after and before the one `meta` describes; null at either end. */
+export const adjacentPages = (meta: TableDataResultSchemaType["meta"] | undefined) => ({
+	next: meta?.nextCursor ? { cursor: meta.nextCursor, direction: "asc" as const } : null,
+	prev: meta?.prevCursor ? { cursor: meta.prevCursor, direction: "desc" as const } : null,
+});
 
 export const useTableData = (params: TablePageParams) => {
 	const { selectedDatabase } = useDatabaseStore();
@@ -59,8 +72,8 @@ export const useTableData = (params: TablePageParams) => {
 	 * Loads a neighbouring page into the cache, e.g. while the pointer is on its button, so the
 	 * page shows without waiting on the database once it is clicked.
 	 */
-	const prefetchPage = (pageCursor: string, pageDirection: "asc" | "desc") => {
-		const target = { ...page, cursor: pageCursor, direction: pageDirection };
+	const prefetchPage = (neighbour: PageCursor) => {
+		const target = { ...page, ...neighbour };
 		void queryClient.prefetchQuery({
 			queryKey: tableKeys.data(target),
 			queryFn: () => fetchPage(target),

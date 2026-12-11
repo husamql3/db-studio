@@ -6,11 +6,10 @@ import { useForm } from "react-hook-form";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import type { AddRecordFormData } from "@/shared/api";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { toWriteValues } from "@/utils/cell-variant";
 import { useCreateRecord } from "../hooks/use-create-record";
 import { useAddRecordStore } from "../stores/add-record.store";
+import { type RecordFormValues, readFormValues } from "../utils/record-form";
 import { AddRecordField } from "./add-record-field";
 import { RecordFormProvider } from "./record-form-provider";
 
@@ -19,7 +18,7 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 	const schemaName = useTableSchemaName();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { createRecord, isCreatingRecord } = useCreateRecord({ tableName, schemaName });
-	const methods = useForm<AddRecordFormData>();
+	const methods = useForm<RecordFormValues>();
 	const { prefill, clearPrefill } = useAddRecordStore();
 
 	// Prefilled values count as edits, so a duplicate can be saved as it opens.
@@ -29,13 +28,24 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 		clearPrefill();
 	}, [prefill, methods, clearPrefill]);
 
-	const onSubmit = async (data: AddRecordFormData) => {
-		createRecord(toWriteValues(data, tableCols ?? []), {
-			onSuccess: () => {
-				methods.reset();
-				closeOverlay("records.add-record");
-			},
-		});
+	const onSubmit = async (data: RecordFormValues) => {
+		const read = readFormValues(data, tableCols ?? []);
+
+		if ("errors" in read) {
+			for (const [name, message] of Object.entries(read.errors)) {
+				methods.setError(name, { message });
+			}
+
+			return;
+		}
+
+		try {
+			await createRecord(read.values);
+			methods.reset();
+			closeOverlay("records.add-record");
+		} catch {
+			// The mutation hook already reported the failure through toast.promise.
+		}
 	};
 
 	const handleCancel = () => {

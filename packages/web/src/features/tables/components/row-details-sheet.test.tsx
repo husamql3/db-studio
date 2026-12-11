@@ -1,14 +1,20 @@
+import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rootApi } from "@/shared/api/client";
+import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
+import type { TableRecord } from "../table.type";
 import { RowDetailsSheet } from "./row-details-sheet";
 
 const makeCols = () => [
@@ -53,9 +59,14 @@ const makeRows = () => [
 	},
 ];
 
+const connections: ConnectionsStateSchemaType = {
+	connections: [],
+	active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
+};
+
 const fixtures = {
 	cols: [] as ReturnType<typeof makeCols>,
-	rows: [] as ReturnType<typeof makeRows>,
+	rows: [] as TableRecord[],
 	saveStatus: 200,
 };
 
@@ -72,14 +83,8 @@ vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
-
 const renderSheet = (rowIndex = 0) => {
-	useOverlayStore.getState().openOverlay("tables.row-details");
-	useRowDetailsStore.getState().selectRowDetails(rowIndex);
+	useRowDetailsStore.getState().request(rowIndex);
 	render(
 		<RowDetailsSheet
 			tableName="users"
@@ -105,17 +110,23 @@ describe("RowDetailsSheet", () => {
 					: { status: fixtures.saveStatus, data: { error: "boom" } },
 		});
 
+		fakeServer({ "GET /connections": { data: { data: connections } } }, rootApi);
+
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 		});
 
+		queryClient.setQueryData(connectionKeys.state(), connections);
+
 		wrapper = ({ children }) => (
-			<QueryClientProvider client={queryClient}>
-				<TooltipProvider>{children}</TooltipProvider>
-			</QueryClientProvider>
+			<NuqsTestingAdapter>
+				<QueryClientProvider client={queryClient}>
+					<TooltipProvider>{children}</TooltipProvider>
+				</QueryClientProvider>
+			</NuqsTestingAdapter>
 		);
 		useOverlayStore.setState({ openOverlays: [] });
-		useRowDetailsStore.setState({ rowIndex: null });
+		useRowDetailsStore.getState().closeRowDetails();
 		user = userEvent.setup();
 	});
 
@@ -144,7 +155,6 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
 			updates: [{ rowData: fixtures.rows[0], columnName: "name", value: "Grace" }],
-			primaryKey: "tenant_id",
 			primaryKeys: ["tenant_id", "user_id"],
 		});
 	});
@@ -197,8 +207,8 @@ describe("RowDetailsSheet", () => {
 	});
 
 	// An emptied number field and the date picker's NULL preset both sent "", which a number or
-	// date column rejects. Only a text column keeps "" as the empty string.
-	it("saves emptied number and date fields as NULL and an emptied text field as empty", async () => {
+	// date column rejects. An emptied field is NULL wherever the column takes NULL.
+	it("saves emptied nullable number, date and text fields as NULL", async () => {
 		renderSheet();
 
 		await user.clear(await screen.findByDisplayValue("36"));
@@ -215,7 +225,7 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toMatchObject({
 			updates: expect.arrayContaining([
 				expect.objectContaining({ columnName: "age", value: null }),
-				expect.objectContaining({ columnName: "name", value: "" }),
+				expect.objectContaining({ columnName: "name", value: null }),
 				expect.objectContaining({ columnName: "created", value: null }),
 			]),
 		});
@@ -284,7 +294,6 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
 			updates: [{ rowData: fixtures.rows[0], columnName: "code", value: "A2" }],
-			primaryKey: "code",
 			primaryKeys: ["code"],
 		});
 	});
@@ -309,9 +318,54 @@ describe("RowDetailsSheet", () => {
 		expect(useOverlayStore.getState().openOverlays).toContain("tables.row-delete-record");
 	});
 
+	it("refuses to delete a composite-key record, and says why", async () => {
+		// The delete endpoint matches rows on one key column, so on a composite key it would
+		// match every row sharing the first column's value; the server refuses it with 400.
+		fixtures.cols = [
+			column("tenant_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
+			column("user_id", { dataType: "number", isPrimaryKey: true, isNullable: false }),
+			column("name"),
+		];
+		fixtures.rows = [{ tenant_id: 7, user_id: 42, name: "Ada" }];
+		renderSheet();
+
+		await screen.findByDisplayValue("Ada");
+		const deleteButton = screen.getByRole("button", { name: "Delete" });
+
+		expect(deleteButton).toBeDisabled();
+		expect(deleteButton).toHaveAttribute(
+			"title",
+			"Deleting rows from tables with a composite primary key is not supported yet.",
+		);
+	});
+
+	it("deletes a record of a table without a primary key by its id column", async () => {
+		fixtures.cols = [column("id", { dataType: "number" }), column("name")];
+		fixtures.rows = [{ id: 5, name: "Ada" }];
+		sent = fakeServer({
+			"GET /tables/users/columns": () => ({ data: { data: fixtures.cols } }),
+			"DELETE /records": {
+				data: { data: { deletedCount: 1, fkViolation: false, relatedRecords: [] } },
+			},
+		});
+		renderSheet();
+
+		await screen.findByDisplayValue("Ada");
+		await user.click(screen.getByRole("button", { name: "Delete" }));
+		await user.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+		);
+
+		await waitFor(() =>
+			expect(sent.find((request) => request.method === "DELETE")?.body).toEqual({
+				tableName: "users",
+				primaryKeys: [{ columnName: "id", value: 5 }],
+			}),
+		);
+	});
+
 	it("asks before dropping a dirty row that falls off the page", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(2);
+		useRowDetailsStore.getState().request(2);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -347,9 +401,60 @@ describe("RowDetailsSheet", () => {
 		});
 	});
 
+	it("asks before a row opened from the grid drops unsaved changes", async () => {
+		// The grid's "Open row details" button, beside the open sheet.
+		const GridRowButton = ({ rowIndex }: { rowIndex: number }) => {
+			const { table } = useTableModel({
+				tableName: "users",
+				tableCols: fixtures.cols,
+				tableDataRows: fixtures.rows,
+			});
+
+			return (
+				<table>
+					<tbody>
+						<tr>
+							<td>
+								<button
+									type="button"
+									onClick={() => table.options.meta?.onRowDetailsOpen?.(rowIndex)}
+								>
+									Open row {rowIndex + 1}
+								</button>
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			);
+		};
+
+		useRowDetailsStore.getState().request(0);
+		render(
+			<>
+				<GridRowButton rowIndex={1} />
+				<RowDetailsSheet
+					tableName="users"
+					rows={fixtures.rows}
+				/>
+			</>,
+			{ wrapper },
+		);
+
+		const nameInput = await screen.findByDisplayValue("Ada");
+		await user.clear(nameInput);
+		await user.type(nameInput, "Grace");
+		await user.click(screen.getByRole("button", { name: "Open row 2" }));
+
+		expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
+		expect(screen.getByDisplayValue("Grace")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+		expect(await screen.findByDisplayValue("Bob")).toBeInTheDocument();
+	});
+
 	it("resets all fields when untouched draft receives refreshed row data", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -374,8 +479,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("preserves dirty fields when refreshed row has the same record identity", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet
@@ -403,8 +507,7 @@ describe("RowDetailsSheet", () => {
 	});
 
 	it("resets to new record values when row identity changes underneath", async () => {
-		useOverlayStore.getState().openOverlay("tables.row-details");
-		useRowDetailsStore.getState().selectRowDetails(0);
+		useRowDetailsStore.getState().request(0);
 
 		const { rerender } = render(
 			<RowDetailsSheet

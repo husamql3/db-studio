@@ -1,6 +1,5 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useQueryState } from "nuqs";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	CellRange,
@@ -8,16 +7,15 @@ import type {
 	TableRecord,
 } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 import { TableCell } from "../components/table-cell";
-import { TableSelector } from "../components/table-selector";
+import { selectorColumn } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
-import { getRecordKey } from "../utils/table-diff";
+import { rowKey } from "../utils/row-identity";
 import { useColumnPreferences } from "./use-column-preferences";
 import { useEditScope } from "./use-edit-scope";
-import { useRowMutation } from "./use-row-mutation";
+import { useGridUrl } from "./use-grid-url";
+import { useTableCapabilities } from "./use-table-capabilities";
 
 export const useTableModel = ({
 	tableName,
@@ -28,9 +26,8 @@ export const useTableModel = ({
 	tableCols?: ColumnInfoSchemaType[];
 	tableDataRows: TableRecord[];
 }) => {
-	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
-	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const { canMutateRows, rowMutationReason } = useRowMutation(tableCols);
+	const { sort, order } = useGridUrl();
+	const { editReason } = useTableCapabilities(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
 	const editScope = useEditScope(tableName, tableCols);
 
@@ -61,23 +58,16 @@ export const useTableModel = ({
 			.filter((col): col is ColumnInfoSchemaType => !!col);
 	}, [tableCols, visibleColumns]);
 
-	const selectorColumn = useMemo(() => TableSelector(), []);
-
 	const columns = useMemo<ColumnDef<TableRecord, unknown>[]>(
 		() => [
 			selectorColumn,
 			...(visibleCols?.map((col) => toColumnDef(col, cellDefault)) ?? []),
 		],
-		[visibleCols, selectorColumn, cellDefault],
+		[visibleCols, cellDefault],
 	);
 
-	useEffect(() => {
-		setRowSelection({});
-	}, [tableName]);
-
-	useEffect(() => {
-		if (!canMutateRows) setEditingCell(null);
-	}, [canMutateRows]);
+	// Rows that turn read-only close their open editor.
+	if (editReason && editingCell) setEditingCell(null);
 
 	// The server sorts the page; the state only marks the sorted column's header.
 	const sorting = useMemo(
@@ -96,16 +86,16 @@ export const useTableModel = ({
 
 	const handleCellDoubleClick = useCallback(
 		(rowIndex: number, columnId: string) => {
-			if (canMutateRows) setEditingCell({ rowIndex, columnId });
+			if (!editReason) setEditingCell({ rowIndex, columnId });
 		},
-		[canMutateRows],
+		[editReason],
 	);
 
 	const handleCellEditingStart = useCallback(
 		(rowIndex: number, columnId: string) => {
-			if (canMutateRows) setEditingCell({ rowIndex, columnId });
+			if (!editReason) setEditingCell({ rowIndex, columnId });
 		},
-		[canMutateRows],
+		[editReason],
 	);
 
 	const columnIds = useMemo(
@@ -148,10 +138,7 @@ export const useTableModel = ({
 		[editingCell, handleCellNavigate],
 	);
 
-	const handleRowDetailsOpen = useCallback((rowIndex: number) => {
-		useRowDetailsStore.getState().selectRowDetails(rowIndex);
-		useOverlayStore.getState().openOverlay("tables.row-details");
-	}, []);
+	const openRowDetails = useRowDetailsStore((state) => state.request);
 
 	// A press starts a range at the cell, Shift extends the current one, and dragging stretches it.
 	const handleCellMouseDown = useCallback(
@@ -212,18 +199,15 @@ export const useTableModel = ({
 		[selection, columnIndexes],
 	);
 
-	const pkCols = useMemo(
-		() => tableCols?.filter((col) => col.isPrimaryKey).map((col) => col.columnName) ?? [],
-		[tableCols],
+	const getRowId = useCallback(
+		(row: TableRecord) => rowKey(row, editScope.keyColumns),
+		[editScope.keyColumns],
 	);
-
-	const getRowId = useCallback((row: TableRecord) => getRecordKey(row, pkCols), [pkCols]);
 
 	const tableMeta = useMemo(
 		() => ({
 			editScope,
-			canMutateRows,
-			rowMutationReason,
+			editReason,
 			focusedCell,
 			editingCell,
 			selection,
@@ -234,13 +218,12 @@ export const useTableModel = ({
 			onCellEditingStart: handleCellEditingStart,
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
-			onRowDetailsOpen: handleRowDetailsOpen,
+			onRowDetailsOpen: openRowDetails,
 			getIsCellSelected,
 		}),
 		[
 			editScope,
-			canMutateRows,
-			rowMutationReason,
+			editReason,
 			focusedCell,
 			editingCell,
 			selection,
@@ -251,7 +234,7 @@ export const useTableModel = ({
 			handleCellEditingStart,
 			handleCellEditingStop,
 			handleCellNavigate,
-			handleRowDetailsOpen,
+			openRowDetails,
 			getIsCellSelected,
 		],
 	);
@@ -259,12 +242,7 @@ export const useTableModel = ({
 	const table = useReactTable({
 		data: tableDataRows,
 		columns,
-		defaultColumn: {
-			cell: TableCell,
-			size: 50,
-			minSize: 100,
-			maxSize: 500,
-		},
+		defaultColumn: { cell: TableCell },
 		getRowId,
 		getCoreRowModel: getCoreRowModel(),
 		state: {

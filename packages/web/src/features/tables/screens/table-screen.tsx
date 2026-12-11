@@ -1,6 +1,7 @@
 import { AddRecordForm, BulkInsertSheet } from "@/features/records";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { TableTab } from "../components/table-tab";
+import { tableId } from "@/utils/table-id";
+import { TableTabContainer } from "../components/table-tab-container";
 
 export const TableScreen = ({ tableName }: { tableName: string }) => {
 	// Remount per table, so pending edits and selection never carry over to a same-named table.
@@ -8,10 +9,10 @@ export const TableScreen = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<main
-			key={`${schemaName}.${tableName}`}
+			key={tableId({ schemaName, tableName })}
 			className="flex-1 flex flex-col overflow-hidden"
 		>
-			<TableTab tableName={tableName} />
+			<TableTabContainer tableName={tableName} />
 
 			<AddRecordForm tableName={tableName} />
 			<BulkInsertSheet

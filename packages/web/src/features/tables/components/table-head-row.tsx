@@ -26,15 +26,15 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
-import { useQueryState } from "nuqs";
-import { useCallback, useState } from "react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
+import { useState } from "react";
 import { DropColumnDialog } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { CONSTANTS } from "@/utils/constants";
+import { useGridUrl } from "../hooks/use-grid-url";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { TableColumnResizer } from "./table-col-resizer";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableHeadRowProps {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
@@ -54,35 +54,18 @@ export const TableHeadRow = ({
 	tableName,
 }: TableHeadRowProps) => {
 	const engine = useDatabaseEngine();
-	const readOnly = useIsReadOnlyConnection();
+	const { schemaReason } = useTableCapabilities();
 
 	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
 	const schemaName = useTableSchemaName();
 
-	const [, setSort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
-	const [, setOrder] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const [, setCursor] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.CURSOR);
-	const [, setDirection] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.DIRECTION);
+	const { setSort } = useGridUrl();
 
 	const virtualColumns = columnVirtualizer.getVirtualItems();
 	const isAnyColumnResizing = table.getState().columnSizingInfo.isResizingColumn;
 
-	const createSortHandler = useCallback(
-		(columnId: string) => (direction: SortDirection | null) => {
-			if (direction === null) {
-				setSort(null);
-				setOrder(null);
-			} else {
-				// The table's sort state is derived from these query params.
-				setSort(columnId);
-				setOrder(direction === "desc" ? "desc" : "asc");
-			}
-
-			setCursor(null);
-			setDirection(null);
-		},
-		[setSort, setOrder, setCursor, setDirection],
-	);
+	const createSortHandler = (columnId: string) => (order: SortDirection | null) =>
+		void setSort(order && { column: columnId, order });
 
 	return (
 		<>
@@ -94,14 +77,13 @@ export const TableHeadRow = ({
 				)}
 			>
 				{virtualPaddingLeft ? (
-					//fake empty column to the left for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingLeft }} />
 				) : null}
 				{virtualColumns.map((virtualColumn) => {
 					const header = headerGroup.headers[virtualColumn.index];
-					const isPrimaryKey = header.column.columnDef.meta?.isPrimaryKey;
-					const isForeignKey = header.column.columnDef.meta?.isForeignKey;
-					const dataTypeLabel = header.column.columnDef.meta?.dataTypeLabel;
+
+					const { isPrimaryKey, isForeignKey, dataTypeLabel } =
+						header.column.columnDef.meta?.column ?? {};
 
 					return (
 						<th
@@ -109,7 +91,7 @@ export const TableHeadRow = ({
 							className="h-full flex z-100! relative"
 							style={{
 								display: "flex",
-								width: virtualColumn.index === 0 ? "64px" : header.getSize(),
+								width: header.getSize(),
 							}}
 						>
 							<div
@@ -121,7 +103,7 @@ export const TableHeadRow = ({
 									),
 								}}
 							>
-								{virtualColumn.index === 0 ? (
+								{header.column.id === SELECT_COLUMN_ID ? (
 									flexRender(header.column.columnDef.header, header.getContext())
 								) : (
 									<>
@@ -216,8 +198,8 @@ export const TableHeadRow = ({
 												)}
 												<DropdownMenuItem
 													variant="destructive"
-													disabled={engine?.schemaMutation === false || readOnly}
-													title={readOnly ? READ_ONLY_REASON : undefined}
+													disabled={Boolean(schemaReason)}
+													title={schemaReason}
 													onClick={() => setColumnToDelete(header.column.id)}
 												>
 													<Trash2 />
@@ -240,7 +222,6 @@ export const TableHeadRow = ({
 					);
 				})}
 				{virtualPaddingRight ? (
-					//fake empty column to the right for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingRight }} />
 				) : null}
 			</tr>

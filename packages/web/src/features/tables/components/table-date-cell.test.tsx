@@ -7,9 +7,11 @@ import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableDateCell } from "./table-cell-variant";
 
+const editScope = { id: "users", keyColumns: ["id"] };
 const onCellEditingStop = vi.fn();
 
 const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) => {
@@ -17,17 +19,17 @@ const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) =
 		id: "1_day",
 		getValue: () => row.day,
 		row: { id: "1", original: row },
-		column: { id: "day", columnDef: { meta: { dataTypeLabel } } },
+		column: { id: "day" },
 	} as Cell<TableRecord, unknown>;
 
-	const table = { options: { meta: { onCellEditingStop } } } as Table<TableRecord>;
+	const table = { options: { meta: { onCellEditingStop, editScope } } } as Table<TableRecord>;
 
 	render(
 		<TableDateCell
 			cell={cell}
 			table={table}
 			rowIndex={0}
-			columnId="day"
+			column={column("day", { dataType: "date", dataTypeLabel, isNullable: false })}
 			isEditing
 			isFocused
 			isSelected={false}
@@ -36,7 +38,7 @@ const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) =
 };
 
 const staged = (row: TableRecord) =>
-	useUpdateCellStore.getState().getUpdate(row, "day")?.newValue;
+	useUpdateCellStore.getState().getUpdate(row, "day", editScope)?.newValue;
 
 describe("TableDateCell", () => {
 	beforeEach(() => {
@@ -76,7 +78,7 @@ describe("TableDateCell", () => {
 
 	it("keeps the staged value and moves to the next cell on Tab", () => {
 		const row = { id: 1, day: "2026-11-01" };
-		useUpdateCellStore.getState().setUpdate(row, "day", "2026-11-05", row.day);
+		useUpdateCellStore.getState().setUpdate(row, "day", "2026-11-05", row.day, editScope);
 		renderDateCell(row, "date");
 
 		fireEvent.keyDown(screen.getByRole("button", { name: /November 5th, 2026/ }), {

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { EditScope } from "@/features/tables/table.type";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useDatabaseStore } from "@/stores/database.store";
-import { getIdentityColumnNames } from "../utils/row-details-utils";
+import { rowKeyColumns } from "../utils/row-identity";
 
 /**
  * Where the open table's drafts live. Drafts outlive navigation, so the scope names the database,
@@ -19,7 +19,7 @@ export const useEditScope = (
 	return useMemo(
 		() => ({
 			id: JSON.stringify([selectedDatabase, schemaName ?? null, tableName]),
-			keyColumns: getIdentityColumnNames(tableCols),
+			keyColumns: rowKeyColumns(tableCols ?? []),
 		}),
 		[selectedDatabase, schemaName, tableName, tableCols],
 	);

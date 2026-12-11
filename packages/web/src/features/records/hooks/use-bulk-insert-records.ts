@@ -1,4 +1,3 @@
-import type { BulkInsertResult } from "@db-studio/shared/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -11,6 +10,8 @@ import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 
+type Format = "csv" | "json" | "excel";
+
 export const useBulkInsertRecords = ({
 	tableName,
 	schemaName,
@@ -22,7 +23,12 @@ export const useBulkInsertRecords = ({
 	const { selectedDatabase, dbType } = useDatabaseStore();
 
 	const { mutateAsync: bulkInsertMutation, isPending: isInserting } = useMutation({
-		mutationFn: async (records: Record<string, unknown>[]) => {
+		mutationFn: async ({
+			records,
+		}: {
+			records: Record<string, unknown>[];
+			format?: Format;
+		}) => {
 			const res = await bulkInsertRecordsRequest({
 				tableName,
 				schemaName,
@@ -32,48 +38,29 @@ export const useBulkInsertRecords = ({
 
 			return res.data.data;
 		},
-		onSuccess: async () => {
+		onSuccess: async (_result, { format }) => {
 			await Promise.all([
 				invalidateTableRows(queryClient, tableName),
 				queryClient.invalidateQueries({ queryKey: tableKeys.columnsByTable(tableName) }),
 			]);
+
+			if (dbType && format)
+				posthogAnalytics.capture("bulk_insert", { db_type: dbType, format });
 		},
 	});
 
-	const bulkInsertRecords = async (
-		records: Record<string, unknown>[],
-		options?: {
-			onSuccess?: (result: BulkInsertResult) => void;
-			onError?: (error: ApiError) => void;
-			format?: "csv" | "json" | "excel";
-		},
-	) => {
-		if (!records || records.length === 0) {
-			throw new Error("At least one record is required");
-		}
-
-		return toast.promise(bulkInsertMutation(records), {
-			loading: `Inserting ${records.length} record${records.length !== 1 ? "s" : ""}...`,
-			success: (result) => {
-				options?.onSuccess?.(result);
-
-				if (dbType && options?.format) {
-					posthogAnalytics.capture("bulk_insert", { db_type: dbType, format: options.format });
-				}
-
-				if (result.failureCount > 0) {
-					return `${result.successCount} records inserted, ${result.failureCount} failed`;
-				}
-
-				return result.message;
-			},
-			error: (error: ApiError) => {
-				options?.onError?.(error);
-
-				return apiErrorMessage(error, "Failed to insert records");
-			},
-		});
-	};
+	/** `format` names the import the records came from, for analytics. */
+	const bulkInsertRecords = (records: Record<string, unknown>[], format?: Format) =>
+		toast
+			.promise(bulkInsertMutation({ records, format }), {
+				loading: `Inserting ${records.length} record${records.length !== 1 ? "s" : ""}...`,
+				success: (result) =>
+					result.failureCount > 0
+						? `${result.successCount} records inserted, ${result.failureCount} failed`
+						: result.message,
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to insert records"),
+			})
+			.unwrap();
 
 	return {
 		bulkInsertRecords,

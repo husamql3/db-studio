@@ -6,10 +6,8 @@ import type {
 } from "@db-studio/shared/types";
 import { api } from "./client";
 
-export type AddRecordFormData = Record<string, string>;
-
-/** A record's values as written; NULL is null. */
-export type RecordValues = Record<string, string | null>;
+/** A record's values as written, by column name; NULL is null. */
+export type RecordValues = Record<string, unknown>;
 
 export const createRecord = ({
 	tableName,

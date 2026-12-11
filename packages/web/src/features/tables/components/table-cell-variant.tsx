@@ -1,3 +1,4 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
 import { DatePicker, formatPickerValue } from "@db-studio/ui/date-picker";
@@ -16,7 +17,6 @@ import { Textarea } from "@db-studio/ui/textarea";
 import { cn } from "@db-studio/ui/utils";
 import type { Cell, Table } from "@tanstack/react-table";
 import {
-	type ChangeEvent,
 	type ComponentProps,
 	type KeyboardEvent,
 	lazy,
@@ -24,23 +24,16 @@ import {
 	type ReactElement,
 	type ReactNode,
 	Suspense,
-	useCallback,
-	useEffect,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.type";
 import { isMac } from "@/lib/platform";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
+import { CELL_DEFAULT, cellMarker, cellText } from "@/utils/cell-codec";
 import { hasTimeOfDay, parseDateValue, toDateValue } from "@/utils/date-values";
-import { formatCellValue } from "@/utils/format-cell-value";
-import {
-	CELL_DEFAULT,
-	type CellUpdate,
-	useUpdateCellStore,
-} from "../stores/update-cell.store";
+import { useCellDraft } from "../hooks/use-cell-draft";
 import { FkDrawerContent } from "./fk-drawer-content";
 import { TableCellWrapper } from "./table-cell-wrapper";
 
@@ -54,14 +47,7 @@ export const CellContent = ({
 	className?: string;
 	children?: ReactNode;
 }) => {
-	const marker =
-		value === null || value === undefined
-			? "NULL"
-			: value === CELL_DEFAULT
-				? "DEFAULT"
-				: value === ""
-					? "EMPTY"
-					: null;
+	const marker = cellMarker(value);
 
 	return (
 		<span
@@ -69,7 +55,7 @@ export const CellContent = ({
 			data-marker={marker ?? undefined}
 			className={cn(className, marker && "font-mono text-xs text-muted-foreground/70")}
 		>
-			{marker ?? children ?? formatCellValue(value)}
+			{marker ?? children ?? cellText(value)}
 		</span>
 	);
 };
@@ -137,157 +123,83 @@ const CellPopover = ({
 	);
 };
 
-interface CellVariantProps<TData> {
-	cell: Cell<TData, unknown>;
+export interface CellVariantProps {
+	cell: Cell<TableRecord, unknown>;
 	table: Table<TableRecord>;
+	column: ColumnInfoSchemaType;
 	rowIndex: number;
-	columnId: string;
 	isEditing: boolean;
 	isFocused: boolean;
 	isSelected: boolean;
 }
 
+/** Keys an inline editor handles itself: Enter confirms, Tab confirms and moves on. */
+const onEditorKeyDown = (
+	event: KeyboardEvent<HTMLElement>,
+	save: (direction?: "left" | "right") => void,
+) => {
+	if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+		event.preventDefault();
+		save();
+	} else if (event.key === "Tab") {
+		event.preventDefault();
+		save(event.shiftKey ? "left" : "right");
+	}
+
+	// The grid would move focus on these keys.
+	event.stopPropagation();
+};
+
 export const TableTextCell = memo(
 	({
 		cell,
 		table,
+		column,
 		rowIndex,
-		columnId,
 		isEditing,
 		isFocused,
 		isSelected,
 		renderValue,
-	}: CellVariantProps<TableRecord> & {
+	}: CellVariantProps & {
 		/** How the closed cell shows its value; the plain cell text when omitted. */
 		renderValue?: (value: unknown) => ReactNode;
 	}) => {
-		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
-		const rawInitialValue = cell.getValue();
-
-		const [editorValue, setEditorValue] = useState("");
-		const [open, setOpen] = useState(false);
-		// True from opening until the first save or cancel; the blur that closing causes must not
-		// save again, against a value the first save already changed.
-		const editingRef = useRef(false);
+		const draft = useCellDraft({ cell, table, column, isEditing });
 		const textareaRef = useRef<HTMLTextAreaElement>(null);
-		const meta = table.options.meta;
-		const columnMeta = cell.column.columnDef.meta;
+		const marker = cellMarker(draft.value);
 
-		const rowData = cell.row.original as Record<string, unknown>;
-		const columnName = columnId;
+		const onOpenAutoFocus: PopoverContentProps["onOpenAutoFocus"] = (event) => {
+			event.preventDefault();
 
-		// A pending edit wins over the server value.
-		const pendingUpdate = getUpdate(rowData, columnName, meta?.editScope);
-		const currentValue = pendingUpdate ? pendingUpdate.newValue : rawInitialValue;
-		// What the textarea starts from; NULL and DEFAULT start empty and show as its placeholder.
-		const editorStart = currentValue === CELL_DEFAULT ? "" : formatCellValue(currentValue);
-
-		const close = useCallback(
-			(direction?: NavigationDirection) => {
-				editingRef.current = false;
-				meta?.onCellEditingStop?.({ direction });
-				setOpen(false);
-			},
-			[meta],
-		);
-
-		const commit = useCallback(
-			(value: unknown, direction?: NavigationDirection) => {
-				setUpdate(rowData, columnName, value, rawInitialValue, meta?.editScope);
-				close(direction);
-			},
-			[close, rowData, columnName, rawInitialValue, meta?.editScope, setUpdate],
-		);
-
-		// Typed text only replaces the value when it changed, so confirming an untouched NULL
-		// cell keeps it NULL instead of writing an empty string.
-		const onSave = useCallback(
-			(direction?: NavigationDirection) => {
-				if (!editingRef.current) return;
-
-				if (editorValue === editorStart) close(direction);
-				else commit(editorValue, direction);
-			},
-			[editorValue, editorStart, close, commit],
-		);
-
-		const onCancel = useCallback(() => {
-			clearUpdate(rowData, columnName, meta?.editScope);
-			close();
-		}, [close, columnName, rowData, clearUpdate, meta?.editScope]);
-
-		const onChange = useCallback((event: ChangeEvent<HTMLTextAreaElement>) => {
-			setEditorValue(event.target.value);
-		}, []);
-
-		const onOpenChange = useCallback(
-			(isOpen: boolean) => {
-				if (isOpen) setOpen(true);
-				else onSave();
-			},
-			[onSave],
-		);
-
-		const onOpenAutoFocus: PopoverContentProps["onOpenAutoFocus"] = useCallback(
-			(event: Event) => {
-				event.preventDefault();
-
-				if (textareaRef.current) {
-					textareaRef.current.focus();
-					const length = textareaRef.current.value.length;
-					textareaRef.current.setSelectionRange(length, length);
-				}
-			},
-			[],
-		);
-
-		const onTextareaKeyDown = useCallback(
-			(event: KeyboardEvent<HTMLTextAreaElement>) => {
-				if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-					// Enter confirms like a spreadsheet; Shift+Enter adds a line break.
-					event.preventDefault();
-					onSave();
-				} else if (event.key === "Tab") {
-					event.preventDefault();
-					onSave(event.shiftKey ? "left" : "right");
-				}
-
-				// Stop propagation to prevent grid navigation
-				event.stopPropagation();
-			},
-			[onSave],
-		);
-
-		useEffect(() => {
-			if (isEditing && !open) {
-				setEditorValue(editorStart);
-				editingRef.current = true;
-				setOpen(true);
-			} else if (!isEditing && open) {
-				setOpen(false);
+			if (textareaRef.current) {
+				textareaRef.current.focus();
+				const length = textareaRef.current.value.length;
+				textareaRef.current.setSelectionRange(length, length);
 			}
-		}, [isEditing, open, editorStart]);
+		};
 
-		useHotkeys("enter", () => onSave(), { enabled: open });
+		useHotkeys("enter", () => draft.save(), { enabled: draft.open });
 
 		// Explicit values the textarea cannot express. Labels match the grid's markers; the
 		// current one stays in place, pressed, so the buttons never shift between cells.
 		const valueActions: { label: string; title: string; value: unknown }[] = [
-			...(columnMeta?.isNullable ? [{ label: "NULL", title: "Set NULL", value: null }] : []),
-			...(columnMeta?.variant === "text"
+			...(column.isNullable ? [{ label: "NULL", title: "Set NULL", value: null }] : []),
+			...(column.dataType === "text"
 				? [{ label: "EMPTY", title: "Set empty string", value: "" }]
 				: []),
-			...(columnMeta?.hasDefault
+			...(cell.column.columnDef.meta?.hasDefault
 				? [{ label: "DEFAULT", title: "Use column default", value: CELL_DEFAULT }]
 				: []),
 		];
 
 		return (
 			<CellPopover
-				active={open || isEditing}
-				open={open}
-				onOpenChange={onOpenChange}
-				onCancel={onCancel}
+				active={draft.open || isEditing}
+				open={draft.open}
+				onOpenChange={(open) => {
+					if (!open) draft.leave();
+				}}
+				onCancel={draft.cancel}
 				onOpenAutoFocus={onOpenAutoFocus}
 				className="w-[400px]"
 				anchor={
@@ -295,36 +207,37 @@ export const TableTextCell = memo(
 						cell={cell}
 						table={table}
 						rowIndex={rowIndex}
-						columnId={columnId}
+						columnId={column.columnName}
 						isEditing={isEditing}
 						isFocused={isFocused}
 						isSelected={isSelected}
-						editorOpen={open}
+						editorOpen={draft.open}
 					>
-						{renderValue ? renderValue(currentValue) : <CellContent value={currentValue} />}
+						{renderValue ? renderValue(draft.value) : <CellContent value={draft.value} />}
 					</TableCellWrapper>
 				}
 			>
 				<Textarea
 					ref={textareaRef}
-					value={editorValue}
-					onChange={onChange}
-					onKeyDown={onTextareaKeyDown}
-					onBlur={() => onSave()}
+					value={draft.text}
+					onChange={(event) => draft.setText(event.target.value)}
+					// Shift+Enter adds a line break.
+					onKeyDown={(event) => onEditorKeyDown(event, draft.save)}
+					onBlur={draft.leave}
+					aria-invalid={Boolean(draft.error)}
 					className="min-h-[150px] resize-none rounded-none border-0 shadow-none focus-visible:ring-0"
-					placeholder={
-						currentValue === null || currentValue === undefined
-							? "NULL"
-							: currentValue === CELL_DEFAULT
-								? "DEFAULT"
-								: "Enter text..."
-					}
+					placeholder={marker === "NULL" || marker === "DEFAULT" ? marker : "Enter text..."}
 				/>
+				{draft.error && (
+					<p className="border-t px-2 py-1.5 text-xs text-destructive truncate">
+						{draft.error}
+					</p>
+				)}
 				{/* Mouse down keeps focus in the textarea, so its blur does not save typed text first. */}
 				<div className="flex h-8 items-center gap-1 border-t px-1.5">
 					<span className="px-1 text-[0.625rem] text-muted-foreground/70">Set</span>
 					{valueActions.map((action) => {
-						const isCurrent = (currentValue ?? null) === action.value;
+						const isCurrent = (draft.value ?? null) === action.value;
 
 						return (
 							<Button
@@ -337,7 +250,7 @@ export const TableTextCell = memo(
 								disabled={isCurrent}
 								className="font-mono disabled:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-border aria-pressed:ring-inset"
 								onMouseDown={(event) => event.preventDefault()}
-								onClick={() => commit(action.value)}
+								onClick={() => draft.commit(action.value)}
 							>
 								{action.label}
 							</Button>
@@ -348,7 +261,7 @@ export const TableTextCell = memo(
 						size="xs"
 						className="ml-auto"
 						onMouseDown={(event) => event.preventDefault()}
-						onClick={onCancel}
+						onClick={draft.cancel}
 					>
 						<Kbd className="h-4 min-w-4">esc</Kbd>
 						Cancel
@@ -356,8 +269,9 @@ export const TableTextCell = memo(
 					<Button
 						variant="ghost"
 						size="xs"
+						disabled={Boolean(draft.error)}
 						onMouseDown={(event) => event.preventDefault()}
-						onClick={() => onSave()}
+						onClick={() => draft.save()}
 					>
 						<Kbd className="h-4 min-w-4">↵</Kbd>
 						Apply
@@ -370,158 +284,54 @@ export const TableTextCell = memo(
 
 TableTextCell.displayName = "TableTextCell";
 
-// Up to 15 significant digits survive a double, so the edit stays a number (MongoDB keeps the
-// field numeric); a longer value, a bigint or numeric past 2^53, stays text so it is not rounded.
-const numberCellValue = (text: string) => {
-	const digits = text.replace(/^[-+]|e.*$|\./gi, "").replace(/^0+|0+$/g, "");
-	const value = Number(text);
-
-	// Outside the normal double range (1e-400 → 0, subnormals) digits are lost, so keep the text.
-	const exact = value === 0 ? digits === "" : Math.abs(value) >= 2.2250738585072014e-308;
-
-	return digits.length <= 15 && Number.isFinite(value) && exact ? value : text;
+/** Focuses an input as it mounts, with the caret after its value. */
+const focusAtEnd = (input: HTMLInputElement | null) => {
+	if (!input) return;
+	input.focus();
+	// Number inputs have no selection API; resetting the value moves the caret to the end.
+	const current = input.value;
+	input.value = "";
+	input.value = current;
 };
 
 export const TableNumberCell = memo(
-	({
-		cell,
-		table,
-		rowIndex,
-		columnId,
-		isEditing,
-		isFocused,
-		isSelected,
-	}: CellVariantProps<TableRecord>) => {
-		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
-		const initialValue = cell.getValue();
-		const meta = table.options.meta;
-		const isNullable = cell.column.columnDef.meta?.isNullable ?? false;
-		const rowData = cell.row.original as Record<string, unknown>;
-
-		// A pending edit wins over the server value, also after a refetch (e.g. Live mode).
-		const pendingUpdate = getUpdate(rowData, columnId, meta?.editScope);
-		const displayValue = pendingUpdate ? pendingUpdate.newValue : initialValue;
-		// NULL starts empty and shows as the placeholder. DEFAULT is the text cell's action, so a
-		// number cell never holds it.
-		const editorStart = formatCellValue(displayValue);
-
+	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
 		// The input exists only while the cell is edited; a page holds hundreds of number cells.
 		// It keeps the typed text: Number() would round a bigint or numeric past 2^53.
-		const [editorValue, setEditorValue] = useState(editorStart);
-		const [open, setOpen] = useState(false);
-		// True from opening until the first save or cancel; the blur that closing causes must not
-		// save again.
-		const editingRef = useRef(false);
-
-		// Follow the grid's editing state, starting each edit from the value the cell shows.
-		if (isEditing !== open) {
-			if (isEditing) {
-				setEditorValue(editorStart);
-				editingRef.current = true;
-			}
-
-			setOpen(isEditing);
-		}
-
-		const close = useCallback(
-			(direction?: NavigationDirection) => {
-				editingRef.current = false;
-				setOpen(false);
-				meta?.onCellEditingStop?.({ direction });
-			},
-			[meta],
-		);
-
-		// Untouched text, or a cleared NOT NULL cell, keeps the value it had.
-		const onSave = useCallback(
-			(direction?: NavigationDirection) => {
-				if (!editingRef.current) return;
-
-				if (editorValue !== editorStart && (editorValue !== "" || isNullable)) {
-					setUpdate(
-						rowData,
-						columnId,
-						editorValue === "" ? null : numberCellValue(editorValue),
-						initialValue,
-						meta?.editScope,
-					);
-				}
-
-				close(direction);
-			},
-			[
-				editorValue,
-				editorStart,
-				isNullable,
-				rowData,
-				columnId,
-				initialValue,
-				meta,
-				setUpdate,
-				close,
-			],
-		);
-
-		const onCancel = useCallback(() => {
-			clearUpdate(rowData, columnId, meta?.editScope);
-			close();
-		}, [rowData, columnId, meta, clearUpdate, close]);
-
-		const onInputKeyDown = useCallback(
-			(event: KeyboardEvent<HTMLInputElement>) => {
-				if (event.key === "Escape") {
-					event.preventDefault();
-					onCancel();
-				} else if (event.key === "Enter") {
-					event.preventDefault();
-					onSave();
-				} else if (event.key === "Tab") {
-					event.preventDefault();
-					onSave(event.shiftKey ? "left" : "right");
-				}
-
-				// Stop propagation to prevent grid navigation
-				event.stopPropagation();
-			},
-			[onCancel, onSave],
-		);
-
-		// Focus the input as it mounts, with the caret after the current value.
-		const focusInput = useCallback((input: HTMLInputElement | null) => {
-			if (!input) return;
-			input.focus();
-			// Number inputs have no selection API; resetting the value moves the caret to the end.
-			const current = input.value;
-			input.value = "";
-			input.value = current;
-		}, []);
+		const draft = useCellDraft({ cell, table, column, isEditing });
 
 		return (
 			<TableCellWrapper
 				cell={cell}
 				table={table}
 				rowIndex={rowIndex}
-				columnId={columnId}
+				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
 				isSelected={isSelected}
 			>
-				{open ? (
+				{draft.open ? (
 					<Input
 						type="number"
 						variant="outline"
-						ref={focusInput}
-						value={editorValue}
-						placeholder={
-							displayValue === null || displayValue === undefined ? "NULL" : undefined
-						}
-						onChange={(event) => setEditorValue(event.target.value)}
-						onKeyDown={onInputKeyDown}
-						onBlur={() => onSave()}
+						ref={focusAtEnd}
+						value={draft.text}
+						placeholder={cellMarker(draft.value) === "NULL" ? "NULL" : undefined}
+						aria-invalid={Boolean(draft.error)}
+						title={draft.error}
+						onChange={(event) => draft.setText(event.target.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Escape") {
+								event.preventDefault();
+								event.stopPropagation();
+								draft.cancel();
+							} else onEditorKeyDown(event, draft.save);
+						}}
+						onBlur={draft.leave}
 						className="size-full rounded-none border-none p-0 shadow-none hover:bg-transparent! focus-visible:ring-0 bg-transparent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 					/>
 				) : (
-					<CellContent value={displayValue} />
+					<CellContent value={draft.value} />
 				)}
 			</TableCellWrapper>
 		);
@@ -539,48 +349,29 @@ const TableSelectCell = memo(
 	({
 		cell,
 		table,
+		column,
 		rowIndex,
-		columnId,
 		isEditing,
 		isFocused,
 		isSelected,
 		options,
 		toOption,
 		fromOption,
-	}: CellVariantProps<TableRecord> & {
+	}: CellVariantProps & {
 		options: readonly string[];
 		toOption: (value: unknown) => string;
 		/** Turns a picked option into the value to write; the option itself when omitted. */
-		fromOption?: (option: string) => CellUpdate["newValue"];
+		fromOption?: (option: string) => boolean;
 	}) => {
-		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
-		const initialValue = cell.getValue();
-		const meta = table.options.meta;
-
-		const rowData = cell.row.original as Record<string, unknown>;
-		const pendingUpdate = getUpdate(rowData, columnId, meta?.editScope);
-		const currentValue = pendingUpdate ? pendingUpdate.newValue : initialValue;
-		const isNull = currentValue === null || currentValue === undefined;
-
-		const onValueChange = (option: string) => {
-			const newValue =
-				option === NULL_OPTION ? null : fromOption ? fromOption(option) : option;
-
-			setUpdate(rowData, columnId, newValue, initialValue, meta?.editScope);
-			meta?.onCellEditingStop?.();
-		};
-
-		const onCancel = () => {
-			clearUpdate(rowData, columnId, meta?.editScope);
-			meta?.onCellEditingStop?.();
-		};
+		const draft = useCellDraft({ cell, table, column, isEditing });
+		const isNull = draft.value === null || draft.value === undefined;
 
 		return (
 			<TableCellWrapper
 				cell={cell}
 				table={table}
 				rowIndex={rowIndex}
-				columnId={columnId}
+				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
 				isSelected={isSelected}
@@ -589,11 +380,15 @@ const TableSelectCell = memo(
 				{isEditing ? (
 					// Mounted only while editing, so it is open whenever it exists; closing it ends the edit.
 					<Select
-						value={isNull ? NULL_OPTION : toOption(currentValue)}
-						onValueChange={onValueChange}
+						value={isNull ? NULL_OPTION : toOption(draft.value)}
+						onValueChange={(option) =>
+							draft.commit(
+								option === NULL_OPTION ? null : fromOption ? fromOption(option) : option,
+							)
+						}
 						open
 						onOpenChange={(open) => {
-							if (!open) meta?.onCellEditingStop?.();
+							if (!open) draft.end();
 						}}
 					>
 						<SelectTrigger
@@ -607,11 +402,11 @@ const TableSelectCell = memo(
 							alignOffset={-8}
 							sideOffset={-8}
 							className="min-w-[calc(var(--radix-select-trigger-width)+16px)]"
-							onEscapeKeyDown={onCancel}
+							onEscapeKeyDown={draft.cancel}
 							onPointerDownOutside={(e) => {
 								// Close the select and keep the value
 								e.preventDefault();
-								meta?.onCellEditingStop?.();
+								draft.end();
 							}}
 						>
 							{options.map((option) => (
@@ -622,15 +417,13 @@ const TableSelectCell = memo(
 									{option}
 								</SelectItem>
 							))}
-							{cell.column.columnDef.meta?.isNullable && (
-								<SelectItem value={NULL_OPTION}>NULL</SelectItem>
-							)}
+							{column.isNullable && <SelectItem value={NULL_OPTION}>NULL</SelectItem>}
 						</SelectContent>
 					</Select>
 				) : (
 					<span className="flex items-center size-full px-2 py-1.5 truncate">
-						<CellContent value={currentValue}>
-							{isNull ? null : toOption(currentValue)}
+						<CellContent value={draft.value}>
+							{isNull ? null : toOption(draft.value)}
 						</CellContent>
 					</span>
 				)}
@@ -646,7 +439,7 @@ const toBooleanOption = (value: unknown) => (value ? "true" : "false");
 const fromBooleanOption = (option: string) => option === "true";
 const NO_OPTIONS: string[] = [];
 
-export const TableBooleanCell = (props: CellVariantProps<TableRecord>) => (
+export const TableBooleanCell = (props: CellVariantProps) => (
 	<TableSelectCell
 		{...props}
 		options={BOOLEAN_OPTIONS}
@@ -655,105 +448,61 @@ export const TableBooleanCell = (props: CellVariantProps<TableRecord>) => (
 	/>
 );
 
-export const TableEnumCell = (props: CellVariantProps<TableRecord>) => (
+export const TableEnumCell = (props: CellVariantProps) => (
 	<TableSelectCell
 		{...props}
-		options={props.cell.column.columnDef.meta?.enumValues ?? NO_OPTIONS}
+		options={props.column.enumValues ?? NO_OPTIONS}
 		toOption={String}
 	/>
 );
 
 export const TableDateCell = memo(
-	({
-		cell,
-		table,
-		rowIndex,
-		columnId,
-		isEditing,
-		isFocused,
-		isSelected,
-	}: CellVariantProps<TableRecord>) => {
-		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
-		const initialValue = cell.getValue() as string | null;
-		const meta = table.options.meta;
+	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
+		const draft = useCellDraft({ cell, table, column, isEditing });
+		const showTime = hasTimeOfDay(column.dataTypeLabel);
 
-		const rowData = cell.row.original as Record<string, unknown>;
-		const columnName = columnId;
+		const onDateChange = (date: Date | null | undefined) => {
+			const value = date ? toDateValue(date, column.dataTypeLabel) : null;
 
-		const pendingUpdate = getUpdate(rowData, columnName, table.options.meta?.editScope);
-
-		const currentValue = pendingUpdate
-			? (pendingUpdate.newValue as string | null)
-			: initialValue;
-
-		const dataTypeLabel = cell.column.columnDef.meta?.dataTypeLabel;
-		const showTime = hasTimeOfDay(dataTypeLabel);
-
-		const onDateChange = useCallback(
-			(date: Date | null | undefined) => {
-				const dateString = date ? toDateValue(date, dataTypeLabel) : null;
-
-				setUpdate(
-					rowData,
-					columnName,
-					dateString,
-					initialValue,
-					table.options.meta?.editScope,
-				);
-
-				// With a time to set, the picker stays open until it is closed.
-				if (!showTime) meta?.onCellEditingStop?.();
-			},
-			[columnName, initialValue, rowData, setUpdate, meta, dataTypeLabel, showTime],
-		);
-
-		const onCancel = useCallback(() => {
-			clearUpdate(rowData, columnName, table.options.meta?.editScope);
-
-			meta?.onCellEditingStop?.();
-		}, [rowData, columnName, clearUpdate, meta]);
+			// With a time to set, the picker stays open until it is closed.
+			if (showTime) draft.stage(value);
+			else draft.commit(value);
+		};
 
 		// Keys inside the picker reach the wrapper through the portal. Escape is the picker's.
-		const onWrapperKeyDown = useCallback(
-			(event: KeyboardEvent<HTMLDivElement>) => {
-				if (!isEditing) return;
+		const onWrapperKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+			if (!isEditing) return;
 
-				if (event.key === "Tab") {
-					event.preventDefault();
-					meta?.onCellEditingStop?.({ direction: event.shiftKey ? "left" : "right" });
-				} else if (
-					event.key === "Enter" &&
-					// A month or year select handles its own Enter.
-					!event.defaultPrevented &&
-					!(event.target as Element).closest("[role=listbox]")
-				) {
-					// Enter confirms like the text cell. A focused day, time or preset is picked
-					// first: a click leaves focus on the button it picked.
-					event.preventDefault();
+			if (event.key === "Tab") {
+				event.preventDefault();
+				draft.end(event.shiftKey ? "left" : "right");
+			} else if (
+				event.key === "Enter" &&
+				// A month or year select handles its own Enter.
+				!event.defaultPrevented &&
+				!(event.target as Element).closest("[role=listbox]")
+			) {
+				// Enter confirms like the text cell. A focused day, time or preset is picked
+				// first: a click leaves focus on the button it picked.
+				event.preventDefault();
 
-					if (event.target instanceof HTMLButtonElement) event.target.click();
+				if (event.target instanceof HTMLButtonElement) event.target.click();
 
-					meta?.onCellEditingStop?.();
-				}
-			},
-			[isEditing, meta],
-		);
+				draft.end();
+			}
+		};
 
-		const onPickerOpenChange = useCallback(
-			(open: boolean) => {
-				if (!open) meta?.onCellEditingStop?.();
-			},
-			[meta],
-		);
-
-		const date = currentValue ? parseDateValue(currentValue) : undefined;
+		const date =
+			typeof draft.value === "string" && draft.value !== ""
+				? parseDateValue(draft.value)
+				: undefined;
 
 		return (
 			<TableCellWrapper
 				cell={cell}
 				table={table}
 				rowIndex={rowIndex}
-				columnId={columnId}
+				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
 				isSelected={isSelected}
@@ -769,18 +518,18 @@ export const TableDateCell = memo(
 						value={date}
 						onChange={onDateChange}
 						showTime={showTime}
-						nullable={cell.column.columnDef.meta?.isNullable}
+						nullable={column.isNullable}
 						open
-						onOpenChange={onPickerOpenChange}
-						onEscapeKeyDown={onCancel}
+						onOpenChange={(open) => {
+							if (!open) draft.end();
+						}}
+						onEscapeKeyDown={draft.cancel}
 						placeholder="Pick a date"
 						className="size-full px-2! py-1.5! rounded-none border-none p-0 text-sm shadow-none hover:bg-transparent! focus-visible:ring-0 bg-transparent dark:bg-transparent! [&_svg]:hidden"
 					/>
 				) : (
-					<CellContent value={currentValue}>
-						{date && !Number.isNaN(date.getTime())
-							? formatPickerValue(date, showTime)
-							: currentValue}
+					<CellContent value={draft.value}>
+						{date && !Number.isNaN(date.getTime()) ? formatPickerValue(date, showTime) : null}
 					</CellContent>
 				)}
 			</TableCellWrapper>
@@ -791,172 +540,65 @@ export const TableDateCell = memo(
 TableDateCell.displayName = "TableDateCell";
 
 export const TableJsonCell = memo(
-	({
-		cell,
-		table,
-		rowIndex,
-		columnId,
-		isEditing,
-		isFocused,
-		isSelected,
-	}: CellVariantProps<TableRecord>) => {
-		const { setUpdate, clearUpdate, getUpdate } = useUpdateCellStore();
-		const { editor: editorPreferences } = usePersonalPreferencesStore();
-		const rawValue = cell.getValue();
+	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
+		const { tabSize } = usePersonalPreferencesStore().editor;
 
-		// A JSON column can arrive as its text; text that is not JSON stays a string value.
-		let initialValue = rawValue;
+		// The editor shows the value indented, the cell on one line.
+		const draft = useCellDraft({
+			cell,
+			table,
+			column,
+			isEditing,
+			toText: (value) => JSON.stringify(value, null, tabSize) ?? "",
+		});
 
-		if (typeof rawValue === "string") {
-			try {
-				initialValue = JSON.parse(rawValue);
-			} catch {
-				initialValue = rawValue;
-			}
-		}
-
-		// Separate editor value (formatted) from display value (compact)
-		const [editorValue, setEditorValue] = useState(
-			() => JSON.stringify(initialValue, null, editorPreferences.tabSize) ?? "",
-		);
-
-		const [open, setOpen] = useState(false);
-		const meta = table.options.meta;
-
-		const rowData = cell.row.original as Record<string, unknown>;
-		const columnName = columnId;
-
-		const pendingUpdate = getUpdate(rowData, columnName, table.options.meta?.editScope);
-
-		const currentJsonValue = pendingUpdate ? pendingUpdate.newValue : initialValue;
-
-		const displayValue = JSON.stringify(currentJsonValue);
-
-		const parseError = useMemo(() => {
-			try {
-				JSON.parse(editorValue);
-
-				return null;
-			} catch (error) {
-				return error instanceof Error ? error.message : "Invalid JSON";
-			}
-		}, [editorValue]);
-
-		// Push the edited value into the store, or drop the pending update when it
-		// matches the original value. Returns false when the JSON can't be parsed.
-		const commit = useCallback(() => {
-			let parsedValue: unknown;
-
-			try {
-				parsedValue = JSON.parse(editorValue);
-			} catch {
-				return false;
-			}
-
-			if (JSON.stringify(parsedValue) === JSON.stringify(initialValue)) {
-				clearUpdate(rowData, columnName, table.options.meta?.editScope);
-			} else {
-				setUpdate(
-					rowData,
-					columnName,
-					parsedValue,
-					initialValue,
-					table.options.meta?.editScope,
-				);
-			}
-
-			return true;
-		}, [editorValue, initialValue, columnName, rowData, setUpdate, clearUpdate]);
-
-		const onSave = useCallback(() => {
-			if (!commit()) return;
-
-			meta?.onCellEditingStop?.();
-			setOpen(false);
-		}, [commit, meta]);
-
-		const onCancel = useCallback(() => {
-			setEditorValue(JSON.stringify(initialValue, null, editorPreferences.tabSize) ?? "");
-
-			clearUpdate(rowData, columnName, table.options.meta?.editScope);
-
-			meta?.onCellEditingStop?.();
-			setOpen(false);
-		}, [meta, initialValue, columnName, rowData, clearUpdate, editorPreferences.tabSize]);
-
-		const onOpenChange = useCallback(
-			(isOpen: boolean) => {
-				setOpen(isOpen);
-
-				if (!isOpen) {
-					commit();
-					meta?.onCellEditingStop?.();
-				}
-			},
-			[commit, meta],
-		);
-
-		const onOpenAutoFocus: PopoverContentProps["onOpenAutoFocus"] = useCallback(
-			(event: Event) => {
-				// The editor focuses itself once it mounts.
-				event.preventDefault();
-			},
-			[],
-		);
-
-		useEffect(() => {
-			if (isEditing && !open) {
-				setEditorValue(JSON.stringify(currentJsonValue, null, editorPreferences.tabSize));
-				setOpen(true);
-			} else if (!isEditing && open) {
-				setOpen(false);
-			}
-		}, [isEditing, open, currentJsonValue]);
-
-		useHotkeys("enter", () => onSave(), { enabled: open });
+		useHotkeys("enter", () => draft.save(), { enabled: draft.open });
 
 		return (
 			<CellPopover
-				active={open || isEditing}
-				open={open}
-				onOpenChange={onOpenChange}
-				onCancel={onCancel}
-				onOpenAutoFocus={onOpenAutoFocus}
+				active={draft.open || isEditing}
+				open={draft.open}
+				onOpenChange={(open) => {
+					if (!open) draft.leave();
+				}}
+				onCancel={draft.cancel}
+				// The editor focuses itself once it mounts.
+				onOpenAutoFocus={(event) => event.preventDefault()}
 				className="w-[440px]"
 				anchor={
 					<TableCellWrapper
 						cell={cell}
 						table={table}
 						rowIndex={rowIndex}
-						columnId={columnId}
+						columnId={column.columnName}
 						isEditing={isEditing}
 						isFocused={isFocused}
 						isSelected={isSelected}
-						editorOpen={open}
+						editorOpen={draft.open}
 					>
-						<CellContent value={currentJsonValue}>{displayValue}</CellContent>
+						<CellContent value={draft.value}>{JSON.stringify(draft.value)}</CellContent>
 					</TableCellWrapper>
 				}
 			>
 				<Suspense fallback={<div className="h-[240px]" />}>
 					<JsonEditor
-						value={editorValue}
-						onChange={setEditorValue}
-						onSave={onSave}
+						value={draft.text}
+						onChange={draft.setText}
+						onSave={() => draft.save()}
 						className="h-[240px]"
 					/>
 				</Suspense>
-				{parseError && (
+				{draft.error && (
 					<p className="border-t px-2 py-1.5 text-xs text-destructive truncate">
-						{parseError}
+						{draft.error}
 					</p>
 				)}
 				<div className="flex flex-col border-t">
 					<Button
 						variant="ghost"
 						size="sm"
-						disabled={Boolean(parseError)}
-						onClick={onSave}
+						disabled={Boolean(draft.error)}
+						onClick={() => draft.save()}
 						className="rounded-none justify-start text-xs py-4 px-2"
 					>
 						<Kbd className="text-xs font-normal">{isMac ? "⌘↵" : "Ctrl↵"}</Kbd>
@@ -966,7 +608,7 @@ export const TableJsonCell = memo(
 					<Button
 						variant="ghost"
 						size="sm"
-						onClick={onCancel}
+						onClick={draft.cancel}
 						className="rounded-none justify-start text-xs py-4 px-2"
 					>
 						<Kbd className="text-xs font-normal">esc</Kbd>
@@ -981,8 +623,8 @@ export const TableJsonCell = memo(
 TableJsonCell.displayName = "TableJsonCell";
 
 /** A text cell whose value carries a badge that opens the referenced row in a drawer. */
-export const TableForeignKeyCell = memo((props: CellVariantProps<TableRecord>) => {
-	const meta = props.cell.column.columnDef.meta;
+export const TableForeignKeyCell = memo((props: CellVariantProps) => {
+	const { referencedTable, referencedSchema, referencedColumn } = props.column;
 	const [drawerValue, setDrawerValue] = useState("");
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	// Like CellPopover: no idle drawer per cell; mount it on first open and keep it.
@@ -994,20 +636,20 @@ export const TableForeignKeyCell = memo((props: CellVariantProps<TableRecord>) =
 	const renderValue = (value: unknown) => (
 		<CellContent value={value}>
 			<span className="flex items-center gap-1.5 size-full overflow-hidden">
-				{meta?.referencedTable && (
+				{referencedTable && (
 					<Badge
 						variant="outline"
 						className="shrink-0 cursor-pointer hover:bg-muted"
 						onClick={(e) => {
 							e.stopPropagation();
-							setDrawerValue(formatCellValue(value));
+							setDrawerValue(cellText(value));
 							setDrawerOpen(true);
 						}}
 					>
-						{meta.referencedTable}
+						{referencedTable}
 					</Badge>
 				)}
-				<span className="truncate text-muted-foreground">{formatCellValue(value)}</span>
+				<span className="truncate text-muted-foreground">{cellText(value)}</span>
 			</span>
 		</CellContent>
 	);
@@ -1024,11 +666,11 @@ export const TableForeignKeyCell = memo((props: CellVariantProps<TableRecord>) =
 					onOpenChange={setDrawerOpen}
 				>
 					<DrawerContent className="h-[70vh]">
-						{meta?.referencedTable && (
+						{referencedTable && referencedColumn && (
 							<FkDrawerContent
-								referencedTable={meta.referencedTable}
-								referencedSchema={meta.referencedSchema}
-								referencedColumn={meta.referencedColumn ?? "id"}
+								referencedTable={referencedTable}
+								referencedSchema={referencedSchema}
+								referencedColumn={referencedColumn}
 								fkValue={drawerValue}
 							/>
 						)}

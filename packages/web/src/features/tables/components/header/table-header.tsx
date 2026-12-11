@@ -5,8 +5,8 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { useTableFilters } from "../../hooks/use-grid-page";
-import { useRowMutation } from "../../hooks/use-row-mutation";
+import { useGridUrl } from "../../hooks/use-grid-url";
+import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 import { AddRecordMenu } from "./add-record-menu";
 import { ClearBtn } from "./clear-btn";
 import { ColumnPreferencesMenu } from "./column-preferences-menu";
@@ -29,9 +29,9 @@ export const TableHeader = ({
 	const canLiveMode = engine?.liveMode ?? false;
 	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { rowMutationReason } = useRowMutation(tableCols);
+	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 
-	const { filters, applyFilters } = useTableFilters();
+	const { filters, applyFilters } = useGridUrl();
 
 	return (
 		<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center justify-between bg-background sticky top-0 left-0 right-0 z-0">
@@ -51,7 +51,7 @@ export const TableHeader = ({
 				<SaveBtn
 					tableName={tableName}
 					setRowSelection={setRowSelection}
-					disabledReason={rowMutationReason}
+					disabledReason={editReason}
 				/>
 				<ReviewBtn tableName={tableName} />
 				<ClearBtn tableName={tableName} />
@@ -59,13 +59,13 @@ export const TableHeader = ({
 					tableName={tableName}
 					selectedRows={selectedRows}
 					setRowSelection={setRowSelection}
-					disabledReason={rowMutationReason}
+					disabledReason={deleteReason}
 				/>
 			</div>
-			{rowMutationReason && (
+			{editReason && (
 				<p className="flex shrink-0 items-center gap-1.5 px-3 text-xs text-muted-foreground">
 					<Lock className="size-3" />
-					{rowMutationReason}
+					{editReason}
 				</p>
 			)}
 		</header>
