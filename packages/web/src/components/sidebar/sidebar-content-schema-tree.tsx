@@ -19,8 +19,10 @@ export const SidebarContentSchemaTree = () => {
 	const { tables = [], isLoading, error } = useTablesWithColumns();
 	const { schemaPrefix } = useSchemaChoice(tables, CONSTANTS.ALL_SCHEMAS);
 
+	const needle = search.trim();
+
 	const visible = tables.filter((table) =>
-		table.tableName.toLowerCase().includes(search.trim().toLowerCase()),
+		table.tableName.toLowerCase().includes(needle.toLowerCase()),
 	);
 
 	const toggle = (id: string) =>
@@ -53,7 +55,7 @@ export const SidebarContentSchemaTree = () => {
 					</p>
 				) : visible.length === 0 ? (
 					<p className="px-4 py-6 text-center text-sm text-muted-foreground">
-						{search ? "No tables found matching" : "No tables available"}
+						{needle ? `No tables match “${needle}”` : "No tables available"}
 					</p>
 				) : (
 					<ul>

@@ -16,7 +16,9 @@ export const SavedQueriesList = ({ search }: { search: string }) => {
 		const filteredQueries = queries.filter((q) => q.name.toLowerCase().includes(needle));
 
 		if (filteredQueries.length === 0) {
-			return <div className="flex-1 overflow-y-auto p-4">No queries found matching</div>;
+			return (
+				<div className="flex-1 overflow-y-auto p-4">No queries match “{search.trim()}”</div>
+			);
 		}
 
 		return (

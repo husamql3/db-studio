@@ -37,6 +37,6 @@ describe("SavedQueriesSidebar", () => {
 		await user.type(await screen.findByPlaceholderText("Search queries"), " revenue ");
 
 		expect(screen.getByText("monthly_revenue")).toBeInTheDocument();
-		expect(screen.queryByText(/No queries found/)).not.toBeInTheDocument();
+		expect(screen.queryByText(/No queries match/)).not.toBeInTheDocument();
 	});
 });

@@ -41,7 +41,7 @@ const RoutinesList = () => {
 			`${routine.schemaName ?? ""}.${routine.routineName}`.toLowerCase().includes(needle),
 	);
 
-	const isFiltered = search !== "" || schema !== CONSTANTS.ALL_SCHEMAS || typeFilter !== "all";
+	const isFiltered = needle !== "" || schema !== CONSTANTS.ALL_SCHEMAS || typeFilter !== "all";
 
 	return (
 		<>
@@ -99,7 +99,7 @@ const RoutinesList = () => {
 					</p>
 				) : visible.length === 0 ? (
 					<p className="px-4 py-6 text-center text-sm text-muted-foreground">
-						{isFiltered ? "No routines found matching" : "No routines available"}
+						{isFiltered ? "No routines match the filters" : "No routines available"}
 					</p>
 				) : (
 					<ul>
