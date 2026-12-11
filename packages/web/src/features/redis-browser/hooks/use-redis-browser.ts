@@ -110,7 +110,7 @@ export const useRedisKeyMutations = () => {
 		}: {
 			key: string;
 			expectedRevision: string;
-			force?: boolean;
+			force: boolean;
 		}) =>
 			deleteRedisKey({ db: selectedDatabase ?? "", key, expectedRevision, force }).then(
 				(response) => response.data.data,
@@ -141,7 +141,8 @@ export const useRedisKeyMutations = () => {
 				})
 				.unwrap()
 				.catch((error: ApiError) => error),
-		deleteKey: (key: string, expectedRevision: string, force?: boolean) =>
+		/** Resolves to the failure's ApiError instead of rejecting; a revision conflict is 409. */
+		deleteKey: (key: string, expectedRevision: string, force: boolean) =>
 			toast
 				.promise(deleteMutation.mutateAsync({ key, expectedRevision, force }), {
 					loading: "Deleting Redis key…",
@@ -149,10 +150,7 @@ export const useRedisKeyMutations = () => {
 					error: (error: ApiError) => apiErrorMessage(error, "Redis operation failed"),
 				})
 				.unwrap()
-				.then(
-					() => true,
-					() => false,
-				),
+				.catch((error: ApiError) => error),
 		isPending:
 			createMutation.isPending || actionMutation.isPending || deleteMutation.isPending,
 	};
