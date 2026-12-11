@@ -38,10 +38,7 @@ export const args = (): Args =>
 		.option("--host <address>", "Address to listen on (default: 127.0.0.1)")
 		.option("-d, --database-url <url>", "Database URL to use")
 		.option("--no-database-url", "Start without a database, even when one is configured")
-		.option(
-			"-n, --var-name <name>",
-			`Custom environment variable name (default: ${DEFAULTS.VAR_NAME})`,
-		)
+		.option("-n, --var-name <name>", "Custom environment variable name", DEFAULTS.VAR_NAME)
 		.option("--open", "Open db-studio in the default browser")
 		.option("--no-open", "Do not open db-studio in the default browser (default)")
 		.option("-s, --status", "Show whether a database URL is configured")

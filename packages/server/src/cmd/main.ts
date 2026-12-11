@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { intro, log, outro, spinner } from "@clack/prompts";
-import { DEFAULTS } from "@db-studio/shared/constants";
 import openUrl from "open";
 import color from "picocolors";
 import { createServer } from "@/app.js";
@@ -72,9 +71,7 @@ export const main = async () => {
 	} else if (flags.databaseUrl === false) {
 		log.info("Starting without a database. Choose one in the browser.");
 	} else {
-		log.info(
-			`No ${flags.varName || DEFAULTS.VAR_NAME} found. Choose a database in the browser.`,
-		);
+		log.info(`No ${flags.varName} found. Choose a database in the browser.`);
 	}
 
 	// Ctrl+C or SIGTERM: let open requests finish, then close the database connections, whose

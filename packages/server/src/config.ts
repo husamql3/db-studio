@@ -13,7 +13,8 @@ export type CliFlags = {
 	port?: string;
 	host?: string;
 	databaseUrl?: string | false;
-	varName?: string;
+	/** The environment variable that holds the database URL; DATABASE_URL by default. */
+	varName: string;
 };
 
 /** The hosted AI proxy; `DB_STUDIO_PROXY_URL` points the chat at another one. */
@@ -85,7 +86,7 @@ export const startupDatabaseUrl = (
 
 	if (flags.databaseUrl) return { url: flags.databaseUrl, source: "--database-url" };
 
-	const name = flags.varName || DEFAULTS.VAR_NAME;
+	const name = flags.varName;
 
 	if (dotenv[name]) return { url: dotenv[name], source: `${name} in ${envFile}` };
 
@@ -108,7 +109,11 @@ export type TelemetryOptions = {
  * wins over the environment, which wins over the `.env` file (the database URL excepted, see
  * `startupDatabaseUrl`).
  */
-export const resolveConfig = (flags: CliFlags, env: Env, dotenv: Env) => {
+export const resolveConfig = (
+	flags: Pick<CliFlags, "host" | "port">,
+	env: Env,
+	dotenv: Env,
+) => {
 	const merged = { ...dotenv, ...env };
 	const host = flags.host ?? merged.HOST ?? "127.0.0.1";
 	const port = Number.parseInt(flags.port ?? merged.PORT ?? String(DEFAULTS.PORT), 10);
