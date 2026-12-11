@@ -19,34 +19,12 @@ export const Suggestions = ({ className, children, ...props }: SuggestionsProps)
 	</ScrollArea>
 );
 
-type SuggestionProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
-	suggestion: string;
-	onClick?: (suggestion: string) => void;
-};
-
-export const Suggestion = ({
-	suggestion,
-	onClick,
-	className,
-	variant = "outline",
-	size = "sm",
-	children,
-	...props
-}: SuggestionProps) => {
-	const handleClick = () => {
-		onClick?.(suggestion);
-	};
-
-	return (
-		<Button
-			className={cn("cursor-pointer rounded-full px-4", className)}
-			onClick={handleClick}
-			size={size}
-			type="button"
-			variant={variant}
-			{...props}
-		>
-			{children || suggestion}
-		</Button>
-	);
-};
+export const Suggestion = ({ className, ...props }: ComponentProps<typeof Button>) => (
+	<Button
+		className={cn("cursor-pointer rounded-full px-4", className)}
+		size="lg"
+		type="button"
+		variant="outline"
+		{...props}
+	/>
+);

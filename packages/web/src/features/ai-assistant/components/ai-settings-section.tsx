@@ -49,8 +49,8 @@ export const AiSettingsSection = () => {
 		}
 	};
 
-	const removeApiKey = async () => {
-		await toast.promise(aiByok.clear(settings.provider), {
+	const removeApiKey = () => {
+		toast.promise(aiByok.clear(settings.provider), {
 			loading: `Removing ${providerOption?.label} key...`,
 			success: hasHostedFallback
 				? `Using the hosted ${providerOption?.label} key`

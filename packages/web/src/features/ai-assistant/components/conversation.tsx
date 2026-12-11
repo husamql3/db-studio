@@ -2,7 +2,6 @@ import { Button } from "@db-studio/ui/button";
 import { cn } from "@db-studio/ui/utils";
 import { ArrowDownIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 type ConversationProps = ComponentProps<typeof StickToBottom>;
@@ -34,10 +33,6 @@ export const ConversationScrollButton = ({
 }: ConversationScrollButtonProps) => {
 	const { isAtBottom, scrollToBottom } = useStickToBottomContext();
 
-	const handleScrollToBottom = useCallback(() => {
-		scrollToBottom();
-	}, [scrollToBottom]);
-
 	return (
 		!isAtBottom && (
 			<Button
@@ -45,7 +40,7 @@ export const ConversationScrollButton = ({
 					"absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full",
 					className,
 				)}
-				onClick={handleScrollToBottom}
+				onClick={() => void scrollToBottom()}
 				size="icon"
 				type="button"
 				variant="outline"

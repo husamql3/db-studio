@@ -174,8 +174,6 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 							<Suggestion
 								key={suggestion}
 								onClick={() => send(suggestion)}
-								suggestion={suggestion}
-								size="lg"
 							>
 								{suggestion}
 							</Suggestion>
