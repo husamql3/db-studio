@@ -172,7 +172,8 @@ export const useUpdateCellStore = create<UpdateCellStore>()((set, get) => ({
 	getUpdates: (scopeId) =>
 		Array.from(get().updates.values()).filter((update) => update.scope === scopeId),
 
-	// Every visible cell asks on every render; skip building its key while nothing is pending.
+	// Every visible cell asks on every render and store change; skip building its key while
+	// nothing is pending.
 	getUpdate: (rowData, columnName, scope) => {
 		const { updates } = get();
 

@@ -17,7 +17,7 @@ interface TableBodyRowProps {
 	row: Row<TableRecord>;
 	/** The row's cells in column order; new when the columns change. */
 	cells: Cell<TableRecord, unknown>[];
-	/** What the row selector shows. */
+	/** Not read here, but what the row selector shows. */
 	isSelected: boolean;
 	/** Not read here, but what each cell's width reads through its column. */
 	columnSizing: ColumnSizingState;
