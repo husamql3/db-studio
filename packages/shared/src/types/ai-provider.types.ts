@@ -65,5 +65,5 @@ export type AiModel<P extends AiProvider> = Extract<
 >["models"][number]["id"];
 
 export const getDefaultAiModel = (provider: AiProvider): string =>
-	AI_PROVIDER_OPTIONS.find((option) => option.id === provider)?.models[0]?.id ??
-	"gemini-3-flash-preview";
+	AI_PROVIDER_OPTIONS.find((option) => option.id === provider)?.models[0].id ??
+	AI_PROVIDER_OPTIONS[0].models[0].id;

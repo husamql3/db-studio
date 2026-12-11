@@ -6,15 +6,7 @@ export const dataTypesSchema = z.enum(dataTypes);
 
 export type DataTypes = z.infer<typeof dataTypesSchema>;
 
-export const DataTypes = {
-	text: "text",
-	boolean: "boolean",
-	number: "number",
-	enum: "enum",
-	json: "json",
-	date: "date",
-	array: "array",
-} as const satisfies Record<DataTypes, string>;
+export const DataTypes = dataTypesSchema.enum;
 
 const standardizedDataTypes = [
 	// PostgreSQL numeric types
