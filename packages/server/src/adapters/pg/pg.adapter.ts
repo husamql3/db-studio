@@ -383,7 +383,8 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 			if (!table) throw this.tableMissing(tableName);
 
 			// With only pg_catalog on search_path, PostgreSQL writes every other name with its schema,
-			// as pg_dump does, so the text runs on any search_path.
+			// as pg_dump does, so the text runs on any search_path. CockroachDB ignores it for
+			// regclass text, so the table's own name is qualified explicitly.
 			await this.execute(conn, "SET LOCAL search_path TO pg_catalog");
 
 			const [ddl] = await this.rows<{
@@ -393,7 +394,11 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 				indexes: string[];
 			}>(
 				conn,
-				`SELECT $1::oid::regclass::text AS name,
+				`SELECT (
+						SELECT format('%I.%I', n.nspname, c.relname)
+						FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+						WHERE c.oid = $1::oid
+					) AS name,
 					ARRAY(
 						SELECT format('%I %s', a.attname, format_type(a.atttypid, a.atttypmod))
 							|| CASE WHEN a.attnotnull THEN ' not null' ELSE '' END
