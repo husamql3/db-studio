@@ -751,14 +751,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 			// Through the alias, the order reads the table's own column rather than one the select
 			// list reads converted under its name, so an Oracle date sorts by value, not as text.
 			const column = (name: string) => `t.${q(name)}`;
-			const keyset = this.paging === "offset" ? undefined : { ...this.paging, quote: column };
+			const keyset = this.paging === "offset" ? undefined : this.paging;
 
 			const read = async () => {
 				if (!keyset || (!keys.length && !rowId)) {
 					const offset = offsetOf(cursor);
 
 					const orderBy = keyset
-						? keysetOrderBy(terms, false, keyset)
+						? keysetOrderBy(terms, false, keyset, column)
 						: offsetOrderBy(terms, column);
 
 					const fetched = await this.rows<NormalizedRow>(
@@ -778,14 +778,14 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 					cursorValues
 						? [
 								...filterConditions,
-								keysetPredicate(terms, cursorValues, backward, bind, keyset),
+								keysetPredicate(terms, cursorValues, backward, bind, column),
 							]
 						: filterConditions,
 				);
 
 				const fetched = await this.rows<NormalizedRow>(
 					conn,
-					`${select} ${where} ${this.limitSql(keysetOrderBy(terms, backward, keyset), limit + 1, 0)}`,
+					`${select} ${where} ${this.limitSql(keysetOrderBy(terms, backward, keyset, column), limit + 1, 0)}`,
 					values,
 				);
 

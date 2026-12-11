@@ -7,7 +7,7 @@ export const quoteMysqlIdent = (name: string) => `\`${name.replaceAll("`", "``")
 export const mysqlFilters: FilterDialect = { quote: quoteMysqlIdent, ilike: "like" };
 
 /** MySQL has no `NULLS LAST`; it orders by `col IS NULL` first instead. */
-export const mysqlKeyset: KeysetDialect = { quote: quoteMysqlIdent, nulls: "is-null" };
+export const mysqlKeyset: KeysetDialect = { nulls: "is-null" };
 
 export function mapColumnTypeToMysql(columnType: string, isArray: boolean): string {
 	if (isArray) return "JSON";

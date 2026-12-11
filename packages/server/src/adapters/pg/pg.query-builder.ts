@@ -12,7 +12,7 @@ export const pgFilters: FilterDialect = {
 
 export const pgPlaceholder = (position: number) => `$${position}`;
 
-export const pgKeyset: KeysetDialect = { quote: quotePgIdent, nulls: "keyword" };
+export const pgKeyset: KeysetDialect = { nulls: "keyword" };
 
 /**
  * Postgres resolves a bare table name through search_path, but catalog queries

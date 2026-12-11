@@ -1,6 +1,11 @@
 import type { FilterType } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
-import { pgFilters, pgKeyset, pgPlaceholder } from "@/adapters/pg/pg.query-builder.js";
+import {
+	pgFilters,
+	pgKeyset,
+	pgPlaceholder,
+	quotePgIdent,
+} from "@/adapters/pg/pg.query-builder.js";
 import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
 import { keysetOrderBy, keysetPredicate, type OrderTerm } from "@/adapters/sql-pagination.js";
 
@@ -11,12 +16,12 @@ const buildWhereClause = (filters: FilterType[]) => {
 };
 
 const buildOrderBy = (terms: OrderTerm[], backward = false) =>
-	keysetOrderBy(terms, backward, pgKeyset);
+	keysetOrderBy(terms, backward, pgKeyset, quotePgIdent);
 
 const buildKeysetPredicate = (terms: OrderTerm[], cursor: Record<string, unknown>) => {
 	const { values, bind } = createBinds(pgPlaceholder);
 
-	return { clause: keysetPredicate(terms, cursor, false, bind, pgKeyset), values };
+	return { clause: keysetPredicate(terms, cursor, false, bind, quotePgIdent), values };
 };
 
 // Keyset paging itself runs against a real engine in duckdb.query-builder.test.ts, whose
