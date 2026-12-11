@@ -313,12 +313,9 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		return this.connect(db, async (client) => {
-			await this.requireTable(client, tableName);
+			const columns = await this.tableInfo(client, tableName);
 
-			const columns = await this.rows<TableInfoRow>(
-				client,
-				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-			);
+			if (!columns.length) throw this.tableMissing(tableName);
 
 			const fks = await this.rows<FkRow>(
 				client,
@@ -371,14 +368,12 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return this.serializeSchemaChange(async (client) => {
 			const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 
-			await this.requireColumn(client, tableName, columnName);
+			const colInfo = await this.tableInfo(client, tableName);
 
-			const colInfo = await this.rows<TableInfoRow>(
-				client,
-				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-			);
-
+			if (!colInfo.length) throw this.tableMissing(tableName);
 			const target = colInfo.find((c) => c.name === columnName);
+
+			if (!target) throw this.columnMissing(tableName, columnName);
 
 			// SQLite has no ALTER COLUMN, so the table is recreated from its own CREATE TABLE.
 			// Rebuilding it from PRAGMA output instead would drop UNIQUE, CHECK, COLLATE,
@@ -393,7 +388,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			const createTemp = recreateTableWithColumn(table?.sql ?? "", tempName, columnName, {
 				type: columnType,
-				notNull: !isNullable && !target?.pk,
+				notNull: !isNullable && !target.pk,
 				defaultValue: defaultValue?.trim() || null,
 			});
 
@@ -593,12 +588,20 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return bulkInserted(records.length);
 	}
 
-	protected async columnNames(client: SqliteClient, tableName: string) {
-		const rows = await this.rows<{ name: string }>(
+	/**
+	 * The columns of the table `tableName`, as PRAGMA table_info reports them; none when there is
+	 * no such table. The name matches without case, as SQLite matches table names.
+	 */
+	private tableInfo(client: SqliteClient, tableName: string) {
+		return this.rows<TableInfoRow>(
 			client,
-			"SELECT c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? ORDER BY c.cid",
+			"SELECT c.* FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? COLLATE NOCASE ORDER BY c.cid",
 			[tableName],
 		);
+	}
+
+	protected async columnNames(client: SqliteClient, tableName: string) {
+		const rows = await this.tableInfo(client, tableName);
 
 		return rows.length ? rows.map((row) => row.name) : undefined;
 	}
@@ -664,12 +667,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	protected async primaryKey(client: SqliteClient, tableName: string) {
-		const cols = await this.rows<TableInfoRow>(
-			client,
-			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-		);
-
-		return cols
+		return (await this.tableInfo(client, tableName))
 			.filter((c) => c.pk > 0)
 			.sort((a, b) => a.pk - b.pk)
 			.map((c) => c.name);

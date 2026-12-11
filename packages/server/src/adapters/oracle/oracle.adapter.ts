@@ -625,20 +625,19 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		await this.connect("", async (conn) => {
 			const native = supportsNativeTypes(conn);
 
-			await this.requireColumn(conn, tableName, columnName);
-
-			const column = (await this.columns(conn, tableName)).find(
+			const column = (await this.requireColumns(conn, tableName)).find(
 				(c) => c.COLUMN_NAME === columnName,
 			);
+
+			if (!column) throw this.columnMissing(tableName, columnName);
 
 			let definition = `${ident(columnName)} ${mapColumnTypeToOracle(columnType, false, native)}`;
 
 			if (defaultValue?.trim())
 				definition += ` DEFAULT ${formatOracleDefault(defaultValue, native)}`;
-			else if (column && !column.GENERATION_TYPE && defaultOf(column))
-				definition += " DEFAULT NULL";
+			else if (!column.GENERATION_TYPE && defaultOf(column)) definition += " DEFAULT NULL";
 
-			if ((column?.NULLABLE === "Y") !== isNullable)
+			if ((column.NULLABLE === "Y") !== isNullable)
 				definition += isNullable ? " NULL" : " NOT NULL";
 			await this.execute(conn, `ALTER TABLE ${ident(tableName)} MODIFY (${definition})`);
 		});

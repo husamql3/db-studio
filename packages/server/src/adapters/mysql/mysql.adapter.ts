@@ -442,14 +442,17 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		const { tableName, columnName, columnType, isNullable, defaultValue, db } = params;
 
 		await this.connect(db, async (conn) => {
-			await this.requireColumn(conn, tableName, columnName);
-
 			// MODIFY COLUMN rewrites the whole definition, so an AUTO_INCREMENT the column has is kept.
-			const [column] = await this.rows<{ EXTRA: string | null }>(
+			const columns = await this.rows<{ name: string; EXTRA: string | null }>(
 				conn,
-				"SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
-				[tableName, columnName],
+				"SELECT COLUMN_NAME AS name, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+				[tableName],
 			);
+
+			if (!columns.length) throw this.tableMissing(tableName);
+			const column = columns.find((c) => c.name === columnName);
+
+			if (!column) throw this.columnMissing(tableName, columnName);
 
 			const definition = this.columnDefinition(
 				conn,
@@ -461,7 +464,7 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 					isNullable,
 					isPrimaryKey: false,
 					isUnique: false,
-					isIdentity: column?.EXTRA?.toLowerCase().includes("auto_increment") === true,
+					isIdentity: column.EXTRA?.toLowerCase().includes("auto_increment") === true,
 					isArray: false,
 				},
 				{ inlineKey: false, inlineUnique: false },
