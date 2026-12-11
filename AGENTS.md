@@ -94,7 +94,7 @@ src/
     table-builder/  — create table form, foreign key builder (actions from the engine's `foreignKeys` trait)
     indexes/        — index list, create and drop index
     visualizer/     — schema diagram of tables and foreign keys
-    redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `lib/redis-key-types.ts`
+    redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `utils/redis-key-types.ts`
     tables/         — table grid, cell editing, pagination, exports; the per-table actions
                       (`useTableActions`) the sidebar menu and the palette both list
     records/        — add record form, bulk insert sheet, FK reference picker
@@ -116,8 +116,11 @@ src/
                       Sentry, PostHog, Monaco and theme
   utils/            — React-free helpers more than one feature uses (cell codec, clipboard,
                       TSV, table ids) and app constants
-  routes/           — file-based routes; each renders a feature screen only
-  components/       — shell components (sidebar, nav rail, command palette)
+  routes/           — file-based routes; each renders a feature screen only, and the screen
+                      renders its own `<main>`
+  components/       — the app shell (`sidebar/`, `nav-rail.tsx`, `command-palette/`) and the
+                      widgets features share (copy button, sheet sidebar, discard dialog, filter
+                      popup, table sub-screen, the sidebar row, search input and schema select)
 ```
 
 Each feature folder follows this shape:
@@ -127,9 +130,9 @@ features/[name]/
   components/   — feature-specific React components
   hooks/        — query + mutation hooks scoped to this feature
   stores/       — feature-local Zustand state (if any)
-  utils/        — React-free helpers (parsers, codecs, diffs) and their tests; a feature with
-                  a single helper may keep it at its root
+  utils/        — React-free helpers (parsers, codecs, diffs, constants) and their tests
   screens/      — entry-point component rendered by the matching route
+  *.types.ts    — types the feature's folders share (if any), such as `tables/table.types.ts`
   index.ts      — public barrel; only export what routes or other features need
 ```
 
@@ -146,8 +149,10 @@ www     → shared
 ```
 
 Features within `packages/web` follow the same rule internally — a feature may import
-from `src/shared/`, `src/stores/`, and sibling feature `index.ts` barrels, but never
-from a sibling feature's internal files.
+from `src/shared/`, `src/stores/`, `src/hooks/`, `src/lib/`, `src/utils/`, the shared widgets
+in `src/components/` (never the shell, which imports feature barrels) and sibling feature
+`index.ts` barrels, but never from a sibling feature's internal files. `shared/`, `stores/`,
+`hooks/`, `lib/` and `utils/` import no feature and no component.
 
 ### Desktop (`packages/desktop`)
 
@@ -237,7 +242,7 @@ export * from "./database.types.js";
 export * from "./column-info.types.js";
 ```
 
-**TanStack Table module augmentation** (in `packages/web/src/features/tables/table.type.ts`; a merged declaration must repeat the library's type parameter names, so keep `TData`/`TValue`):
+**TanStack Table module augmentation** (in `packages/web/src/features/tables/table.types.ts`; a merged declaration must repeat the library's type parameter names, so keep `TData`/`TValue`):
 ```ts
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TData extends RowData, TValue> {
@@ -361,9 +366,9 @@ An overlay that needs a payload (the column or index it edits) keeps it in its f
 next to an `openX(payload)` helper that sets the payload and opens the overlay, such as
 `openEditColumn(column)` and `openEditTable(table)` in `schema-edit.store.ts` or
 `openDropIndex(index)` in `index-drop.store.ts`, or `openTableDialog("rename" | "delete", table)`
-from the table actions. The schema, index and table-builder forms render
-inside their sheet, so a form unmounts and resets on close, and close their overlay once the save
-succeeds.
+in `features/tables/stores/table-dialog.store.ts`. The schema, index, table-builder, add-record
+and Redis create-key forms render inside their sheet, so a form unmounts and resets on close, and
+close their overlay once the save succeeds.
 
 ### Server Routes (Elysia)
 
@@ -456,7 +461,7 @@ Answer a request's mistake with `HTTPException` (`this.tableMissing`, `this.colu
 4. Add the adapter to `ADAPTERS` in `src/adapters/adapter.registry.ts`: `<dbname>: new MyAdapter()`.
 5. Add `"<dbname>"` to `DATABASE_TYPES` in `packages/shared/src/types/database.types.ts`.
 6. Add a `DATABASE_ENGINES` entry in `packages/shared/src/types/database-engines.types.ts` (typecheck fails until you do), filling every field the type requires; each is commented there. An engine with `serverLogs: true` implements `getServerLogs`, which answers `{ available: false, reason }` when the server keeps its log out of reach; one with `routines: true` implements `getRoutines`. The server and web read these fields instead of comparing `dbType` to literals, so do not add new `dbType === "<dbname>"` checks.
-7. Add the engine's new URL schemes to `SCHEMES` in `www/src/lib/content/engines.tsx` (typecheck fails until you do).
+7. Add the engine's new URL schemes to `SCHEMES` in `www/src/lib/content/engines.tsx` (typecheck fails until you do). Each scheme shown there is a product that needs a `## <name>` section in `www/content/docs/databases.mdx`, named by its protocol's `label`, else the engine's (www's `engines.test.ts` fails until each has one); the engine's first section also renders `<EngineLimits engine="<dbname>" />`.
 
 ### Import Aliases
 
