@@ -197,7 +197,6 @@ const MoreMenu = () => {
 
 const Divider = () => <div className="h-px w-full shrink-0 bg-border" />;
 
-// Navigation on top, utilities pinned to the bottom; there is no top header.
 export const NavRail = () => {
 	const { openOverlay } = useOverlayStore();
 	const hasSidebar = Boolean(useSection()?.sidebar);

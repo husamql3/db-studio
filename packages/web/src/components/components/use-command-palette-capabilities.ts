@@ -7,11 +7,7 @@ import { NO_TABLE_HINT } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection, type SectionId, useOpenTable, useSection } from "@/lib/sections";
 
-/**
- * Which commands the current route and database can actually run, plus the
- * hint shown on the ones that cannot. Separated from the palette so the
- * gating rules change independently of the command list's presentation.
- */
+/** Which commands the current route and database can run, and the hint on the ones that cannot. */
 export const useCommandPaletteCapabilities = () => {
 	const section = useSection();
 	const openTable = useOpenTable();

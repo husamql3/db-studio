@@ -44,7 +44,6 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	// Fetches the databases list and the current database, then selects one.
 	const { isInitialized, error } = useInitializeDatabase();
 
 	useEffect(() => {
@@ -166,7 +165,6 @@ export const Route = createRootRoute({
 					position="top-right"
 					theme={resolvedTheme}
 				/>
-				{/* Features' app-wide overlays: whichever screen is open, they can be opened. */}
 				{isInApp && (
 					<>
 						<TableBuilderOverlay />
