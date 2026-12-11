@@ -4,7 +4,7 @@ import {
 	bytesFromBase64Url,
 	encodeBytesValue,
 	encodeTextValue,
-} from "../lib/redis-value-codec";
+} from "../utils/redis-value-codec";
 import { RedisValue, RedisValueInput } from "./redis-value";
 
 describe("Redis binary values", () => {

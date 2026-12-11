@@ -14,7 +14,7 @@ import { cn } from "@db-studio/ui/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { tableId } from "@/utils/table-id";

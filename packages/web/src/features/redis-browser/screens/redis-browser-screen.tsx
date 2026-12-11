@@ -26,8 +26,8 @@ import {
 	useRedisKeyMutations,
 	useRedisStringDownload,
 } from "../hooks/use-redis-browser";
-import { redisReadCommand } from "../lib/redis-key-types";
-import { redisKeyLabel } from "../lib/redis-value-codec";
+import { redisReadCommand } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
 type CollectionEntry = Extract<
 	KeyDetailsResultSchemaType["value"],

@@ -2,7 +2,7 @@ import type { ServerLogEntrySchemaType } from "@db-studio/shared/types";
 import { cn } from "@db-studio/ui/utils";
 import { format } from "date-fns";
 import { CopyButton } from "@/components/copy-button";
-import { durationTone, formatDuration, LOG_LEVELS } from "../log-levels";
+import { durationTone, formatDuration, LOG_LEVELS } from "../utils/log-levels";
 
 export const LogLine = ({
 	entry,

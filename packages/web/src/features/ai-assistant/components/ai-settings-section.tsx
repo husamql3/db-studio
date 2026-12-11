@@ -17,8 +17,8 @@ import { Switch } from "@db-studio/ui/switch";
 import { useByok } from "@tanstack/ai-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { aiByok } from "../byok";
 import { aiProviderOption, useAiSettingsStore } from "../stores/ai-settings.store";
+import { aiByok } from "../utils/byok";
 
 export const AiSettingsSection = () => {
 	const [apiKey, setApiKey] = useState("");

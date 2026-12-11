@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
-import type { TableRecord } from "../table.type";
+import type { TableRecord } from "../table.types";
 import { openDeleteRows } from "./delete-rows.store";
 
 /** What the sheet does next: show a row, close, or ask to delete a row. */

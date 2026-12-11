@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
 import { ColumnKeyIcon } from "@/features/schema";
-import { columnHandle, type GraphTable } from "@/features/visualizer/lib/schema-graph";
+import { columnHandle, type GraphTable } from "@/features/visualizer/utils/schema-graph";
 import { tableLink } from "@/lib/sections";
 
 export const HEADER_HEIGHT = 36;

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, deleteRecords } from "@/shared/api";

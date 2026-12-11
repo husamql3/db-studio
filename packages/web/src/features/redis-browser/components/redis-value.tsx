@@ -20,7 +20,7 @@ import {
 	encodeBytesValue,
 	encodeTextValue,
 	hexFromBytes,
-} from "../lib/redis-value-codec";
+} from "../utils/redis-value-codec";
 
 type RedisValueMode = "text" | "json" | "hex" | "base64";
 

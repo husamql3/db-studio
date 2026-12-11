@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { useSchemaLockReason } from "@/features/connections";
 import { openDropColumn } from "@/features/schema";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useGridUrl } from "../hooks/use-grid-url";
 import { SELECT_COLUMN_ID } from "./table-selector";

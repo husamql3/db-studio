@@ -7,7 +7,11 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { FormContent } from "../components/form-content";
 import { TableNameField } from "../components/table-name-field";
 import { useCreateTable } from "../hooks/use-create-table";
-import { type AddTableFormData, addTableSchema, toCreateTablePayload } from "../types";
+import {
+	type AddTableFormData,
+	addTableSchema,
+	toCreateTablePayload,
+} from "../utils/create-table-form";
 
 const defaultValues = {
 	tableName: "",

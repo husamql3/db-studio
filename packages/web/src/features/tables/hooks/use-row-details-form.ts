@@ -2,7 +2,7 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { type RecordFormValues, toFormValues } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { rowKey, rowKeyColumns } from "../utils/row-identity";
 

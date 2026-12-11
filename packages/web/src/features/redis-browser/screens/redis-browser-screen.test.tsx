@@ -10,7 +10,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
-import { encodeTextValue } from "../lib/redis-value-codec";
+import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisBrowserScreen } from "./redis-browser-screen";
 
 describe("Open in runner", () => {

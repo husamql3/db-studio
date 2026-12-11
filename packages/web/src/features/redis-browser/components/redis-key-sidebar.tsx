@@ -18,9 +18,9 @@ import { toast } from "sonner";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
-import { formatBytes, formatTtl } from "../lib/redis-format";
-import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { redisKeyLabel } from "../lib/redis-value-codec";
+import { formatBytes, formatTtl } from "../utils/redis-format";
+import { REDIS_KEY_TYPE_INFO } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();

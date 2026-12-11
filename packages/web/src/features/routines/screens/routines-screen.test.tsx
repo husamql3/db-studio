@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
-import { routineSearch } from "../routine-search";
+import { routineSearch } from "../utils/routine-search";
 import { RoutinesScreen } from "./routines-screen";
 
 // Monaco does not run in happy-dom.

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { buildSchemaGraph } from "@/features/visualizer/lib/schema-graph";
+import { buildSchemaGraph } from "@/features/visualizer/utils/schema-graph";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 
 export const useSchemaGraph = () => {

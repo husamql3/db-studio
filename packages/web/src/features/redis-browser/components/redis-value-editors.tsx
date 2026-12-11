@@ -14,8 +14,8 @@ import { Plus, Save, Search, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { useSyncedDraft } from "../hooks/use-synced-draft";
-import { formatBytes } from "../lib/redis-format";
-import { encodeTextValue, redisValueText } from "../lib/redis-value-codec";
+import { formatBytes } from "../utils/redis-format";
+import { encodeTextValue, redisValueText } from "../utils/redis-value-codec";
 import { RedisValue, RedisValueInput } from "./redis-value";
 
 /**

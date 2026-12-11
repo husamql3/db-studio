@@ -8,7 +8,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { copyCellAccessory } from "@/components/copy-button";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { tableLink } from "@/lib/sections";

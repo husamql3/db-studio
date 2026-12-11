@@ -1,4 +1,4 @@
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { sameCellValue } from "@/utils/cell-codec";
 import { rowKey } from "./row-identity";
 

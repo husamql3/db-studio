@@ -21,7 +21,7 @@ import {
 import { redisKeyBrowserKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { downloadBlob } from "@/utils/download-blob";
-import { bytesFromBase64Url } from "../lib/redis-value-codec";
+import { bytesFromBase64Url } from "../utils/redis-value-codec";
 
 export const SELECTED_KEY_PARAM = "key";
 

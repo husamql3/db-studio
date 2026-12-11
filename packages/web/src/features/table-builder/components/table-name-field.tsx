@@ -2,7 +2,7 @@ import { FieldError } from "@db-studio/ui/field";
 import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 
 export const TableNameField = () => {
 	const {

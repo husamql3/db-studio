@@ -6,7 +6,7 @@ import {
 	SelectValue,
 } from "@db-studio/ui/select";
 import { Controller, useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { useTableCols } from "@/hooks/use-table-cols";
 
 export const ReferencedColField = ({

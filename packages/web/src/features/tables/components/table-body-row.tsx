@@ -3,7 +3,7 @@ import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { SELECT_COLUMN_ID } from "./table-selector";
 

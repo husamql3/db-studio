@@ -24,7 +24,7 @@ import {
 	type RecordFormValues,
 	readFormValues,
 } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { cellMarker, cellText } from "@/utils/cell-codec";

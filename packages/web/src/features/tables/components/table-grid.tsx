@@ -1,5 +1,5 @@
 import type { Table } from "@tanstack/react-table";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import type { TableRef } from "@/utils/table-id";
 import { TableContainer } from "./table-container";
 import { TableFooter } from "./table-footer";

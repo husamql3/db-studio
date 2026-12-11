@@ -1,6 +1,6 @@
 import { Button } from "@db-studio/ui/button";
 import type { Row } from "@tanstack/react-table";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { openDeleteRows } from "../../stores/delete-rows.store";
 
 export const DeleteBtn = ({

@@ -30,7 +30,7 @@ import {
 	layoutGraph,
 	neighbourhood,
 	tableWidth,
-} from "@/features/visualizer/lib/schema-graph";
+} from "@/features/visualizer/utils/schema-graph";
 import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTheme } from "@/hooks/use-theme";
 import { tableLink } from "@/lib/sections";

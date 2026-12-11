@@ -7,8 +7,8 @@ import { QueryRunner } from "@/features/query-runner";
 import { useDatabaseStore } from "@/stores/database.store";
 import { copyText } from "@/utils/copy-text";
 import { useRoutines } from "../hooks/use-routines";
-import { type RoutineSearch, routineId, routineSearch } from "../routine-search";
-import { ROUTINE_TYPES } from "../routine-types";
+import { type RoutineSearch, routineId, routineSearch } from "../utils/routine-search";
+import { ROUTINE_TYPES } from "../utils/routine-types";
 
 const ScreenMessage = ({
 	className,

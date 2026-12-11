@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { useMemo } from "react";
-import type { EditScope } from "@/features/tables/table.type";
+import type { EditScope } from "@/features/tables/table.types";
 import { useDatabaseStore } from "@/stores/database.store";
 import type { TableRef } from "@/utils/table-id";
 import { rowKeyColumns } from "../utils/row-identity";

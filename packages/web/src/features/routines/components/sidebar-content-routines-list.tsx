@@ -11,8 +11,8 @@ import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
-import { routineId, routineSearch } from "../routine-search";
-import { ROUTINE_TYPES } from "../routine-types";
+import { routineId, routineSearch } from "../utils/routine-search";
+import { ROUTINE_TYPES } from "../utils/routine-types";
 
 export const SidebarContentRoutinesList = () => {
 	const { selectedDatabase } = useDatabaseStore();

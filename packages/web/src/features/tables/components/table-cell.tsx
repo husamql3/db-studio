@@ -2,7 +2,7 @@ import type { DataTypes } from "@db-studio/shared/types";
 import type { Cell, Table } from "@tanstack/react-table";
 import type { ComponentType } from "react";
 import { CopyButton } from "@/components/copy-button";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { cellText } from "@/utils/cell-codec";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import {

@@ -27,7 +27,7 @@ import {
 	useState,
 } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { isMac } from "@/lib/platform";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CELL_DEFAULT, cellMarker, cellText } from "@/utils/cell-codec";

@@ -2,7 +2,7 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import type { Table } from "@tanstack/react-table";
 import { type ClipboardEvent, useState } from "react";
 import { toast } from "sonner";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { cellText, parseCellText, readCellValue, sameCellValue } from "@/utils/cell-codec";
 import { parseTsv, toTsv } from "@/utils/tsv";
 import { useUpdateCellStore } from "../stores/update-cell.store";

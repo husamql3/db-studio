@@ -15,7 +15,7 @@ import { column } from "../../../../tests/column";
 import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import type { TableRecord } from "../table.type";
+import type { TableRecord } from "../table.types";
 import { DeleteRowsDialogs } from "./delete-rows-dialogs";
 import { RowDetailsSheet } from "./row-details-sheet";
 

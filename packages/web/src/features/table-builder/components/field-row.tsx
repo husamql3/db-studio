@@ -3,7 +3,7 @@ import { cn } from "@db-studio/ui/utils";
 import { LinkIcon, XIcon } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { ColumnFieldsRow } from "@/features/schema";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { openForeignKey } from "../stores/foreign-key.store";
 

@@ -1,7 +1,7 @@
 import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { column } from "../../../../tests/column";
 import { TableEnumCell } from "./table-cell-variant";
 

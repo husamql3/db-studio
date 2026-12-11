@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useExecuteQuery } from "../hooks/use-execute-query";
-import { RESULT_VIEWS } from "../result-view";
+import { RESULT_VIEWS } from "../utils/result-view";
 import type { CodeEditorHandle } from "./code-editor";
 import { QueryResultContainer } from "./query-result-container";
 import { RunnerHeader } from "./runner-header";

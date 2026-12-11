@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getRateLimit } from "@/shared/api";
 import { chatKeys } from "@/shared/query/keys";
-import { aiByok } from "../byok";
 import { useAiSettingsStore } from "../stores/ai-settings.store";
+import { aiByok } from "../utils/byok";
 
 const useByokReady = () => {
 	const [isReady, setIsReady] = useState(false);

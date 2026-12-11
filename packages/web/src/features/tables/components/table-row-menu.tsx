@@ -7,7 +7,7 @@ import {
 import { Braces, CopyPlus, FileCode } from "lucide-react";
 import type { ReactNode } from "react";
 import { openAddRecord } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { copyText } from "@/utils/copy-text";
