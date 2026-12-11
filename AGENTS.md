@@ -104,7 +104,7 @@ src/
     redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `lib/redis-key-types.ts`
     tables/         — table grid, cell editing, pagination, exports; the per-table actions
                       (`useTableActions`) the sidebar menu and the palette both list
-    records/        — add record form, bulk insert sheets, FK reference picker
+    records/        — add record form, bulk insert sheet, FK reference picker
     ai-assistant/   — chat sidebar, askAssistant(prompt), hosted quota (useAiQuota)
     connections/    — connect page, connection switcher, the read-only and schema-lock reasons
                       every write and schema change is gated on (`useReadOnlyReason`,

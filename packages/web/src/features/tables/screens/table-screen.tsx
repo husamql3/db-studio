@@ -15,22 +15,7 @@ export const TableScreen = ({ tableName }: { tableName: string }) => {
 			<TableTabContainer tableName={tableName} />
 
 			<AddRecordForm tableName={tableName} />
-			<BulkInsertSheet
-				tableName={tableName}
-				format="auto"
-			/>
-			<BulkInsertSheet
-				tableName={tableName}
-				format="csv"
-			/>
-			<BulkInsertSheet
-				tableName={tableName}
-				format="excel"
-			/>
-			<BulkInsertSheet
-				tableName={tableName}
-				format="json"
-			/>
+			<BulkInsertSheet tableName={tableName} />
 		</main>
 	);
 };
