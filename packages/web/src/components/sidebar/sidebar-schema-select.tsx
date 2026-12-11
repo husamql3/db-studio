@@ -7,7 +7,6 @@ import {
 } from "@db-studio/ui/select";
 import { CONSTANTS } from "@/utils/constants";
 
-/** A sidebar list's schema dropdown, over the `schemas` from `useSchemaChoice`. */
 export const SidebarSchemaSelect = ({
 	schemas,
 	value,

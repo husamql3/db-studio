@@ -18,7 +18,6 @@ import {
 import { redisKeyBrowserKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 
-/** The search key of the key the browser shows, which the sidebar sets and the screen reads. */
 export const SELECTED_KEY_PARAM = "key";
 
 export const useRedisKeys = ({

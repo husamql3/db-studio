@@ -2,7 +2,6 @@ import { type KeyboardEvent, useCallback, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useOverlayStore } from "@/stores/overlay.store";
 
-/** Open/close, search mode, and the global hotkey for the command palette. */
 export const useCommandPaletteState = () => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const [mode, setMode] = useState<"all" | "tables">("all");

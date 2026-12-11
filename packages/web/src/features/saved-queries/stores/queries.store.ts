@@ -147,7 +147,6 @@ export const useQueriesStore = create<QueriesStore>()(
 	),
 );
 
-/** Adds the query to the favorites, or takes it out, and says which. */
 export const toggleFavoriteQuery = (id: string) => {
 	const { toggleFavorite, getQuery } = useQueriesStore.getState();
 	toggleFavorite(id);

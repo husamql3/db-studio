@@ -6,11 +6,7 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { rowKey, rowKeyColumns } from "../utils/row-identity";
 
-/**
- * The row-details draft: the form itself and how it re-syncs against refreshed
- * rows. Kept apart from the sheet so the synchronization rules can change without
- * touching the rendering.
- */
+/** The row-details draft: the form itself and how it re-syncs against refreshed rows. */
 export const useRowDetailsForm = ({
 	tableCols,
 	row,

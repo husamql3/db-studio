@@ -3,10 +3,7 @@ import { NO_TABLE_HINT, useTableCapabilities } from "@/features/tables";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection, type SectionId, useOpenTable, useSection } from "@/lib/sections";
 
-/**
- * Which commands the current route and database can run. A command on the open table is refused
- * with the reason its screen gives, else when no table is open.
- */
+/** A command on the open table is refused with the reason its screen gives, or when none is open. */
 export const useCommandPaletteCapabilities = () => {
 	const section = useSection();
 	const openTable = useOpenTable();

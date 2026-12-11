@@ -29,7 +29,7 @@ type TableDataParams = {
 	filters?: string;
 };
 
-/** A listed table. JSON leaves out an undefined schema, which reads the same. */
+/** JSON leaves out an undefined schema, which reads the same. */
 export type ListedTable = TableInfoSchemaType & TableRef;
 
 export const getTables = (db?: string | null) =>

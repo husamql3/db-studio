@@ -96,7 +96,6 @@ export const useColumnPreferencesStore = create<ColumnPreferencesStore>()(
 	),
 );
 
-/** Stored preferences for one table, or the empty defaults. */
 export const getColumnPrefs = (parts: ColumnPrefKeyParts): ColumnPrefs =>
 	useColumnPreferencesStore.getState().prefsByTable[makeColumnPrefKey(parts)] ??
 	EMPTY_COLUMN_PREFS;
@@ -136,7 +135,6 @@ export const reconcileColumnPrefs = (
 	return { order, hidden };
 };
 
-/** Applied view: schema columns ordered by prefs and filtered by hidden. */
 export const applyColumnPrefs = (schemaCols: string[], prefs: ColumnPrefs): string[] => {
 	const { order, hidden } = reconcileColumnPrefs(schemaCols, prefs);
 	const hiddenSet = new Set(hidden);
