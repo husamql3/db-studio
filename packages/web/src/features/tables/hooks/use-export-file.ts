@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, exportTable } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
+import { downloadBlob } from "@/utils/download-blob";
 
 type ExportFileParams = {
 	tableName: string;
@@ -37,18 +38,10 @@ export const useExportFile = () => {
 			const contentType =
 				typeof contentTypeHeader === "string" ? contentTypeHeader : "application/octet-stream";
 
-			const blob = new Blob([response.data], {
-				type: contentType,
-			});
-
-			const url = window.URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = encodedName ? decodeURIComponent(encodedName) : "";
-			document.body.appendChild(link);
-			link.click();
-			document.body.removeChild(link);
-			window.URL.revokeObjectURL(url);
+			downloadBlob(
+				new Blob([response.data], { type: contentType }),
+				encodedName ? decodeURIComponent(encodedName) : "",
+			);
 
 			if (dbType) posthogAnalytics.capture("record_exported", { db_type: dbType, format });
 		},
