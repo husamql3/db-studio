@@ -370,169 +370,60 @@ export class PgAdapter extends SqlAdapter<PgQueryable> {
 		return super.renameTable({ ...params, schemaName: row?.schema ?? undefined });
 	}
 
+	/** The table's DDL, each part as PostgreSQL itself writes it. */
 	async getTableSchema({ tableName, schemaName, db }: TableParams): Promise<string> {
-		const pool = await connector("pg").pool(db);
-		const schema = schemaOf("$1", "$2");
-		const values = [tableName, schemaName ?? null];
-
-		const { rows: tableRows } = await pool.query<{ schemaName: string }>(
-			`SELECT table_schema as "schemaName" FROM information_schema.tables WHERE table_schema = ${schema} AND table_name = $1`,
-			values,
-		);
-
-		const tableSchema = tableRows[0]?.schemaName;
-
-		if (!tableSchema) throw this.tableMissing(tableName);
-
-		interface ColumnInfo {
-			column_name: string;
-			data_type: string;
-			udt_name: string;
-			is_nullable: string;
-			column_default: string | null;
-			character_maximum_length: number | null;
-			numeric_precision: number | null;
-			numeric_scale: number | null;
-		}
-
-		interface ConstraintInfo {
-			constraint_name: string;
-			constraint_type: string;
-			column_name: string;
-			foreign_table_name: string | null;
-			foreign_column_name: string | null;
-		}
-
-		interface IndexInfo {
-			indexname: string;
-			indexdef: string;
-		}
-
-		const { rows: columns } = await pool.query<ColumnInfo>(
-			`SELECT column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length, numeric_precision, numeric_scale
-			 FROM information_schema.columns WHERE table_schema = ${schema} AND table_name = $1 ORDER BY ordinal_position`,
-			values,
-		);
-
-		const { rows: constraints } = await pool.query<ConstraintInfo>(
-			`SELECT tc.constraint_name, tc.constraint_type, kcu.column_name, ccu.table_name AS foreign_table_name, ccu.column_name AS foreign_column_name
-			 FROM information_schema.table_constraints tc
-			 JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-			 LEFT JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name = ccu.constraint_name AND tc.table_schema = ccu.table_schema AND tc.constraint_type = 'FOREIGN KEY'
-			 WHERE tc.table_schema = ${schema} AND tc.table_name = $1 ORDER BY tc.constraint_type, tc.constraint_name`,
-			values,
-		);
-
-		const { rows: indexes } = await pool.query<IndexInfo>(
-			`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = ${schema} AND tablename = $1
-			 AND indexname NOT IN (SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema = ${schema} AND table_name = $1 AND constraint_type = 'PRIMARY KEY')`,
-			values,
-		);
-
-		const formatType = (col: ColumnInfo): string => {
-			const {
-				data_type,
-				udt_name,
-				character_maximum_length,
-				numeric_precision,
-				numeric_scale,
-			} = col;
-
-			if (data_type === "USER-DEFINED") return udt_name;
-
-			if (data_type === "ARRAY") return `${udt_name.replace(/^_/, "")}[]`;
-
-			if (
-				(data_type === "character varying" || data_type === "varchar") &&
-				character_maximum_length
-			)
-				return `varchar(${character_maximum_length})`;
-
-			if (data_type === "character" && character_maximum_length)
-				return `char(${character_maximum_length})`;
-
-			if (data_type === "numeric" && numeric_precision !== null) {
-				return numeric_scale !== null && numeric_scale > 0
-					? `numeric(${numeric_precision}, ${numeric_scale})`
-					: `numeric(${numeric_precision})`;
-			}
-
-			if (data_type === "timestamp with time zone") return "timestamp with time zone";
-
-			if (data_type === "timestamp without time zone") return "timestamp";
-
-			const typeMap: Record<string, string> = {
-				"character varying": "varchar",
-				character: "char",
-				"double precision": "float8",
-				integer: "integer",
-				bigint: "bigint",
-				smallint: "smallint",
-				boolean: "boolean",
-				text: "text",
-				uuid: "uuid",
-				json: "json",
-				jsonb: "jsonb",
-				date: "date",
-				time: "time",
-				bytea: "bytea",
-			};
-
-			return typeMap[data_type] || data_type;
-		};
-
-		const lines: string[] = [`create table ${tableSchema}.${tableName} (`];
-
-		const colDefs = columns.map((col) => {
-			let def = `  ${col.column_name} ${formatType(col)}`;
-
-			if (col.is_nullable === "NO") def += " not null";
-
-			if (col.column_default !== null) def += ` default ${col.column_default}`;
-
-			return def;
-		});
-
-		const constraintMap = new Map<string, ConstraintInfo[]>();
-
-		for (const c of constraints) {
-			const arr = constraintMap.get(c.constraint_name) ?? [];
-			arr.push(c);
-			constraintMap.set(c.constraint_name, arr);
-		}
-
-		const constraintDefs: string[] = [];
-
-		for (const [name, cols] of constraintMap) {
-			const first = cols[0];
-			const colNames = cols.map((c) => c.column_name).join(", ");
-
-			if (first.constraint_type === "PRIMARY KEY") {
-				constraintDefs.push(`  constraint ${name} primary key (${colNames})`);
-			} else if (first.constraint_type === "FOREIGN KEY") {
-				constraintDefs.push(
-					`  constraint ${name} foreign key (${colNames}) references ${first.foreign_table_name} (${first.foreign_column_name})`,
-				);
-			} else if (first.constraint_type === "UNIQUE") {
-				constraintDefs.push(`  constraint ${name} unique (${colNames})`);
-			}
-		}
-
-		lines.push([...colDefs, ...constraintDefs].join(",\n"));
-		lines.push(") tablespace pg_default;");
-
-		for (const idx of indexes) {
-			const isUnique = [...constraintMap.values()].some(
-				(c) => c[0].constraint_type === "UNIQUE" && c[0].constraint_name === idx.indexname,
+		return this.transaction(db, async (conn) => {
+			const [table] = await this.rows<{ oid: number }>(
+				conn,
+				"SELECT oid FROM pg_catalog.pg_class WHERE oid = to_regclass($1) AND relkind IN ('r', 'p')",
+				[qualifiedTable(tableName, schemaName)],
 			);
 
-			if (!isUnique) {
-				lines.push("");
-				lines.push(`${idx.indexdef};`);
-			}
-		}
+			if (!table) throw this.tableMissing(tableName);
 
-		return lines.join("\n");
+			// With only pg_catalog on search_path, PostgreSQL writes every other name with its schema,
+			// as pg_dump does, so the text runs on any search_path.
+			await this.execute(conn, "SET LOCAL search_path TO pg_catalog");
+
+			const [ddl] = await this.rows<{
+				name: string;
+				columns: string[];
+				constraints: string[];
+				indexes: string[];
+			}>(
+				conn,
+				`SELECT $1::oid::regclass::text AS name,
+					ARRAY(
+						SELECT format('%I %s', a.attname, format_type(a.atttypid, a.atttypmod))
+							|| CASE WHEN a.attnotnull THEN ' not null' ELSE '' END
+							|| COALESCE(' default ' || pg_get_expr(d.adbin, d.adrelid), '')
+						FROM pg_attribute a
+						LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.attgenerated = ''
+						WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
+						ORDER BY a.attnum
+					) AS columns,
+					ARRAY(
+						SELECT format('constraint %I %s', conname, pg_get_constraintdef(oid))
+						FROM pg_constraint WHERE conrelid = $1::oid AND contype IN ('p', 'u', 'f')
+						ORDER BY contype, conname
+					) AS constraints,
+					ARRAY(
+						SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i
+						WHERE i.indrelid = $1::oid AND NOT EXISTS (
+							SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid AND c.contype IN ('p', 'u')
+						)
+						ORDER BY i.indexrelid
+					) AS indexes`,
+				[table.oid],
+			);
+
+			return [
+				`create table ${ddl.name} (`,
+				[...ddl.columns, ...ddl.constraints].map((line) => `  ${line}`).join(",\n"),
+				") tablespace pg_default;",
+				...ddl.indexes.flatMap((index) => ["", `${index};`]),
+			].join("\n");
+		});
 	}
 
 	async getTableColumns({
