@@ -6,6 +6,8 @@ type OverlayId =
 	| `table-builder.add-foreign-key-${number}`
 	| "schema.add-column"
 	| "schema.edit-column"
+	| "schema.rename-column"
+	| "schema.drop-column"
 	| "schema.edit-table"
 	| "schema.edit-table-discard-changes"
 	| "indexes.create-index"
@@ -23,6 +25,7 @@ type OverlayId =
 	| "tables.force-delete-table"
 	| "command-palette.root"
 	| "redis-browser.create-key"
+	| "redis-browser.delete-key"
 	| "settings.app"
 	| "chat.assistant";
 

@@ -13,7 +13,9 @@ import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { formatCellValue } from "@/utils/format-cell-value";
 import { AddColumnForm } from "../components/add-column-form";
+import { DropColumnDialog } from "../components/drop-column-dialog";
 import { EditColumnForm } from "../components/edit-column-form";
+import { RenameColumnDialog } from "../components/rename-column-dialog";
 import { SchemaRowActions } from "../components/schema-row-actions";
 import { TypeBadge } from "../components/type-badge";
 
@@ -159,18 +161,14 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				header: "",
 				cell: ({ row }) => (
 					<div className="flex justify-center items-center">
-						<SchemaRowActions
-							col={row.original}
-							tableName={tableName}
-							schemaName={schemaName}
-						/>
+						<SchemaRowActions col={row.original} />
 					</div>
 				),
 				size: 50,
 				enableResizing: false,
 			},
 		],
-		[tableName, schemaName],
+		[],
 	);
 
 	return (
@@ -198,6 +196,14 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				schemaName={schemaName}
 			/>
 			<EditColumnForm
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
+			<RenameColumnDialog
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
+			<DropColumnDialog
 				tableName={tableName}
 				schemaName={schemaName}
 			/>

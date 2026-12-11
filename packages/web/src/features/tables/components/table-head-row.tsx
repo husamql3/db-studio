@@ -26,12 +26,10 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
-import { useState } from "react";
 import { useSchemaLockReason } from "@/features/connections";
-import { DropColumnDialog } from "@/features/schema";
+import { openDropColumn } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useGridUrl } from "../hooks/use-grid-url";
 import { TableColumnResizer } from "./table-col-resizer";
 import { SELECT_COLUMN_ID } from "./table-selector";
@@ -42,7 +40,6 @@ interface TableHeadRowProps {
 	virtualPaddingLeft: number | undefined;
 	virtualPaddingRight: number | undefined;
 	table: Table<TableRecord>;
-	tableName: string;
 }
 
 export const TableHeadRow = ({
@@ -51,13 +48,9 @@ export const TableHeadRow = ({
 	virtualPaddingLeft,
 	virtualPaddingRight,
 	table,
-	tableName,
 }: TableHeadRowProps) => {
 	const engine = useDatabaseEngine();
 	const schemaLock = useSchemaLockReason();
-
-	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
-	const schemaName = useTableSchemaName();
 
 	const { setSort } = useGridUrl();
 
@@ -200,7 +193,7 @@ export const TableHeadRow = ({
 													variant="destructive"
 													disabled={Boolean(schemaLock)}
 													title={schemaLock}
-													onClick={() => setColumnToDelete(header.column.id)}
+													onClick={() => openDropColumn(header.column.id)}
 												>
 													<Trash2 />
 													Delete column
@@ -225,16 +218,6 @@ export const TableHeadRow = ({
 					<th style={{ display: "flex", width: virtualPaddingRight }} />
 				) : null}
 			</tr>
-
-			<DropColumnDialog
-				tableName={tableName}
-				schemaName={schemaName}
-				columnName={columnToDelete ?? ""}
-				open={columnToDelete !== null}
-				onOpenChange={(open) => {
-					if (!open) setColumnToDelete(null);
-				}}
-			/>
 		</>
 	);
 };

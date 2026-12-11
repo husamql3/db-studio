@@ -1,4 +1,5 @@
 import { AddRecordForm, BulkInsertSheet } from "@/features/records";
+import { DropColumnDialog } from "@/features/schema";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { tableId } from "@/utils/table-id";
 import { TableTabContainer } from "../components/table-tab-container";
@@ -16,6 +17,10 @@ export const TableScreen = ({ tableName }: { tableName: string }) => {
 
 			<AddRecordForm tableName={tableName} />
 			<BulkInsertSheet tableName={tableName} />
+			<DropColumnDialog
+				tableName={tableName}
+				schemaName={schemaName}
+			/>
 		</main>
 	);
 };

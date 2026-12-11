@@ -61,7 +61,7 @@ const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchema
 
 export const RedisBrowserScreen = () => {
 	const { selectedDatabase } = useDatabaseStore();
-	const { openOverlay } = useOverlayStore();
+	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const [selectedKey, setSelectedKey] = useQueryState("key");
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
@@ -73,7 +73,6 @@ export const RedisBrowserScreen = () => {
 	const { applyAction, deleteKey, isPending } = useRedisKeyMutations();
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
-	const [confirmingDelete, setConfirmingDelete] = useState(false);
 
 	const [conflictOperation, setConflictOperation] = useState<
 		KeyActionSchemaType["operation"] | null
@@ -216,11 +215,13 @@ export const RedisBrowserScreen = () => {
 				act={act}
 				onRefresh={() => query.refetch()}
 				onOpenRunner={() => command && openInRunner(command)}
-				onDelete={() => setConfirmingDelete(true)}
+				onDelete={() => openOverlay("redis-browser.delete-key")}
 			/>
 			<AlertDialog
-				open={confirmingDelete}
-				onOpenChange={setConfirmingDelete}
+				open={isOverlayOpen("redis-browser.delete-key")}
+				onOpenChange={(open) => {
+					if (!open) closeOverlay("redis-browser.delete-key");
+				}}
 			>
 				<AlertDialogContent>
 					<AlertDialogHeader>
@@ -236,8 +237,6 @@ export const RedisBrowserScreen = () => {
 						<AlertDialogAction
 							variant="destructive"
 							onClick={async () => {
-								setConfirmingDelete(false);
-
 								if (await deleteKey(selectedKey, detail.revision)) setSelectedKey(null);
 							}}
 						>
