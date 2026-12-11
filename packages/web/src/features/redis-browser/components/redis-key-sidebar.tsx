@@ -15,6 +15,7 @@ import { Braces, Infinity as InfinityIcon, KeyRound, Plus, RefreshCw } from "luc
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SidebarRow } from "@/components/sidebar-row";
 import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
@@ -181,40 +182,37 @@ export const RedisKeySidebar = () => {
 							const label = redisKeyLabel(key.key);
 
 							return (
-								<Button
+								<SidebarRow
 									key={`${keyParam}-${item.index}`}
-									variant="ghost"
-									onClick={() => setSelectedKey(keyParam)}
-									className={cn(
-										"absolute left-0 top-0 h-auto w-full justify-start gap-2 rounded-none px-4 py-1.5 text-sm font-normal transition-colors",
-										selectedKey === keyParam
-											? "bg-sidebar-accent text-sidebar-accent-foreground font-medium before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary"
-											: "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-									)}
-									style={{ transform: `translateY(${item.start}px)` }}
-									title={label}
+									isActive={selectedKey === keyParam}
+									className="absolute left-0 top-0"
+									style={{ height: item.size, transform: `translateY(${item.start}px)` }}
 								>
-									<span className="min-w-0 flex-1 truncate text-left text-current">
-										{label}
-									</span>
-									<Badge
-										variant="outline"
-										className="h-4 w-10 shrink-0 justify-center rounded-sm px-1 text-[8px] font-normal text-muted-foreground"
+									<button
+										type="button"
+										onClick={() => setSelectedKey(keyParam)}
+										title={label}
 									>
-										{key.type === "unknown" ? "?" : REDIS_KEY_TYPE_INFO[key.type].badge}
-									</Badge>
-									<span className="shrink-0 text-[9px] text-muted-foreground">
-										{formatBytes(key.memoryBytes)} ·{" "}
-										{key.ttlMs === -1 ? (
-											<InfinityIcon
-												className="inline size-3 align-[-2px]"
-												aria-label="No expiry"
-											/>
-										) : (
-											formatTtl(key.ttlMs)
-										)}
-									</span>
-								</Button>
+										<span className="min-w-0 flex-1 truncate">{label}</span>
+										<Badge
+											variant="outline"
+											className="h-4 w-10 shrink-0 justify-center rounded-sm px-1 text-[8px] font-normal text-muted-foreground"
+										>
+											{key.type === "unknown" ? "?" : REDIS_KEY_TYPE_INFO[key.type].badge}
+										</Badge>
+										<span className="shrink-0 text-[9px] text-muted-foreground">
+											{formatBytes(key.memoryBytes)} ·{" "}
+											{key.ttlMs === -1 ? (
+												<InfinityIcon
+													className="inline size-3 align-[-2px]"
+													aria-label="No expiry"
+												/>
+											) : (
+												formatTtl(key.ttlMs)
+											)}
+										</span>
+									</button>
+								</SidebarRow>
 							);
 						})}
 					</div>
