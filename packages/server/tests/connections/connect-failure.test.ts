@@ -16,12 +16,16 @@
  * 9. A database name the server does not have gets no hint.
  * 10. An error the table does not know gets a wrong hint instead of none.
  * 11. A wrapper's own code (SQL Server's ESOCKET) hides its cause's code, so the hint is lost.
+ * 12. The startup check's own timeout, which fires before any driver's, gets no hint.
+ * 13. SQL Server's other login-phase errors (a firewall refusal) get the credentials hint.
+ * 14. Redis hides why it could not connect behind "Connection is closed.", with no hint.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connect, connectFailureMessage } from "@/connection.js";
+import { checkConnection, STARTUP_TIMEOUT_MS } from "@/connectors/index.js";
 import { closeAllConnections } from "@/open-connections.js";
 
 let dir: string;
@@ -94,7 +98,6 @@ describe("connectFailureMessage", () => {
 	it.each([
 		["PostgreSQL", { code: "28P01" }],
 		["MySQL", { code: "ER_ACCESS_DENIED_ERROR", errno: 1045 }],
-		["SQL Server", { code: "ELOGIN" }],
 		["Oracle", { code: "ORA-01017" }],
 	])("says to check the credentials when %s refuses them", (_engine, fields) => {
 		const error = Object.assign(new Error("authentication failed"), fields);
@@ -102,6 +105,43 @@ describe("connectFailureMessage", () => {
 		expect(connectFailureMessage(error)).toBe(
 			"authentication failed. Check the user name and password.",
 		);
+	});
+
+	it("says to check the credentials only when SQL Server's login error is about them", () => {
+		const loginFailed = Object.assign(new Error("Login failed for user 'sa'."), {
+			code: "ELOGIN",
+		});
+
+		const firewall = Object.assign(
+			new Error(
+				"Cannot open server 'x' requested by the login. Client with IP address '1.2.3.4' is not allowed to access the server.",
+			),
+			{ code: "ELOGIN" },
+		);
+
+		expect(connectFailureMessage(loginFailed)).toBe(
+			"Login failed for user 'sa'. Check the user name and password.",
+		);
+		expect(connectFailureMessage(firewall)).toBe(firewall.message);
+	});
+
+	it("says to check the host when the startup check times out", async () => {
+		vi.useFakeTimers();
+
+		try {
+			const check = checkConnection({
+				ping: () => new Promise<void>(() => {}),
+				close: async () => {},
+			}).catch((e) => e);
+
+			await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS);
+
+			expect(connectFailureMessage(await check)).toMatch(
+				/\. The host did not answer: check the host, the port, and any firewall or VPN in between\.$/,
+			);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("says to check the database name when the server has none by that name", () => {
@@ -145,6 +185,24 @@ describe("connect", () => {
 		expect(error.status).toBe(400);
 		expect(error.message).toMatch(
 			/^Could not connect: connect ECONNREFUSED (::1|127\.0\.0\.1):1\. Nothing is listening at that host and port: check that the database is running and the port is right\.$/,
+		);
+		expect(error.message).not.toContain("s3cret");
+	});
+
+	it("says why Redis refused, instead of only that the connection closed", async () => {
+		const error = await connect("redis://localhost:1").catch((e) => e);
+
+		expect(error.status).toBe(400);
+		expect(error.message).toContain("ECONNREFUSED");
+		expect(error.message).toContain("Nothing is listening at that host and port");
+	});
+
+	it("says to check that SQL Server is running when its socket error wraps the refusal", async () => {
+		const error = await connect("mssql://sa:s3cret@localhost:1/master").catch((e) => e);
+
+		expect(error.status).toBe(400);
+		expect(error.message).toMatch(
+			/\. Nothing is listening at that host and port: check that the database is running and the port is right\.$/,
 		);
 		expect(error.message).not.toContain("s3cret");
 	});

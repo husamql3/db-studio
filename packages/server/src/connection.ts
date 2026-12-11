@@ -89,21 +89,31 @@ const CONNECT_HINTS: Array<[codes: string[], hint: string]> = [
 ];
 
 /**
- * The hint for the first code down the cause chain that has one: a wrapper's own code (SQL
- * Server's ESOCKET) can hide its cause's (ECONNREFUSED).
+ * The hint for `error`'s own code, else for an error it wraps: SQL Server's ESOCKET keeps the
+ * refusal in `originalError`, then `cause`, then one `AggregateError` entry per address.
  */
-const connectHint = (error: unknown): string | undefined => {
+const hintFor = (error: unknown): string | undefined => {
 	if (!(error instanceof Error)) return undefined;
-	const code = errorFields(error).error_code;
-	const hint = code && CONNECT_HINTS.find(([codes]) => codes.includes(code))?.[1];
 
-	return hint || connectHint(error.cause);
+	const code = errorFields(error).error_code;
+
+	// SQL Server raises every server error during login as ELOGIN; only this one is the credentials.
+	const known =
+		code === "ELOGIN" && !error.message.startsWith("Login failed for user") ? undefined : code;
+
+	const originalError = "originalError" in error ? error.originalError : undefined;
+	const inner = error instanceof AggregateError ? error.errors : [];
+
+	return (
+		(known && CONNECT_HINTS.find(([codes]) => codes.includes(known))?.[1]) ||
+		[error.cause, originalError, ...inner].map(hintFor).find(Boolean)
+	);
 };
 
 /** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
 export const connectFailureMessage = (error: unknown) => {
 	const message = sanitizeErrorMessage(reason(error));
-	const hint = connectHint(error);
+	const hint = hintFor(error);
 
 	return hint ? `${message.replace(/\.$/, "")}. ${hint}` : message;
 };
