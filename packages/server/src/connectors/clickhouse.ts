@@ -1,4 +1,5 @@
 import type { ClickHouseClient } from "@clickhouse/client";
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
 import { openOnce } from "./open-once.js";
@@ -9,7 +10,7 @@ export const clickhouseConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		const { ClickHouseLogLevel, createClient } = await loadDriver("clickhouse");
 
 		return createClient({
-			url: `${url.scheme === "clickhouses" ? "https" : "http"}://${url.host}:${url.port}`,
+			url: `${url.scheme === DATABASE_ENGINES.clickhouse.protocols.clickhouse.tls.scheme ? "https" : "http"}://${url.host}:${url.port}`,
 			username: url.user || "default",
 			password: url.password,
 			database,

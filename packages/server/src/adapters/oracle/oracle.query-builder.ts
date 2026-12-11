@@ -1,5 +1,10 @@
 import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
+import {
+	ORACLE_DATE_FORMAT,
+	ORACLE_TIMESTAMP_FORMAT,
+	ORACLE_TIMESTAMP_TZ_FORMAT,
+} from "@/connectors/oracle.js";
 import { HTTPException } from "@/http-exception.js";
 
 /**
@@ -19,13 +24,6 @@ export const quoteOracleIdent = (name: string) => {
 export const oraclePlaceholder = (position: number) => `:${position}`;
 
 type OracleTemporalType = "date" | "timestamp" | "timestampTz" | "timestampLtz";
-
-const ORACLE_DATE_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SS';
-const ORACLE_TIMESTAMP_FORMAT = `${ORACLE_DATE_FORMAT}.FF9`;
-const ORACLE_TIMESTAMP_TZ_FORMAT = `${ORACLE_TIMESTAMP_FORMAT}TZH:TZM`;
-
-/** Every session reads and writes dates and numbers in the formats this module converts. */
-export const ORACLE_SESSION_FORMATS = `ALTER SESSION SET NLS_DATE_FORMAT = '${ORACLE_DATE_FORMAT}' NLS_TIMESTAMP_FORMAT = '${ORACLE_TIMESTAMP_FORMAT}' NLS_TIMESTAMP_TZ_FORMAT = '${ORACLE_TIMESTAMP_TZ_FORMAT}' NLS_NUMERIC_CHARACTERS = '.,'`;
 
 const ISO_DATE =
 	/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i;

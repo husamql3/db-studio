@@ -1,3 +1,4 @@
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import type { Redis, RedisOptions } from "ioredis";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
@@ -68,7 +69,7 @@ export const redisConnector = (url: ConnectionUrl) => {
 
 		if (url.password) options.password = url.password;
 
-		if (url.scheme === "rediss") options.tls = {};
+		if (url.scheme === DATABASE_ENGINES.redis.protocols.redis.tls.scheme) options.tls = {};
 
 		const { Redis } = await loadDriver("redis");
 		const client = new Redis(options);
