@@ -6,6 +6,8 @@ export {
 	useTableActions,
 } from "./components/table-actions/use-table-actions";
 
+export { useTableCapabilities } from "./hooks/use-table-capabilities";
+
 export { TableScreen } from "./screens/table-screen";
 
 export { TablesHomeScreen } from "./screens/tables-home-screen";

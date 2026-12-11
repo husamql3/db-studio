@@ -79,10 +79,9 @@ export function CommandPalette() {
 		section,
 		openTable,
 		canCreateTable,
-		canEditRecords,
-		recordsHint,
-		canEditSchema,
-		schemaHint,
+		addRecordReason,
+		addColumnReason,
+		createIndexReason,
 		hasSection,
 	} = useCommandPaletteCapabilities();
 
@@ -310,7 +309,7 @@ export function CommandPalette() {
 							{hasSection("table") && (
 								<>
 									<CommandItem
-										disabled={!canEditRecords}
+										disabled={Boolean(addRecordReason)}
 										onSelect={() => openOnScreen("table", () => openAddRecord())}
 										keywords={["add", "new", "row", "record", "insert"]}
 									>
@@ -318,14 +317,12 @@ export function CommandPalette() {
 										<div className="flex flex-col">
 											<span>Add New Row</span>
 											<span className="text-xs text-muted-foreground">
-												{canEditRecords
-													? `Insert a new record into ${openTable?.tableName}`
-													: recordsHint}
+												{addRecordReason ?? `Insert a new record into ${openTable?.tableName}`}
 											</span>
 										</div>
 									</CommandItem>
 									<CommandItem
-										disabled={!canEditRecords}
+										disabled={Boolean(addRecordReason)}
 										onSelect={() => openOnScreen("table", () => openBulkInsert("auto"))}
 										keywords={["bulk", "insert", "import", "csv", "excel", "json"]}
 									>
@@ -333,14 +330,12 @@ export function CommandPalette() {
 										<div className="flex flex-col">
 											<span>Bulk Insert Records</span>
 											<span className="text-xs text-muted-foreground">
-												{canEditRecords
-													? `Import many records into ${openTable?.tableName}`
-													: recordsHint}
+												{addRecordReason ?? `Import many records into ${openTable?.tableName}`}
 											</span>
 										</div>
 									</CommandItem>
 									<CommandItem
-										disabled={!canEditSchema}
+										disabled={Boolean(addColumnReason)}
 										onSelect={() =>
 											openOnScreen("schema", () => openOverlay("schema.add-column"))
 										}
@@ -350,15 +345,13 @@ export function CommandPalette() {
 										<div className="flex flex-col">
 											<span>Add Column</span>
 											<span className="text-xs text-muted-foreground">
-												{canEditSchema
-													? `Add a column to ${openTable?.tableName}`
-													: schemaHint}
+												{addColumnReason ?? `Add a column to ${openTable?.tableName}`}
 											</span>
 										</div>
 									</CommandItem>
 									{hasSection("indexes") && (
 										<CommandItem
-											disabled={!openTable}
+											disabled={Boolean(createIndexReason)}
 											onSelect={() =>
 												openOnScreen("indexes", () => openOverlay("indexes.create-index"))
 											}
@@ -368,9 +361,7 @@ export function CommandPalette() {
 											<div className="flex flex-col">
 												<span>Create Index</span>
 												<span className="text-xs text-muted-foreground">
-													{openTable
-														? `Create an index on ${openTable?.tableName}`
-														: NO_TABLE_HINT}
+													{createIndexReason ?? `Create an index on ${openTable?.tableName}`}
 												</span>
 											</div>
 										</CommandItem>
