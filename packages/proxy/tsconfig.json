@@ -10,12 +10,7 @@
     ],
     "types": [
       "./worker-configuration.d.ts"
-    ],
-    "paths": {
-      "@db-studio/shared/*": [
-        "../shared/src/*"
-      ]
-    }
+    ]
   },
   "include": [
     "src/**/*.ts"

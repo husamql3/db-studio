@@ -104,11 +104,7 @@ export default defineConfig(({ mode }) => {
 					]
 				: []),
 		],
-		resolve: {
-			alias: {
-				"@": fileURLToPath(new URL("./src", import.meta.url)),
-			},
-		},
+		resolve: { tsconfigPaths: true },
 		server: {
 			port,
 			host: true,

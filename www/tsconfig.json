@@ -23,8 +23,7 @@
     "ignoreDeprecations": "5.0",
     "paths": {
       "@/*": ["./src/*"],
-      "fumadocs-mdx:collections/*": ["./.source/*"],
-      "@db-studio/shared/*": ["../packages/shared/src/*"]
+      "fumadocs-mdx:collections/*": ["./.source/*"]
     }
   }
 }

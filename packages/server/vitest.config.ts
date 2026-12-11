@@ -1,4 +1,3 @@
-import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -16,10 +15,5 @@ export default defineConfig({
 			// verification lives in E2E runs and their artifacts.
 		},
 	},
-	resolve: {
-		alias: {
-			"@": path.resolve(__dirname, "./src"),
-			"@db-studio/shared": path.resolve(__dirname, "../shared/src"),
-		},
-	},
+	resolve: { tsconfigPaths: true },
 });

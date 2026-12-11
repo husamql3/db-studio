@@ -460,13 +460,13 @@ Answer a request's mistake with `HTTPException` (`this.tableMissing`, `this.colu
 
 ### Import Aliases
 
-Configured in each package's `tsconfig.json`:
+`@/` maps to `./src/` in each package's `tsconfig.json` `paths`, which Vite and Vitest read through `resolve.tsconfigPaths` (web's Vitest config repeats it as an alias: its test files sit outside `tsconfig.app.json`). `@db-studio/shared` resolves through the `exports` of `packages/shared/package.json` (a `workspace:*` dependency of every package), so a new subpath goes there and nowhere else:
 
 ```ts
 // packages/web  →  @/ maps to ./src/
 import { useDatabaseStore } from "@/stores/database.store";
 
-// cross-package  →  @db-studio/shared/* maps to ../shared/src/*
+// cross-package  →  one of the shared package's exports
 import type { TableInfoSchemaType } from "@db-studio/shared/types";
 
 // server internal  →  @/ maps to ./src/
@@ -609,8 +609,7 @@ this test fail?* If the answer is no, delete it. In particular, never write:
   returns what was sent, `connectTo(dbType, readOnly?)` opens a connection, `column(name, overrides)`
   builds a column, `giveElementsAViewport()` gives every element an 800×600 viewport so a
   virtualized grid renders rows.
-- Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are set in the server's
-  and web's `vitest.config.ts`; www's reads them from its `tsconfig.json` (`resolve.tsconfigPaths`).
+- Path aliases: see [Import Aliases](#import-aliases).
 - Naming: `[file-name].test.ts`, colocated with the source in `packages/web` and `www`;
   under `packages/server/tests/[area]/` for the server.
 
