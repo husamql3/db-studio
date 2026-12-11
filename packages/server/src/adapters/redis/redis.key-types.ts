@@ -81,9 +81,9 @@ export const keyExists = () =>
 	new HTTPException(409, { message: "A Redis key with this name already exists." });
 
 export const keyChanged = () =>
-	new HTTPException(409, { message: "This key changed since it was loaded." });
+	new HTTPException(412, { message: "This key changed since it was loaded." });
 
-/** Runs a transaction: 409 when a WATCHed key changed first; a command Redis refused throws its reply. */
+/** Runs a transaction: 412 when a WATCHed key changed first; a command Redis refused throws its reply. */
 export const execWatched = async (tx: ChainableCommander): Promise<void> => {
 	const results = await tx.exec();
 

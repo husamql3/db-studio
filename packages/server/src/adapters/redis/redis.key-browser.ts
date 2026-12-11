@@ -58,7 +58,7 @@ const escapeGlob = (value: string): string => value.replaceAll(/[\\*?[\]]/g, "\\
 const revisionOf = (dump: Buffer): string =>
 	createHash("sha256").update(dump).digest("base64url");
 
-/** 404 when the key is gone; 409 when it changed since the browser read `expected`, unless `force`. */
+/** 404 when the key is gone; 412 when it changed since the browser read `expected`, unless `force`. */
 const assertRevision = async (client: Redis, key: Buffer, expected: string, force = false) => {
 	const dump = await client.dumpBuffer(key);
 
