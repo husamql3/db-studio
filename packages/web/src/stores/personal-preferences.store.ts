@@ -4,13 +4,13 @@ import { resolveTheme, systemPrefersDark, type Theme } from "@/lib/theme";
 
 export const TAB_SIZES = [2, 4, 8] as const;
 
-export type TabSize = (typeof TAB_SIZES)[number];
+type TabSize = (typeof TAB_SIZES)[number];
 
 export const SIDEBAR_DEFAULT_WIDTH = 300;
 
 export const EDITOR_FONT_SIZES = [12, 14, 16, 18] as const;
 
-export type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
+type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
 
 /** `peek` overlays the content and hides again when the pointer leaves it. */
 type SidebarMode = "hidden" | "peek" | "pinned";
