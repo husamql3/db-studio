@@ -9,7 +9,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
-import { encodeTextValue } from "../components/redis-value";
+import { encodeTextValue } from "../lib/redis-value-codec";
 import { RedisBrowserScreen } from "./redis-browser-screen";
 
 describe("Open in runner", () => {

@@ -14,7 +14,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { useSyncedDraft } from "../hooks/use-synced-draft";
 import { formatBytes } from "../lib/redis-format";
-import { encodeTextValue, RedisValue, RedisValueInput, redisValueText } from "./redis-value";
+import { encodeTextValue, redisValueText } from "../lib/redis-value-codec";
+import { RedisValue, RedisValueInput } from "./redis-value";
 
 /**
  * Runs one key operation against the server. Resolves `true` on success so

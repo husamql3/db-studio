@@ -19,7 +19,8 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeyMutations } from "../hooks/use-redis-browser";
 import { ttlMsFromSeconds } from "../lib/redis-format";
 import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { encodeTextValue, RedisValueInput } from "./redis-value";
+import { encodeTextValue } from "../lib/redis-value-codec";
+import { RedisValueInput } from "./redis-value";
 
 const emptyValue = encodeTextValue("");
 

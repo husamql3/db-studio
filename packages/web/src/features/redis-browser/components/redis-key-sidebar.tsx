@@ -20,7 +20,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRedisKeys } from "../hooks/use-redis-browser";
 import { formatBytes, formatTtl } from "../lib/redis-format";
 import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { redisValueText } from "./redis-value";
+import { redisValueText } from "../lib/redis-value-codec";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();

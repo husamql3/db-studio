@@ -28,7 +28,6 @@ import { openInRunner } from "@/stores/runner-request.store";
 import { downloadBlob } from "@/utils/download-blob";
 import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
 import { RedisKeyHeader } from "../components/redis-key-header";
-import { bytesFromBase64Url, redisValueText } from "../components/redis-value";
 import {
 	type RedisAct,
 	RedisValueEditor,
@@ -36,6 +35,7 @@ import {
 } from "../components/redis-value-editors";
 import { useRedisKey, useRedisKeyMutations } from "../hooks/use-redis-browser";
 import { redisReadCommand } from "../lib/redis-key-types";
+import { bytesFromBase64Url, redisValueText } from "../lib/redis-value-codec";
 
 type CollectionEntry = Extract<
 	KeyDetailsResultSchemaType["value"],
