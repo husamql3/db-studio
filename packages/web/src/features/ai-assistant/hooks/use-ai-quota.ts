@@ -47,6 +47,9 @@ export const useAiQuota = () => {
 		quotaUnavailable,
 		quotaExhausted,
 		refetchRateLimit,
-		canSend: hasPersonalKey || (usesHostedQuota && remaining > 0),
+		// A quota still loading does not block: the proxy refuses the message if it is used up.
+		canSend:
+			isByokReady &&
+			(hasPersonalKey || (usesHostedQuota && !quotaUnavailable && !quotaExhausted)),
 	};
 };
