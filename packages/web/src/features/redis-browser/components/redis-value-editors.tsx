@@ -105,11 +105,6 @@ const EmptyRow = ({ filtered }: { filtered: boolean }) => (
 	</div>
 );
 
-/**
- * Frame around every collection editor: a client-side filter over the loaded
- * entries, a loaded/total counter, copy-as-JSON, and an optional `extra` slot
- * (e.g. the stream direction toggle).
- */
 const CollectionShell = ({
 	filter,
 	onFilterChange,
@@ -890,7 +885,6 @@ const StreamEditor = ({
 	);
 };
 
-/** Dispatches the loaded key to the editor matching its Redis type. */
 export const RedisValueEditor = ({
 	detail,
 	act,

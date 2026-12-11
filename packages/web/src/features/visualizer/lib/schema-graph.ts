@@ -83,7 +83,6 @@ export const neighbourhood = (edges: GraphEdge[], id: string) => {
 	return { tables, columns, edgeIds };
 };
 
-/** Box width from the longest column name and type, clamped to 220–420px. */
 export const tableWidth = (table: SchemaGraphTable) => {
 	const longest = Math.max(
 		table.tableName.length,

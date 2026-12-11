@@ -36,7 +36,6 @@ const useSecondTick = (active: boolean) => {
 	}, [active]);
 };
 
-/** Key toolbar: name + copy, type badge, live stats, refresh, open-in-runner, rename/TTL popover, and delete. */
 export const RedisKeyHeader = ({
 	detail,
 	label,

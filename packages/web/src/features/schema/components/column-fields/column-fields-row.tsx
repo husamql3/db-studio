@@ -9,7 +9,6 @@ import { AdvancedOptions } from "./advanced-options";
 import { COLUMN_OPTIONS, type ColumnFieldValues, optionApplies } from "./column-field";
 import { ColumnTypeField } from "./column-type-field";
 
-/** A form of columns, each edited by a `ColumnFieldsRow`. */
 export type ColumnFieldsForm = { fields: ColumnFieldValues[] };
 
 export const ColumnFieldsHeader = () => (
