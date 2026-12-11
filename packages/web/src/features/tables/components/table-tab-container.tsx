@@ -56,10 +56,8 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 		[rowModel],
 	);
 
-	// A stale selection must never survive a table switch or unmount.
-	useEffect(() => {
-		return () => useRowDetailsStore.getState().closeRowDetails();
-	}, [tableName]);
+	// The screen remounts this per table, so an open row never carries over to the next one.
+	useEffect(() => () => useRowDetailsStore.getState().closeRowDetails(), []);
 
 	useLiveTable({
 		tableName,
