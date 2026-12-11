@@ -46,12 +46,6 @@ export const SidebarListTablesMenu = (table: TableRef) => {
 					variant="ghost"
 					size="icon-sm"
 					aria-label={`Actions for ${table.tableName}`}
-					onClick={(e) => {
-						// The row is a link: opening the menu must not navigate.
-						e.stopPropagation();
-						e.preventDefault();
-					}}
-					onPointerDown={(e) => e.stopPropagation()}
 				>
 					<EllipsisVertical />
 				</Button>
