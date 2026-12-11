@@ -1,4 +1,3 @@
-import type { RoutineInfoSchemaType } from "@db-studio/shared/types";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { ScrollArea } from "@db-studio/ui/scroll-area";
@@ -20,19 +19,8 @@ import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
-
-type TypeFilter = "all" | RoutineInfoSchemaType["routineType"];
-
-const TYPE_FILTERS: [TypeFilter, string][] = [
-	["all", "All"],
-	["function", "Functions"],
-	["procedure", "Procedures"],
-];
-
-const routineKey = (routine: RoutineInfoSchemaType) =>
-	[routine.schemaName, routine.routineName, routine.signature, routine.routineType]
-		.map((part) => part ?? "")
-		.join("\u0000");
+import { routineId, routineSearch } from "../routine-search";
+import { ROUTINE_TYPES } from "../routine-types";
 
 export const SidebarContentRoutinesList = () => {
 	const { selectedDatabase } = useDatabaseStore();
@@ -44,8 +32,8 @@ const RoutinesList = () => {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [search, setSearch] = useState("");
 	const [schemaFilter, setSchemaFilter] = useState<string>(CONSTANTS.ALL_SCHEMAS);
-	const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
-	const selected = useSearch({ from: "/_pathlessLayout/routines" });
+	const [typeFilter, setTypeFilter] = useState("all");
+	const selectedId = routineId(useSearch({ from: "/_pathlessLayout/routines" }));
 	const { routines = [], isLoadingRoutines, errorRoutines } = useRoutines();
 	const defaultSchema = useDatabaseEngine()?.defaultSchema;
 
@@ -123,18 +111,24 @@ const RoutinesList = () => {
 					variant="outline"
 					className="w-full"
 					value={typeFilter}
-					onValueChange={(value: TypeFilter | "") => {
+					onValueChange={(value) => {
 						if (value) setTypeFilter(value);
 					}}
 					aria-label="Routine type"
 				>
-					{TYPE_FILTERS.map(([value, label]) => (
+					<ToggleGroupItem
+						value="all"
+						className="flex-1"
+					>
+						All
+					</ToggleGroupItem>
+					{Object.entries(ROUTINE_TYPES).map(([type, { plural }]) => (
 						<ToggleGroupItem
-							key={value}
-							value={value}
+							key={type}
+							value={type}
 							className="flex-1"
 						>
-							{label}
+							{plural}
 						</ToggleGroupItem>
 					))}
 				</ToggleGroup>
@@ -157,15 +151,13 @@ const RoutinesList = () => {
 				) : (
 					<ul>
 						{visible.map((routine) => {
-							const isActive =
-								selected.routine === routine.routineName &&
-								selected.schema === (routine.schemaName ?? undefined) &&
-								selected.signature === (routine.signature ?? undefined) &&
-								selected.type === routine.routineType;
+							const search = routineSearch(routine);
+							const id = routineId(search);
+							const isActive = id === selectedId;
 
 							return (
 								<li
-									key={routineKey(routine)}
+									key={id}
 									className="relative"
 								>
 									{isActive && (
@@ -173,12 +165,7 @@ const RoutinesList = () => {
 									)}
 									<Link
 										to="/routines"
-										search={{
-											routine: routine.routineName,
-											schema: routine.schemaName ?? undefined,
-											signature: routine.signature ?? undefined,
-											type: routine.routineType,
-										}}
+										search={search}
 										title={`${routine.routineName}(${routine.signature ?? ""})`}
 										className={cn(
 											"flex w-full items-center gap-2 py-1.5 pl-4 pr-2 text-sm transition-colors focus:outline-none",
@@ -196,7 +183,7 @@ const RoutinesList = () => {
 												({routine.signature ?? "…"})
 											</span>
 										</span>
-										<Kbd>{routine.routineType === "procedure" ? "proc" : "fn"}</Kbd>
+										<Kbd>{ROUTINE_TYPES[routine.routineType].tag}</Kbd>
 									</Link>
 								</li>
 							);
