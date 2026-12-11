@@ -35,6 +35,7 @@ import {
 	createConnection,
 	registerConnection,
 } from "@/open-connections.js";
+import { pageOf } from "../../page.js";
 
 const REDIS_URL = process.env.REDIS_TEST_URL ?? "redis://127.0.0.1:6379";
 const DB = "13";
@@ -182,7 +183,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await raw.xadd("x", "1700001000-0", "k", "w");
 
 			const rows = async (tableName: string) =>
-				(await adapter.getTableData({ db: DB, tableName, limit: 50 })).data;
+				(await adapter.getTableData(pageOf({ db: DB, tableName, limit: 50 }))).data;
 
 			const [strings] = await rows("strings");
 			expect(strings).toMatchObject({ key: "s", value: "value-s" });
@@ -215,12 +216,14 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			let cursor: string | undefined;
 
 			for (let page = 0; page < 100; page++) {
-				const { data, meta } = await adapter.getTableData({
-					db: DB,
-					tableName: "strings",
-					limit: 50,
-					cursor,
-				});
+				const { data, meta } = await adapter.getTableData(
+					pageOf({
+						db: DB,
+						tableName: "strings",
+						limit: 50,
+						cursor,
+					}),
+				);
 
 				seen.push(...data.map((row) => String(row.key)));
 				expect(Boolean(meta.nextCursor)).toBe(meta.hasNextPage);
@@ -239,7 +242,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			).toString("base64url");
 
 			await expect(
-				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
+				adapter.getTableData(
+					pageOf({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
+				),
 			).rejects.toMatchObject({ status: 400 });
 		});
 
@@ -248,7 +253,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await raw.set("s2", "2");
 			await raw.hset("h1", "f", "v");
 
-			const { meta } = await adapter.getTableData({ db: DB, tableName: "strings", limit: 50 });
+			const { meta } = await adapter.getTableData(
+				pageOf({ db: DB, tableName: "strings", limit: 50 }),
+			);
 
 			expect(meta.total).toBe(2);
 		});
@@ -294,8 +301,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
 			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
 
-			const [row] = (await adapter.getTableData({ db: DB, tableName: "zsets", limit: 50 }))
-				.data;
+			const [row] = (
+				await adapter.getTableData(pageOf({ db: DB, tableName: "zsets", limit: 50 }))
+			).data;
 
 			expect(row?.value).toEqual([
 				{ member: "bottom", score: "-inf" },

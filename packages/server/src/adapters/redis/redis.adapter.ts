@@ -196,7 +196,7 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, db, cursor, limit, direction = "asc" } = params;
+		const { tableName, db, cursor, limit, direction } = params;
 
 		if (direction === "desc") {
 			throw new HTTPException(400, {

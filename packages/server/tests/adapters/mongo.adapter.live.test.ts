@@ -48,6 +48,7 @@ import {
 	createConnection,
 	registerConnection,
 } from "@/open-connections.js";
+import { pageOf } from "../page.js";
 
 const MONGO_URL = process.env.MONGO_TEST_URL ?? "mongodb://127.0.0.1:27017";
 const DB = "dbstudio_live_test";
@@ -333,7 +334,9 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 				code: new Code("x => x"),
 			});
 
-		const { data } = await adapter.getTableData({ db: DB, tableName: "values", limit: 50 });
+		const { data } = await adapter.getTableData(
+			pageOf({ db: DB, tableName: "values", limit: 50 }),
+		);
 
 		expect(data).toEqual([
 			{
@@ -411,12 +414,14 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 
 		const matching = async (columnName: string, value: string) =>
 			(
-				await adapter.getTableData({
-					db: DB,
-					tableName: "things",
-					limit: 50,
-					filters: [{ columnName, operator: "=", value }],
-				})
+				await adapter.getTableData(
+					pageOf({
+						db: DB,
+						tableName: "things",
+						limit: 50,
+						filters: [{ columnName, operator: "=", value }],
+					}),
+				)
 			).data.map((row) => row._id);
 
 		expect(await matching("code", "123")).toEqual([1, 2]);
@@ -456,12 +461,14 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 			.collection("things")
 			.insertMany([1, 2, 3, 4, 5].map((n) => ({ _id: n as never })));
 
-		const { data } = await adapter.getTableData({
-			db: DB,
-			tableName: "things",
-			limit: 2,
-			order: "desc",
-		});
+		const { data } = await adapter.getTableData(
+			pageOf({
+				db: DB,
+				tableName: "things",
+				limit: 2,
+				order: "desc",
+			}),
+		);
 
 		expect(data.map((row) => row._id)).toEqual([5, 4]);
 	});
@@ -476,13 +483,15 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 		let cursor: string | undefined;
 
 		do {
-			const { data, meta } = await adapter.getTableData({
-				db: DB,
-				tableName: "things",
-				limit: 10,
-				cursor,
-				sort: [{ columnName: "group", direction: "asc" }],
-			});
+			const { data, meta } = await adapter.getTableData(
+				pageOf({
+					db: DB,
+					tableName: "things",
+					limit: 10,
+					cursor,
+					sort: [{ columnName: "group", direction: "asc" }],
+				}),
+			);
 
 			seen.push(...data.map((row) => row._id));
 			cursor = meta.nextCursor ?? undefined;
@@ -499,7 +508,10 @@ describe.skipIf(!available)("MongoAdapter against a real MongoDB", () => {
 			.insertMany(Array.from({ length: 50_000 }, (_, n) => ({ n })));
 
 		const tables = await adapter.getTablesList(DB);
-		const { meta } = await adapter.getTableData({ db: DB, tableName: "things", limit: 1 });
+
+		const { meta } = await adapter.getTableData(
+			pageOf({ db: DB, tableName: "things", limit: 1 }),
+		);
 
 		expect(tables.find((table) => table.tableName === "things")).toMatchObject({
 			rowCount: 50_000,

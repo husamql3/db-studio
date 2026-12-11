@@ -323,7 +323,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { tableName, db, cursor, limit, order = "asc", sort = [], filters = [] } = params;
+		const { tableName, db, cursor, limit, order, sort, filters } = params;
 
 		const collection = (await connector("mongodb").db(db)).collection(tableName);
 		const match = buildMatchStage(filters);

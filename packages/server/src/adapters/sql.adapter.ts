@@ -732,11 +732,11 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName,
 		db,
 		limit,
-		direction = "asc",
-		sort = [],
-		order = "asc",
+		direction,
+		sort,
+		order,
 		cursor,
-		filters = [],
+		filters,
 	}: GetTableDataParams): Promise<TableDataResultSchemaType> {
 		return this.connect(db, async (conn) => {
 			const {
