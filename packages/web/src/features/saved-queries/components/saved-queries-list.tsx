@@ -10,11 +10,10 @@ export const SavedQueriesList = ({ search }: { search: string }) => {
 	const [queriesExpanded, setQueriesExpanded] = useState(true);
 
 	const favoriteQueries = getFavoriteQueries();
+	const needle = search.trim().toLowerCase();
 
-	if (search) {
-		const filteredQueries = queries.filter((q) =>
-			q.name.toLowerCase().includes(search.toLowerCase()),
-		);
+	if (needle) {
+		const filteredQueries = queries.filter((q) => q.name.toLowerCase().includes(needle));
 
 		if (filteredQueries.length === 0) {
 			return <div className="flex-1 overflow-y-auto p-4">No queries found matching</div>;

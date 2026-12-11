@@ -1,6 +1,6 @@
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { useState } from "react";
-import { SavedQueriesList, SavedQueriesSearch } from "@/features/saved-queries";
+import { SavedQueriesSidebar } from "@/features/saved-queries";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { isKeyValue } from "@/lib/sections";
 import { SidebarContentSchemaTree } from "./sidebar-content-schema-tree";
@@ -10,21 +10,9 @@ type View = "queries" | "tables";
 export const SidebarContentQueriesList = () => {
 	const engine = useDatabaseEngine();
 	const [view, setView] = useState<View>("queries");
-	// Here, not in the URL: saved-query links replace the whole search.
-	const [search, setSearch] = useState("");
-
-	const queries = (
-		<>
-			<SavedQueriesSearch
-				search={search}
-				onSearchChange={setSearch}
-			/>
-			<SavedQueriesList search={search} />
-		</>
-	);
 
 	// Key-value engines have no tables or columns to browse.
-	if (engine && isKeyValue(engine)) return queries;
+	if (engine && isKeyValue(engine)) return <SavedQueriesSidebar />;
 
 	return (
 		<>
@@ -53,7 +41,7 @@ export const SidebarContentQueriesList = () => {
 					</ToggleGroupItem>
 				</ToggleGroup>
 			</div>
-			{view === "tables" ? <SidebarContentSchemaTree /> : queries}
+			{view === "tables" ? <SidebarContentSchemaTree /> : <SavedQueriesSidebar />}
 		</>
 	);
 };
