@@ -28,17 +28,13 @@ export const useDeleteCells = ({
 			// useTableCapabilities refuses a delete unless exactly one column identifies a row.
 			const [keyColumn] = rowKeyColumns(tableCols ?? []);
 
-			const { status, data: body } = await deleteRecords({
+			const { data: body } = await deleteRecords({
 				tableName,
 				schemaName,
 				primaryKeys: rows.map((row) => ({ columnName: keyColumn, value: row[keyColumn] })),
 				force,
 				db: selectedDatabase,
 			});
-
-			if ("error" in body) {
-				throw Object.assign(new Error(body.error), { status, details: body.details });
-			}
 
 			return body.data;
 		},

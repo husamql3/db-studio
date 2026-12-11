@@ -47,22 +47,12 @@ export const recordsRoutes = new Elysia({ prefix: "/records" })
 			dbType,
 			query: { db, schemaName },
 			body: { tableName, primaryKeys },
-			status,
 		}) => {
 			requireCapability(dbType, "rowMutation");
 
-			const { deletedCount, fkViolation, relatedRecords } = await adapter.deleteRecords({
-				tableName,
-				schemaName,
-				primaryKeys,
-				db,
-			});
-
-			if (fkViolation) {
-				return status(409, { data: { deletedCount: 0, fkViolation: true, relatedRecords } });
-			}
-
-			return { data: { deletedCount, fkViolation: false, relatedRecords: [] } };
+			return {
+				data: await adapter.deleteRecords({ tableName, schemaName, primaryKeys, db }),
+			};
 		},
 		{ query: tableQuerySchema, body: deleteRecordSchema },
 	)

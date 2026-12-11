@@ -110,12 +110,10 @@ await run(
 			INTO "oracle_review_child" VALUES (14, NULL, 1, 'partial-null-a')
 		SELECT 1 FROM dual`);
 
-		const blocked = await api(
-			"DELETE",
-			"/records",
-			{ tableName: "oracle_review_parent", primaryKeys: [{ columnName: "id", value: 1 }] },
-			409,
-		);
+		const blocked = await api("DELETE", "/records", {
+			tableName: "oracle_review_parent",
+			primaryKeys: [{ columnName: "id", value: 1 }],
+		});
 
 		const forced = await api("DELETE", "/records/force", {
 			tableName: "oracle_review_parent",

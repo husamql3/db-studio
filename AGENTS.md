@@ -392,7 +392,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 - Validation via the route's `query` / `params` / `body` options with the Zod schemas from `@db-studio/shared/types`. A failure reaches `handleError` and answers 400 `{ error: "Validation error", details }`.
 - Query values reach the schema as raw strings: `src/app.ts` replaces Elysia's query parser, which JSON-parses `[...]`/`{...}` values and splits on commas.
 - DB dispatch via the `adapter` that `adapterPlugin` adds — never switch/if-else on dbType in routes.
-- Return the `{ data }` envelope; use `status(409, { data })` for a non-200 success body and throw `HTTPException` for failures.
+- Return the `{ data }` envelope and throw `HTTPException` for failures.
 - Return a stream as its body and put its headers on `set.headers`: Elysia on Node drops the headers of a returned chunked `Response`.
 - Do not use Elysia's `file()` on Node: it sends `Content-Length` together with chunked encoding.
 
