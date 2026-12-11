@@ -65,7 +65,6 @@ import {
 } from "@/adapters/sql-pagination.js";
 import { HTTPException } from "@/http-exception.js";
 
-
 export type NormalizedRow = Record<string, CellValue>;
 
 /** SQLSTATE classes, a code's first two characters, that answer with another status than 500. */

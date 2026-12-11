@@ -319,15 +319,7 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	}
 
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const {
-			tableName,
-			db,
-			cursor,
-			limit = 50,
-			order = "asc",
-			sort = [],
-			filters = [],
-		} = params;
+		const { tableName, db, cursor, limit, order = "asc", sort = [], filters = [] } = params;
 
 		const collection = (await connector("mongodb").db(db)).collection(tableName);
 		const match = buildMatchStage(filters);
@@ -713,12 +705,9 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 	}
 
 	override async createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
-		const { tableName, indexName, columns, isUnique, method, db } = params;
+		const { tableName, indexName, columns, isUnique, db } = params;
 
 		try {
-			if (method !== undefined)
-				throw new HTTPException(400, { message: `Unsupported index method "${method}"` });
-
 			const invalid = columns.find((path) =>
 				path.split(".").some((segment) => segment === "" || segment.startsWith("$")),
 			);

@@ -2,7 +2,7 @@ import { REDIS_KEY_TYPES, type RedisKeyType } from "@db-studio/shared/types";
 import type { Redis } from "ioredis";
 import { z } from "zod";
 import { EXACT_COUNT_LIMIT } from "@/adapters/base.adapter.js";
-import { decodeCursor, encodeCursor } from "@/adapters/cursor.js";
+import { decodeCursor, encodeCursor, INVALID_CURSOR_MESSAGE } from "@/adapters/cursor.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
 
@@ -152,7 +152,7 @@ export const resumeAt = <T>(cursor: string, scope: CursorScope, at: z.ZodType<T>
 		z.object({ scope: z.literal(JSON.stringify(scope)), at }),
 	);
 
-	if (!decoded) throw new HTTPException(400, { message: "Invalid or stale cursor" });
+	if (!decoded) throw new HTTPException(400, { message: INVALID_CURSOR_MESSAGE });
 
 	return decoded.at;
 };
