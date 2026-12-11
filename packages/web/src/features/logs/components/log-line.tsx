@@ -2,12 +2,7 @@ import type { ServerLogEntrySchemaType } from "@db-studio/shared/types";
 import { cn } from "@db-studio/ui/utils";
 import { format } from "date-fns";
 import { CopyButton } from "@/components/copy-button";
-import {
-	durationTone,
-	formatDuration,
-	LEVEL_LABEL,
-	LEVEL_TEXT,
-} from "@/features/logs/log-levels";
+import { durationTone, formatDuration, LOG_LEVELS } from "../log-levels";
 
 /**
  * One log entry as a line of text: time, level, duration, message. Clicking it opens
@@ -47,8 +42,8 @@ export const LogLine = ({
 				<span className="w-[12ch] shrink-0 tabular-nums text-muted-foreground/60">
 					{format(new Date(entry.ts), "HH:mm:ss.SSS")}
 				</span>
-				<span className={cn("w-[5ch] shrink-0", LEVEL_TEXT[entry.level])}>
-					{LEVEL_LABEL[entry.level]}
+				<span className={cn("w-[5ch] shrink-0", LOG_LEVELS[entry.level].text)}>
+					{LOG_LEVELS[entry.level].label}
 				</span>
 				<span
 					className={cn(

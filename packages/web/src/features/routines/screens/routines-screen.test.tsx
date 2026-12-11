@@ -22,7 +22,8 @@ const addOne: RoutineInfoSchemaType = {
 	signature: "n integer",
 	returnType: "integer",
 	language: "sql",
-	definition: "CREATE FUNCTION add_one(n integer) RETURNS integer AS 'SELECT n + 1' LANGUAGE sql;",
+	definition:
+		"CREATE FUNCTION add_one(n integer) RETURNS integer AS 'SELECT n + 1' LANGUAGE sql;",
 };
 
 const renderRoutine = () =>
@@ -52,7 +53,9 @@ describe("Copy definition", () => {
 		const user = userEvent.setup();
 		renderRoutine();
 
-		await user.click(await screen.findByRole("button", { name: "Copy the routine definition" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Copy the routine definition" }),
+		);
 
 		expect(await screen.findByText("Routine code copied")).toBeInTheDocument();
 		await expect(navigator.clipboard.readText()).resolves.toBe(addOne.definition);
@@ -65,7 +68,9 @@ describe("Copy definition", () => {
 		);
 		renderRoutine();
 
-		await user.click(await screen.findByRole("button", { name: "Copy the routine definition" }));
+		await user.click(
+			await screen.findByRole("button", { name: "Copy the routine definition" }),
+		);
 
 		expect(await screen.findByText("Could not write to the clipboard")).toBeInTheDocument();
 		expect(screen.queryByText("Routine code copied")).not.toBeInTheDocument();
