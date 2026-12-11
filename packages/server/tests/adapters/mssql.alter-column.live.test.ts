@@ -9,8 +9,8 @@
  * afterwards. Without MSSQL_TEST_URL it is skipped.
  */
 import { randomUUID } from "node:crypto";
-import sql from "mssql";
 import type { AlterColumnSchemaType } from "@db-studio/shared/types";
+import sql from "mssql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer } from "@/app.js";
 import { loadDriver } from "@/drivers.js";
@@ -31,7 +31,10 @@ describe.skipIf(!ADMIN_URL)("SQL Server column edits", () => {
 	const alter = (columnName: string, body: AlterColumnSchemaType) =>
 		createServer().app.handle(
 			new Request(
-				new URL(`/api/mssql/tables/${TABLE}/columns/${columnName}?db=${db}`, "http://localhost"),
+				new URL(
+					`/api/mssql/tables/${TABLE}/columns/${columnName}?db=${db}`,
+					"http://localhost",
+				),
 				{
 					method: "PATCH",
 					headers: { "content-type": "application/json" },

@@ -570,7 +570,10 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			);
 
 			if (expression)
-				await this.execute(conn, `ALTER TABLE ${table} ADD DEFAULT ${expression} FOR ${column}`);
+				await this.execute(
+					conn,
+					`ALTER TABLE ${table} ADD DEFAULT ${expression} FOR ${column}`,
+				);
 		});
 	}
 

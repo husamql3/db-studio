@@ -526,7 +526,11 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		const pkValues = primaryKeys.map((pk) => pk.value);
 
 		return this.connect(db, async (client) => {
-			const pkColumn = this.deleteKeyColumn(await this.primaryKey(client, tableName), primaryKeys);
+			const pkColumn = this.deleteKeyColumn(
+				await this.primaryKey(client, tableName),
+				primaryKeys,
+			);
+
 			const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 			const fksByParent = await this.foreignKeysByParent(client);
 			const deletes: SqlStatement[] = [];
