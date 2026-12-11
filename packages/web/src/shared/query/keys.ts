@@ -4,9 +4,18 @@ export const connectionKeys = {
 	state: () => ["connections"] as const,
 };
 
-/** Every query but the connections list answers for the open connection. */
+export const chatKeys = {
+	rateLimit: () => ["rate-limit"] as const,
+};
+
+/** The queries that answer for the app; every other one answers for the open connection. */
+const APP_WIDE_QUERIES: readonly unknown[] = [
+	connectionKeys.state()[0],
+	chatKeys.rateLimit()[0],
+];
+
 export const isOpenConnectionQuery = ({ queryKey }: Query) =>
-	queryKey[0] !== connectionKeys.state()[0];
+	!APP_WIDE_QUERIES.includes(queryKey[0]);
 
 export const databaseKeys = {
 	list: () => ["databasesList"] as const,
@@ -83,8 +92,4 @@ export const redisKeyBrowserKeys = {
 		full: boolean,
 		direction: "forward" | "backward",
 	) => ["redis-keys", "detail", db, key, full, direction] as const,
-};
-
-export const chatKeys = {
-	rateLimit: () => ["rate-limit"] as const,
 };
