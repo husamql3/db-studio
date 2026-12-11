@@ -10,16 +10,21 @@ type View = "queries" | "tables";
 export const SidebarContentQueriesList = () => {
 	const engine = useDatabaseEngine();
 	const [view, setView] = useState<View>("queries");
+	// Here, not in the URL: saved-query links replace the whole search.
+	const [search, setSearch] = useState("");
+
+	const queries = (
+		<>
+			<SavedQueriesSearch
+				search={search}
+				onSearchChange={setSearch}
+			/>
+			<SavedQueriesList search={search} />
+		</>
+	);
 
 	// Key-value engines have no tables or columns to browse.
-	if (engine && isKeyValue(engine)) {
-		return (
-			<>
-				<SavedQueriesSearch />
-				<SavedQueriesList />
-			</>
-		);
-	}
+	if (engine && isKeyValue(engine)) return queries;
 
 	return (
 		<>
@@ -48,14 +53,7 @@ export const SidebarContentQueriesList = () => {
 					</ToggleGroupItem>
 				</ToggleGroup>
 			</div>
-			{view === "tables" ? (
-				<SidebarContentSchemaTree />
-			) : (
-				<>
-					<SavedQueriesSearch />
-					<SavedQueriesList />
-				</>
-			)}
+			{view === "tables" ? <SidebarContentSchemaTree /> : queries}
 		</>
 	);
 };

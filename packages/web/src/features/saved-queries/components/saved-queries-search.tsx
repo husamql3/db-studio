@@ -1,18 +1,18 @@
 import { Button } from "@db-studio/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Plus } from "lucide-react";
-import { useQueryState } from "nuqs";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
-import { CONSTANTS } from "@/utils/constants";
 import { useQueriesStore } from "../stores/queries.store";
 
-export const SavedQueriesSearch = () => {
+export const SavedQueriesSearch = ({
+	search,
+	onSearchChange,
+}: {
+	search: string;
+	onSearchChange: (search: string) => void;
+}) => {
 	const { addQuery, addFolder } = useQueriesStore();
 	const navigate = useNavigate();
-
-	const [searchTerm, setSearchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
-		defaultValue: "",
-	});
 
 	const handleAddQuery = () => {
 		const queryId = addQuery();
@@ -40,8 +40,8 @@ export const SavedQueriesSearch = () => {
 
 			<SidebarSearchInput
 				placeholder="Search queries"
-				value={searchTerm}
-				onChange={(e) => setSearchTerm(e.target.value)}
+				value={search}
+				onChange={(e) => onSearchChange(e.target.value)}
 			/>
 		</div>
 	);

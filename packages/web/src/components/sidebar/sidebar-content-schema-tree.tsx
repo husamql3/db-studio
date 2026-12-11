@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
-import { useSchemaChoice } from "@/hooks/use-schema-filter";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { CONSTANTS } from "@/utils/constants";
 import { copyText } from "@/utils/copy-text";

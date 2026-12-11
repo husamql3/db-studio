@@ -31,7 +31,7 @@ import {
 	neighbourhood,
 	tableWidth,
 } from "@/features/visualizer/lib/schema-graph";
-import { useSchemaChoice } from "@/hooks/use-schema-filter";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTheme } from "@/hooks/use-theme";
 import { tableLink } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";

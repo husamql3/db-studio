@@ -1,16 +1,16 @@
 import { Button } from "@db-studio/ui/button";
 import { Plus } from "lucide-react";
-import { useQueryState } from "nuqs";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useSchemaLockReason } from "@/features/connections";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 
-export const SidebarSearchTables = () => {
-	const [searchTerm, setSearchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
-		defaultValue: "",
-	});
-
+export const SidebarSearchTables = ({
+	search,
+	onSearchChange,
+}: {
+	search: string;
+	onSearchChange: (search: string) => void;
+}) => {
 	const { openOverlay } = useOverlayStore();
 	const schemaLock = useSchemaLockReason();
 
@@ -18,8 +18,8 @@ export const SidebarSearchTables = () => {
 		<div className="flex items-center gap-2 px-3 pb-3 pt-2">
 			<SidebarSearchInput
 				placeholder="Search tables"
-				value={searchTerm}
-				onChange={(e) => setSearchTerm(e.target.value.trim())}
+				value={search}
+				onChange={(e) => onSearchChange(e.target.value)}
 			/>
 			<Button
 				size="icon-lg"

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { SidebarRow } from "@/components/sidebar/sidebar-row";
 import { SidebarSchemaSelect } from "@/components/sidebar/sidebar-schema-select";
 import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
-import { useSchemaChoice } from "@/hooks/use-schema-filter";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 import { useRoutines } from "../hooks/use-routines";
