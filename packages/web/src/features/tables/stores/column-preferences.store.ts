@@ -1,17 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { TableRef } from "@/utils/table-id";
 
 export type ColumnPrefs = {
 	order: string[];
 	hidden: string[];
 };
 
-type ColumnPrefKeyParts = {
-	dbType: string;
-	database: string;
-	schemaName: string | undefined;
-	tableName: string;
-};
+type ColumnPrefKeyParts = TableRef & { dbType: string; database: string };
 
 export const EMPTY_COLUMN_PREFS: ColumnPrefs = { order: [], hidden: [] };
 
@@ -100,7 +96,6 @@ export const useColumnPreferencesStore = create<ColumnPreferencesStore>()(
 	),
 );
 
-/** Stored preferences for one table, or the empty defaults. */
 export const getColumnPrefs = (parts: ColumnPrefKeyParts): ColumnPrefs =>
 	useColumnPreferencesStore.getState().prefsByTable[makeColumnPrefKey(parts)] ??
 	EMPTY_COLUMN_PREFS;
@@ -140,7 +135,6 @@ export const reconcileColumnPrefs = (
 	return { order, hidden };
 };
 
-/** Applied view: schema columns ordered by prefs and filtered by hidden. */
 export const applyColumnPrefs = (schemaCols: string[], prefs: ColumnPrefs): string[] => {
 	const { order, hidden } = reconcileColumnPrefs(schemaCols, prefs);
 	const hiddenSet = new Set(hidden);

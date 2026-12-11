@@ -9,6 +9,7 @@ import {
 import { forgetTable } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export const useDeleteTable = () => {
 	const queryClient = useQueryClient();
@@ -18,12 +19,8 @@ export const useDeleteTable = () => {
 		mutationFn: async ({
 			tableName,
 			schemaName,
-			cascade = false,
-		}: {
-			tableName: string;
-			schemaName: string | undefined;
-			cascade?: boolean;
-		}): Promise<DeleteTableResult> => {
+			cascade,
+		}: TableRef & { cascade: boolean }): Promise<DeleteTableResult> => {
 			const response = await deleteTableRequest({
 				tableName,
 				schemaName,
@@ -40,25 +37,25 @@ export const useDeleteTable = () => {
 		},
 	});
 
-	const deleteTable = (tableName: string, schemaName: string | undefined) =>
+	const deleteTable = (table: TableRef) =>
 		toast
-			.promise(deleteTableAsync({ tableName, schemaName, cascade: false }), {
+			.promise(deleteTableAsync({ ...table, cascade: false }), {
 				loading: "Deleting table...",
 				success: (result) =>
 					result.fkViolation
-						? `Table "${tableName}" has related records`
-						: `Deleted table "${tableName}" with ${result.deletedCount} rows`,
+						? `Table "${table.tableName}" has related records`
+						: `Deleted table "${table.tableName}" with ${result.deletedCount} rows`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
 			})
 			.unwrap()
 			.catch(() => undefined);
 
-	const forceDeleteTable = (tableName: string, schemaName: string | undefined) =>
+	const forceDeleteTable = (table: TableRef) =>
 		toast
-			.promise(deleteTableAsync({ tableName, schemaName, cascade: true }), {
+			.promise(deleteTableAsync({ ...table, cascade: true }), {
 				loading: "Deleting table...",
 				success: (result) =>
-					`Force deleted table "${tableName}" with ${result.deletedCount} rows`,
+					`Force deleted table "${table.tableName}" with ${result.deletedCount} rows`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
 			})
 			.unwrap()

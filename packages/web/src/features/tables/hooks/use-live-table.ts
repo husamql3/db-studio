@@ -11,7 +11,6 @@ import { diffTableRows } from "../utils/table-diff";
 const LIVE_POLL_INTERVAL_MS = 1000;
 
 interface UseLiveTableProps {
-	tableName: string;
 	/** The columns that identify a row, so a changed row is told from a new one. */
 	keyColumns: string[];
 	tableDataRows: TableRecord[];
@@ -21,7 +20,6 @@ interface UseLiveTableProps {
 }
 
 export const useLiveTable = ({
-	tableName,
 	keyColumns,
 	tableDataRows,
 	refetchTableData,
@@ -124,5 +122,5 @@ export const useLiveTable = ({
 		return () => {
 			reset();
 		};
-	}, [tableName, selectedDatabase, reset]);
+	}, [selectedDatabase, reset]);
 };

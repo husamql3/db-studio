@@ -1,12 +1,9 @@
 import { AddRecordForm, BulkInsertSheet } from "@/features/records";
 import { DropColumnDialog } from "@/features/schema";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { tableId } from "@/utils/table-id";
+import { tableId, type TableRef } from "@/utils/table-id";
 import { TableTabContainer } from "../components/table-tab-container";
 
-export const TableScreen = ({ tableName }: { tableName: string }) => {
-	const table = { tableName, schemaName: useTableSchemaName() };
-
+export const TableScreen = (table: TableRef) => {
 	return (
 		// Remount per table, so pending edits and selection never carry over to a same-named table.
 		<main

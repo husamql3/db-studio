@@ -13,8 +13,6 @@ function DataGridColumnResizerImpl<TRow>({
 	table,
 	label,
 }: DataGridColumnResizerProps<TRow>) {
-	const defaultColumnDef = table._getDefaultColumnDef();
-
 	const onDoubleClick = useCallback(() => {
 		table.setColumnSizing((old) => {
 			const newSizing = { ...old };
@@ -30,8 +28,8 @@ function DataGridColumnResizerImpl<TRow>({
 			aria-orientation="vertical"
 			aria-label={`Resize ${label} column`}
 			aria-valuenow={header.column.getSize()}
-			aria-valuemin={defaultColumnDef.minSize}
-			aria-valuemax={defaultColumnDef.maxSize}
+			aria-valuemin={header.column.columnDef.minSize}
+			aria-valuemax={header.column.columnDef.maxSize}
 			tabIndex={0}
 			className={cn(
 				"after:-translate-x-1/2 -right-px absolute top-0 z-50 h-full w-0.5 cursor-ew-resize touch-none select-none bg-border transition-opacity after:absolute after:inset-y-0 after:left-1/2 after:h-full after:w-[18px] after:content-[''] hover:bg-primary focus:bg-primary focus:outline-none",

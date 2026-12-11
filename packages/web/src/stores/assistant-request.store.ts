@@ -21,9 +21,9 @@ export const useAssistantRequestStore = create<AssistantRequestStore>()((set) =>
 export const openAssistant = () => {
 	const { isOverlayOpen, openOverlay } = useOverlayStore.getState();
 
-	if (!isOverlayOpen("chat.assistant")) posthogAnalytics.capture("chat_opened");
+	if (!isOverlayOpen("ai-assistant.chat")) posthogAnalytics.capture("chat_opened");
 
-	openOverlay("chat.assistant");
+	openOverlay("ai-assistant.chat");
 };
 
 /** Opens the assistant and queues `prompt`; the chat sends it once it can. */

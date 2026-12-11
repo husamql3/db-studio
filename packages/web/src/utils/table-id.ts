@@ -2,10 +2,5 @@
 export type TableRef = { tableName: string; schemaName: string | undefined };
 
 /** Tells same-named tables in different schemas apart. */
-export const tableId = ({
-	schemaName,
-	tableName,
-}: {
-	schemaName?: string;
-	tableName: string;
-}) => (schemaName ? `${schemaName}.${tableName}` : tableName);
+export const tableId = ({ schemaName, tableName }: TableRef) =>
+	schemaName ? `${schemaName}.${tableName}` : tableName;

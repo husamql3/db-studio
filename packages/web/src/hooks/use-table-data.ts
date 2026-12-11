@@ -8,12 +8,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTableData } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export const DEFAULT_PAGE_LIMIT = "50";
 
-export type TablePageParams = {
-	tableName: string;
-	schemaName: string | undefined;
+export type TablePageParams = TableRef & {
 	cursor: string | null;
 	direction: string | null;
 	limit: string | null;

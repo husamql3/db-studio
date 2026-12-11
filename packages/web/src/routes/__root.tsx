@@ -158,45 +158,44 @@ export const Route = createRootRoute({
 					defaultOptions={{ shallow: true, clearOnDefault: true }}
 				>
 					{content}
-					{/* Inside the adapter: it reads the open table's schema from the URL. */}
-					{isInApp && <CommandPalette />}
+					<Toaster
+						position="top-right"
+						theme={resolvedTheme}
+					/>
+					{isInApp && (
+						<>
+							<CommandPalette />
+							<TableBuilderOverlay />
+							<EditTableSheet />
+							<TableActionDialogs />
+						</>
+					)}
+					<SettingsOverlay />
+					<TanStackDevtools
+						config={{
+							position: "bottom-right",
+						}}
+						plugins={[
+							{
+								name: "Tanstack Router",
+								render: <TanStackRouterDevtoolsPanel />,
+							},
+							{
+								name: "React Query",
+								render: (
+									<ReactQueryDevtools
+										initialIsOpen={false}
+										buttonPosition="bottom-left"
+									/>
+								),
+							},
+							aiDevtoolsPlugin(),
+						]}
+						eventBusConfig={{
+							connectToServerBus: connectDevtoolsServerBus,
+						}}
+					/>
 				</NuqsAdapter>
-				<Toaster
-					position="top-right"
-					theme={resolvedTheme}
-				/>
-				{isInApp && (
-					<>
-						<TableBuilderOverlay />
-						<EditTableSheet />
-						<TableActionDialogs />
-					</>
-				)}
-				<SettingsOverlay />
-				<TanStackDevtools
-					config={{
-						position: "bottom-right",
-					}}
-					plugins={[
-						{
-							name: "Tanstack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						{
-							name: "React Query",
-							render: (
-								<ReactQueryDevtools
-									initialIsOpen={false}
-									buttonPosition="bottom-left"
-								/>
-							),
-						},
-						aiDevtoolsPlugin(),
-					]}
-					eventBusConfig={{
-						connectToServerBus: connectDevtoolsServerBus,
-					}}
-				/>
 			</TooltipProvider>
 		);
 	},

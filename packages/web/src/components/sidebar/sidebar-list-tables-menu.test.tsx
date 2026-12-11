@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
+	createRoute,
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
@@ -20,9 +21,11 @@ import { SidebarListTablesMenu } from "./sidebar-list-tables-menu";
  * - Deleting a table other rows reference fails without offering to delete those rows too, or
  *   deletes them without asking.
  * - A read-only connection offers to rename, edit or drop a table.
+ * - Deleting the open table leaves the grid on a table that no longer exists, when the URL names
+ *   it without a schema (the table builder's link after creating it).
  */
 
-const renderMenu = () => {
+const renderMenu = (url = "/") => {
 	const rootRoute = createRootRoute({
 		component: () => (
 			<>
@@ -35,13 +38,20 @@ const renderMenu = () => {
 		),
 	});
 
-	const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory() });
+	const tableRoute = createRoute({ getParentRoute: () => rootRoute, path: "/table/$table" });
+
+	const router = createRouter({
+		routeTree: rootRoute.addChildren([tableRoute]),
+		history: createMemoryHistory({ initialEntries: [url] }),
+	});
 
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<RouterProvider router={router} />
 		</QueryClientProvider>,
 	);
+
+	return router;
 };
 
 const openMenu = async () => {
@@ -86,6 +96,19 @@ describe("SidebarListTablesMenu", () => {
 			"DELETE cascade=false",
 			"DELETE cascade=true",
 		]);
+	});
+
+	it("leaves the deleted table's page when the URL names it without a schema", async () => {
+		fakeServer({
+			"DELETE /tables/orders": { data: { data: { fkViolation: false, deletedCount: 0 } } },
+		});
+
+		const router = renderMenu("/table/orders");
+		await openMenu();
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Delete table" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Delete Table" }));
+
+		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 	});
 
 	it("offers no table changes on a read-only connection", async () => {

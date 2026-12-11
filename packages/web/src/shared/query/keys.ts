@@ -38,7 +38,6 @@ export const tableKeys = {
 		limit,
 		direction,
 		sort,
-		order,
 		filters,
 		db,
 		schemaName,
@@ -49,22 +48,10 @@ export const tableKeys = {
 		limit?: string | null;
 		direction?: string | null;
 		sort?: string | null;
-		order?: string | null;
 		filters?: string | null;
 		db?: string | null;
 	}) =>
-		[
-			"tableData",
-			tableName,
-			cursor,
-			limit,
-			direction,
-			sort,
-			order,
-			filters,
-			db,
-			schemaName,
-		] as const,
+		["tableData", tableName, cursor, limit, direction, sort, filters, db, schemaName] as const,
 };
 
 export const indexKeys = {

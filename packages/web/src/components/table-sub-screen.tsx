@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { tableLink } from "@/lib/sections";
+import type { TableRef } from "@/utils/table-id";
 
 /** The loading, error and toolbar frame shared by a table's schema and indexes screens. */
 export const TableSubScreen = ({
@@ -16,9 +17,7 @@ export const TableSubScreen = ({
 	isRefetching,
 	action,
 	children,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	/** Names what the screen lists, as in "Failed to load schema". */
 	subject: string;
 	isLoading: boolean;

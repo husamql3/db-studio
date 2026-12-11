@@ -1,5 +1,6 @@
 import {
 	API_DB_RESOURCES,
+	DEFAULTS,
 	HEADERS,
 	operationName,
 	sentryRelease,
@@ -11,7 +12,7 @@ import { type RequestWatcher, watchRequests } from "@/shared/api";
 type Sentry = Pick<typeof import("@sentry/react"), "addBreadcrumb" | "captureException">;
 
 const DB_SCOPED_API_PATH = new RegExp(
-	`/api/(?:${DATABASE_TYPES.join("|")})/(${API_DB_RESOURCES.join("|")})(?:/\\S*)?`,
+	`${DEFAULTS.API_PREFIX}/(?:${DATABASE_TYPES.join("|")})/(${API_DB_RESOURCES.join("|")})(?:/\\S*)?`,
 	"g",
 );
 
@@ -151,7 +152,7 @@ export const initSentry = async ({ installationId }: TelemetryConfig): Promise<v
 		beforeSendSpan(span) {
 			const description = span.description
 				?.replace(/[?#].*$/, "")
-				.replace(DB_SCOPED_API_PATH, "/api/$1")
+				.replace(DB_SCOPED_API_PATH, `${DEFAULTS.API_PREFIX}/$1`)
 				.replace(APP_ID_PATH, "/$1/:id");
 
 			return { ...span, description, data: {} };

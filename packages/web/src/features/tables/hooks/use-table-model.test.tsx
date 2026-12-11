@@ -6,6 +6,7 @@
  * - a cell opens for editing on a read-only connection, and the save fails in the database;
  * - the guard over-reaches and a keyed table on a writable connection can no longer be edited;
  * - Add Record stays available on a read-only connection.
+ * - a link that names the sorted column but no order sorts the rows without marking the header.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
@@ -120,5 +121,30 @@ describe("row selector column", () => {
 		expect(select.getSize()).toBe(300);
 		// The width the row and header draw it at, which the column virtualizer adds up.
 		expect(selector.getSize()).toBe(64);
+	});
+});
+
+describe("sorted column", () => {
+	it("is marked ascending for a link that names no order, as the server sorts it", () => {
+		const queryClient = new QueryClient();
+
+		const { result } = renderHook(
+			() =>
+				useTableModel({
+					tableName: "t",
+					schemaName: undefined,
+					tableCols: keyed,
+					tableDataRows: [],
+				}),
+			{
+				wrapper: ({ children }) => (
+					<NuqsTestingAdapter searchParams={{ sort: "name" }}>
+						<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+					</NuqsTestingAdapter>
+				),
+			},
+		);
+
+		expect(result.current.table.getColumn("name")?.getIsSorted()).toBe("asc");
 	});
 });

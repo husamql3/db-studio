@@ -6,18 +6,12 @@ import type { TableRecord } from "@/features/tables/table.type";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { rowKey, rowKeyColumns } from "../utils/row-identity";
 
-/**
- * The row-details draft: the form itself and how it re-syncs against refreshed
- * rows. Kept apart from the sheet so the synchronization rules can change without
- * touching the rendering.
- */
+/** The row-details draft: the form itself and how it re-syncs against refreshed rows. */
 export const useRowDetailsForm = ({
-	tableName,
 	tableCols,
 	row,
 	rowIndex,
 }: {
-	tableName: string;
 	tableCols?: ColumnInfoSchemaType[];
 	row: TableRecord | undefined;
 	rowIndex: number | null;
@@ -50,7 +44,6 @@ export const useRowDetailsForm = ({
 	const lastRowRef = useRef<TableRecord | undefined>(undefined);
 	const lastRecordIdentityRef = useRef<string | undefined>(undefined);
 	const lastRowIndexRef = useRef<number | null>(null);
-	const lastTableNameRef = useRef<string | null>(null);
 	const lastColsSigRef = useRef<string>(columnsSignature);
 
 	// Synchronize form values with the active row. An untouched draft resets from
@@ -60,12 +53,9 @@ export const useRowDetailsForm = ({
 		const currentIdentity = row && tableCols ? rowKey(row, keyColumns) : undefined;
 
 		const isSameSelection =
-			tableName === lastTableNameRef.current &&
-			rowIndex === lastRowIndexRef.current &&
-			columnsSignature === lastColsSigRef.current;
+			rowIndex === lastRowIndexRef.current && columnsSignature === lastColsSigRef.current;
 
 		if (!isSameSelection) {
-			lastTableNameRef.current = tableName;
 			lastRowIndexRef.current = rowIndex;
 			lastColsSigRef.current = columnsSignature;
 			lastRowRef.current = row;
@@ -101,7 +91,7 @@ export const useRowDetailsForm = ({
 			lastRecordIdentityRef.current = currentIdentity;
 			methods.reset(freshValues);
 		}
-	}, [row, tableCols, keyColumns, tableName, rowIndex, columnsSignature, methods, isDirty]);
+	}, [row, tableCols, keyColumns, rowIndex, columnsSignature, methods, isDirty]);
 
 	return {
 		methods,

@@ -3,14 +3,9 @@ import { toast } from "sonner";
 import { dropIndex as dropIndexRequest, type ApiError, apiErrorMessage } from "@/shared/api";
 import { indexKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const useDropIndex = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useDropIndex = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 

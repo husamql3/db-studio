@@ -108,7 +108,7 @@ describe("starter suggestions", () => {
 		renderRunnerWithAssistant();
 
 		await act(async () => {
-			useOverlayStore.getState().openOverlay("chat.assistant");
+			useOverlayStore.getState().openOverlay("ai-assistant.chat");
 		});
 
 		expect(
@@ -123,7 +123,7 @@ describe("reasoning", () => {
 		const thinking = { type: "thinking", content: "The orbits live in satellites." } as const;
 		messages = [{ id: "reply", role: "assistant", parts: [thinking] }];
 		isLoading = true;
-		useOverlayStore.getState().openOverlay("chat.assistant");
+		useOverlayStore.getState().openOverlay("ai-assistant.chat");
 		const { rerender } = render(<ChatSidebar />, { wrapper: Wrapper });
 
 		expect(await screen.findByRole("button", { name: /Thinking/ })).toBeInTheDocument();

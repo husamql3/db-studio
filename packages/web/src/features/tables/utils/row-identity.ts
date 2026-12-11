@@ -4,7 +4,7 @@ import type { TableRecord } from "../table.type";
 
 /**
  * The columns that tell a table's rows apart: its primary key, all of a composite one, else an
- * `id` column, which the server matches a keyless row on; none when the table has neither.
+ * `id` column, which the web app picks and sends as the key; none when the table has neither.
  */
 export const rowKeyColumns = (tableCols: ColumnInfoSchemaType[]): string[] => {
 	const primaryKey = tableCols.flatMap((col) => (col.isPrimaryKey ? [col.columnName] : []));

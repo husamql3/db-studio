@@ -2,7 +2,6 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
 import { DatePicker, formatPickerValue } from "@db-studio/ui/date-picker";
-import { Drawer, DrawerContent } from "@db-studio/ui/drawer";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { Popover, PopoverAnchor, PopoverContent } from "@db-studio/ui/popover";
@@ -34,7 +33,7 @@ import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store
 import { CELL_DEFAULT, cellMarker, cellText } from "@/utils/cell-codec";
 import { hasTimeOfDay, parseDateValue, toDateValue } from "@/utils/date-values";
 import { useCellDraft } from "../hooks/use-cell-draft";
-import { FkDrawerContent } from "./fk-drawer-content";
+import { openFkPreview } from "../stores/fk-preview.store";
 import { TableCellWrapper } from "./table-cell-wrapper";
 
 /** A cell's text; NULL, empty text and a pending DEFAULT get labels no real value can mimic. */
@@ -623,25 +622,23 @@ TableJsonCell.displayName = "TableJsonCell";
 /** A text cell whose value carries a badge that opens the referenced row in a drawer. */
 export const TableForeignKeyCell = memo((props: CellVariantProps) => {
 	const { referencedTable, referencedSchema, referencedColumn } = props.column;
-	const [drawerValue, setDrawerValue] = useState("");
-	const [drawerOpen, setDrawerOpen] = useState(false);
-	// Like CellPopover: no idle drawer per cell; mount it on first open and keep it.
-	const [drawerMounted, setDrawerMounted] = useState(false);
-
-	if (drawerOpen && !drawerMounted) setDrawerMounted(true);
 
 	// CellContent shows NULL, EMPTY and DEFAULT in place of the badge.
 	const renderValue = (value: unknown) => (
 		<CellContent value={value}>
 			<span className="flex items-center gap-1.5 size-full overflow-hidden">
-				{referencedTable && (
+				{referencedTable && referencedColumn && (
 					<Badge
 						variant="outline"
 						className="shrink-0 cursor-pointer hover:bg-muted"
 						onClick={(e) => {
 							e.stopPropagation();
-							setDrawerValue(cellText(value));
-							setDrawerOpen(true);
+							openFkPreview({
+								tableName: referencedTable,
+								schemaName: referencedSchema,
+								columnName: referencedColumn,
+								value: cellText(value),
+							});
 						}}
 					>
 						{referencedTable}
@@ -653,29 +650,10 @@ export const TableForeignKeyCell = memo((props: CellVariantProps) => {
 	);
 
 	return (
-		<>
-			<TableTextCell
-				{...props}
-				renderValue={renderValue}
-			/>
-			{drawerMounted && (
-				<Drawer
-					open={drawerOpen}
-					onOpenChange={setDrawerOpen}
-				>
-					<DrawerContent className="h-[70vh]">
-						{referencedTable && referencedColumn && (
-							<FkDrawerContent
-								referencedTable={referencedTable}
-								referencedSchema={referencedSchema}
-								referencedColumn={referencedColumn}
-								fkValue={drawerValue}
-							/>
-						)}
-					</DrawerContent>
-				</Drawer>
-			)}
-		</>
+		<TableTextCell
+			{...props}
+			renderValue={renderValue}
+		/>
 	);
 });
 

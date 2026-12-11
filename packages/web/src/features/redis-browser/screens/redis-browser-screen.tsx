@@ -5,16 +5,6 @@ import {
 	redisKeyParam,
 } from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@db-studio/ui/alert-dialog";
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
 import { DatabaseZap, Plus } from "lucide-react";
@@ -25,16 +15,20 @@ import { getRedisStringChunk } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { openInRunner } from "@/stores/runner-request.store";
-import { CONSTANTS } from "@/utils/constants";
 import { downloadBlob } from "@/utils/download-blob";
 import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
+import { RedisDeleteKeyDialog } from "../components/redis-delete-key-dialog";
 import { RedisKeyHeader } from "../components/redis-key-header";
 import {
 	type RedisAct,
 	RedisValueEditor,
 	type StreamDirection,
 } from "../components/redis-value-editors";
-import { useRedisKey, useRedisKeyMutations } from "../hooks/use-redis-browser";
+import {
+	SELECTED_KEY_PARAM,
+	useRedisKey,
+	useRedisKeyMutations,
+} from "../hooks/use-redis-browser";
 import { redisReadCommand } from "../lib/redis-key-types";
 import { bytesFromBase64Url, redisValueText } from "../lib/redis-value-codec";
 
@@ -71,8 +65,8 @@ export const RedisBrowserScreen = () => (
 
 const RedisKeyScreen = () => {
 	const { selectedDatabase } = useDatabaseStore();
-	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const [selectedKey, setSelectedKey] = useQueryState(CONSTANTS.REDIS_KEY);
+	const { openOverlay } = useOverlayStore();
+	const [selectedKey, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
 
@@ -80,7 +74,7 @@ const RedisKeyScreen = () => {
 		reverseStreamKey === selectedKey ? "backward" : "forward";
 
 	const query = useRedisKey(selectedKey, fullKey === selectedKey, streamDirection);
-	const { applyAction, deleteKey, isPending } = useRedisKeyMutations();
+	const { applyAction, isPending } = useRedisKeyMutations();
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
 
@@ -227,34 +221,12 @@ const RedisKeyScreen = () => {
 				onOpenRunner={() => command && openInRunner(command)}
 				onDelete={() => openOverlay("redis-browser.delete-key")}
 			/>
-			<AlertDialog
-				open={isOverlayOpen("redis-browser.delete-key")}
-				onOpenChange={(open) => {
-					if (!open) closeOverlay("redis-browser.delete-key");
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete key</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to delete{" "}
-							<code className="break-all text-foreground">{label || "(empty key)"}</code>? This
-							action cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={async () => {
-								if (await deleteKey(selectedKey, detail.revision)) setSelectedKey(null);
-							}}
-						>
-							Delete
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<RedisDeleteKeyDialog
+				keyParam={selectedKey}
+				revision={detail.revision}
+				label={label}
+				onDeleted={() => void setSelectedKey(null)}
+			/>
 			{conflictOperation && (
 				<div className="grid gap-2 border-b border-border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
 					<Alert

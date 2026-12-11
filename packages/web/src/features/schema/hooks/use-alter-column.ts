@@ -8,14 +8,13 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export const useAlterColumn = ({
 	tableName,
 	schemaName,
 	columnName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	columnName: string;
 }) => {
 	const queryClient = useQueryClient();

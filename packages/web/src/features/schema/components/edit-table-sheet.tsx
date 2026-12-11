@@ -12,7 +12,7 @@ import { DiscardChangesDialog } from "@/components/discard-changes-dialog";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { tableId } from "@/utils/table-id";
+import { tableId, type TableRef } from "@/utils/table-id";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 import { columnNameSchema } from "./column-fields/column-field";
@@ -67,13 +67,7 @@ export const EditTableSheet = () => {
 	);
 };
 
-const EditTableSheetContent = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+const EditTableSheetContent = ({ tableName, schemaName }: TableRef) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editTable, isEditingTable } = useEditTable({ tableName, schemaName });

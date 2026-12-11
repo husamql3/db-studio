@@ -16,10 +16,9 @@ import { create } from "zustand";
 import { RelatedRecordsView } from "@/features/tables/components/related-records-view";
 import { useDeleteTable } from "@/features/tables/hooks/use-delete-table";
 import { useRenameTable } from "@/features/tables/hooks/use-rename-table";
-import { tableLink, tableViewOf, useOpenTable, useSection } from "@/lib/sections";
+import { tableLink, tableViewOf, useIsOpenTable, useSection } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
-
-export type TableRef = { tableName: string; schemaName?: string };
+import type { TableRef } from "@/utils/table-id";
 
 /** The table the dialogs act on; the palette and every sidebar row share one set of dialogs. */
 const useDialogTable = create<{ table: TableRef | null; relatedRecords: RelatedRecord[] }>()(
@@ -34,12 +33,6 @@ export const openTableDialog = (dialog: "rename" | "delete", table: TableRef) =>
 const close = (
 	id: "tables.rename-table" | "tables.delete-table" | "tables.force-delete-table",
 ) => useOverlayStore.getState().closeOverlay(id);
-
-const useIsOpenTable = ({ tableName, schemaName }: TableRef) => {
-	const open = useOpenTable();
-
-	return open?.tableName === tableName && open.schemaName === schemaName;
-};
 
 /** Rename, delete and force-delete, for whichever table a menu or the palette names. */
 export const TableActionDialogs = () => {
@@ -171,7 +164,7 @@ const DeleteTableConfirm = ({ table }: { table: TableRef }) => {
 	const { deleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleDelete = async () => {
-		const result = await deleteTable(table.tableName, table.schemaName);
+		const result = await deleteTable(table);
 
 		if (!result) return;
 
@@ -227,7 +220,7 @@ const ForceDeleteTableConfirm = ({
 	const { forceDeleteTable, isDeletingTable } = useDeleteTable();
 
 	const handleForceDelete = async () => {
-		if (!(await forceDeleteTable(table.tableName, table.schemaName))) return;
+		if (!(await forceDeleteTable(table))) return;
 
 		close("tables.force-delete-table");
 

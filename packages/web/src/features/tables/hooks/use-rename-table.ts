@@ -9,14 +9,9 @@ import {
 import { forgetTable } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const useRenameTable = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName?: string;
-}) => {
+export const useRenameTable = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 

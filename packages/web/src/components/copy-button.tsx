@@ -4,6 +4,7 @@ import { cn } from "@db-studio/ui/utils";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cellText } from "@/utils/cell-codec";
+import { copyText } from "@/utils/copy-text";
 
 const VARIANTS = {
 	cell: cn(
@@ -31,13 +32,7 @@ export const useCopy = () => {
 	}, [copied]);
 
 	const copy = async (text: string) => {
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch {
-			return;
-		}
-
-		setCopied(true);
+		if (await copyText(text)) setCopied(true);
 	};
 
 	return { copied, copy };

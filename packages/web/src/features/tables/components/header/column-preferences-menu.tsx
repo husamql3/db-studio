@@ -36,7 +36,6 @@ export const ColumnPreferencesMenu = (table: TableRef) => {
 		resetColumns,
 	} = useColumnPreferences({ ...table, tableCols });
 
-	// menu rows follow the currently saved order, so drag-and-drop reads naturally
 	const filtered = useMemo(() => {
 		const q = search.trim().toLowerCase();
 

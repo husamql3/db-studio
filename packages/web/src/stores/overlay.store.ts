@@ -3,7 +3,7 @@ import { onConnectionReset } from "@/stores/connection-reset";
 
 type OverlayId =
 	| "table-builder.create-table"
-	| `table-builder.add-foreign-key-${number}`
+	| "table-builder.add-foreign-key"
 	| "schema.add-column"
 	| "schema.edit-column"
 	| "schema.rename-column"
@@ -23,11 +23,12 @@ type OverlayId =
 	| "tables.rename-table"
 	| "tables.delete-table"
 	| "tables.force-delete-table"
-	| "command-palette.root"
+	| "tables.fk-preview"
+	| "command-palette.dialog"
 	| "redis-browser.create-key"
 	| "redis-browser.delete-key"
 	| "settings.app"
-	| "chat.assistant";
+	| "ai-assistant.chat";
 
 type OverlayState = {
 	openOverlays: OverlayId[];

@@ -123,7 +123,6 @@ export const RowDetailsSheet = ({
 	const isBusy = isSaving;
 
 	const { methods, isDirty, pkDirty } = useRowDetailsForm({
-		tableName,
 		tableCols,
 		row,
 		rowIndex,

@@ -15,17 +15,42 @@ import { RecordFormProvider } from "./record-form-provider";
 
 export const AddRecordForm = (table: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
+	const close = () => closeOverlay("records.add-record");
+
+	return (
+		<SheetSidebar
+			title={`Add a new record to the table: ${table.tableName}`}
+			open={isOverlayOpen("records.add-record")}
+			onOpenChange={(open) => {
+				if (!open) close();
+			}}
+		>
+			<AddRecordFormContent
+				table={table}
+				onClose={close}
+			/>
+		</SheetSidebar>
+	);
+};
+
+// Rendered inside the sheet, which unmounts its content on close, so every open starts
+// from a blank form or the values it was opened with.
+const AddRecordFormContent = ({
+	table,
+	onClose,
+}: {
+	table: TableRef;
+	onClose: () => void;
+}) => {
 	const { tableCols, isLoadingTableCols } = useTableCols(table);
 	const { createRecord, isCreatingRecord } = useCreateRecord(table);
+	const { prefill } = useAddRecordStore();
 	const methods = useForm<RecordFormValues>();
-	const { prefill, clearPrefill } = useAddRecordStore();
 
 	// Prefilled values count as edits, so a duplicate can be saved as it opens.
 	useEffect(() => {
-		if (!prefill) return;
-		methods.reset(prefill, { keepDefaultValues: true });
-		clearPrefill();
-	}, [prefill, methods, clearPrefill]);
+		if (prefill) methods.reset(prefill, { keepDefaultValues: true });
+	}, [prefill, methods]);
 
 	const onSubmit = async (data: RecordFormValues) => {
 		const read = readFormValues(data, tableCols ?? []);
@@ -38,62 +63,10 @@ export const AddRecordForm = (table: TableRef) => {
 			return;
 		}
 
-		if (await createRecord(read.values)) {
-			methods.reset();
-			closeOverlay("records.add-record");
-		}
+		if (await createRecord(read.values)) onClose();
 	};
 
-	const handleCancel = () => {
-		methods.reset();
-		closeOverlay("records.add-record");
-	};
-
-	const renderFormContent = () => {
-		if (tableCols && tableCols.length > 0) {
-			return (
-				<RecordFormProvider methods={methods}>
-					<form
-						onSubmit={methods.handleSubmit(onSubmit)}
-						className="flex flex-col h-full"
-					>
-						<div className="space-y-6">
-							{!isLoadingTableCols &&
-								tableCols.map((col) => (
-									<AddRecordField
-										key={col.columnName}
-										{...col}
-									/>
-								))}
-						</div>
-
-						<div className="flex justify-end gap-2 py-6">
-							<SheetClose
-								asChild
-								onClick={handleCancel}
-								disabled={isCreatingRecord}
-							>
-								<Button
-									variant="outline"
-									size="lg"
-								>
-									Close
-								</Button>
-							</SheetClose>
-
-							<Button
-								type="submit"
-								size="lg"
-								disabled={isCreatingRecord || !methods.formState.isDirty}
-							>
-								Save
-							</Button>
-						</div>
-					</form>
-				</RecordFormProvider>
-			);
-		}
-
+	if (!tableCols || tableCols.length === 0) {
 		return (
 			<div className="flex flex-col h-full">
 				<div className="space-y-6">
@@ -105,19 +78,46 @@ export const AddRecordForm = (table: TableRef) => {
 				</div>
 			</div>
 		);
-	};
+	}
 
 	return (
-		<SheetSidebar
-			title={`Add a new record to the table: ${table.tableName}`}
-			open={isOverlayOpen("records.add-record")}
-			onOpenChange={(open) => {
-				if (!open) {
-					handleCancel();
-				}
-			}}
-		>
-			{renderFormContent()}
-		</SheetSidebar>
+		<RecordFormProvider methods={methods}>
+			<form
+				onSubmit={methods.handleSubmit(onSubmit)}
+				className="flex flex-col h-full"
+			>
+				<div className="space-y-6">
+					{!isLoadingTableCols &&
+						tableCols.map((col) => (
+							<AddRecordField
+								key={col.columnName}
+								{...col}
+							/>
+						))}
+				</div>
+
+				<div className="flex justify-end gap-2 py-6">
+					<SheetClose
+						asChild
+						disabled={isCreatingRecord}
+					>
+						<Button
+							variant="outline"
+							size="lg"
+						>
+							Close
+						</Button>
+					</SheetClose>
+
+					<Button
+						type="submit"
+						size="lg"
+						disabled={isCreatingRecord || !methods.formState.isDirty}
+					>
+						Save
+					</Button>
+				</div>
+			</form>
+		</RecordFormProvider>
 	);
 };

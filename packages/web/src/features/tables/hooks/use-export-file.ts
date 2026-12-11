@@ -5,12 +5,9 @@ import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, exportTable } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 import { downloadBlob } from "@/utils/download-blob";
+import type { TableRef } from "@/utils/table-id";
 
-type ExportFileParams = {
-	tableName: string;
-	schemaName: string | undefined;
-	format: FormatType;
-};
+type ExportFileParams = TableRef & { format: FormatType };
 
 export const useExportFile = () => {
 	const { selectedDatabase } = useDatabaseStore();

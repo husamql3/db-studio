@@ -2,14 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getTableColumns } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const useTableCols = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useTableCols = ({ tableName, schemaName }: TableRef) => {
 	const { selectedDatabase } = useDatabaseStore();
 
 	const {

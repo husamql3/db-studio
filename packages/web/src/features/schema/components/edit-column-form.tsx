@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useAlterColumn } from "../hooks/use-alter-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
 import { columnFieldSchema } from "./column-fields/column-field";
@@ -21,15 +22,13 @@ const editColumnFormSchema = columnFieldSchema.pick({
 
 type EditColumnFormValues = z.infer<typeof editColumnFormSchema>;
 
-type TableProps = { tableName: string; schemaName: string | undefined };
-
 // Rendered inside the sheet, which unmounts its content on close, so every open starts
 // from the column's current values.
 const EditColumnFormContent = ({
 	column,
 	tableName,
 	schemaName,
-}: TableProps & { column: ColumnInfoSchemaType }) => {
+}: TableRef & { column: ColumnInfoSchemaType }) => {
 	const { closeOverlay } = useOverlayStore();
 
 	const { alterColumn, isAlteringColumn } = useAlterColumn({
@@ -120,7 +119,7 @@ const EditColumnFormContent = ({
 	);
 };
 
-export const EditColumnForm = (table: TableProps) => {
+export const EditColumnForm = (table: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { editingColumn } = useSchemaEditStore();
 

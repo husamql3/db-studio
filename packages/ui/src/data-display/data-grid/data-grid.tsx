@@ -2,6 +2,8 @@ import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-
 import type { ReactNode } from "react";
 import { DataGridContainer } from "./data-grid-container";
 
+export { DataGridColumnResizer } from "./data-grid-col-resizer";
+
 interface DataGridProps<TRow> {
 	columns: ColumnDef<TRow>[];
 	data: TRow[];

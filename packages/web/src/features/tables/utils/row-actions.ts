@@ -2,6 +2,7 @@ import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/t
 import { toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.type";
 import { cellText } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import { isGeneratedColumn } from "./row-details-utils";
 
 const quoteIdentifier = (name: string, { quote }: SqlInsertDialect) => {
@@ -34,12 +35,7 @@ export const toInsertStatement = ({
 	schemaName,
 	row,
 	dialect,
-}: {
-	tableName: string;
-	schemaName?: string;
-	row: TableRecord;
-	dialect: SqlInsertDialect;
-}) => {
+}: TableRef & { row: TableRecord; dialect: SqlInsertDialect }) => {
 	const table = `${schemaName ? `${quoteIdentifier(schemaName, dialect)}.` : ""}${quoteIdentifier(tableName, dialect)}`;
 	const columns = Object.keys(row);
 	const names = columns.map((name) => quoteIdentifier(name, dialect)).join(", ");

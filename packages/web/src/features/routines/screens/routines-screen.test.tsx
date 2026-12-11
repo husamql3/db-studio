@@ -49,6 +49,7 @@ describe("Copy definition", () => {
 	// Sonner keeps toasts across renders, and a new Toaster shows the ones still active.
 	afterEach(() => {
 		toast.dismiss();
+		Reflect.deleteProperty(navigator, "clipboard");
 	});
 
 	it("confirms once the definition is on the clipboard", async () => {
@@ -76,5 +77,20 @@ describe("Copy definition", () => {
 
 		expect(await screen.findByText("Could not copy to the clipboard")).toBeInTheDocument();
 		expect(screen.queryByText("Routine code copied")).not.toBeInTheDocument();
+	});
+
+	it("says so on a page without clipboard access, such as plain http from another host", async () => {
+		const user = userEvent.setup();
+		Object.defineProperty(navigator, "clipboard", {
+			configurable: true,
+			get: () => undefined,
+		});
+		renderRoutine();
+
+		await user.click(
+			await screen.findByRole("button", { name: "Copy the routine definition" }),
+		);
+
+		expect(await screen.findByText("Could not copy to the clipboard")).toBeInTheDocument();
 	});
 });
