@@ -4,20 +4,15 @@
  * - the MongoDB client ignored the connect timeout and waited out its 30 s server selection, so
  *   the user waited that long and saw "Database startup check timed out".
  *
- * The limits are scaled down so the test runs in well under a second; nothing listens on port 1.
+ * Nothing listens on port 1. The driver keeps its own timers, out of reach of fake ones, so the
+ * test waits the real connect timeout.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-
-vi.mock("@/connectors/limits.js", async (actual) => ({
-	...(await actual<typeof import("@/connectors/limits.js")>()),
-	CONNECT_TIMEOUT_MS: 200,
-	STARTUP_TIMEOUT_MS: 1_500,
-}));
-
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connect } from "@/connection.js";
+import { STARTUP_TIMEOUT_MS } from "@/connectors/limits.js";
 import { closeAllConnections } from "@/open-connections.js";
 
 let dir: string;
@@ -33,12 +28,16 @@ afterAll(async () => {
 });
 
 describe("connect timeout", () => {
-	it("gives the MongoDB driver's reason for an unreachable host", async () => {
-		const started = Date.now();
-		const error = await connect("mongodb://127.0.0.1:1/shop").catch((e) => e);
+	it(
+		"gives the MongoDB driver's reason for an unreachable host",
+		async () => {
+			const started = performance.now();
+			const error = await connect("mongodb://127.0.0.1:1/shop").catch((e) => e);
 
-		expect(error.status).toBe(400);
-		expect(error.message).toMatch(/^Could not connect: .*ECONNREFUSED 127\.0\.0\.1:1/);
-		expect(Date.now() - started).toBeLessThan(1_500);
-	});
+			expect(performance.now() - started).toBeLessThan(STARTUP_TIMEOUT_MS);
+			expect(error.status).toBe(400);
+			expect(error.message).toMatch(/^Could not connect: .*ECONNREFUSED 127\.0\.0\.1:1/);
+		},
+		STARTUP_TIMEOUT_MS + 5_000,
+	);
 });

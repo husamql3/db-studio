@@ -1325,6 +1325,7 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 				await this.primaryKey(conn, tableName, schemaName),
 				primaryKeys,
 			);
+
 			// Keys already handled per table and columns: a table reached again by another
 			// path still deletes its new rows, and a cycle ends once no key is new.
 			const handled = new Map<string, Set<string>>();
