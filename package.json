@@ -33,7 +33,6 @@
     "build:proxy": "turbo run build --filter=@db-studio/proxy",
     "build:www": "turbo run build --filter=@db-studio/www",
     "build:desktop": "turbo run build --filter=@db-studio/desktop",
-    "package:desktop": "turbo run package --filter=@db-studio/desktop",
     "deploy:www": "turbo run deploy --filter=@db-studio/www",
     "deploy:www:preview": "turbo run deploy:preview --filter=@db-studio/www",
     "deploy:proxy": "turbo run deploy --filter=@db-studio/proxy",

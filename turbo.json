@@ -9,9 +9,6 @@
       "outputs": [
         "dist/**"
       ],
-      "env": [
-        "NODE_ENV"
-      ],
       "passThroughEnv": [
         "SENTRY_AUTH_TOKEN"
       ]
@@ -23,9 +20,6 @@
       ],
       "outputs": [
         "dist/**"
-      ],
-      "env": [
-        "NODE_ENV"
       ],
       "passThroughEnv": [
         "SENTRY_AUTH_TOKEN"
@@ -97,13 +91,6 @@
       "cache": false,
       "outputs": []
     },
-    "package": {
-      "dependsOn": [
-        "build"
-      ],
-      "cache": false,
-      "outputs": []
-    },
     "start": {
       "dependsOn": [
         "build"
@@ -114,9 +101,7 @@
   },
   "globalDependencies": [
     "package.json",
-    "turbo.json",
-    ".env",
-    ".env.local"
+    "turbo.json"
   ],
   "globalEnv": [
     "NODE_ENV",
