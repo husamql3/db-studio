@@ -17,8 +17,6 @@ describe("getExportFile", () => {
 		);
 
 		expect(parsed).toEqual(rows);
-		expect(parsed[0].profile).toEqual({ role: "admin", active: true });
-		expect(parsed[0].tags).toEqual(["a", "b"]);
 	});
 
 	it("serializes compound values for CSV rather than emitting [object Object]", async () => {

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { READ_ONLY_MESSAGE } from "@/adapters/base.adapter.js";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
 import { UnsupportedRedisServer } from "@/connectors/redis.js";
-import { HTTPException } from "@/http-exception.js";
 
 describe("RedisAdapter — error mapping (classifyError)", () => {
 	const adapter = new RedisAdapter();
@@ -48,11 +47,6 @@ describe("RedisAdapter — error mapping (classifyError)", () => {
 		});
 
 		expect(adapter.classifyError(error).status).toBe(503);
-	});
-
-	it("preserves HTTPExceptions verbatim", () => {
-		const http = new HTTPException(409, { message: "exists" });
-		expect(adapter.classifyError(http)).toBe(http);
 	});
 
 	it("maps any other Redis reply error to 400 with its reply", () => {

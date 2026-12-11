@@ -12,6 +12,7 @@ const docsPaths = readdirSync(new URL("../../content/docs", import.meta.url), {
 	.map((file) => `/docs/${file.replace(/\.mdx$/, "")}`.replace(/\/index$/, ""));
 
 it("lists every docs page", () => {
-	expect(docsPaths).toContain("/docs/docker");
+	// Guards the scan itself: with no pages found, the check below passes vacuously.
+	expect(docsPaths).not.toEqual([]);
 	expect(SITE_PAGES.map(({ path }) => path)).toEqual(expect.arrayContaining(docsPaths));
 });

@@ -17,6 +17,8 @@ import {
 } from "@/open-connections.js";
 
 const ADMIN_URL = process.env.MYSQL_TEST_URL;
+
+// Constraint names are database-wide too, so every name is this run's own.
 const run = randomUUID().slice(0, 8);
 const ORGS = `dbstudio_test_orgs_${run}`;
 const PROJECTS = `dbstudio_test_projects_${run}`;
@@ -48,8 +50,8 @@ describe.skipIf(!ADMIN_URL)("MySQL catalog reads", () => {
 			);
 			CREATE TABLE ${TASKS} (
 				id INT PRIMARY KEY, org_id INT, project_id INT,
-				CONSTRAINT a_org FOREIGN KEY (org_id) REFERENCES ${ORGS} (id),
-				CONSTRAINT b_project FOREIGN KEY (org_id, project_id) REFERENCES ${PROJECTS} (org_id, id)
+				CONSTRAINT a_org_${run} FOREIGN KEY (org_id) REFERENCES ${ORGS} (id),
+				CONSTRAINT b_project_${run} FOREIGN KEY (org_id, project_id) REFERENCES ${PROJECTS} (org_id, id)
 			);
 		`);
 

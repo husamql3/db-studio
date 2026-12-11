@@ -207,6 +207,14 @@ We use Vitest to run our test suite through Turborepo. Please avoid running bare
   bun run test:watch
   ```
 
+- Run the server's live suites (`*.live.test.ts`) against the databases `bun run init-db:<engine>`
+  starts. A suite runs only when its URL is set: `PG_TEST_URL`, `MYSQL_TEST_URL` and
+  `MSSQL_TEST_URL` take the `DATABASE_URL` the script prints, `MONGO_TEST_URL` the server URL
+  without a database, and `REDIS_TEST_URL` a database the suite may flush:
+  ```bash
+  MONGO_TEST_URL=mongodb://127.0.0.1:27017 REDIS_TEST_URL=redis://127.0.0.1:6379/13 bun run test:server
+  ```
+
 ### Formatting and Linting
 
 We use oxfmt for formatting and oxlint for linting:

@@ -21,15 +21,15 @@
  *   adapter's shared client to another database;
  * - the database list or connection info disagrees with the server.
  *
- * It uses logical database 13 of the Redis at REDIS_TEST_URL (default redis://127.0.0.1:6379,
- * the `bun run init-db:redis` container) and flushes that database before each test. When no
- * Redis answers there, the suite is skipped.
+ * It flushes the logical database REDIS_TEST_URL names (such as redis://127.0.0.1:6379/13 for the
+ * `bun run init-db:redis` container; database 0 when it names none) before each test, so that
+ * database must hold nothing else, and no other run may use it at the same time. Without
+ * REDIS_TEST_URL it is skipped.
  */
 import type { AddRecordSchemaType, KeyActionSchemaType } from "@db-studio/shared/types";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
-import { REDIS_TABLES } from "@/adapters/redis/redis.key-types.js";
 import { createServer } from "@/app.js";
 import {
 	closeAllConnections,
@@ -38,30 +38,26 @@ import {
 } from "@/open-connections.js";
 import { pageOf } from "../../page.js";
 
-const REDIS_URL = process.env.REDIS_TEST_URL ?? "redis://127.0.0.1:6379";
-const DB = "13";
+const REDIS_URL = process.env.REDIS_TEST_URL;
+const DB = new URL(REDIS_URL ?? "redis://localhost").pathname.slice(1) || "0";
 
-const raw = new Redis(`${REDIS_URL}/${DB}`, {
-	lazyConnect: true,
-	maxRetriesPerRequest: 0,
-	retryStrategy: () => null,
-});
-
-raw.on("error", () => {});
-
-const available = await raw.connect().then(
-	() => true,
-	() => false,
-);
+let raw: Redis;
 
 const b64 = (value: string | Buffer) => Buffer.from(value).toString("base64url");
 const encoded = (value: string) => ({ base64: b64(value), utf8: value });
 
-describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
+describe.skipIf(!REDIS_URL)("RedisAdapter against a real Redis", () => {
 	let adapter: RedisAdapter;
 
-	beforeAll(() => {
-		registerConnection("redis-live-test", createConnection(REDIS_URL));
+	beforeAll(async () => {
+		// Fails at once when the server does not answer, instead of retrying until the hook times out.
+		raw = new Redis(REDIS_URL ?? "", {
+			lazyConnect: true,
+			maxRetriesPerRequest: 0,
+			retryStrategy: () => null,
+		});
+		await raw.connect();
+		registerConnection("redis-live-test", createConnection(REDIS_URL ?? ""));
 	});
 
 	afterAll(async () => {
@@ -360,7 +356,12 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 				);
 
 			expect((await adapter.getTablesList(DB)).map((table) => table.tableName)).toEqual([
-				...REDIS_TABLES,
+				"strings",
+				"hashes",
+				"lists",
+				"sets",
+				"zsets",
+				"streams",
 			]);
 			expect(await counts()).toMatchObject({ strings: 1, hashes: 1, zsets: 1, lists: 0 });
 
@@ -762,7 +763,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		it("stays on the requested database after a SELECT command", async () => {
 			await raw.set("here", "1");
 
-			await run("SELECT 14");
+			await run(`SELECT ${DB === "0" ? 1 : 0}`);
 
 			expect((await run("EXISTS here")).rows).toEqual([{ value: 1 }]);
 		});
@@ -777,12 +778,17 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			const list = await adapter.getDatabasesList();
 
 			expect(list).toHaveLength(Number(configured));
-			expect(list[13]).toEqual({ name: "13", size: "2 keys", owner: "n/a", encoding: "n/a" });
+			expect(list[Number(DB)]).toEqual({
+				name: DB,
+				size: "2 keys",
+				owner: "n/a",
+				encoding: "n/a",
+			});
 		});
 
 		it("reports the server's address, version and connection counts", async () => {
 			const server = await raw.info("server");
-			const { hostname, port } = new URL(REDIS_URL);
+			const { hostname, port } = new URL(REDIS_URL ?? "");
 
 			const info = await adapter.getDatabaseConnectionInfo();
 

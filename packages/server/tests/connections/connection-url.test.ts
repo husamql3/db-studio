@@ -10,6 +10,8 @@
  * 5. `~/` resolves against the working directory, opening `./~/app.db`.
  * 6. `sqlite://` with no path resolves to the working directory and passes the file check.
  * 7. `:memory:` or an absolute path is rewritten.
+ * 8. A relative SQLite or DuckDB path is kept as given, so a saved connection opens another file
+ *    (or none) when the CLI starts from a different directory.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -80,6 +82,11 @@ describe("file engine paths", () => {
 		expect(parseConnectionUrl(normalize("duckdb://~/data/x.duckdb")).file).toBe(
 			join(homedir(), "data/x.duckdb"),
 		);
+	});
+
+	it("resolves a relative path against the working directory", () => {
+		expect(normalize("sqlite://./data/app.db")).toBe("sqlite:///work/app/data/app.db");
+		expect(normalize("duckdb://warehouse.duckdb")).toBe("duckdb:///work/app/warehouse.duckdb");
 	});
 
 	it("keeps :memory: and absolute paths", () => {

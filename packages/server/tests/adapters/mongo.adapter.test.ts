@@ -1,88 +1,68 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const mockGetMongoClient = vi.hoisted(() => vi.fn());
-const mockGetMongoDb = vi.hoisted(() => vi.fn());
-const mockGetMongoDbName = vi.hoisted(() => vi.fn(() => "appdb"));
-
-vi.mock("@/open-connections.js", () => ({
-	connector: () => ({
-		client: mockGetMongoClient,
-		db: mockGetMongoDb,
-		dbName: mockGetMongoDbName(),
-	}),
-}));
-
+/**
+ * What MongoAdapter answers for what the server says, with the client faked. Ways it went wrong:
+ * - admin, config and local are listed next to the user's databases (#277), or the connected
+ *   database is hidden because it is a system one, or absent because it holds no data yet
+ * - a user without the clusterMonitor role gets no connection info at all, or a network failure
+ *   reading the server status is answered with made-up numbers
+ * - a grid update keyed on another field than _id, or one that sets _id, reaches the driver
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { visibleMongoDatabases } from "@/adapters/mongo/mongo-database-visibility.js";
 import { MongoAdapter } from "@/adapters/mongo/mongo.adapter.js";
+import {
+	closeAllConnections,
+	createConnection,
+	registerConnection,
+} from "@/open-connections.js";
 
-const admin = { listDatabases: vi.fn(), serverStatus: vi.fn() };
+describe("databases listed for a MongoDB connection", () => {
+	const names = (databases: string[], connected: string) =>
+		visibleMongoDatabases(
+			databases.map((name) => ({ name, sizeOnDisk: 1024 })),
+			connected,
+		).map(({ name }) => name);
 
-describe("MongoAdapter.getDatabasesList", () => {
-	let adapter: MongoAdapter;
-
-	beforeEach(() => {
-		vi.clearAllMocks();
-		adapter = new MongoAdapter();
-		mockGetMongoClient.mockResolvedValue({ db: () => ({ admin: () => admin }) });
+	it("hides admin, config and local next to a user database", () => {
+		expect(names(["admin", "config", "myapp", "local"], "myapp")).toEqual(["myapp"]);
 	});
 
-	describe("system database filtering", () => {
-		const systemRows = [
-			{ name: "admin", sizeOnDisk: 40960 },
-			{ name: "config", sizeOnDisk: 1024 },
-			{ name: "myapp", sizeOnDisk: 1258291 },
-			{ name: "local", sizeOnDisk: 512 },
-		];
+	it("keeps the connected database when it is a system one", () => {
+		expect(names(["admin", "config", "myapp", "local"], "admin")).toEqual(["admin", "myapp"]);
+	});
 
-		it("filters admin/config/local when current is a user db", async () => {
-			mockGetMongoDbName.mockReturnValue("myapp");
-			admin.listDatabases.mockResolvedValue({ databases: systemRows });
-			const result = await adapter.getDatabasesList();
-			expect(result.map((d) => d.name)).toEqual(["myapp"]);
-		});
-
-		it("keeps the current db when it is a system db", async () => {
-			mockGetMongoDbName.mockReturnValue("admin");
-			admin.listDatabases.mockResolvedValue({ databases: systemRows });
-			const result = await adapter.getDatabasesList();
-			expect(result.map((d) => d.name)).toEqual(["admin", "myapp"]);
-		});
-
-		it("lists the connected db when the server lists no database", async () => {
-			mockGetMongoDbName.mockReturnValue("testdb");
-			admin.listDatabases.mockResolvedValue({ databases: [] });
-			const result = await adapter.getDatabasesList();
-			expect(result.map((d) => d.name)).toEqual(["testdb"]);
-		});
-
-		// Regression: Mongo omits databases that hold no data, so an empty connected
-		// database is absent from listDatabases. A blanket "fall back to everything"
-		// rule surfaced exactly the admin/config/local entries #277 asked us to hide.
-		it("shows the connected db and still hides system dbs when the connected db is empty", async () => {
-			mockGetMongoDbName.mockReturnValue("testdb");
-			admin.listDatabases.mockResolvedValue({
-				databases: [
-					{ name: "admin", sizeOnDisk: 40960 },
-					{ name: "local", sizeOnDisk: 1024 },
-				],
-			});
-			const result = await adapter.getDatabasesList();
-			expect(result.map((d) => d.name)).toEqual(["testdb"]);
-		});
+	// MongoDB leaves a database that holds no data out of listDatabases.
+	it("lists an empty connected database and still hides the system ones", () => {
+		expect(names(["admin", "local"], "testdb")).toEqual(["testdb"]);
 	});
 });
+
+/** Opens a MongoDB connection whose client and database answer with the fakes given. */
+const connectTo = ({
+	serverStatus = async () => ({}),
+	updateOne = async () => ({ matchedCount: 1, modifiedCount: 1 }),
+}: {
+	serverStatus?: () => Promise<object>;
+	updateOne?: () => Promise<object>;
+}) => {
+	const connection = createConnection("mongodb://127.0.0.1:1/appdb");
+
+	Object.assign(connection.connector, {
+		client: async () => ({ db: () => ({ admin: () => ({ serverStatus }) }) }),
+		db: async () => ({ collection: () => ({ updateOne }) }),
+	});
+	registerConnection("mongo-faked", connection);
+};
+
+afterEach(closeAllConnections);
 
 describe("MongoAdapter.getDatabaseConnectionInfo", () => {
 	const server = { host: "127.0.0.1", port: 27017 };
 
-	beforeEach(() => {
-		vi.clearAllMocks();
-		mockGetMongoClient.mockResolvedValue({ db: () => ({ admin: () => admin }) });
-	});
-
 	it("answers without the server status when the user may not read it", async () => {
-		admin.serverStatus.mockRejectedValue(
-			Object.assign(new Error("not authorized on admin"), { code: 13 }),
-		);
+		connectTo({
+			serverStatus: () =>
+				Promise.reject(Object.assign(new Error("not authorized on admin"), { code: 13 })),
+		});
 
 		await expect(new MongoAdapter().getDatabaseConnectionInfo(server)).resolves.toMatchObject({
 			version: "unknown",
@@ -90,9 +70,12 @@ describe("MongoAdapter.getDatabaseConnectionInfo", () => {
 	});
 
 	it("fails when the server does not answer its status", async () => {
-		admin.serverStatus.mockRejectedValue(
-			Object.assign(new Error("connection reset"), { name: "MongoNetworkError" }),
-		);
+		connectTo({
+			serverStatus: () =>
+				Promise.reject(
+					Object.assign(new Error("connection reset"), { name: "MongoNetworkError" }),
+				),
+		});
 
 		await expect(new MongoAdapter().getDatabaseConnectionInfo(server)).rejects.toThrow(
 			"connection reset",
@@ -101,16 +84,24 @@ describe("MongoAdapter.getDatabaseConnectionInfo", () => {
 });
 
 describe("MongoAdapter.updateRecords", () => {
-	const updateOne = vi.fn(async () => ({ matchedCount: 1, modifiedCount: 1 }));
+	let writes = 0;
 
-	beforeEach(() => {
-		vi.clearAllMocks();
-		mockGetMongoDb.mockResolvedValue({ collection: () => ({ updateOne }) });
-	});
+	const update = (params: Parameters<MongoAdapter["updateRecords"]>[0]) => {
+		writes = 0;
+		connectTo({
+			updateOne: async () => {
+				writes++;
+
+				return { matchedCount: 1, modifiedCount: 1 };
+			},
+		});
+
+		return new MongoAdapter().updateRecords(params);
+	};
 
 	it("refuses an update keyed on a field other than _id instead of writing an arbitrary match", async () => {
 		await expect(
-			new MongoAdapter().updateRecords({
+			update({
 				db: "appdb",
 				tableName: "members",
 				primaryKeys: ["tenant_id", "user_id"],
@@ -123,13 +114,12 @@ describe("MongoAdapter.updateRecords", () => {
 				],
 			}),
 		).rejects.toMatchObject({ status: 400 });
-
-		expect(updateOne).not.toHaveBeenCalled();
+		expect(writes).toBe(0);
 	});
 
 	it("rejects an attempt to update the immutable _id field", async () => {
 		await expect(
-			new MongoAdapter().updateRecords({
+			update({
 				db: "appdb",
 				tableName: "users",
 				primaryKeys: ["_id"],
@@ -142,6 +132,6 @@ describe("MongoAdapter.updateRecords", () => {
 				],
 			}),
 		).rejects.toMatchObject({ status: 400 });
-		expect(updateOne).not.toHaveBeenCalled();
+		expect(writes).toBe(0);
 	});
 });

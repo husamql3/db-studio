@@ -105,26 +105,28 @@ const ENGINES = [
 	["clickhouse", "clickhouse://{creds}@localhost:8123/db"],
 ] as const;
 
-describe.each(ENGINES)("%s credentials", (_engine, template) => {
-	const url = (creds: string) => template.replace("{creds}", creds);
+// Every engine reads the credentials parseConnectionUrl decoded, so each is checked once here and
+// the ways decoding can go wrong once below.
+it.each(ENGINES)("%s receives decoded credentials", async (_engine, template) => {
+	expect(
+		await driverConfig(template.replace("{creds}", "te%40m:p%40ss%3Aw%2Frd")),
+	).toMatchObject({ user: "te@m", password: "p@ss:w/rd" });
+});
 
-	it("decodes percent-encoded characters", async () => {
-		expect(await driverConfig(url("te%40m:p%40ss%3Aw%2Frd"))).toMatchObject({
-			user: "te@m",
-			password: "p@ss:w/rd",
-		});
-	});
+describe("password decoding", () => {
+	const password = async (creds: string) =>
+		(await driverConfig(`mysql://${creds}@localhost:3306/db`)).password;
 
 	it("keeps characters URL encodes while parsing", async () => {
-		expect(await driverConfig(url("test:p;ss=1"))).toMatchObject({ password: "p;ss=1" });
+		expect(await password("test:p;ss=1")).toBe("p;ss=1");
 	});
 
 	it("decodes once", async () => {
-		expect(await driverConfig(url("test:100%2541"))).toMatchObject({ password: "100%41" });
+		expect(await password("test:100%2541")).toBe("100%41");
 	});
 
 	it("keeps a % that starts no escape", async () => {
-		expect(await driverConfig(url("test:p%40ss%"))).toMatchObject({ password: "p@ss%" });
+		expect(await password("test:p%40ss%")).toBe("p@ss%");
 	});
 });
 

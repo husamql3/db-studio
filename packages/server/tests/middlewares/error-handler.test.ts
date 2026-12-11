@@ -154,14 +154,12 @@ describe("Error Handler Middleware", () => {
 			await app.handle(new Request(new URL("/test", "http://localhost")));
 			stderr.restore();
 
-			const entry = findLog(stderr.lines, "request_failed");
-			expect(entry).toBeDefined();
-			expect(entry).toMatchObject({
+			expect(findLog(stderr.lines, "request_failed")).toMatchObject({
 				level: "error",
+				timestamp: expect.any(String),
 				operation: "get_other",
 				error_type: "Error",
 			});
-			expect(typeof entry?.timestamp).toBe("string");
 		});
 
 		it("should log HTTPException with its error type", async () => {

@@ -75,6 +75,13 @@
       "outputs": [
         "coverage/**"
       ],
+      "env": [
+        "PG_TEST_URL",
+        "MYSQL_TEST_URL",
+        "MSSQL_TEST_URL",
+        "MONGO_TEST_URL",
+        "REDIS_TEST_URL"
+      ],
       "cache": true
     },
     "deploy": {

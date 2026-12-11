@@ -267,8 +267,6 @@ export const KEY_TYPES = {
 	}
 >;
 
-export const REDIS_TABLES = REDIS_KEY_TYPES.map((type) => KEY_TYPES[type].table);
-
 /** The key type whose type-table is `tableName`. */
 export const tableType = (tableName: string): RedisKeyType | undefined =>
 	REDIS_KEY_TYPES.find((type) => KEY_TYPES[type].table === tableName);
