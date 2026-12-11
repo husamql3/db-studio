@@ -1,15 +1,16 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import type * as React from "react";
-import { useDialogContext } from "../dialog-context";
+import { useContext } from "react";
+import { DialogContext } from "../dialog-context";
 import { cn } from "../utils";
 
 function Popover({ modal, ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-	const inDialog = useDialogContext();
+	const inDialog = useContext(DialogContext);
 
 	return (
 		<PopoverPrimitive.Root
 			data-slot="popover"
-			modal={modal ?? (inDialog ? true : undefined)}
+			modal={modal ?? inDialog}
 			{...props}
 		/>
 	);

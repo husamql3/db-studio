@@ -26,7 +26,7 @@ export const FilterPopup = ({
 }: TableRef & {
 	filters: FilterType[];
 	onApply: (filters: FilterType[]) => void;
-	/** "sheet" labels the trigger and makes the popover modal, for use inside a sheet. */
+	/** "sheet" labels the trigger, for use inside a sheet. */
 	variant?: "toolbar" | "sheet";
 }) => {
 	const { tableCols } = useTableCols({ tableName, schemaName });
@@ -97,7 +97,6 @@ export const FilterPopup = ({
 
 	return (
 		<Popover
-			modal={variant === "sheet"}
 			open={isOpen}
 			onOpenChange={handleOpenChange}
 		>

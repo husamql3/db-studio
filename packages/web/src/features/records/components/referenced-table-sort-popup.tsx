@@ -71,7 +71,6 @@ export const ReferencedTableSortPopup = ({
 
 	return (
 		<Popover
-			modal
 			open={isOpen}
 			onOpenChange={handleOpenChange}
 		>
