@@ -1,10 +1,10 @@
-import type { PromptParts } from "@/routes/chat/system-prompt-generator.js";
+import type { ChatPromptParts } from "@/adapters/adapter.interface.js";
 
 /** The chat assistant's instructions for MongoDB: the query shape the adapter's executeQuery reads. */
 export const mongoChatPrompt = ({
 	context,
 	fence,
-}: PromptParts) => `You are a database assistant for db-studio. Your responses must be CONCISE and FOCUSED.
+}: ChatPromptParts) => `You are a database assistant for db-studio. Your responses must be CONCISE and FOCUSED.
 
 **Your Role:**
 1. Keep responses SHORT - 2-3 sentences maximum unless generating a query

@@ -11,7 +11,7 @@ import {
 } from "@db-studio/shared/types";
 import * as Sentry from "@sentry/node";
 import { PostHog } from "posthog-node";
-import { stateDir } from "@/config.js";
+import { stateDir, type TelemetryOptions } from "@/config.js";
 import { currentRequestId, diagnosticErrorFor, errorFields } from "@/operational-log.js";
 import packageJson from "../package.json" with { type: "json" };
 
@@ -37,15 +37,6 @@ type ServerEvent =
 				db_type?: DatabaseTypeSchema;
 			};
 	  };
-
-/** What `initServerObservability` reports with; the official project keys by default. */
-export type TelemetryOptions = {
-	/** `DB_STUDIO_TELEMETRY=0` turns telemetry off whatever the stored preference says. */
-	enabled: boolean;
-	sentryDsn?: string;
-	posthogKey?: string;
-	posthogHost?: string;
-};
 
 const telemetryStatePath = () => path.join(stateDir(), "telemetry.json");
 

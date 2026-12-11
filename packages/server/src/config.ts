@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { isLoopbackAddress, isLoopbackHostname } from "@/loopback.js";
-import type { TelemetryOptions } from "@/observability.js";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -93,6 +92,15 @@ export const startupDatabaseUrl = (
 	if (env[name]) return { url: env[name], source: `${name} in the environment` };
 
 	return null;
+};
+
+/** What `initServerObservability` reports with; the official project keys by default. */
+export type TelemetryOptions = {
+	/** `DB_STUDIO_TELEMETRY=0` turns telemetry off whatever the stored preference says. */
+	enabled: boolean;
+	sentryDsn?: string;
+	posthogKey?: string;
+	posthogHost?: string;
 };
 
 /**

@@ -3,24 +3,17 @@ import {
 	type DatabaseTypeSchema,
 	EDITOR_LANGUAGES,
 } from "@db-studio/shared/types";
+import type { ChatPromptParts } from "@/adapters/adapter.interface.js";
 import { mongoChatPrompt } from "@/adapters/mongo/mongo.chat-prompt.js";
 import { redisChatPrompt } from "@/adapters/redis/redis.chat-prompt.js";
 import type { DatabaseSchema } from "@/routes/chat/database-schema.js";
-
-export type PromptParts = {
-	/** The schema, as formatSchemaForPrompt() writes it. */
-	context: string;
-	label: string;
-	/** The code fence tag the runner runs. */
-	fence: string;
-};
 
 /** The SQL engines share one prompt; the others write their own. */
 const sqlChatPrompt = ({
 	context,
 	label,
 	fence,
-}: PromptParts) => `You are a database assistant for db-studio. Your responses must be CONCISE and FOCUSED.
+}: ChatPromptParts) => `You are a database assistant for db-studio. Your responses must be CONCISE and FOCUSED.
 
 **Your Role:**
 1. Keep responses SHORT - 2-3 sentences maximum unless generating SQL
@@ -76,10 +69,11 @@ This will return the 5 customers with the highest total order value. You might a
 - Revenue trends over time for these customers
 - Their most frequently ordered products"`;
 
-const ENGINE_PROMPTS: Partial<Record<DatabaseTypeSchema, (parts: PromptParts) => string>> = {
-	mongodb: mongoChatPrompt,
-	redis: redisChatPrompt,
-};
+const ENGINE_PROMPTS: Partial<Record<DatabaseTypeSchema, (parts: ChatPromptParts) => string>> =
+	{
+		mongodb: mongoChatPrompt,
+		redis: redisChatPrompt,
+	};
 
 export function generateSystemPrompt(schema: DatabaseSchema | null): string {
 	if (!schema) {

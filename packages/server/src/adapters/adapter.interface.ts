@@ -32,6 +32,15 @@ import type {
 import type { ServerAddress } from "@/connection-url.js";
 import type { HTTPException } from "@/http-exception.js";
 
+/** What an engine's chat prompt is written from. */
+export type ChatPromptParts = {
+	/** The schema, as the chat route writes it for the prompt. */
+	context: string;
+	label: string;
+	/** The code fence tag the runner runs. */
+	fence: string;
+};
+
 /** The database a request works in. */
 export interface DbParams {
 	db: DatabaseSchemaType["db"];
