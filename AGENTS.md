@@ -35,6 +35,9 @@ bun run init-db:sqlite  # SQLite
 bun run init-db:libsql  # libSQL server (sqld) on OrbStack
 bun run init-db:d1      # Cloudflare D1 (remote, via wrangler; D1_DATABASE, default db-studio-e2e)
 bun run init-db:redis   # Redis
+bun run init-db:mariadb # MariaDB
+bun run init-db:cockroach  # CockroachDB
+bun run init-db:tidb    # TiDB
 bun run init-db:duckdb  # DuckDB
 bun run init-db:oracle  # Oracle
 bun run init-db:clickhouse  # ClickHouse
@@ -61,6 +64,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 | `packages/server` | Elysia API server on Node (`@elysiajs/node`) + CLI (`npx db-studio`) |
 | `packages/web` | React 19 web app (Vite, TanStack Router/Query/Table) |
 | `packages/shared` | Shared types and constants |
+| `packages/ui` | shadcn/ui primitives and the data grid the web app renders |
 | `packages/proxy` | Cloudflare Workers proxy (rate limiting via Upstash Redis) |
 | `packages/desktop` | Electron desktop shell: starts the server CLI as a child process and opens its web app |
 | `www` | Marketing/docs site (TanStack Start + Fumadocs, deploys to Cloudflare) |
@@ -68,7 +72,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 ### Server (`packages/server`)
 
 - **CLI entry**: `src/index.ts` runs `main()` from `src/cmd/main.ts`; `src/cmd/` holds only CLI code (`commander` flags such as `--env`/`--no-env`, `--port`, `--host`, `--database-url`/`--no-database-url`, `.env` loading, help and status output).
-- **Configuration**: `resolveConfig()` in `src/config.ts` reads the flags, the environment and the `.env` file once (flag, then environment, then `.env`) into the typed options `createServer()`, the chat routes (proxy URL) and observability (telemetry) take. The CLI then copies `.env` into `process.env` only for what reads it there: the drivers (`PGSSLMODE`, `CLOUDFLARE_API_TOKEN`) and `stateDir()`. `NODE_ENV` switches nothing: `bun run dev` sets `ALLOW_LOOPBACK_ORIGINS`, `DB_STUDIO_TELEMETRY` and `DB_STUDIO_PROXY_URL` instead. One state directory, `stateDir()` (`DB_STUDIO_CONFIG_DIR`, else `~/.dbstudio`), holds the saved connections, the sample database and `telemetry.json`.
+- **Configuration**: `resolveConfig()` in `src/config.ts` reads the flags, the environment and the `.env` file once (flag, then environment, then `.env`; the database URL is the exception, where `.env` beats the shell, see `startupDatabaseUrl`) into the typed options `createServer()`, the chat routes (proxy URL) and observability (telemetry) take. The CLI then copies `.env` into `process.env` only for what reads it there: the drivers (`PGSSLMODE`, `CLOUDFLARE_API_TOKEN`) and `stateDir()`. `NODE_ENV` switches nothing: `bun run dev` sets `ALLOW_LOOPBACK_ORIGINS`, `DB_STUDIO_TELEMETRY` and `DB_STUDIO_PROXY_URL` instead. One state directory, `stateDir()` (`DB_STUDIO_CONFIG_DIR`, else `~/.dbstudio`), holds the saved connections, the sample database and `telemetry.json`.
 - **Elysia app**: `src/app.ts` — creates the app, mounts routes, and serves the frontend build. `.wrap()` runs every request inside its request context (request ID, Sentry span, `server_operation` event); `.onError()` hands every failure to `handleError` in `src/middlewares/error-handler.ts`, which answers with the `ApiError` body.
 - **DB connections**: `src/connection-url.ts` parses a connection URL once (engine, host, port, credentials, database, file path) from the `DATABASE_ENGINES` protocol traits. `src/connectors/<engine>.ts` holds each engine's connection code: a connector opens its clients lazily, one per database where the engine has several, and has `ping()` and `close()`; concurrent first calls share one connect attempt. Connect timeout and pool sizing live in `src/connectors/limits.ts`; `closeClients()` in `src/open-connections.ts` closes a connector and logs `db_pool_closed`. Adapters reach their database only through `connector("<engine>")` from `src/open-connections.ts`, e.g. `connector("pg").pool(db)`.
 - **Open connections**: the server can start without a database URL; until one opens, database routes answer 409 and the web app shows `/connect`. Several connections stay open at once, one per browser tab: a tab keeps its `connectionId` in `sessionStorage` and sends it as `X-Connection-Id` on every request, and `src/open-connections.ts`, the registry of open connections (each with its URL, read-only flag and connector), answers from that connection (a request without one gets the latest opened; one naming a closed connection gets 409). The connection is fixed once per request; code outside `/:dbType` routes reads it with its adapter through `requestAdapter()` from `src/adapters/adapter.registry.ts`. Adapters stay connection-agnostic, so keep any per-connection cache keyed by the client, not a module or adapter field. `src/connection.ts` tests a URL before it opens it (the connector's `ping()`, bounded by `STARTUP_TIMEOUT_MS`), reuses an already open URL, and saves it through `src/connections-store.ts` to `~/.dbstudio/connections.json` (`DB_STUDIO_CONFIG_DIR` overrides; owner-only file). Saved URLs never reach the browser: `/connections` returns masked URLs and takes ids. The server listens on `127.0.0.1` (`HOST` or `--host` changes it; a non-loopback address requires a password) and refuses requests whose `Host` header is neither loopback nor listed in `ALLOWED_HOSTS`.
@@ -88,7 +92,7 @@ This is a **Bun + Turbo monorepo** with these packages:
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
 - App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
 - The open connection lives in the transport: `setActiveConnection`, `getActiveConnection` and `useActiveConnection` in `src/shared/api/client.ts`; read the engine's traits with `useDatabaseEngine()`
-- Cell values: a column's `dataType` (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
+- Cell values: a column's `dataType` (`dataTypesSchema` in `column-info.types.ts`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
 
@@ -105,7 +109,7 @@ src/
     tables/         — table grid, cell editing, pagination, exports; the per-table actions
                       (`useTableActions`) the sidebar menu and the palette both list
     records/        — add record form, bulk insert sheets, FK reference picker
-    ai-assistant/   — chat sidebar, askAssistant(prompt), hosted quota (useAiQuota)
+    ai-assistant/   — chat sidebar, hosted quota (useAiQuota)
     connections/    — connect page, connection switcher, read-only and schema-lock gates
                       (`useSchemaLockReason`)
     saved-queries/  — the runner sidebar's saved queries, folders and favorites
@@ -139,8 +143,10 @@ features/[name]/
 web → ui
 web → shared
 ui  → shared (type imports only, if unavoidable)
-server → shared
-proxy  → shared
+server  → shared
+proxy   → shared
+desktop → shared
+www     → shared
 ```
 
 Features within `packages/web` follow the same rule internally — a feature may import
@@ -152,17 +158,17 @@ from a sibling feature's internal files.
 - **Thin shell**: Electron main (`src/main.ts`, bundled to `dist-electron/` by `tsup`, with a sandboxed preload, `src/preload.ts`, that gives `/connect` a native file dialog and dropped-file paths) starts one server child at launch (`src/server.ts`: a free port, `--host 127.0.0.1 --no-env --no-database-url`, ready once `/api/connections` answers) and opens a window on `http://127.0.0.1:<port>/`. The preload's API is the `DesktopBridge` type in shared. Links off that origin open in the system browser.
 - **Connections**: the web app's `/connect` page handles them, saved by the server in `~/.dbstudio`, so the desktop app and the CLI share one list.
 - **Server child**: dev runs `packages/server/dist/index.js` with the system `node`; packaged runs Electron as Node (`ELECTRON_RUN_AS_NODE=1`) against `resources/server`, staged by `scripts/stage-server.mjs` with the target platform's native packages. If it fails to start or exits, the app shows the last output lines and the log path, then quits.
-- **Commands**: `bun run dev:desktop` (builds the server, then launches Electron), `bun run --cwd packages/desktop package -- --mac --arch arm64` (also `--win`, `--linux`). Version follows `packages/server`; builds are unsigned.
+- **Commands**: `bun run dev:desktop` (builds the server, then launches Electron); to package, `bun run build:desktop`, then `bun run --cwd packages/desktop package -- --mac --arch arm64` (also `--win`, `--linux`), as `release-desktop.yml` does. Version follows `packages/server`; builds are unsigned.
 
 ### Shared (`packages/shared`)
 
 Two export paths:
 - `@db-studio/shared/types` → `src/types/index.ts`
-- `shared/constants` → `src/constants/index.ts`
+- `@db-studio/shared/constants` → `src/constants/index.ts`
 
 ### Key types
 
-- `DATABASE_TYPES = ["pg", "mysql", "mssql", "mongodb", "sqlite", "redis", "duckdb", "oracle", "clickhouse"]` in `database.types.ts`
+- `DATABASE_TYPES` in `database.types.ts` — the engine ids (`pg`, `mysql`, …) that name the `/:dbType` routes
 - `DATABASE_ENGINES` in `database-engines.types.ts` — per-engine traits, each field commented there (label, URL protocols, data model, editor language, and the capability flags the routes and web gate on); web reads it via `useDatabaseEngine()`
 - `DataTypes` — the cell variants a column type maps to
 - `FORM_COLUMN_TYPES` and `MONGO_BSON_TYPES` in `column.type.ts` — the column types the add-column and create-table forms offer (category, description, whether it can be an array); `mongo.bson.ts` is keyed by `MONGO_BSON_TYPES`
@@ -172,13 +178,13 @@ Two export paths:
 
 - **Formatter**: oxfmt (`.oxfmtrc.json`: tabs, 95-char width, sorted imports), JS/TS only.
 - **Linter**: oxlint (`.oxlintrc.json`) with the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (ours to edit; `UPSTREAM.md` records the source commit). Rules set to `warn` are being worked down; turn one to `error` once it reaches zero. `bun run format` formats and applies lint fixes.
-- **Tests**: Vitest (`server`, `web`, `www`). Deliberately minimal — see [Testing](#testing) before adding any. Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are configured in each `vitest.config.ts`.
+- **Tests**: Vitest (`server`, `web`, `www`). Deliberately minimal — see [Testing](#testing) before adding any.
 - **Pre-commit hook**: runs `bun run format && bun run typecheck && bun run test && bun run build` via Husky.
-- **CI**: GitHub Actions on push to `stage` — build → oxfmt check, oxlint, typecheck, knip, tests.
+- **CI**: `check.yml` on pushes to `stage` and on PRs to `stage` and `main` (except the `stage` → `main` PR, whose commit the push already checked) — build (without desktop) → oxfmt check, oxlint, typecheck, knip, web and www tests, server tests with coverage.
 
 ## Conventions
 
-- **Commit format**: `<type>(<scope>): <message>` (e.g., `feat(back): add mysql row insert`)
+- **Commit format**: `<type>(<scope>): <message>` (e.g., `feat(server): add mysql row insert`); scopes as listed in CONTRIBUTING.md
 - **Branch format**: `<type>/<issue-number>/<description>` (e.g., `feat/123/support-mysql`)
 - **Release scope**: bump the app version and add a versioned changelog entry only when changes affect the desktop app or db-studio CLI/server, including their bundled web app, shared code, runtime dependencies, or packaging. Website-only changes in `www/`, documentation, and unrelated files do not require an app release; keep the app version unchanged and omit a new versioned changelog entry.
 - **App releases (`stage` → `main`)**: before merging app changes, confirm that every user-facing app change since the last release has an entry in `www/src/lib/content/changelog.ts` and that `version` in `packages/server/package.json` matches the new changelog version. Keep entries brief: one short sentence per change, written for users, with no implementation details.
@@ -225,7 +231,7 @@ export const databaseSchema = z.object({
 });
 export type DatabaseSchemaType = z.infer<typeof databaseSchema>;
 
-export const DATABASE_TYPES = ["pg", "mysql", "mssql", "mongodb", "sqlite", "redis", "duckdb", "oracle", "clickhouse"] as const;
+export const DATABASE_TYPES = ["pg", "mysql"] as const; // the real list names every engine
 export const databaseTypeSchema = z.enum(DATABASE_TYPES);
 export type DatabaseTypeSchema = z.infer<typeof databaseTypeSchema>;
 ```
@@ -260,17 +266,17 @@ Location: `packages/web/src/hooks/use-[name].ts`
 export const useDatabasesList = () => {
   const { data, isLoading } = useQuery({
     queryKey: databaseKeys.list(),
-    queryFn: () => rootApi.get<BaseResponse<DatabaseListSchemaType>>("/databases"),
-    select: (res) => res.data.data,
+    queryFn: getDatabases, // an endpoint function from src/shared/api/
+    select: (response) => response.data.data.databases,
     staleTime: 1000 * 60 * 5,
   });
 
-  return { databases: data?.databases, isLoading };
+  return { databases: data, isLoadingDatabases: isLoading };
 };
 ```
 
 **Categories**:
-- **Data fetching**: `useQuery` from TanStack Query, return `{ data, isLoading, error, refetch }`
+- **Data fetching**: `useQuery` with an endpoint function from `src/shared/api/` and a key from `src/shared/query/`; return the fields under names that say what they hold (`databases`, `isLoadingDatabases`), not the raw query result
 - **Initialization**: derive "initialized" from store state set in effects, not from a ref
 - **State helpers**: wrap store + derived logic, expose clean API
 
@@ -287,16 +293,16 @@ export const SidebarListTablesItem = ({ tableName, rowCount }: TableInfoSchemaTy
 export const MyComponent = ({ id, label }: SomeSchemaType) => { ... };
 ```
 
-**Imports order** (sorted by oxfmt):
-1. External packages
-2. `@db-studio/shared/types`
-3. Local `@/` aliases
+**Imports order** (sorted by oxfmt, `sortImports` in `.oxfmtrc.json`):
+1. Packages, `@db-studio/*` among them in alphabetical order
+2. Local `@/` aliases
+3. Relative imports
 
 **className composition**: always via `cn()` utility.
 
 ### Zustand Stores
 
-Location: `packages/web/src/stores/[entity].store.ts`
+Location: app-wide stores in `packages/web/src/stores/`, a feature's own in `packages/web/src/features/[feature]/stores/`; named `[entity].store.ts`
 
 **Pattern**:
 ```ts
@@ -460,7 +466,7 @@ Configured in each package's `tsconfig.json`:
 // packages/web  →  @/ maps to ./src/
 import { useDatabaseStore } from "@/stores/database.store";
 
-// cross-package  →  shared/ maps to ../shared/src/
+// cross-package  →  @db-studio/shared/* maps to ../shared/src/*
 import type { TableInfoSchemaType } from "@db-studio/shared/types";
 
 // server internal  →  @/ maps to ./src/
@@ -596,8 +602,8 @@ this test fail?* If the answer is no, delete it. In particular, never write:
   `packages/web/tests/`: `fakeServer(routes, client?)` answers `api` (or `rootApi`) requests and
   returns what was sent, `connectTo(dbType)` opens a connection, `column(name, overrides)` builds
   a column.
-- Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are set in each
-  `vitest.config.ts`.
+- Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are set in the server's
+  and web's `vitest.config.ts`; www's reads them from its `tsconfig.json` (`resolve.tsconfigPaths`).
 - Naming: `[file-name].test.ts`, colocated with the source in `packages/web` and `www`;
   under `packages/server/tests/[area]/` for the server.
 
