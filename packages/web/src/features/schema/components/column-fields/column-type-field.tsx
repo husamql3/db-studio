@@ -17,7 +17,7 @@ import {
 	type FieldValues,
 } from "react-hook-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { COLUMN_TYPE_GROUPS } from "./column-field";
+import { COLUMN_TYPE_GROUPS } from "../../utils/column-field";
 
 export const ColumnTypeField = <T extends FieldValues>({
 	control,

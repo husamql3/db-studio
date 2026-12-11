@@ -14,7 +14,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import type { TableRef } from "@/utils/table-id";
 import { useRenameColumn } from "../hooks/use-rename-column";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
-import { columnNameSchema } from "./column-fields/column-field";
+import { columnNameSchema } from "../utils/column-field";
 
 /** Renames the column `openRenameColumn` names, in `table`. */
 export const RenameColumnDialog = (table: TableRef) => {

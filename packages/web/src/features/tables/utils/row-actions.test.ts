@@ -99,6 +99,21 @@ describe("toDuplicateValues", () => {
 		});
 	});
 
+	it("omits identity and auto-increment columns, and keeps a column with a plain default", () => {
+		const cols = [
+			column("a", { columnDefault: "auto_increment" }),
+			column("b", { columnDefault: "AUTOINCREMENT" }),
+			column("c", { columnDefault: "generated always as identity" }),
+			column("d", { columnDefault: "IDENTITY(1,1)" }),
+			column("created", { columnDefault: "now()" }),
+			column("status", { columnDefault: "'active'" }),
+		];
+
+		expect(
+			toDuplicateValues({ a: 1, b: 2, c: 3, d: 4, created: "2026-01-01", status: "x" }, cols),
+		).toEqual({ created: "2026-01-01", status: "x" });
+	});
+
 	it("keeps every part of a composite key", () => {
 		const cols = [column("a", { isPrimaryKey: true }), column("b", { isPrimaryKey: true })];
 		expect(toDuplicateValues({ a: 1, b: 2 }, cols)).toEqual({ a: "1", b: "2" });

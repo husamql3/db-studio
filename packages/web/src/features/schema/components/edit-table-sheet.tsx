@@ -15,7 +15,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { tableId, type TableRef } from "@/utils/table-id";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
-import { columnNameSchema } from "./column-fields/column-field";
+import { columnNameSchema } from "../utils/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
 import { ColumnKeyIcon } from "./column-key-icon";
 

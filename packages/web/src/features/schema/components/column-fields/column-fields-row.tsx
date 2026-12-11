@@ -5,8 +5,12 @@ import { cn } from "@db-studio/ui/utils";
 import type { ReactNode } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import {
+	COLUMN_OPTIONS,
+	type ColumnFieldValues,
+	optionApplies,
+} from "../../utils/column-field";
 import { AdvancedOptions } from "./advanced-options";
-import { COLUMN_OPTIONS, type ColumnFieldValues, optionApplies } from "./column-field";
 import { ColumnTypeField } from "./column-type-field";
 
 export type ColumnFieldsForm = { fields: ColumnFieldValues[] };

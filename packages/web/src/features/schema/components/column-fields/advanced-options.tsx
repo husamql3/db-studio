@@ -14,7 +14,7 @@ import {
 	type ColumnFieldValues,
 	type ColumnOptionName,
 	optionApplies,
-} from "./column-field";
+} from "../../utils/column-field";
 
 export const AdvancedOptions = ({
 	idPrefix,
