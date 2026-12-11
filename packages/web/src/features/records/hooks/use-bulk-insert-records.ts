@@ -20,7 +20,7 @@ export const useBulkInsertRecords = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const { mutateAsync: bulkInsertMutation, isPending: isInserting } = useMutation({
 		mutationFn: async ({
@@ -44,8 +44,7 @@ export const useBulkInsertRecords = ({
 				queryClient.invalidateQueries({ queryKey: tableKeys.columnsByTable(tableName) }),
 			]);
 
-			if (dbType && format)
-				posthogAnalytics.capture("bulk_insert", { db_type: dbType, format });
+			if (format) posthogAnalytics.capture("bulk_insert", { format });
 		},
 	});
 

@@ -11,15 +11,13 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
-import { Link, useLocation, useParams } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Bug, Check, Ellipsis, Monitor, Moon, PanelLeft, Settings, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { LuGithub } from "react-icons/lu";
 import { Chat } from "@/features/ai-assistant";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTheme } from "@/hooks/use-theme";
-import { SECTIONS, sectionOf } from "@/lib/sections";
+import { sectionLink, useEngineSections, useOpenTable, useSection } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
@@ -31,45 +29,27 @@ const RailTip = ({ label, children }: { label: string; children: ReactNode }) =>
 	<Tooltip>
 		<TooltipTrigger asChild>{children}</TooltipTrigger>
 		<TooltipContent side="right">
-			<p className="capitalize">{label}</p>
+			<p>{label}</p>
 		</TooltipContent>
 	</Tooltip>
 );
 
 const RailSections = () => {
-	const { pathname } = useLocation();
-	const params = useParams({ strict: false });
-	const engine = useDatabaseEngine();
-	const current = sectionOf(pathname);
-	const activeTable = (params as { table?: string }).table;
-	const openSchema = useTableSchemaName();
+	const current = useSection();
+	const openTable = useOpenTable();
 
-	if (!engine) return null;
-
-	return SECTIONS.filter((section) => section.appliesTo(engine)).map((section) => {
-		const route = section.id;
+	return useEngineSections().map((section) => {
 		const Icon = section.icon;
 		const isActive = current === section;
 
-		// Keep the selected table when switching between the per-table views, so leaving schema
-		// mode doesn't drop the selection.
-		const link =
-			section.perTable && activeTable
-				? {
-						to: `/${section.id}/$table` as const,
-						params: { table: activeTable },
-						search: { [CONSTANTS.TABLE_SCHEMA]: openSchema },
-					}
-				: { to: `/${route}` as const };
-
 		return (
 			<RailTip
-				key={route}
-				label={route}
+				key={section.id}
+				label={section.label}
 			>
 				<Link
-					{...link}
-					aria-label={route}
+					{...sectionLink(section, openTable)}
+					aria-label={section.label}
 					aria-current={isActive ? "page" : undefined}
 					className={cn(railTile, isActive && "bg-muted text-foreground")}
 				>
@@ -83,7 +63,7 @@ const RailSections = () => {
 const SidebarToggle = () => {
 	const {
 		sidebar: { mode },
-		setSidebarMode,
+		toggleSidebar,
 	} = usePersonalPreferencesStore();
 
 	const isOpen = mode !== "hidden";
@@ -94,7 +74,7 @@ const SidebarToggle = () => {
 				type="button"
 				aria-label="Toggle sidebar"
 				className={railTile}
-				onClick={() => setSidebarMode(isOpen ? "hidden" : "pinned")}
+				onClick={toggleSidebar}
 			>
 				<PanelLeft className="size-5" />
 			</button>
@@ -180,8 +160,7 @@ const Divider = () => <div className="h-px w-full shrink-0 bg-border" />;
 // Navigation on top, utilities pinned to the bottom; there is no top header.
 export const NavRail = () => {
 	const { openOverlay } = useOverlayStore();
-	const { pathname } = useLocation();
-	const hasSidebar = Boolean(sectionOf(pathname)?.sidebar);
+	const hasSidebar = Boolean(useSection()?.sidebar);
 
 	return (
 		<nav

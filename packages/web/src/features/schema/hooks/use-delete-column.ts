@@ -17,12 +17,8 @@ export const useDeleteColumn = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: deleteColumnAsync, isPending: isDeletingColumn } = useMutation<
-		string,
-		ApiError,
-		DeleteColumnParams
-	>({
-		mutationFn: async (params) => {
+	const { mutateAsync: deleteColumnAsync, isPending: isDeletingColumn } = useMutation({
+		mutationFn: async (params: DeleteColumnParams) => {
 			const res = await deleteColumnRequest({ ...params, db: selectedDatabase ?? "" });
 
 			return res.data.data;

@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { RedisCreateKeySheet } from "./redis-create-key-sheet";
 
 describe("RedisCreateKeySheet", () => {
 	// A refused create left its rejection unhandled, which the test run reports as an error.
 	it("keeps the sheet and its draft open when the server refuses the key", async () => {
-		useDatabaseStore.setState({ selectedDatabase: "0", dbType: "redis" });
+		useDatabaseStore.setState({ selectedDatabase: "0" });
+		connectTo("redis");
 		useOverlayStore.setState({ openOverlays: [] });
 		useOverlayStore.getState().openOverlay("redis-browser.create-key");
 

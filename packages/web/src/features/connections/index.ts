@@ -5,6 +5,7 @@ export {
 	useConnectionChangeWatcher,
 	useConnections,
 	useIsReadOnlyConnection,
+	useSchemaLockReason,
 } from "./hooks/use-connections";
 
 export { ConnectScreen } from "./screens/connect-screen";

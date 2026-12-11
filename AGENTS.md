@@ -86,7 +86,8 @@ This is a **Bun + Turbo monorepo** with these packages:
 - TanStack Query for server state; Zustand for client state (`src/stores/`)
 - shadcn/ui primitives live in `packages/ui`; Monaco editor for JSON/query editing
 - API calls go through `src/shared/api/` — pure transport wrappers over Axios
-- App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their icon, sidebar and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it
+- App sections (`/table`, `/runner`, `/browser`, …) are listed once in `src/lib/sections.ts` with their label, icon, sidebar, id param and the engines they apply to; the layout guard, nav rail, sidebar, command palette and page-view events read it. Link to a table with `tableLink({ tableName, schemaName }, view?, filters?)` from the same file, never a hand-built path or `tableSchema` search
+- The open connection lives in the transport: `setActiveConnection`, `getActiveConnection` and `useActiveConnection` in `src/shared/api/client.ts`; read the engine's traits with `useDatabaseEngine()`
 - Cell values: a column's `dataType` (`"text" | "boolean" | "number" | "enum" | "json" | "date" | "array"`) picks its grid editor and record form input; `src/utils/cell-codec.ts` reads typed, pasted and imported text as a column's value (`parseCellText`) and shows values as text (`cellText`, `cellMarker`) for the grid, paste, review, record forms and bulk insert
 
 **Feature-first structure** — domain logic lives in `src/features/`, not flat `src/hooks/` or `src/components/`:
@@ -101,13 +102,21 @@ src/
     indexes/        — index list, create and drop index
     visualizer/     — schema diagram of tables and foreign keys
     redis-browser/  — Redis key list, per-type value editors, create key; key-type descriptors in `lib/redis-key-types.ts`
-    tables/         — table grid, cell editing, pagination, exports
+    tables/         — table grid, cell editing, pagination, exports; the per-table actions
+                      (`useTableActions`) the sidebar menu and the palette both list
     records/        — add record form, bulk insert sheets, FK reference picker
     ai-assistant/   — chat sidebar, askAssistant(prompt), hosted quota (useAiQuota)
+    connections/    — connect page, connection switcher, read-only and schema-lock gates
+                      (`useSchemaLockReason`)
+    saved-queries/  — the runner sidebar's saved queries, folders and favorites
+    routines/       — functions and procedures list and definition
+    logs/           — server log viewer
+    settings/       — app settings overlay
   shared/
     api/            — endpoint functions (pure transport wrappers)
     query/          — query-key factories and the table cache refreshes (invalidate-table.ts)
-  stores/           — app-wide Zustand: database, overlay registry, preferences
+  stores/           — app-wide Zustand: database, overlay registry, preferences, and the
+                      runner and assistant requests other features send
   hooks/            — cross-cutting hooks (databases list, engine, theme)
   routes/           — file-based routes; each renders a feature screen only
   components/       — shell components (sidebar, nav rail, command palette)
@@ -349,7 +358,8 @@ render the overlay component wherever it belongs (route screen or app shell).
 An overlay that needs a payload (the column or index it edits) keeps it in its feature store,
 next to an `openX(payload)` helper that sets the payload and opens the overlay, such as
 `openEditColumn(column)` and `openEditTable(table)` in `schema-edit.store.ts` or
-`openDropIndex(index)` in `index-drop.store.ts`. The schema, index and table-builder forms render
+`openDropIndex(index)` in `index-drop.store.ts`, or `openTableDialog("rename" | "delete", table)`
+from the table actions. The schema, index and table-builder forms render
 inside their sheet, so a form unmounts and resets on close, and close their overlay once the save
 succeeds.
 
@@ -476,7 +486,7 @@ const addColumn = async (data: AddColumnSchemaType) =>
 - Always use `toast.promise` — never call `toast.success` / `toast.error` manually around mutations
 - `success` callback receives the mutation return value; prefer server message with a fallback string
 - `toast.promise` returns the toast id at once and never rejects; a hook whose callers await the outcome returns `toast.promise(...).unwrap()`, and those callers catch the rejection (the toast already reported it)
-- `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`, `requestId`); type mutations with it (`useMutation<Data, ApiError, Variables>`)
+- `error` callback: `apiErrorMessage(error, fallback)` from `src/shared/api/client.ts` (server details, then message, then the fallback). Every failed request rejects with its `ApiError` (`status`, `details`, `requestId`), registered as TanStack Query's `defaultError` in `src/lib/query-client.ts`, so query and mutation errors are already `ApiError`: type the `mutationFn` parameter instead of passing `useMutation` generics
 
 ### Client API (`src/shared/api/`)
 
@@ -484,13 +494,14 @@ Canonical API layer — pure transport wrappers, no React or Zustand:
 
 ```txt
 src/shared/api/
-  client.ts      — two Axios instances (rootApi + api) and setDbType()
+  client.ts      — two Axios instances (rootApi + api), the active connection, watchRequests()
   connections.ts — open, saved and closed connections
   databases.ts   — database list endpoints
   tables.ts      — table data, schema, export endpoints
   records.ts     — record CRUD endpoints
   query.ts       — SQL query execution endpoint
   redis-keys.ts  — Redis key browser endpoints
+  routines.ts    — functions and procedures endpoint
   logs.ts        — server log endpoint
   chat.ts        — AI assistant rate limit and stream URL
   telemetry.ts   — telemetry preference
@@ -499,7 +510,9 @@ src/shared/api/
 
 Two Axios instances in `client.ts`:
 - `rootApi` — unscoped base URL, used for `/databases` etc.
-- `api` — scoped to `/{dbType}`; `useDatabaseStore`'s `setDbType` moves its base URL, so set the engine only through the store.
+- `api` — scoped to `/{dbType}` of the active connection; `setActiveConnection` moves its base URL. A request without a `db` param sends an empty one, which the engine routes require.
+
+Telemetry and the development request log subscribe with `watchRequests(watcher)`; the transport imports neither.
 
 
 ### Testing
@@ -579,7 +592,10 @@ this test fail?* If the answer is no, delete it. In particular, never write:
 
 - Vitest. `bun run test` at the root runs every package's suite.
 - Server: `cd packages/server && bunx vitest run tests/path/to/file.test.ts`.
-- Web: `cd packages/web && bunx vitest run src/path/to/file.test.ts` (happy-dom).
+- Web: `cd packages/web && bunx vitest run src/path/to/file.test.ts` (happy-dom). Helpers in
+  `packages/web/tests/`: `fakeServer(routes, client?)` answers `api` (or `rootApi`) requests and
+  returns what was sent, `connectTo(dbType)` opens a connection, `column(name, overrides)` builds
+  a column.
 - Path aliases `@` → `./src` and `@db-studio/shared` → `../shared/src` are set in each
   `vitest.config.ts`.
 - Naming: `[file-name].test.ts`, colocated with the source in `packages/web` and `www`;

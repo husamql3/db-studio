@@ -3,7 +3,7 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { Link } from "@tanstack/react-router";
 import { Plus, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { CONSTANTS } from "@/utils/constants";
+import { tableLink } from "@/lib/sections";
 
 /** The loading, error and toolbar frame shared by a table's schema and indexes screens. */
 export const TableSubScreen = ({
@@ -68,9 +68,7 @@ export const TableSubScreen = ({
 					className="border-l border-r-0 border-border text-muted-foreground hover:text-foreground"
 				>
 					<Link
-						to="/table/$table"
-						params={{ table: tableName }}
-						search={{ [CONSTANTS.TABLE_SCHEMA]: schemaName }}
+						{...tableLink({ tableName, schemaName })}
 						aria-label={`View data for ${tableName}`}
 					>
 						<Table2 />

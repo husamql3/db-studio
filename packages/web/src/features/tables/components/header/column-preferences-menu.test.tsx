@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { column } from "../../../../../tests/column";
+import { connectTo } from "../../../../../tests/connection";
 import {
 	getColumnPrefs,
 	useColumnPreferencesStore,
@@ -25,7 +26,7 @@ vi.mock("@/hooks/use-table-cols", () => ({
 }));
 
 vi.mock("@/stores/database.store", () => ({
-	useDatabaseStore: () => ({ dbType: "pg", selectedDatabase: "dbstudio" }),
+	useDatabaseStore: () => ({ selectedDatabase: "dbstudio" }),
 }));
 
 const openMenu = async () => {
@@ -34,6 +35,7 @@ const openMenu = async () => {
 };
 
 beforeEach(() => {
+	connectTo("pg");
 	localStorage.clear();
 	useColumnPreferencesStore.setState({ prefsByTable: {} });
 });

@@ -1,8 +1,8 @@
-import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
 import { NavRail } from "@/components/components/nav-rail";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { homePath, sectionOf } from "@/lib/sections";
+import { homePath, useSection } from "@/lib/sections";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 
 export const Route = createFileRoute("/_pathlessLayout")({
@@ -11,8 +11,7 @@ export const Route = createFileRoute("/_pathlessLayout")({
 
 function RouteComponent() {
 	const engine = useDatabaseEngine();
-	const { pathname } = useLocation();
-	const section = sectionOf(pathname);
+	const section = useSection();
 
 	const {
 		sidebar: { mode, width },

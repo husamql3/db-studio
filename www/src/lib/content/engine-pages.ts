@@ -14,6 +14,7 @@ export type EnginePage = {
 	faq: { question: string; answer: string }[];
 };
 
+const { duckdb } = DATABASE_ENGINES.duckdb.protocols;
 const { clickhouse, clickhouses } = DATABASE_ENGINES.clickhouse.protocols;
 
 /** Landing copy for "DuckDB GUI" searches. Keep claims in sync with content/docs/databases.mdx. */
@@ -25,7 +26,7 @@ export const DUCKDB_PAGE: EnginePage = {
 	headline: "A DuckDB GUI that opens with one command",
 	intro:
 		"Point db-studio at a .duckdb file and you get a table browser, a SQL editor and a schema editor. It runs on your machine and opens the file directly, with no server to set up and no DuckDB install.",
-	command: 'npx db-studio --database-url "duckdb:///absolute/path/to/data.duckdb"',
+	command: `npx db-studio --database-url "${duckdb.example}"`,
 	highlights: [
 		{
 			title: "Browse tables",
@@ -82,7 +83,7 @@ export const CLICKHOUSE_PAGE: EnginePage = {
 	headline: "A ClickHouse GUI built for big tables",
 	intro:
 		"db-studio connects to ClickHouse over its HTTP interface and gives you a table browser, a SQL editor and the server log in one place. The sidebar reads row counts from table metadata, so listing tables with billions of rows does not scan them.",
-	command: 'npx db-studio --database-url "clickhouse://user:password@localhost:8123/default"',
+	command: `npx db-studio --database-url "${clickhouse.example}"`,
 	highlights: [
 		{
 			title: "Row counts without scanning",

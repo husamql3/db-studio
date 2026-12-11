@@ -6,8 +6,6 @@ export const CONSTANTS = {
 	ACTIVE_SCHEMA: "schema", // query state key for selected schema
 	// The ACTIVE_SCHEMA value that selects every schema.
 	ALL_SCHEMAS: "all",
-	// The open table's schema on engines that list schemas, so same-named tables stay apart.
-	TABLE_SCHEMA: "tableSchema" as const,
 
 	//* table state keys (cursor-based pagination)
 	TABLE_STATE_KEYS: {

@@ -1,26 +1,21 @@
 import { Separator } from "@db-studio/ui/separator";
 import { useQueryState } from "nuqs";
 import { useState } from "react";
-import { FolderToggleButton } from "@/components/sidebar/folder-toggle-button";
-import { SidebarListQueryItem } from "@/components/sidebar/sidebar-list-query-item";
-import { useQueriesStore } from "@/stores/queries.store";
 import { CONSTANTS } from "@/utils/constants";
+import { useQueriesStore } from "../stores/queries.store";
+import { QueryFolder, QueryGroupHeader } from "./query-folder";
+import { SavedQueryItem } from "./saved-query-item";
 
-export const SidebarListQueries = () => {
+export const SavedQueriesList = () => {
 	const [searchTerm] = useQueryState(CONSTANTS.SIDEBAR_SEARCH, {
 		defaultValue: "",
 	});
 
-	const { folders, queries, getFavoriteQueries, getQueriesByFolder, toggleFolder } =
-		useQueriesStore();
-
+	const { folders, queries, getFavoriteQueries, getQueriesByFolder } = useQueriesStore();
 	const [favoritesExpanded, setFavoritesExpanded] = useState(true);
 	const [queriesExpanded, setQueriesExpanded] = useState(true);
 
-	const queriesCount = queries.filter((q) => !q.isFavorite).length;
 	const favoriteQueries = getFavoriteQueries();
-	const favoriteQueriesCount = favoriteQueries.length;
-	const queriesWithoutFolders = queries.filter((q) => !q.folderId && !q.isFavorite);
 
 	if (searchTerm) {
 		const filteredQueries = queries.filter((q) =>
@@ -34,10 +29,9 @@ export const SidebarListQueries = () => {
 		return (
 			<div className="flex-1 overflow-y-auto">
 				{filteredQueries.map((query) => (
-					<SidebarListQueryItem
+					<SavedQueryItem
 						key={query.id}
 						id={query.id}
-						tableName={query.name}
 					/>
 				))}
 			</div>
@@ -46,69 +40,63 @@ export const SidebarListQueries = () => {
 
 	return (
 		<div className="flex-1 overflow-y-auto">
-			<FolderToggleButton
+			<QueryGroupHeader
 				name="Favorites"
 				isExpanded={favoritesExpanded}
-				onToggle={() => setFavoritesExpanded(!favoritesExpanded)}
-				count={favoriteQueriesCount}
+				onClick={() => setFavoritesExpanded(!favoritesExpanded)}
+				count={favoriteQueries.length}
 			/>
 
 			{favoritesExpanded &&
 				favoriteQueries.map((query) => (
-					<SidebarListQueryItem
+					<SavedQueryItem
 						key={query.id}
 						id={query.id}
-						tableName={query.name}
 					/>
 				))}
 
 			<Separator className="bg-sidebar-border" />
 
-			<FolderToggleButton
+			<QueryGroupHeader
 				name="Queries"
 				isExpanded={queriesExpanded}
-				onToggle={() => setQueriesExpanded(!queriesExpanded)}
-				count={queriesCount}
+				onClick={() => setQueriesExpanded(!queriesExpanded)}
+				count={queries.filter((q) => !q.isFavorite).length}
 			/>
 
 			{queriesExpanded && (
 				<>
 					{folders.map((folder) => {
 						const folderQueries = getQueriesByFolder(folder.id);
-						const folderQueriesCount = folderQueries.length;
 
 						return (
 							<div key={folder.id}>
-								<FolderToggleButton
+								<QueryFolder
 									folderId={folder.id}
 									name={folder.name}
 									isExpanded={folder.isExpanded}
-									onToggle={() => toggleFolder(folder.id)}
-									count={folderQueriesCount}
-									showContextMenu={true}
+									count={folderQueries.length}
 								/>
 								{folder.isExpanded &&
 									folderQueries.map((query) => (
-										<SidebarListQueryItem
+										<SavedQueryItem
 											key={query.id}
 											id={query.id}
-											tableName={query.name}
-											isNested={true}
-											showContextMenu={true}
+											isNested
 										/>
 									))}
 							</div>
 						);
 					})}
 
-					{queriesWithoutFolders.map((query) => (
-						<SidebarListQueryItem
-							key={query.id}
-							id={query.id}
-							tableName={query.name}
-							showContextMenu={true}
-						/>
-					))}
+					{queries
+						.filter((q) => !q.folderId && !q.isFavorite)
+						.map((query) => (
+							<SavedQueryItem
+								key={query.id}
+								id={query.id}
+							/>
+						))}
 				</>
 			)}
 		</div>

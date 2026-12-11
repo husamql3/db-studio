@@ -1,4 +1,5 @@
-import type { DatabaseEngine } from "@db-studio/shared/types";
+import type { DatabaseEngine, FilterType } from "@db-studio/shared/types";
+import { useLocation, useParams } from "@tanstack/react-router";
 import {
 	Braces,
 	Columns3Cog,
@@ -10,14 +11,26 @@ import {
 	Table2,
 	Workflow,
 } from "lucide-react";
+import { z } from "zod";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 
 type Section = {
 	id: string;
+	/** Shown in the nav rail and the command palette's "Go to" list. */
+	label: string;
+	/** What the command palette says the section is for. */
+	description: string;
+	/** More words the command palette finds it by. */
+	keywords: readonly string[];
 	icon: LucideIcon;
 	/** `data` is the key list on key-value engines and the table list elsewhere. */
 	sidebar: "data" | "queries" | "routines" | null;
-	/** Opens on the selected table, so switching between these views keeps it. */
-	perTable: boolean;
+	/**
+	 * The route parameter of its detail route, `/<id>/$<param>`. Views of a table keep it when
+	 * switching between them.
+	 */
+	idParam: "table" | "queryId" | null;
 	appliesTo: (engine: DatabaseEngine) => boolean;
 };
 
@@ -27,80 +40,150 @@ const isKeyValue = (engine: DatabaseEngine) => engine.dataModel === "key-value";
 export const SECTIONS = [
 	{
 		id: "browser",
+		label: "Key Browser",
+		description: "Browse keys across logical databases",
+		keywords: ["keys"],
 		icon: FolderKey,
 		sidebar: "data",
-		perTable: false,
+		idParam: null,
 		appliesTo: isKeyValue,
 	},
 	{
 		id: "table",
+		label: "Tables",
+		description: "Browse and edit a table's rows",
+		keywords: ["home", "rows", "data"],
 		icon: Table2,
 		sidebar: "data",
-		perTable: true,
+		idParam: "table",
 		appliesTo: (engine) => !isKeyValue(engine),
 	},
 	{
 		id: "runner",
+		label: "Query Runner",
+		description: "Write and execute queries",
+		keywords: ["sql", "editor"],
 		icon: SquareTerminal,
 		sidebar: "queries",
-		perTable: false,
+		idParam: "queryId",
 		appliesTo: () => true,
 	},
 	{
 		id: "schema",
+		label: "Schema",
+		description: "View and change a table's columns",
+		keywords: ["columns"],
 		icon: Columns3Cog,
 		sidebar: "data",
-		perTable: true,
+		idParam: "table",
 		appliesTo: (engine) => !isKeyValue(engine),
 	},
 	{
 		id: "indexes",
+		label: "Indexes",
+		description: "View and create a table's indexes",
+		keywords: ["index"],
 		icon: ListTree,
 		sidebar: "data",
-		perTable: true,
+		idParam: "table",
 		appliesTo: (engine) => Boolean(engine.indexes),
 	},
 	{
 		id: "routines",
+		label: "Routines",
+		description: "Browse stored procedures and functions",
+		keywords: ["procedures", "functions"],
 		icon: Braces,
 		sidebar: "routines",
-		perTable: false,
+		idParam: null,
 		appliesTo: (engine) => engine.routines,
 	},
 	{
 		id: "logs",
+		label: "Logs",
+		description: "Read the database server's log",
+		keywords: ["server"],
 		icon: ScrollText,
 		sidebar: "data",
-		perTable: false,
+		idParam: null,
 		appliesTo: (engine) => engine.serverLogs,
 	},
 	{
 		id: "visualizer",
+		label: "Visualizer",
+		description: "See the tables and how they relate",
+		keywords: ["diagram", "relations", "erd"],
 		icon: Workflow,
 		sidebar: null,
-		perTable: false,
+		idParam: null,
 		appliesTo: (engine) => !isKeyValue(engine),
 	},
 ] as const satisfies readonly Section[];
 
-export type SectionId = (typeof SECTIONS)[number]["id"];
+type AppSection = (typeof SECTIONS)[number];
+
+export type SectionId = AppSection["id"];
+
+/** The sections that show one table, `/<id>/$table`. */
+export type TableView = Extract<AppSection, { idParam: "table" }>["id"];
 
 export const hasSection = (engine: DatabaseEngine | undefined, id: SectionId) =>
 	Boolean(engine && SECTIONS.find((section) => section.id === id)?.appliesTo(engine));
 
 /** The section a pathname is in; `/` belongs to the table section. */
-export const sectionOf = (pathname: string): (typeof SECTIONS)[number] | undefined => {
+export const sectionOf = (pathname: string): AppSection | undefined => {
 	const segment = pathname.split("/")[1] || "table";
 
 	return SECTIONS.find((section) => section.id === segment);
 };
 
-/** The route a table link opens from `pathname`: the per-table view it is in, else the grid. */
-export const tablePath = (pathname: string) => {
-	const section = sectionOf(pathname);
+export const useSection = () =>
+	sectionOf(useLocation({ select: (location) => location.pathname }));
 
-	return `/${section?.perTable ? section.id : "table"}/$table` as const;
+/** The sections the open database has, in nav rail order. */
+export const useEngineSections = () => {
+	const engine = useDatabaseEngine();
+
+	return engine ? SECTIONS.filter((section) => section.appliesTo(engine)) : [];
 };
 
 export const homePath = (engine: DatabaseEngine | undefined) =>
 	`/${(engine && SECTIONS.find((section) => section.appliesTo(engine))?.id) || "table"}` as const;
+
+/**
+ * The search of the table views: the table's schema, so same-named tables in two schemas stay
+ * apart. The grid's own keys (sort, filters, page) are nuqs's; navigation keeps them anyway.
+ */
+export const tableSearch = z.object({ tableSchema: z.string().optional().catch(undefined) });
+
+/** A link to `table` in `view`, for `<Link>` and `navigate()`, optionally filtering the grid. */
+export const tableLink = (
+	{ tableName, schemaName }: { tableName: string; schemaName?: string },
+	view: TableView = "table",
+	filters?: FilterType[],
+) => ({
+	to: `/${view}/$table` as const,
+	params: { table: tableName },
+	search: { tableSchema: schemaName, filters },
+});
+
+/** The table the URL shows. */
+export const useOpenTable = () => {
+	const tableName = useParams({ strict: false, select: (params) => params.table });
+	const schemaName = useTableSchemaName();
+
+	return tableName === undefined ? undefined : { tableName, schemaName };
+};
+
+/** A section's link. A table view keeps the open table, so switching views keeps the selection. */
+export const sectionLink = (
+	section: AppSection,
+	openTable: { tableName: string; schemaName?: string } | undefined,
+) =>
+	section.idParam === "table" && openTable
+		? tableLink(openTable, section.id)
+		: { to: `/${section.id}` as const };
+
+/** The table view a table link from `section` opens: the one it is in, else the grid. */
+export const tableViewOf = (section: AppSection | undefined): TableView =>
+	section?.idParam === "table" ? section.id : "table";

@@ -10,3 +10,6 @@ export const DEFAULTS = {
 	 */
 	API_PREFIX: "/api",
 };
+
+/** The release Sentry files the server's and the web app's reports and source maps under. */
+export const sentryRelease = (version: string) => `db-studio@${version}`;

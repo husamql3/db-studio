@@ -12,6 +12,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import type { TableRecord } from "../table.type";
@@ -101,7 +102,8 @@ describe("RowDetailsSheet", () => {
 		fixtures.cols = makeCols();
 		fixtures.rows = makeRows();
 		fixtures.saveStatus = 200;
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("pg");
 		sent = fakeServer({
 			"GET /tables/users/columns": () => ({ data: { data: fixtures.cols } }),
 			"PATCH /records": () =>

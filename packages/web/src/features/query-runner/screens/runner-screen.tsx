@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlignLeft, Heart, Save } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { useQueriesStore } from "@/stores/queries.store";
+import { useQueriesStore } from "@/features/saved-queries";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { QueryRunner, type QueryRunnerHandle } from "../components/query-runner";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";

@@ -10,6 +10,7 @@ import {
 	Navigate,
 	Outlet,
 	useLocation,
+	useParams,
 	useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -18,15 +19,15 @@ import { useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
 import { CommandPalette } from "@/components/components/command-palette";
 import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
+import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
+import { TableActionDialogs } from "@/features/tables";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
 import { useTheme } from "@/hooks/use-theme";
-import { initPosthog, posthogAnalytics } from "@/lib/posthog";
+import { posthogAnalytics } from "@/lib/posthog";
 import { sectionOf } from "@/lib/sections";
-import { initSentry } from "@/lib/sentry";
-import type { ApiError } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
+import { initTelemetry } from "@/lib/telemetry";
 
 const connectDevtoolsServerBus =
 	import.meta.env.DEV && import.meta.env.VITE_TANSTACK_SERVER_BUS === "true";
@@ -42,20 +43,17 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	const { dbType } = useDatabaseStore();
 	// Fetches the databases list and the current database, then selects one.
 	const { isInitialized, error } = useInitializeDatabase();
 
 	useEffect(() => {
-		if (error && dbType) {
-			// SAFETY: both queries are API requests, and every failed request rejects with ApiError.
-			const { status } = error as ApiError;
+		if (error) {
+			const { status } = error;
 			posthogAnalytics.capture("connection_error", {
-				db_type: dbType,
 				status_bucket: status ? (status >= 500 ? "5xx" : "4xx") : "network",
 			});
 		}
-	}, [error, dbType]);
+	}, [error]);
 
 	if (!isInitialized && !error) return <FullPageSpinner />;
 
@@ -113,11 +111,8 @@ export const Route = createRootRoute({
 
 		useEffect(() => {
 			const noticeKey = "db-studio-telemetry-notice-shown";
-			void initPosthog().then((telemetry) => {
-				if (!telemetry?.enabled) return;
-				void initSentry();
-
-				if (!localStorage.getItem(noticeKey)) {
+			void initTelemetry().then((telemetry) => {
+				if (telemetry?.enabled && !localStorage.getItem(noticeKey)) {
 					localStorage.setItem(noticeKey, "1");
 					toast.info("Anonymous usage and reliability data helps improve DB Studio.", {
 						description: "Queries, schemas, names, and values are never collected.",
@@ -127,16 +122,15 @@ export const Route = createRootRoute({
 			});
 		}, []);
 
-		useEffect(() => {
-			const page =
-				pathname === "/connect"
-					? "connect"
-					: pathname === "/"
-						? "home"
-						: (sectionOf(pathname)?.id ?? "home");
+		const tableName = useParams({ strict: false, select: (params) => params.table });
 
-			posthogAnalytics.capture("page_viewed", { page });
-		}, [pathname]);
+		useEffect(() => {
+			const page = pathname === "/connect" ? "connect" : sectionOf(pathname)?.id;
+
+			if (page) posthogAnalytics.capture("page_viewed", { page });
+
+			if (page === "table" && tableName) posthogAnalytics.capture("table_viewed");
+		}, [pathname, tableName]);
 
 		// Pieces that query the open database stay out of the Connect page.
 		const isInApp = Boolean(active) && !isConnectPage;
@@ -170,7 +164,14 @@ export const Route = createRootRoute({
 					position="top-right"
 					theme={resolvedTheme}
 				/>
-				{isInApp && <TableBuilderOverlay />}
+				{/* Features' app-wide overlays: whichever screen is open, they can be opened. */}
+				{isInApp && (
+					<>
+						<TableBuilderOverlay />
+						<EditTableSheet />
+						<TableActionDialogs />
+					</>
+				)}
 				<SettingsOverlay />
 				<TanStackDevtools
 					config={{

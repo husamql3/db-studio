@@ -7,6 +7,8 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
+// A relative import: the config loader leaves workspace packages to Node, which cannot run their TypeScript.
+import { sentryRelease } from "../shared/src/constants/defaults";
 
 const serverPackage = JSON.parse(
 	readFileSync(fileURLToPath(new URL("../server/package.json", import.meta.url)), "utf8"),
@@ -19,26 +21,11 @@ const faviconByMode: Record<string, string> = {
 	staging: "/favicon-stage.png",
 };
 
-// Devtools packages to exclude from production builds
-const devtoolsPackages = [
-	"@tanstack/react-devtools",
-	"@tanstack/react-query-devtools",
-	"@tanstack/react-router-devtools",
-	"@tanstack/react-ai-devtools",
-	"@tanstack/ai-devtools-core",
-];
-
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
 	const isProduction = mode === "production";
 	const shouldUploadSourceMaps = isProduction && Boolean(process.env.SENTRY_AUTH_TOKEN);
 	const port = Number.parseInt(process.env.PORT ?? "3001", 10);
-	const emptyModule = fileURLToPath(new URL("./src/lib/empty-module.ts", import.meta.url));
-
-	// Replace devtools with empty modules in production
-	const devtoolsAliases = isProduction
-		? Object.fromEntries(devtoolsPackages.map((pkg) => [pkg, emptyModule]))
-		: undefined;
 
 	return {
 		define: {
@@ -67,13 +54,8 @@ export default defineConfig(({ mode }) => {
 							return "icons";
 						}
 
-						// TanStack libraries (excluding devtools, and the AI packages, which the assistant loads
-						// when it first opens)
-						if (
-							id.includes("@tanstack") &&
-							!id.includes("@tanstack/ai") &&
-							!devtoolsPackages.some((pkg) => id.includes(pkg))
-						) {
+						// TanStack libraries, except the AI packages, which the assistant loads when it first opens
+						if (id.includes("@tanstack") && !id.includes("@tanstack/ai")) {
 							return "tanstack";
 						}
 
@@ -98,7 +80,6 @@ export default defineConfig(({ mode }) => {
 				"@tanstack/react-router",
 				"@tanstack/ai-react",
 				"lucide-react",
-				"dayjs",
 			],
 			// Exclude heavy deps from pre-bundling if not needed immediately
 			exclude: [
@@ -137,7 +118,7 @@ export default defineConfig(({ mode }) => {
 							org: "husamql3",
 							project: "db-studio-web",
 							url: "https://de.sentry.io",
-							release: { name: `db-studio@${serverPackage.version}` },
+							release: { name: sentryRelease(serverPackage.version) },
 							sourcemaps: { filesToDeleteAfterUpload: "dist/**/*.map" },
 							silent: true,
 						}),
@@ -147,21 +128,11 @@ export default defineConfig(({ mode }) => {
 		resolve: {
 			alias: {
 				"@": fileURLToPath(new URL("./src", import.meta.url)),
-				...devtoolsAliases,
 			},
 		},
 		server: {
 			port,
 			host: true,
-			proxy: {
-				"/api": {
-					target: process.env.VITE_API_PROXY_TARGET ?? "https://api.db-studio.localhost",
-					changeOrigin: true,
-					secure: false,
-					// No rewrite: the server owns the /api namespace, so forward the
-					// prefix intact instead of stripping it. See db-studio#214.
-				},
-			},
 		},
 	};
 });

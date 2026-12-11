@@ -156,9 +156,14 @@ for (const engine of engines) {
 		);
 
 		assert.equal(res.status, 200, res.text);
-		assert.equal(res.json.data.readOnly, true);
 
-		return { readOnly: res.json.data.readOnly };
+		const { readOnly } = res.json.data.connections.find(
+			(connection: { id: string }) => connection.id === savedId,
+		);
+
+		assert.equal(readOnly, true);
+
+		return { readOnly };
 	});
 
 	await step("old read-write connection is closed", async () => {

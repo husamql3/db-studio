@@ -14,14 +14,10 @@ import { useDatabaseStore } from "@/stores/database.store";
 export const useCreateTable = () => {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createTableMutation, isPending: isCreatingTable } = useMutation<
-		string,
-		ApiError,
-		CreateTableSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createTableMutation, isPending: isCreatingTable } = useMutation({
+		mutationFn: async (data: CreateTableSchemaType) => {
 			const res = await createTableRequest(data, selectedDatabase);
 
 			return res.data.data;
@@ -30,7 +26,7 @@ export const useCreateTable = () => {
 			await queryClient.invalidateQueries({ queryKey: tableKeys.lists() });
 			void navigate({ to: "/table/$table", params: { table: tableName } });
 
-			if (dbType) posthogAnalytics.capture("table_created", { db_type: dbType });
+			posthogAnalytics.capture("table_created");
 		},
 	});
 

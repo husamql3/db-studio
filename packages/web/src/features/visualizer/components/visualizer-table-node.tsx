@@ -6,7 +6,7 @@ import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
 import { ColumnKeyIcon } from "@/features/schema";
 import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { CONSTANTS } from "@/utils/constants";
+import { tableLink } from "@/lib/sections";
 
 export const HEADER_HEIGHT = 36;
 export const ROW_HEIGHT = 28;
@@ -61,9 +61,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					{table.tableName}
 				</span>
 				<Link
-					to="/table/$table"
-					params={{ table: table.tableName }}
-					search={{ [CONSTANTS.TABLE_SCHEMA]: table.schemaName }}
+					{...tableLink(table)}
 					aria-label={`Open ${table.tableName}`}
 					title="Open table"
 					className="nodrag rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"

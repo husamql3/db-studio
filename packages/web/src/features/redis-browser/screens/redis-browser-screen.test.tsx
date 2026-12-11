@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { encodeTextValue } from "../components/redis-value";
 import { RedisBrowserScreen } from "./redis-browser-screen";
 
@@ -19,7 +20,8 @@ describe("Open in runner", () => {
 		["a control character", "a\u0001b", "HGETALL a\u0001b"],
 	])("loads a key with %s as the runner reads it back", async (_, name, command) => {
 		const key = encodeTextValue(name);
-		useDatabaseStore.setState({ selectedDatabase: "0", dbType: "redis" });
+		useDatabaseStore.setState({ selectedDatabase: "0" });
+		connectTo("redis");
 
 		const detail: KeyDetailsResultSchemaType = {
 			key,

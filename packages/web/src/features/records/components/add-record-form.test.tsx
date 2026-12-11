@@ -9,6 +9,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { AddRecordForm } from "./add-record-form";
 
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
@@ -19,7 +20,8 @@ vi.mock("@/lib/logger", () => ({
 
 /** Opens the add-record form of `users` with `cols`; returns the requests sent. */
 const openForm = (cols: ColumnInfoSchemaType[]) => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
+	connectTo("pg");
 
 	const sent = fakeServer({
 		"GET /tables/users/columns": { data: { data: cols } },

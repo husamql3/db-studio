@@ -30,6 +30,10 @@ type PersonalPreferencesState = {
 	toggleTheme: () => void;
 	setSidebarWidth: (width: number) => void;
 	setSidebarMode: (mode: SidebarMode) => void;
+	/** Shows the sidebar pinned, or hides it. */
+	toggleSidebar: () => void;
+	/** Unpinning keeps the sidebar over the content until the pointer leaves it. */
+	toggleSidebarPin: () => void;
 	setTabSize: (tabSize: TabSize) => void;
 	setEditorFontSize: (fontSize: EditorFontSize) => void;
 	setEditorWordWrap: (wordWrap: boolean) => void;
@@ -64,6 +68,10 @@ export const usePersonalPreferencesStore = create<PersonalPreferencesState>()(
 				set((state) => ({
 					sidebar: { ...state.sidebar, mode },
 				})),
+			toggleSidebar: () =>
+				get().setSidebarMode(get().sidebar.mode === "hidden" ? "pinned" : "hidden"),
+			toggleSidebarPin: () =>
+				get().setSidebarMode(get().sidebar.mode === "pinned" ? "peek" : "pinned"),
 			setTabSize: (tabSize) =>
 				set((state) => ({
 					editor: { ...state.editor, tabSize },

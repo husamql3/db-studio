@@ -1,19 +1,19 @@
-import type {
-	BaseResponse,
-	CreateKeySchemaType,
-	DeleteKeyResultSchemaType,
-	KeyActionSchemaType,
-	KeyDetailsResultSchemaType,
-	KeyRawResultSchemaType,
-	KeyScanResultSchemaType,
-	KeyWriteResultSchemaType,
-	RedisKeyTypeSchemaType,
+import {
+	type BaseResponse,
+	type CreateKeySchemaType,
+	type DeleteKeyResultSchemaType,
+	type KeyActionSchemaType,
+	type KeyDetailsResultSchemaType,
+	type KeyRawResultSchemaType,
+	type KeyScanResultSchemaType,
+	type KeyWriteResultSchemaType,
+	type RedisKeyTypeSchemaType,
+	KEY_RAW_CHUNK_BYTES,
+	redisKeyParam,
 } from "@db-studio/shared/types";
 import { api } from "./client";
 
-const keyPath = (key: string): string => key || "-";
-
-export interface ScanRedisKeysParams {
+interface ScanRedisKeysParams {
 	db: string;
 	cursor?: string;
 	limit?: number;
@@ -29,9 +29,9 @@ export const getRedisKey = ({
 	db,
 	key,
 	cursor,
-	limit = 100,
-	full = false,
-	direction = "forward",
+	limit,
+	full,
+	direction,
 }: {
 	db: string;
 	key: string;
@@ -40,7 +40,7 @@ export const getRedisKey = ({
 	full?: boolean;
 	direction?: "forward" | "backward";
 }) =>
-	api.get<BaseResponse<KeyDetailsResultSchemaType>>(`/keys/${keyPath(key)}`, {
+	api.get<BaseResponse<KeyDetailsResultSchemaType>>(`/keys/${redisKeyParam(key)}`, {
 		params: { db, cursor, limit, full, direction },
 	});
 
@@ -55,8 +55,8 @@ export const getRedisStringChunk = ({
 	offset: number;
 	expectedRevision: string;
 }) =>
-	api.get<BaseResponse<KeyRawResultSchemaType>>(`/keys/${keyPath(key)}/raw`, {
-		params: { db, offset, limit: 1024 * 1024, expectedRevision },
+	api.get<BaseResponse<KeyRawResultSchemaType>>(`/keys/${redisKeyParam(key)}/raw`, {
+		params: { db, offset, limit: KEY_RAW_CHUNK_BYTES, expectedRevision },
 	});
 
 export const createRedisKey = ({ db, data }: { db: string; data: CreateKeySchemaType }) =>
@@ -71,9 +71,13 @@ export const applyRedisKeyAction = ({
 	key: string;
 	data: KeyActionSchemaType;
 }) =>
-	api.post<BaseResponse<KeyWriteResultSchemaType>>(`/keys/${keyPath(key)}/actions`, data, {
-		params: { db },
-	});
+	api.post<BaseResponse<KeyWriteResultSchemaType>>(
+		`/keys/${redisKeyParam(key)}/actions`,
+		data,
+		{
+			params: { db },
+		},
+	);
 
 export const deleteRedisKey = ({
 	db,
@@ -86,6 +90,6 @@ export const deleteRedisKey = ({
 	expectedRevision: string;
 	force?: boolean;
 }) =>
-	api.delete<BaseResponse<DeleteKeyResultSchemaType>>(`/keys/${keyPath(key)}`, {
+	api.delete<BaseResponse<DeleteKeyResultSchemaType>>(`/keys/${redisKeyParam(key)}`, {
 		params: { db, expectedRevision, force },
 	});

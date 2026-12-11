@@ -1,4 +1,3 @@
-import type { DeleteRecordResult } from "@db-studio/shared/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { TableRecord } from "@/features/tables/table.type";
@@ -18,14 +17,14 @@ export const useDeleteCells = ({
 }) => {
 	const queryClient = useQueryClient();
 	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
 	const {
 		mutateAsync,
 		isPending: isDeletingCells,
 		reset: resetDeleteResult,
-	} = useMutation<DeleteRecordResult, ApiError, { rows: TableRecord[]; force: boolean }>({
-		mutationFn: async ({ rows, force }) => {
+	} = useMutation({
+		mutationFn: async ({ rows, force }: { rows: TableRecord[]; force: boolean }) => {
 			// useTableCapabilities refuses a delete unless exactly one column identifies a row.
 			const [keyColumn] = rowKeyColumns(tableCols ?? []);
 
@@ -48,7 +47,7 @@ export const useDeleteCells = ({
 
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_deleted", { db_type: dbType });
+			posthogAnalytics.capture("record_deleted");
 		},
 	});
 

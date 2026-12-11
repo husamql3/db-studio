@@ -7,39 +7,30 @@ import { useDatabaseStore } from "@/stores/database.store";
 const databasesListQuery = queryOptions({
 	queryKey: databaseKeys.list(),
 	queryFn: getDatabases,
-	select: (response) => response.data.data,
+	select: (response) => response.data.data.databases,
 	staleTime: 1000 * 60 * 5,
 });
 
 export const useDatabasesList = () => {
-	const {
-		data,
-		isLoading: isLoadingDatabases,
-		error: databasesError,
-		refetch: refetchDatabases,
-		isRefetching: isRefetchingDatabases,
-	} = useQuery(databasesListQuery);
+	const { data, isLoading, refetch, isRefetching } = useQuery(databasesListQuery);
 
 	return {
-		databases: data?.databases,
-		dbType: data?.dbType,
-		isLoadingDatabases,
-		databasesError,
-		refetchDatabases,
-		isRefetchingDatabases,
+		databases: data,
+		isLoadingDatabases: isLoading,
+		refetchDatabases: refetch,
+		isRefetchingDatabases: isRefetching,
 	};
 };
 
 /**
- * Sets the store's engine and selected database from the server: the current database, else the
- * first listed. Initialized once both are in the store, so the app's requests go to the engine's
- * routes from the start.
+ * Selects the server's current database, else the first listed. Initialized once one is selected
+ * (or there is none), so the app's first requests already name it.
  */
 export const useInitializeDatabase = () => {
-	const { dbType, selectedDatabase, setSelectedDatabase, setDbType } = useDatabaseStore();
+	const { selectedDatabase, setSelectedDatabase } = useDatabaseStore();
 
 	const {
-		data: databasesData,
+		data: databases,
 		isLoading: isLoadingDatabases,
 		error: databasesError,
 	} = useQuery(databasesListQuery);
@@ -51,17 +42,12 @@ export const useInitializeDatabase = () => {
 		error: currentDatabaseError,
 	} = useQuery({
 		queryKey: databaseKeys.current(),
-		queryFn: async () => (await getCurrentDatabase()).data.data,
+		queryFn: async () => (await getCurrentDatabase()).data.data.db,
 		staleTime: 1000 * 60 * 5,
 	});
 
 	const isLoading = isLoadingDatabases || isLoadingCurrentDatabase;
-	const serverDbType = currentDatabase?.dbType ?? databasesData?.dbType;
-	const databaseToSelect = currentDatabase?.db || databasesData?.databases?.[0]?.name;
-
-	useEffect(() => {
-		if (serverDbType) setDbType(serverDbType);
-	}, [serverDbType, setDbType]);
+	const databaseToSelect = currentDatabase || databases?.[0]?.name;
 
 	useEffect(() => {
 		if (!isLoading && !selectedDatabase && databaseToSelect) {
@@ -70,11 +56,7 @@ export const useInitializeDatabase = () => {
 	}, [isLoading, selectedDatabase, databaseToSelect, setSelectedDatabase]);
 
 	return {
-		currentDatabase,
-		databases: databasesData?.databases,
-		isLoading,
-		isInitialized:
-			!isLoading && dbType !== null && (selectedDatabase !== null || !databaseToSelect),
+		isInitialized: !isLoading && (selectedDatabase !== null || !databaseToSelect),
 		error: databasesError || currentDatabaseError,
 	};
 };

@@ -1,5 +1,4 @@
 import { useSearch } from "@tanstack/react-router";
-import { CONSTANTS } from "@/utils/constants";
 
 /**
  * The open table's schema, from the URL. Undefined on engines without schemas and on links
@@ -7,9 +6,5 @@ import { CONSTANTS } from "@/utils/constants";
  * Read through the router, not nuqs: nuqs does not see router navigations, so a mounted
  * component would keep the previous table's schema.
  */
-export const useTableSchemaName = () => {
-	const search = useSearch({ strict: false });
-	const schemaName = CONSTANTS.TABLE_SCHEMA in search && search[CONSTANTS.TABLE_SCHEMA];
-
-	return typeof schemaName === "string" ? schemaName : undefined;
-};
+export const useTableSchemaName = () =>
+	useSearch({ strict: false, select: (search) => search.tableSchema });

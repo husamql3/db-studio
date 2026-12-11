@@ -1,3 +1,4 @@
+import type { TableInfoSchemaType } from "@db-studio/shared/types";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -13,12 +14,8 @@ import { useNavigate } from "@tanstack/react-router";
 import {
 	Brain,
 	ChevronLeft,
-	Code,
 	Columns2,
-	Copy,
 	Database,
-	Download,
-	GitBranch,
 	KeyRound,
 	ListTree,
 	MessageSquare,
@@ -36,13 +33,11 @@ import {
 	Upload,
 } from "lucide-react";
 import { openAddRecord } from "@/features/records";
-import { useCopyTableSchema } from "@/features/table-builder";
-import { useExportFile } from "@/features/tables";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { NO_TABLE_HINT, useTableActions } from "@/features/tables";
 import { useTablesList } from "@/hooks/use-tables-list";
 import { useTheme } from "@/hooks/use-theme";
 import { isMac } from "@/lib/platform";
-import { posthogAnalytics } from "@/lib/posthog";
+import { sectionLink, tableLink, useEngineSections } from "@/lib/sections";
 import {
 	askAssistant,
 	draftQueryWithAssistant,
@@ -50,28 +45,23 @@ import {
 } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
-import { CONSTANTS } from "@/utils/constants";
 import { tableId } from "@/utils/table-id";
-import {
-	NO_TABLE_HINT,
-	useCommandPaletteCapabilities,
-} from "./use-command-palette-capabilities";
+import { useCommandPaletteCapabilities } from "./use-command-palette-capabilities";
 import { useCommandPaletteState } from "./use-command-palette-state";
 
 export function CommandPalette() {
 	const navigate = useNavigate();
-	const openSchema = useTableSchemaName();
 	const { openOverlay } = useOverlayStore();
 
 	const {
 		sidebar: { mode: sidebarMode },
-		setSidebarMode,
+		toggleSidebar,
+		toggleSidebarPin,
 	} = usePersonalPreferencesStore();
 
 	const { toggleTheme, isDark } = useTheme();
+	const sections = useEngineSections();
 	const { tablesList, isLoadingTablesList, errorTablesList } = useTablesList();
-	const { exportFile, isExportingFile } = useExportFile();
-	const { copyTableSchema, isCopyingSchema } = useCopyTableSchema();
 
 	const {
 		open,
@@ -87,9 +77,8 @@ export function CommandPalette() {
 	} = useCommandPaletteState();
 
 	const {
-		pathname,
-		activeTable,
-		dbType,
+		section,
+		openTable,
 		canCreateTable,
 		canEditRecords,
 		recordsHint,
@@ -98,21 +87,11 @@ export function CommandPalette() {
 		hasSection,
 	} = useCommandPaletteCapabilities();
 
-	const handleNavigateToTable = (tableName: string, schemaName: string | undefined) => {
-		handleAction(() => {
-			if (dbType) {
-				posthogAnalytics.capture("table_viewed", { db_type: dbType });
-			}
+	const tableActions = useTableActions(openTable);
 
-			// Reset search params: sort/filter/cursor keys from the previous
-			// table must not leak into the newly opened one.
-			navigate({
-				to: "/table/$table",
-				params: { table: tableName },
-				search: { [CONSTANTS.TABLE_SCHEMA]: schemaName },
-			});
-		});
-	};
+	// The link sets the whole search, so the previous table's sort, filters and page don't leak in.
+	const handleNavigateToTable = (table: TableInfoSchemaType) =>
+		handleAction(() => navigate(tableLink(table)));
 
 	const placeholder =
 		mode === "all" ? "Search commands... (type > for tables)" : "Search tables...";
@@ -161,7 +140,7 @@ export function CommandPalette() {
 								<CommandItem
 									key={tableId(table)}
 									value={tableId(table)}
-									onSelect={() => handleNavigateToTable(table.tableName, table.schemaName)}
+									onSelect={() => handleNavigateToTable(table)}
 								>
 									<Database className="mr-2 size-4 text-primary" />
 									<div className="flex flex-1 items-center justify-between">
@@ -215,96 +194,19 @@ export function CommandPalette() {
 						)}
 
 						<CommandGroup heading="Go to">
-							{hasSection("table") && (
+							{sections.map((target) => (
 								<CommandItem
-									onSelect={() => handleAction(() => navigate({ to: "/" }))}
-									keywords={["go", "navigate", "home", "tables"]}
+									key={target.id}
+									onSelect={() => handleAction(() => navigate(sectionLink(target, openTable)))}
+									keywords={["go", "navigate", ...target.keywords]}
 								>
-									<Table2 className="mr-2 size-4" />
+									<target.icon className="mr-2 size-4" />
 									<div className="flex flex-col">
-										<span>Go to Tables</span>
-										<span className="text-xs text-muted-foreground">
-											Open the tables overview
-										</span>
+										<span>Go to {target.label}</span>
+										<span className="text-xs text-muted-foreground">{target.description}</span>
 									</div>
 								</CommandItem>
-							)}
-							<CommandItem
-								onSelect={() => handleAction(() => navigate({ to: "/runner" }))}
-								keywords={["go", "navigate", "sql", "query", "runner", "editor"]}
-							>
-								<Code className="mr-2 size-4" />
-								<div className="flex flex-col">
-									<span>Go to Query Runner</span>
-									<span className="text-xs text-muted-foreground">
-										Write and execute queries
-									</span>
-								</div>
-							</CommandItem>
-							{hasSection("schema") && (
-								<CommandItem
-									disabled={!activeTable}
-									onSelect={() => {
-										if (!activeTable) return;
-										const table = activeTable;
-										handleAction(() =>
-											navigate({
-												to: "/schema/$table",
-												params: { table },
-												search: { [CONSTANTS.TABLE_SCHEMA]: openSchema },
-											}),
-										);
-									}}
-									keywords={["go", "navigate", "schema", "columns"]}
-								>
-									<GitBranch className="mr-2 size-4" />
-									<div className="flex flex-col">
-										<span>Go to Schema</span>
-										<span className="text-xs text-muted-foreground">
-											{activeTable ? `View the schema of ${activeTable}` : NO_TABLE_HINT}
-										</span>
-									</div>
-								</CommandItem>
-							)}
-							{hasSection("indexes") && (
-								<CommandItem
-									disabled={!activeTable}
-									onSelect={() => {
-										if (!activeTable) return;
-										const table = activeTable;
-										handleAction(() =>
-											navigate({
-												to: "/indexes/$table",
-												params: { table },
-												search: { [CONSTANTS.TABLE_SCHEMA]: openSchema },
-											}),
-										);
-									}}
-									keywords={["go", "navigate", "indexes", "index"]}
-								>
-									<ListTree className="mr-2 size-4" />
-									<div className="flex flex-col">
-										<span>Go to Indexes</span>
-										<span className="text-xs text-muted-foreground">
-											{activeTable ? `View the indexes of ${activeTable}` : NO_TABLE_HINT}
-										</span>
-									</div>
-								</CommandItem>
-							)}
-							{hasSection("browser") && (
-								<CommandItem
-									onSelect={() => handleAction(() => navigate({ to: "/browser" }))}
-									keywords={["go", "navigate", "redis", "browser", "keys"]}
-								>
-									<Database className="mr-2 size-4" />
-									<div className="flex flex-col">
-										<span>Go to Redis Browser</span>
-										<span className="text-xs text-muted-foreground">
-											Browse keys across logical databases
-										</span>
-									</div>
-								</CommandItem>
-							)}
+							))}
 						</CommandGroup>
 
 						<CommandSeparator />
@@ -336,13 +238,12 @@ export function CommandPalette() {
 							</CommandItem>
 							{hasSection("schema") && (
 								<CommandItem
-									disabled={!activeTable}
+									disabled={!openTable}
 									onSelect={() => {
-										if (!activeTable) return;
-										const table = activeTable;
+										if (!openTable) return;
 										handleAction(() =>
 											askAssistant(
-												`Explain the schema of table "${table}": what each column stores and how it relates to other tables.`,
+												`Explain the schema of table "${openTable.tableName}": what each column stores and how it relates to other tables.`,
 											),
 										);
 									}}
@@ -352,8 +253,8 @@ export function CommandPalette() {
 									<div className="flex flex-col">
 										<span>Explain Table Schema</span>
 										<span className="text-xs text-muted-foreground">
-											{activeTable
-												? `Understand the structure of ${activeTable} with AI`
+											{openTable
+												? `Understand the structure of ${openTable?.tableName} with AI`
 												: NO_TABLE_HINT}
 										</span>
 									</div>
@@ -384,9 +285,7 @@ export function CommandPalette() {
 								<CommandItem
 									onSelect={() =>
 										handleAction(() => {
-											if (!pathname.startsWith("/browser")) {
-												navigate({ to: "/browser" });
-											}
+											if (section?.id !== "browser") navigate({ to: "/browser" });
 
 											openOverlay("redis-browser.create-key");
 										})
@@ -414,7 +313,7 @@ export function CommandPalette() {
 											<span>Add New Row</span>
 											<span className="text-xs text-muted-foreground">
 												{canEditRecords
-													? `Insert a new record into ${activeTable}`
+													? `Insert a new record into ${openTable?.tableName}`
 													: recordsHint}
 											</span>
 										</div>
@@ -429,7 +328,7 @@ export function CommandPalette() {
 											<span>Bulk Insert Records</span>
 											<span className="text-xs text-muted-foreground">
 												{canEditRecords
-													? `Import many records into ${activeTable}`
+													? `Import many records into ${openTable?.tableName}`
 													: recordsHint}
 											</span>
 										</div>
@@ -443,23 +342,20 @@ export function CommandPalette() {
 										<div className="flex flex-col">
 											<span>Add Column</span>
 											<span className="text-xs text-muted-foreground">
-												{canEditSchema ? `Add a column to ${activeTable}` : schemaHint}
+												{canEditSchema
+													? `Add a column to ${openTable?.tableName}`
+													: schemaHint}
 											</span>
 										</div>
 									</CommandItem>
 									{hasSection("indexes") && (
 										<CommandItem
-											disabled={!activeTable}
+											disabled={!openTable}
 											onSelect={() => {
-												if (!activeTable) return;
-												const table = activeTable;
+												if (!openTable) return;
 												handleAction(() => {
-													if (!pathname.startsWith("/indexes/")) {
-														navigate({
-															to: "/indexes/$table",
-															params: { table },
-															search: { [CONSTANTS.TABLE_SCHEMA]: openSchema },
-														});
+													if (section?.id !== "indexes") {
+														navigate(tableLink(openTable, "indexes"));
 													}
 
 													openOverlay("indexes.create-index");
@@ -471,80 +367,29 @@ export function CommandPalette() {
 											<div className="flex flex-col">
 												<span>Create Index</span>
 												<span className="text-xs text-muted-foreground">
-													{activeTable ? `Create an index on ${activeTable}` : NO_TABLE_HINT}
+													{openTable
+														? `Create an index on ${openTable?.tableName}`
+														: NO_TABLE_HINT}
 												</span>
 											</div>
 										</CommandItem>
 									)}
-									<CommandItem
-										disabled={!activeTable || isExportingFile}
-										onSelect={() => {
-											if (!activeTable) return;
-											const tableName = activeTable;
-											handleAction(() => {
-												exportFile({
-													tableName,
-													schemaName: openSchema,
-													format: "csv",
-												});
-											});
-										}}
-										keywords={["export", "download", "csv"]}
-									>
-										<Download className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Export Table as CSV</span>
-											<span className="text-xs text-muted-foreground">
-												{activeTable ? `Download ${activeTable} as a CSV file` : NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
-									<CommandItem
-										disabled={!activeTable || isExportingFile}
-										onSelect={() => {
-											if (!activeTable) return;
-											const tableName = activeTable;
-											handleAction(() => {
-												exportFile({
-													tableName,
-													schemaName: openSchema,
-													format: "json",
-												});
-											});
-										}}
-										keywords={["export", "download", "json"]}
-									>
-										<Download className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Export Table as JSON</span>
-											<span className="text-xs text-muted-foreground">
-												{activeTable
-													? `Download ${activeTable} as a JSON file`
-													: NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
-									<CommandItem
-										disabled={!activeTable || isCopyingSchema}
-										onSelect={() => {
-											if (!activeTable) return;
-											const tableName = activeTable;
-											handleAction(() => {
-												void copyTableSchema(tableName, openSchema);
-											});
-										}}
-										keywords={["copy", "schema", "ddl", "clipboard"]}
-									>
-										<Copy className="mr-2 size-4" />
-										<div className="flex flex-col">
-											<span>Copy Table Schema</span>
-											<span className="text-xs text-muted-foreground">
-												{activeTable
-													? `Copy the schema of ${activeTable} to the clipboard`
-													: NO_TABLE_HINT}
-											</span>
-										</div>
-									</CommandItem>
+									{tableActions.map((action) => (
+										<CommandItem
+											key={action.id}
+											disabled={Boolean(action.disabledReason)}
+											onSelect={() => handleAction(action.run)}
+											keywords={action.keywords}
+										>
+											<action.icon className="mr-2 size-4" />
+											<div className="flex flex-col">
+												<span>{action.label}</span>
+												<span className="text-xs text-muted-foreground">
+													{action.disabledReason ?? action.description}
+												</span>
+											</div>
+										</CommandItem>
+									))}
 								</>
 							)}
 							<CommandItem
@@ -569,11 +414,7 @@ export function CommandPalette() {
 
 						<CommandGroup heading="View & Settings">
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										setSidebarMode(sidebarMode === "hidden" ? "peek" : "hidden"),
-									)
-								}
+								onSelect={() => handleAction(toggleSidebar)}
 								keywords={["sidebar", "show", "hide", "toggle", "view"]}
 							>
 								<Sidebar className="mr-2 size-4" />
@@ -585,11 +426,7 @@ export function CommandPalette() {
 								</div>
 							</CommandItem>
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										setSidebarMode(sidebarMode === "pinned" ? "peek" : "pinned"),
-									)
-								}
+								onSelect={() => handleAction(toggleSidebarPin)}
 								keywords={["sidebar", "pin", "unpin"]}
 							>
 								{sidebarMode === "pinned" ? (
@@ -643,9 +480,7 @@ export function CommandPalette() {
 												key={tableId(table)}
 												value={tableId(table)}
 												keywords={["table", "recent", table.tableName]}
-												onSelect={() =>
-													handleNavigateToTable(table.tableName, table.schemaName)
-												}
+												onSelect={() => handleNavigateToTable(table)}
 											>
 												<Database className="mr-2 size-4" />
 												<div className="flex flex-col">

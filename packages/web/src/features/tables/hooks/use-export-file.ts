@@ -13,13 +13,9 @@ type ExportFileParams = {
 };
 
 export const useExportFile = () => {
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation<
-		void,
-		ApiError,
-		ExportFileParams
-	>({
+	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation({
 		mutationFn: async ({ tableName, schemaName, format }: ExportFileParams) => {
 			const response = await exportTable({
 				tableName,
@@ -43,7 +39,7 @@ export const useExportFile = () => {
 				encodedName ? decodeURIComponent(encodedName) : "",
 			);
 
-			if (dbType) posthogAnalytics.capture("record_exported", { db_type: dbType, format });
+			posthogAnalytics.capture("record_exported", { format });
 		},
 	});
 

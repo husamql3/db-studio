@@ -81,13 +81,22 @@ interface DatabaseEngineBase {
 		| { onUpdate: readonly ForeignKeyAction[]; onDelete: readonly ForeignKeyAction[] };
 }
 
-/** How a URL scheme names its database. */
-export type ProtocolTraits =
+/** How a URL scheme names its database, and how the connect form and the website show it. */
+export type ProtocolTraits = {
+	/** The product the scheme connects to, when not the engine's label. */
+	label?: string;
+	/** A URL in the scheme's syntax. The connect form offers the schemes that have one. */
+	example?: string;
+} & (
 	| {
 			/** The server port when the URL names none. */
 			defaultPort: number;
 			/** The scheme the driver expects, for a wire-compatible alias it does not know. */
 			driverScheme?: string;
+			/** How a URL asks for TLS: a query parameter, or the scheme's TLS variant. */
+			tls?: { param: string } | { scheme: string };
+			/** What the URL path names, when not a database. */
+			databaseLabel?: string;
 	  }
 	/** `scheme://<path>`: a local file, or `:memory:`. */
 	| { file: true }
@@ -96,7 +105,8 @@ export type ProtocolTraits =
 			hosted: true;
 			/** The service to name instead of the URL's host, when that host is no address. */
 			service?: string;
-	  };
+	  }
+);
 
 export type SqlInsertDialect = {
 	/** Opening identifier quote; `[` closes with `]`. */
@@ -144,9 +154,13 @@ export const DATABASE_ENGINES = {
 	pg: {
 		label: "PostgreSQL",
 		protocols: {
-			postgres: { defaultPort: 5432 },
+			postgres: {
+				defaultPort: 5432,
+				tls: { param: "sslmode=require" },
+				example: "postgres://user:password@localhost:5432/mydb",
+			},
 			postgresql: { defaultPort: 5432 },
-			cockroachdb: { defaultPort: 26257, driverScheme: "postgresql" },
+			cockroachdb: { defaultPort: 26257, driverScheme: "postgresql", label: "CockroachDB" },
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
@@ -176,10 +190,14 @@ export const DATABASE_ENGINES = {
 	mysql: {
 		label: "MySQL",
 		protocols: {
-			mysql: { defaultPort: 3306 },
+			mysql: {
+				defaultPort: 3306,
+				tls: { param: "sslmode=require" },
+				example: "mysql://user:password@localhost:3306/mydb",
+			},
 			mysql2: { defaultPort: 3306 },
-			mariadb: { defaultPort: 3306, driverScheme: "mysql" },
-			tidb: { defaultPort: 4000, driverScheme: "mysql" },
+			mariadb: { defaultPort: 3306, driverScheme: "mysql", label: "MariaDB" },
+			tidb: { defaultPort: 4000, driverScheme: "mysql", label: "TiDB" },
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
@@ -205,7 +223,14 @@ export const DATABASE_ENGINES = {
 	},
 	mssql: {
 		label: "SQL Server",
-		protocols: { mssql: { defaultPort: 1433 }, sqlserver: { defaultPort: 1433 } },
+		protocols: {
+			mssql: { defaultPort: 1433 },
+			sqlserver: {
+				defaultPort: 1433,
+				tls: { param: "encrypt=true" },
+				example: "sqlserver://sa:password@localhost:1433/master",
+			},
+		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: true,
@@ -233,7 +258,14 @@ export const DATABASE_ENGINES = {
 	},
 	mongodb: {
 		label: "MongoDB",
-		protocols: { mongodb: { defaultPort: 27017 }, "mongodb+srv": { defaultPort: 27017 } },
+		protocols: {
+			mongodb: {
+				defaultPort: 27017,
+				tls: { param: "tls=true" },
+				example: "mongodb://user:password@localhost:27017/mydb",
+			},
+			"mongodb+srv": { defaultPort: 27017 },
+		},
 		dataModel: "document",
 		editorLanguage: "json",
 		liveMode: false,
@@ -254,9 +286,18 @@ export const DATABASE_ENGINES = {
 	sqlite: {
 		label: "SQLite / libSQL / D1",
 		protocols: {
-			sqlite: { file: true },
-			libsql: { hosted: true },
-			d1: { hosted: true, service: "Cloudflare D1" },
+			sqlite: { file: true, label: "SQLite", example: "sqlite:///absolute/path/to/app.db" },
+			libsql: {
+				hosted: true,
+				label: "Turso",
+				example: "libsql://my-db-my-org.turso.io?authToken=TOKEN",
+			},
+			d1: {
+				hosted: true,
+				service: "Cloudflare D1",
+				label: "Cloudflare D1",
+				example: "d1://ACCOUNT_ID/DATABASE_ID?authToken=API_TOKEN",
+			},
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
@@ -282,7 +323,15 @@ export const DATABASE_ENGINES = {
 	},
 	redis: {
 		label: "Redis",
-		protocols: { redis: { defaultPort: 6379 }, rediss: { defaultPort: 6379 } },
+		protocols: {
+			redis: {
+				defaultPort: 6379,
+				tls: { scheme: "rediss" },
+				databaseLabel: "Database index",
+				example: "redis://:password@localhost:6379/0",
+			},
+			rediss: { defaultPort: 6379 },
+		},
 		dataModel: "key-value",
 		editorLanguage: "plaintext",
 		liveMode: false,
@@ -302,7 +351,7 @@ export const DATABASE_ENGINES = {
 	},
 	duckdb: {
 		label: "DuckDB",
-		protocols: { duckdb: { file: true } },
+		protocols: { duckdb: { file: true, example: "duckdb:///absolute/path/to/data.duckdb" } },
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: true,
@@ -331,7 +380,13 @@ export const DATABASE_ENGINES = {
 	},
 	oracle: {
 		label: "Oracle",
-		protocols: { oracle: { defaultPort: 1521 } },
+		protocols: {
+			oracle: {
+				defaultPort: 1521,
+				databaseLabel: "Service name",
+				example: "oracle://user:password@localhost:1521/FREEPDB1",
+			},
+		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: true,
@@ -362,7 +417,14 @@ export const DATABASE_ENGINES = {
 	},
 	clickhouse: {
 		label: "ClickHouse",
-		protocols: { clickhouse: { defaultPort: 8123 }, clickhouses: { defaultPort: 8443 } },
+		protocols: {
+			clickhouse: {
+				defaultPort: 8123,
+				tls: { scheme: "clickhouses" },
+				example: "clickhouse://default:password@localhost:8123/default",
+			},
+			clickhouses: { defaultPort: 8443 },
+		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
 		liveMode: false,
@@ -404,3 +466,7 @@ export const pastedConnectionUrl = (text: string): string => {
 
 	return /^file:/i.test(url) ? `sqlite://${url.slice(5).replace(/^\/\/(?=\/)/, "")}` : url;
 };
+
+/** The engine a pasted connection URL names by its scheme, if any. */
+export const pastedUrlDbType = (text: string): DatabaseTypeSchema | undefined =>
+	dbTypeFromProtocol(pastedConnectionUrl(text).split("://")[0]?.toLowerCase() ?? "");

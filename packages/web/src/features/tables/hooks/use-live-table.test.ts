@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { connectTo } from "../../../../tests/connection";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
@@ -11,7 +12,8 @@ import { useLiveTable } from "./use-live-table";
 describe("useLiveTable", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		useDatabaseStore.setState({ dbType: "pg", selectedDatabase: "default_db" });
+		useDatabaseStore.setState({ selectedDatabase: "default_db" });
+		connectTo("pg");
 		useLiveModeStore.getState().reset();
 		useUpdateCellStore.getState().clearUpdates();
 		useOverlayStore.getState().closeAllOverlays();

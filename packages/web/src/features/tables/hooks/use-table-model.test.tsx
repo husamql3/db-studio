@@ -18,6 +18,7 @@ import { rootApi } from "@/shared/api/client";
 import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { AddRecordMenu } from "../components/header/add-record-menu";
 import { useTableModel } from "./use-table-model";
 
@@ -71,7 +72,8 @@ const openConnection = (readOnly: boolean) => {
 };
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "prod", dbType: "duckdb" });
+	useDatabaseStore.setState({ selectedDatabase: "prod" });
+	connectTo("duckdb");
 	openConnection(false);
 });
 

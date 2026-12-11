@@ -2,9 +2,9 @@ import type { EditorLanguage } from "@db-studio/shared/types";
 import * as monaco from "monaco-editor";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { toast } from "sonner";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useMonacoEditor } from "@/hooks/use-monaco-editor";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
-import { useDatabaseStore } from "@/stores/database.store";
 import { registerSqlLanguage } from "../sql-language";
 
 export type CodeEditorHandle = { format: () => void };
@@ -33,7 +33,7 @@ export const CodeEditor = ({
 	const { editorRef, create } = useMonacoEditor();
 	const isSql = language === "pgsql";
 	const { tables } = useTablesWithColumns({ enabled: isSql });
-	const { dbType } = useDatabaseStore();
+	const dbType = useActiveConnection()?.dbType ?? null;
 
 	useImperativeHandle(
 		ref,

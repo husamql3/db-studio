@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { Clock, Link, RefreshCw } from "lucide-react";
 import { Controller, type ControllerRenderProps, useFormContext } from "react-hook-form";
 import { hasTimeOfDay, parseDateValue, toDateValue } from "@/utils/date-values";
+import { randomUuid } from "@/utils/random-uuid";
 import { openRecordReference } from "../stores/record-reference.store";
 import type { RecordFormValues } from "../utils/record-form";
 
@@ -258,10 +259,7 @@ export const AddRecordField = ({
 								aria-label="Generate UUID"
 								className="inline-flex w-9 items-center justify-center rounded-e-sm border border-input bg-background text-muted-foreground/80 text-sm outline-none transition-[color,box-shadow] hover:text-accent-foreground focus:z-10 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
 								type="button"
-								onClick={() => {
-									const generatedUUID = crypto.randomUUID();
-									field.onChange(generatedUUID);
-								}}
+								onClick={() => field.onChange(randomUuid())}
 							>
 								<RefreshCw
 									aria-hidden="true"

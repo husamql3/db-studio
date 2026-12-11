@@ -21,12 +21,8 @@ export const useRenameColumn = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: renameColumnMutation, isPending: isRenamingColumn } = useMutation<
-		string,
-		ApiError,
-		RenameColumnSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: renameColumnMutation, isPending: isRenamingColumn } = useMutation({
+		mutationFn: async (data: RenameColumnSchemaType) => {
 			const res = await renameColumnRequest({
 				tableName,
 				schemaName,

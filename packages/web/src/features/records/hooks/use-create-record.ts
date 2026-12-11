@@ -18,14 +18,10 @@ export const useCreateRecord = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation<
-		string,
-		ApiError,
-		RecordValues
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation({
+		mutationFn: async (data: RecordValues) => {
 			const res = await createRecordRequest({
 				tableName,
 				schemaName,
@@ -38,7 +34,7 @@ export const useCreateRecord = ({
 		onSuccess: async () => {
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_created", { db_type: dbType });
+			posthogAnalytics.capture("record_created");
 		},
 	});
 

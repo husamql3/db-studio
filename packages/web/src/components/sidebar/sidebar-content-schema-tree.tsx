@@ -1,24 +1,20 @@
-import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { ScrollArea } from "@db-studio/ui/scroll-area";
 import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
+import { SidebarSearchInput } from "@/components/sidebar/sidebar-search-input";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { tableId } from "@/utils/table-id";
 
-const copyName = async (name: string) => {
-	try {
-		await navigator.clipboard.writeText(name);
-	} catch {
-		return;
-	}
-
-	toast.success(`Copied ${name}`);
-};
+const copyName = (name: string) =>
+	toast.promise(navigator.clipboard.writeText(name), {
+		success: `Copied ${name}`,
+		error: "Could not copy to the clipboard",
+	});
 
 /** Tables with their columns, for the query runner: expand a table, click a column to copy it. */
 export const SidebarContentSchemaTree = () => {
@@ -43,20 +39,14 @@ export const SidebarContentSchemaTree = () => {
 	return (
 		<>
 			<div className="px-3 pb-3 pt-2">
-				<div className="relative">
-					<Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						variant="outline"
-						placeholder="Search tables"
-						value={search}
-						onChange={(event) => setSearch(event.target.value)}
-						className="h-8 rounded-sm pl-8"
-					/>
-				</div>
+				<SidebarSearchInput
+					placeholder="Search tables"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+				/>
 			</div>
 
-			{/* Radix wraps the list in a `display: table` div that widens to the longest name. */}
-			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full">
 				{isLoading ? (
 					<div className="flex h-32 items-center justify-center">
 						<Spinner size="size-6" />

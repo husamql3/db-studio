@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { routineSearch } from "../routine-search";
 import { RoutinesScreen } from "./routines-screen";
 
@@ -40,7 +41,8 @@ const renderRoutine = () =>
 
 describe("Copy definition", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "main", dbType: "pg" });
+		useDatabaseStore.setState({ selectedDatabase: "main" });
+		connectTo("pg");
 		fakeServer({ "GET /routines": { data: { data: [addOne] } } });
 	});
 

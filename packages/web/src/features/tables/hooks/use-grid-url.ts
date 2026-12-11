@@ -63,9 +63,3 @@ export const useGridPage = (
 
 	return { tableName, schemaName, cursor, direction, limit, sort, order, filters };
 };
-
-/** Search params that open a table's grid showing only the rows `filters` match. */
-export const filteredGridSearch = (filters: FilterType[], schemaName: string | undefined) => ({
-	[KEYS.FILTERS]: filters,
-	[CONSTANTS.TABLE_SCHEMA]: schemaName,
-});

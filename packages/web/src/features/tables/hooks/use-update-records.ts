@@ -20,7 +20,7 @@ type RecordUpdate = Pick<CellUpdate, "rowData" | "columnName" | "newValue">;
 export const useUpdateRecords = (tableName: string) => {
 	const queryClient = useQueryClient();
 	const schemaName = useTableSchemaName();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const editScope = useEditScope(tableName, tableCols);
 	const mutationKey = ["records", "update", editScope.id];
@@ -46,7 +46,7 @@ export const useUpdateRecords = (tableName: string) => {
 		onSuccess: async () => {
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_updated", { db_type: dbType });
+			posthogAnalytics.capture("record_updated");
 		},
 	});
 

@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { history } from "@/lib/history";
-import { useDatabaseStore } from "@/stores/database.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
+import { connectTo } from "../../../../tests/connection";
 import { MessageResponse } from "./message";
 
 const QUERY = "SELECT * FROM items LIMIT 5;";
@@ -14,7 +14,7 @@ const answer = (language: string, code = QUERY) =>
 describe("query code block actions", () => {
 	beforeEach(() => {
 		history.push("/table");
-		useDatabaseStore.setState({ dbType: "pg" });
+		connectTo("pg");
 		useRunnerRequestStore.setState({ request: null });
 	});
 

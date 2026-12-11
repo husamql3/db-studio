@@ -15,6 +15,7 @@ import { ConnectionMenu } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabasesList } from "@/hooks/use-databases-list";
 import { homePath } from "@/lib/sections";
+import { type ApiError, apiErrorMessage } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
 
 /** One line: `● connection / database ⌄ ⟳`. The connection opens the switch menu. */
@@ -32,10 +33,11 @@ export function SidebarFooter() {
 		navigate({ to: homePath(engine), search: {} });
 	};
 
-	const handleRefresh = async () => {
-		await refetchDatabases();
-		toast.success("Databases refreshed");
-	};
+	const handleRefresh = () =>
+		toast.promise(refetchDatabases({ throwOnError: true }), {
+			success: "Databases refreshed",
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to refresh databases"),
+		});
 
 	return (
 		<div className="mt-auto flex h-11 items-center gap-0.5 border-t border-sidebar-border bg-sidebar px-2 text-sidebar-foreground">

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { randomUuid } from "@/utils/random-uuid";
 
 const STORAGE_KEY = "dbstudio-queries";
 
@@ -23,7 +24,8 @@ type QueriesStore = {
 	folders: QueryFolder[];
 	queries: Query[];
 
-	addFolder: (folder: QueryFolder) => void;
+	/** Adds an expanded folder and returns its id. */
+	addFolder: (name: string) => string;
 	updateFolder: (id: string, updates: Partial<QueryFolder>) => void;
 	deleteFolder: (id: string) => void;
 	toggleFolder: (id: string) => void;
@@ -40,23 +42,37 @@ type QueriesStore = {
 	getQuery: (id: string) => Query | undefined;
 };
 
+/** Favorites show under Favorites, not in the folder they are filed in. */
+const isListedIn = (query: Query, folderId: string | undefined) =>
+	query.folderId === folderId && !query.isFavorite;
+
 export const useQueriesStore = create<QueriesStore>()(
 	persist(
 		(set, get) => ({
 			folders: [],
 			queries: [],
 
-			addFolder: (folder) => set((state) => ({ folders: [...state.folders, folder] })),
+			addFolder: (name) => {
+				const id = randomUuid();
+				set((state) => ({
+					folders: [...state.folders, { id, name, isExpanded: true, isFavorite: false }],
+				}));
+
+				return id;
+			},
 
 			updateFolder: (id, updates) =>
 				set((state) => ({
 					folders: state.folders.map((f) => (f.id === id ? { ...f, ...updates } : f)),
 				})),
 
+			// Takes the queries the folder lists; its favorites stay, out of any folder.
 			deleteFolder: (id) =>
 				set((state) => ({
 					folders: state.folders.filter((f) => f.id !== id),
-					queries: state.queries.filter((q) => q.folderId !== id),
+					queries: state.queries
+						.filter((q) => !isListedIn(q, id))
+						.map((q) => (q.folderId === id ? { ...q, folderId: undefined } : q)),
 				})),
 
 			toggleFolder: (id) =>
@@ -67,7 +83,7 @@ export const useQueriesStore = create<QueriesStore>()(
 				})),
 
 			addQuery: (query = "", { name, folderId } = {}) => {
-				const newId = Math.random().toString(36).substring(2, 15);
+				const newId = randomUuid();
 
 				const newQuery: Query = {
 					id: newId,
@@ -110,7 +126,7 @@ export const useQueriesStore = create<QueriesStore>()(
 				const state = get();
 
 				return state.queries
-					.filter((q) => q.folderId === folderId && !q.isFavorite)
+					.filter((q) => isListedIn(q, folderId))
 					.sort((a, b) => a.name.localeCompare(b.name));
 			},
 

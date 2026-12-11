@@ -20,12 +20,8 @@ export const useRenameTable = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: renameTableMutation, isPending: isRenamingTable } = useMutation<
-		string,
-		ApiError,
-		RenameTableSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: renameTableMutation, isPending: isRenamingTable } = useMutation({
+		mutationFn: async (data: RenameTableSchemaType) => {
 			const res = await renameTableRequest({
 				tableName,
 				schemaName,

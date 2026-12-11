@@ -20,38 +20,21 @@ export const useManageConnection = (connection: ConnectionSummarySchemaType) => 
 	const { active } = useConnections();
 	const { connectSaved } = useConnect();
 
-	const setState = (
-		change: (state: ConnectionsStateSchemaType) => ConnectionsStateSchemaType,
-	) =>
-		queryClient.setQueryData<ConnectionsStateSchemaType>(connectionKeys.state(), (state) =>
-			state ? change(state) : state,
-		);
+	const showState = (state: ConnectionsStateSchemaType) =>
+		queryClient.setQueryData(connectionKeys.state(), state);
 
-	const updateMutation = useMutation<
-		ConnectionSummarySchemaType,
-		ApiError,
-		UpdateConnectionSchemaType
-	>({
-		mutationFn: async (data) => (await updateConnection(connection.id, data)).data.data,
-		onSuccess: (updated) =>
-			setState((state) => ({
-				...state,
-				connections: state.connections.map((c) => (c.id === updated.id ? updated : c)),
-			})),
+	const updateMutation = useMutation({
+		mutationFn: async (data: UpdateConnectionSchemaType) =>
+			(await updateConnection(connection.id, data)).data.data,
 	});
 
-	const deleteMutation = useMutation<string, ApiError, void>({
+	const deleteMutation = useMutation({
 		mutationFn: async () => (await deleteConnection(connection.id)).data.data,
-		onSuccess: () =>
-			setState((state) => ({
-				connections: state.connections.filter((c) => c.id !== connection.id),
-				active:
-					state.active?.id === connection.id ? { ...state.active, id: null } : state.active,
-			})),
+		onSuccess: showState,
 	});
 
 	const rename = (name: string) =>
-		toast.promise(updateMutation.mutateAsync({ name }), {
+		toast.promise(updateMutation.mutateAsync({ name }).then(showState), {
 			loading: "Renaming connection…",
 			success: "Connection renamed",
 			error: (error: ApiError) => apiErrorMessage(error, "Failed to rename connection"),
@@ -59,15 +42,19 @@ export const useManageConnection = (connection: ConnectionSummarySchemaType) => 
 
 	/** The dot changes in place, so only a failure is worth a toast. */
 	const setColor = (color: UpdateConnectionSchemaType["color"]) =>
-		toast.promise(updateMutation.mutateAsync({ color }), {
+		toast.promise(updateMutation.mutateAsync({ color }).then(showState), {
 			error: (error: ApiError) => apiErrorMessage(error, "Failed to change the color"),
 		});
 
-	/** The server closes the connection open in the old mode, so this tab reconnects to it. */
+	/**
+	 * The server closes the connection open in the old mode, so this tab reconnects to it; the
+	 * reconnect's state replaces the one without a connection.
+	 */
 	const setReadOnly = (readOnly: boolean) =>
 		toast.promise(
-			updateMutation.mutateAsync({ readOnly }).then((updated) => {
-				if (active?.id === updated.id) void connectSaved(updated);
+			updateMutation.mutateAsync({ readOnly }).then((state) => {
+				if (active?.id === connection.id) void connectSaved({ ...connection, readOnly });
+				else showState(state);
 			}),
 			{
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to change read-only mode"),

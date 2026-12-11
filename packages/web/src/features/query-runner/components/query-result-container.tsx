@@ -1,13 +1,13 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
-import type { UseMutationResult } from "@tanstack/react-query";
 import JsonView from "@uiw/react-json-view";
 import { X } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/lib/json-view-theme";
 import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
+import type { useExecuteQuery } from "../hooks/use-execute-query";
 import type { ResultView } from "../result-view";
 import { TableView } from "./table-view";
 
@@ -70,7 +70,7 @@ export const QueryResultContainer = ({
 	execution,
 	view,
 }: {
-	execution: UseMutationResult<ExecuteQueryResult, ApiError, string>;
+	execution: ReturnType<typeof useExecuteQuery>;
 	view: ResultView;
 }) => (
 	<section

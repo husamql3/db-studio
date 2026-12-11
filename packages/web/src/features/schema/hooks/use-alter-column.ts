@@ -21,12 +21,8 @@ export const useAlterColumn = ({
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: alterColumnMutation, isPending: isAlteringColumn } = useMutation<
-		string,
-		ApiError,
-		AlterColumnSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: alterColumnMutation, isPending: isAlteringColumn } = useMutation({
+		mutationFn: async (data: AlterColumnSchemaType) => {
 			const res = await alterColumnRequest({
 				tableName,
 				schemaName,

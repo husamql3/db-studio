@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { posthogAnalytics } from "@/lib/posthog";
 import { onConnectionReset } from "@/stores/connection-reset";
-import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 
 interface AssistantRequestStore {
@@ -21,11 +20,8 @@ export const useAssistantRequestStore = create<AssistantRequestStore>()((set) =>
 
 export const openAssistant = () => {
 	const { isOverlayOpen, openOverlay } = useOverlayStore.getState();
-	const { dbType } = useDatabaseStore.getState();
 
-	if (!isOverlayOpen("chat.assistant") && dbType) {
-		posthogAnalytics.capture("chat_opened", { db_type: dbType });
-	}
+	if (!isOverlayOpen("chat.assistant")) posthogAnalytics.capture("chat_opened");
 
 	openOverlay("chat.assistant");
 };

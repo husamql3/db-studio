@@ -4,8 +4,12 @@ import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import { history } from "@/lib/history";
+import { requestLogger } from "@/lib/logger";
 import { queryClient } from "@/lib/query-client";
+import { watchRequests } from "@/shared/api";
 import { routeTree } from "./routeTree.gen";
+
+if (import.meta.env.DEV) watchRequests(requestLogger);
 
 const router = createRouter({
 	routeTree,

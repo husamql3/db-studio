@@ -5,7 +5,6 @@ import {
 	draftQueryWithAssistant,
 	openAssistant,
 } from "./assistant-request.store";
-import { useDatabaseStore } from "./database.store";
 import { useOverlayStore } from "./overlay.store";
 
 /*
@@ -17,7 +16,6 @@ import { useOverlayStore } from "./overlay.store";
 
 describe("opening the assistant", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ dbType: "pg" });
 		useOverlayStore.setState({ openOverlays: [] });
 	});
 
@@ -32,9 +30,6 @@ describe("opening the assistant", () => {
 		useOverlayStore.getState().closeOverlay("chat.assistant");
 		draftQueryWithAssistant();
 
-		expect(capture.mock.calls).toEqual([
-			["chat_opened", { db_type: "pg" }],
-			["chat_opened", { db_type: "pg" }],
-		]);
+		expect(capture.mock.calls).toEqual([["chat_opened"], ["chat_opened"]]);
 	});
 });

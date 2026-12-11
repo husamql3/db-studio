@@ -14,14 +14,10 @@ export const useAddColumn = ({
 	schemaName: string | undefined;
 }) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation<
-		string,
-		ApiError,
-		FieldDataType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: addColumnMutation, isPending: isAddingColumn } = useMutation({
+		mutationFn: async (data: FieldDataType) => {
 			const res = await addColumnRequest({
 				tableName,
 				schemaName,
@@ -34,7 +30,7 @@ export const useAddColumn = ({
 		onSuccess: async () => {
 			await invalidateTable(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("column_added", { db_type: dbType });
+			posthogAnalytics.capture("column_added");
 		},
 	});
 

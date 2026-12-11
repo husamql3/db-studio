@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import type { CellUpdate } from "../stores/update-cell.store";
 import { useUpdateRecords } from "./use-update-records";
 
@@ -55,7 +56,8 @@ const saved = (sent: SentRequest[]) => sent.find((request) => request.method ===
 
 describe("useUpdateRecords", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("pg");
 	});
 
 	it("addresses the record by every primary key column", async () => {

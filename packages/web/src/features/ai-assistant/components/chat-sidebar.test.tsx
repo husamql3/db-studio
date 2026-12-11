@@ -8,6 +8,7 @@ import { RunnerHeader } from "@/features/query-runner/components/runner-header";
 import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { connectTo } from "../../../../tests/connection";
 import { ChatSidebar } from "./chat-sidebar";
 
 const sendMessage = vi.fn();
@@ -64,7 +65,8 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 	);
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "main", dbType: "sqlite" });
+	useDatabaseStore.setState({ selectedDatabase: "main" });
+	connectTo("sqlite");
 });
 
 afterEach(() => {

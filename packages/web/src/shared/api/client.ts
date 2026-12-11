@@ -1,46 +1,49 @@
-import { DEFAULTS, HEADERS, operationName } from "@db-studio/shared/constants";
-import type { ApiError as ApiErrorBody, DatabaseTypeSchema } from "@db-studio/shared/types";
-import axios, { type AxiosError, type AxiosInstance } from "axios";
-import { logger } from "@/lib/logger";
-import { sentry } from "@/lib/sentry";
-
-declare module "axios" {
-	interface InternalAxiosRequestConfig {
-		metadata?: { startTime: number };
-	}
-}
-
-/** `crypto.randomUUID` only exists on secure origins; db-studio is also served over plain LAN HTTP. */
-const newRequestId = (): string =>
-	crypto.randomUUID?.() ??
-	Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("");
+import { DEFAULTS, HEADERS } from "@db-studio/shared/constants";
+import type {
+	ApiError as ApiErrorBody,
+	ConnectionsStateSchemaType,
+} from "@db-studio/shared/types";
+import axios, {
+	type AxiosError,
+	type AxiosInstance,
+	type AxiosResponse,
+	type InternalAxiosRequestConfig,
+} from "axios";
+import { randomUuid } from "@/utils/random-uuid";
 
 const CONNECTION_ID_KEY = "dbstudio-connection-id";
 
-/** The server connection this tab works with. Per tab: another tab can work with another one. */
-let connectionId = sessionStorage.getItem(CONNECTION_ID_KEY);
+/** The open connection this tab works with. Per tab: another tab can work with another one. */
+export type ActiveConnection = NonNullable<ConnectionsStateSchemaType["active"]>;
+
+/** `undefined` until this tab adopts the connection the server first names. */
+let active: ActiveConnection | null | undefined;
+const activeListeners = new Set<() => void>();
+
+export const getActiveConnection = () => active;
+
+export const subscribeActiveConnection = (listener: () => void) => {
+	activeListeners.add(listener);
+
+	return () => {
+		activeListeners.delete(listener);
+	};
+};
 
 /**
  * Headers for one request. The server adopts the request ID, so its log line and error report
- * name the same request, and answers from the named connection.
+ * name the same request, and answers from the named connection. Until this tab adopts one, that
+ * is the connection it had before a reload.
  */
 export const requestHeaders = () => {
-	const headers: Record<string, string> = { [HEADERS.REQUEST_ID]: newRequestId() };
+	const headers: Record<string, string> = { [HEADERS.REQUEST_ID]: randomUuid() };
+
+	const connectionId =
+		active === undefined ? sessionStorage.getItem(CONNECTION_ID_KEY) : active?.connectionId;
 
 	if (connectionId) headers[HEADERS.CONNECTION_ID] = connectionId;
 
 	return headers;
-};
-
-export const getConnectionId = () => connectionId;
-
-export const setConnectionId = (id: string | null): void => {
-	connectionId = id;
-
-	if (id) sessionStorage.setItem(CONNECTION_ID_KEY, id);
-	else sessionStorage.removeItem(CONNECTION_ID_KEY);
 };
 
 /** What every failed request rejects with; `status` is absent when no response arrived. */
@@ -56,98 +59,27 @@ export const apiErrorMessage = (
 	fallback: string,
 ): string => error.details || error.message || fallback;
 
-const setupInterceptors = (instance: AxiosInstance) => {
-	instance.interceptors.request.use(
-		(config) => {
-			const headers = requestHeaders();
-			config.headers.set(headers);
-			config.metadata = { startTime: performance.now() };
-			logger.request(config);
-			sentry?.addBreadcrumb({
-				category: "db_studio.http",
-				data: {
-					operation: operationName(config.method, config.url),
-					method: config.method?.toUpperCase(),
-					request_id: headers[HEADERS.REQUEST_ID],
-				},
-				level: "info",
-			});
-
-			return config;
-		},
-		(error) => Promise.reject(error),
-	);
-
-	instance.interceptors.response.use(
-		(response) => {
-			const duration = Math.round(
-				performance.now() - (response.config.metadata?.startTime ?? 0),
-			);
-
-			logger.response(response, duration);
-
-			return response;
-		},
-		async (error: AxiosError<ApiErrorBody | Blob>) => {
-			const duration = Math.round(
-				performance.now() - (error.config?.metadata?.startTime ?? 0),
-			);
-
-			logger.error(error, duration);
-
-			const status = error.response?.status;
-			const data = await errorBody(error.response?.data);
-			const message = data?.error ?? error.message ?? "An error occurred";
-			const details = data?.details;
-
-			const requestId: string | undefined = error.config?.headers
-				.get(HEADERS.REQUEST_ID)
-				?.toString();
-
-			const apiError: ApiError = Object.assign(new Error(message), {
-				status,
-				details,
-				requestId,
-			});
-
-			if (!error.response) {
-				const operation = operationName(error.config?.method, error.config?.url);
-
-				const errorCode =
-					typeof error.code === "string" && /^[A-Z0-9_]{2,32}$/.test(error.code)
-						? error.code
-						: "unknown";
-
-				const reportedMessage = `${operation} did not reach the server (${errorCode})`;
-				const reportedError = new Error(reportedMessage);
-				reportedError.name = "AxiosError";
-
-				if (error.stack) {
-					const frames = error.stack.split("\n").slice(1).filter(isStackFrame);
-					reportedError.stack = [`AxiosError: ${reportedMessage}`, ...frames].join("\n");
-				}
-
-				const tags: Record<string, string> = {
-					source: "client",
-					error_kind: "network",
-					operation,
-					error_code: errorCode,
-				};
-
-				if (requestId) tags.request_id = requestId;
-
-				sentry?.captureException(reportedError, {
-					tags,
-					fingerprint: ["network", operation, errorCode],
-				});
-			}
-
-			return Promise.reject(apiError);
-		},
-	);
-
-	return instance;
+/**
+ * Sees every request the app sends. Telemetry and the development log subscribe at startup, so
+ * the transport depends on neither.
+ */
+export type RequestWatcher = {
+	/** The request as sent, with its request ID header. */
+	sent?: (config: InternalAxiosRequestConfig) => void;
+	answered?: (response: AxiosResponse, durationMs: number) => void;
+	failed?: (error: AxiosError, durationMs: number) => void;
 };
+
+const watchers: RequestWatcher[] = [];
+
+export const watchRequests = (watcher: RequestWatcher): void => {
+	watchers.push(watcher);
+};
+
+const startTimes = new WeakMap<InternalAxiosRequestConfig, number>();
+
+const elapsed = (config: InternalAxiosRequestConfig | undefined) =>
+	Math.round(performance.now() - ((config && startTimes.get(config)) ?? 0));
 
 /** A `responseType: "blob"` request (an export) gets its JSON error body as a Blob. */
 const errorBody = async (
@@ -158,11 +90,51 @@ const errorBody = async (
 	try {
 		return JSON.parse(await data.text());
 	} catch {
+		// Not the server's JSON error (a proxy's page, say): the status text has to do.
 		return undefined;
 	}
 };
 
-const isStackFrame = (line: string): boolean => /^\s*at\s/.test(line);
+const setupInterceptors = (instance: AxiosInstance) => {
+	instance.interceptors.request.use((config) => {
+		config.headers.set(requestHeaders());
+		startTimes.set(config, performance.now());
+
+		for (const watcher of watchers) watcher.sent?.(config);
+
+		return config;
+	});
+
+	instance.interceptors.response.use(
+		(response) => {
+			const duration = elapsed(response.config);
+
+			for (const watcher of watchers) watcher.answered?.(response, duration);
+
+			return response;
+		},
+		async (error: AxiosError<ApiErrorBody | Blob>) => {
+			const duration = elapsed(error.config);
+
+			for (const watcher of watchers) watcher.failed?.(error, duration);
+
+			const data = await errorBody(error.response?.data);
+
+			const apiError: ApiError = Object.assign(
+				new Error(data?.error ?? error.message ?? "An error occurred"),
+				{
+					status: error.response?.status,
+					details: data?.details,
+					requestId: error.config?.headers.get(HEADERS.REQUEST_ID)?.toString(),
+				},
+			);
+
+			return Promise.reject(apiError);
+		},
+	);
+
+	return instance;
+};
 
 export const getBaseUrl = (): string => {
 	if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
@@ -187,9 +159,26 @@ const apiBaseUrl = `${getBaseUrl()}${DEFAULTS.API_PREFIX}`;
 
 export const rootApi = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 
-/** Scoped to the open engine's routes; `useDatabaseStore`'s `setDbType` moves it. */
+/** Scoped to the active connection's engine routes. */
 export const api = setupInterceptors(axios.create({ baseURL: apiBaseUrl }));
 
-export const setDbType = (type: DatabaseTypeSchema): void => {
-	api.defaults.baseURL = `${apiBaseUrl}/${type}`;
+// Engine routes require a `db` query parameter, empty until a database is selected.
+api.interceptors.request.use((config) => {
+	config.params = { ...config.params, db: config.params?.db ?? "" };
+
+	return config;
+});
+
+/** Points every request at `next`: its connection ID, and its engine's routes for `api`. */
+export const setActiveConnection = (next: ActiveConnection | null): void => {
+	active = next;
+
+	if (next) {
+		sessionStorage.setItem(CONNECTION_ID_KEY, next.connectionId);
+		api.defaults.baseURL = `${apiBaseUrl}/${next.dbType}`;
+	} else {
+		sessionStorage.removeItem(CONNECTION_ID_KEY);
+	}
+
+	for (const listener of activeListeners) listener();
 };
