@@ -107,8 +107,16 @@ jobs:
           VERSION=$(node -p "require('./packages/server/package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # npm shows the package's README, so the root one goes in with its relative links made absolute.
       - name: Pack release
         run: |
+          blob="https://github.com/${GITHUB_REPOSITORY}/blob/main"
+          raw="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main"
+          sed -E \
+            -e "s|src=\"([^\":]+)\"|src=\"${raw}/\1\"|g" \
+            -e "s|href=\"([^\":#]+)\"|href=\"${blob}/\1\"|g" \
+            -e "s|\]\(([^):#]+)\)|](${blob}/\1)|g" \
+            README.md > packages/server/README.md
           mkdir release
           npm pack --workspace=packages/server --ignore-scripts --pack-destination release
 
