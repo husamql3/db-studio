@@ -89,14 +89,12 @@ export const SavedQueriesList = () => {
 						);
 					})}
 
-					{queries
-						.filter((q) => !q.folderId && !q.isFavorite)
-						.map((query) => (
-							<SavedQueryItem
-								key={query.id}
-								id={query.id}
-							/>
-						))}
+					{getQueriesByFolder(undefined).map((query) => (
+						<SavedQueryItem
+							key={query.id}
+							id={query.id}
+						/>
+					))}
 				</>
 			)}
 		</div>

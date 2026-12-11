@@ -78,7 +78,6 @@ export const serverLogKeys = {
 };
 
 export const routineKeys = {
-	all: ["routines"] as const,
 	database: (db?: string | null) => ["routines", db] as const,
 };
 

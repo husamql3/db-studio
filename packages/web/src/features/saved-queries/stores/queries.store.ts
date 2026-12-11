@@ -8,7 +8,6 @@ const STORAGE_KEY = "dbstudio-queries";
 type Query = {
 	id: string;
 	name: string;
-	description?: string;
 	query: string;
 	isFavorite: boolean;
 	folderId?: string;
@@ -18,7 +17,6 @@ type QueryFolder = {
 	id: string;
 	name: string;
 	isExpanded: boolean;
-	isFavorite: boolean;
 };
 
 type QueriesStore = {
@@ -56,7 +54,7 @@ export const useQueriesStore = create<QueriesStore>()(
 			addFolder: (name) => {
 				const id = randomUuid();
 				set((state) => ({
-					folders: [...state.folders, { id, name, isExpanded: true, isFavorite: false }],
+					folders: [...state.folders, { id, name, isExpanded: true }],
 				}));
 
 				return id;
