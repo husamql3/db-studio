@@ -2,6 +2,7 @@ import {
 	type CreateKeySchemaType,
 	KEY_DETAILS_PAGE_SIZE,
 	type KeyActionSchemaType,
+	type KeyDetailsQuerySchemaType,
 	type KeyDetailsResultSchemaType,
 	type RedisKeyType,
 } from "@db-studio/shared/types";
@@ -59,7 +60,7 @@ export const useRedisKeys = ({
 export const useRedisKey = (
 	key: string | null,
 	full = false,
-	direction: "forward" | "backward" = "forward",
+	direction: KeyDetailsQuerySchemaType["direction"] = "forward",
 ) => {
 	const { selectedDatabase } = useDatabaseStore();
 

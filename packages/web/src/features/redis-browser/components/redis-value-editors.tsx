@@ -2,6 +2,7 @@ import {
 	type EncodedRedisValueSchemaType,
 	KEY_STRING_FULL_BYTES,
 	type KeyActionSchemaType,
+	type KeyDetailsQuerySchemaType,
 	type KeyDetailsResultSchemaType,
 } from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
@@ -26,7 +27,7 @@ export type RedisAct = (
 	force?: boolean,
 ) => Promise<boolean>;
 
-export type StreamDirection = "forward" | "backward";
+export type StreamDirection = KeyDetailsQuerySchemaType["direction"];
 
 type RedisValueUnion = KeyDetailsResultSchemaType["value"];
 

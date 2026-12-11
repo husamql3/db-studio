@@ -1,3 +1,4 @@
+import type { KeyDetailsQuerySchemaType } from "@db-studio/shared/types";
 import type { Query } from "@tanstack/react-query";
 import type { TableDataParams } from "../api/tables";
 
@@ -58,6 +59,6 @@ export const redisKeyBrowserKeys = {
 		db: string | null,
 		key: string | null,
 		full: boolean,
-		direction: "forward" | "backward",
+		direction: KeyDetailsQuerySchemaType["direction"],
 	) => ["redis-keys", "detail", db, key, full, direction] as const,
 };

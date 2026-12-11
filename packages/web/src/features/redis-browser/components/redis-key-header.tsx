@@ -120,7 +120,7 @@ export const RedisKeyHeader = ({
 							className="min-w-0 truncate text-sm text-foreground"
 							title={label}
 						>
-							{label || "(empty key)"}
+							{label}
 						</code>
 						<CopyButton
 							getValue={() => detail.key.utf8 ?? detail.key.base64}

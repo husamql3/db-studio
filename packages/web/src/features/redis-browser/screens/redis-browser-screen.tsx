@@ -27,7 +27,7 @@ import {
 	useRedisStringDownload,
 } from "../hooks/use-redis-browser";
 import { redisReadCommand } from "../lib/redis-key-types";
-import { redisValueText } from "../lib/redis-value-codec";
+import { redisKeyLabel } from "../lib/redis-value-codec";
 
 type CollectionEntry = Extract<
 	KeyDetailsResultSchemaType["value"],
@@ -79,7 +79,6 @@ const RedisKeyScreen = () => {
 		KeyActionSchemaType["operation"] | null
 	>(null);
 
-	const label = detail ? redisValueText(detail.key) : "";
 	const command = detail ? redisReadCommand(detail) : null;
 	const mergedDetail = useMemo(() => pages && mergePages(pages), [pages]);
 
@@ -162,6 +161,8 @@ const RedisKeyScreen = () => {
 		mergedDetail.length !== null && loadedCount !== null
 			? Math.max(0, mergedDetail.length - loadedCount)
 			: null;
+
+	const label = redisKeyLabel(detail.key);
 
 	return (
 		<main className="flex min-h-0 flex-1 flex-col bg-background font-mono">

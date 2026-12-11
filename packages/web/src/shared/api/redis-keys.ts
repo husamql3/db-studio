@@ -3,6 +3,7 @@ import {
 	type CreateKeySchemaType,
 	type DeleteKeyResultSchemaType,
 	type KeyActionSchemaType,
+	type KeyDetailsQuerySchemaType,
 	type KeyDetailsResultSchemaType,
 	type KeyRawResultSchemaType,
 	type KeyScanResultSchemaType,
@@ -38,7 +39,7 @@ export const getRedisKey = ({
 	cursor?: string;
 	limit?: number;
 	full?: boolean;
-	direction?: "forward" | "backward";
+	direction?: KeyDetailsQuerySchemaType["direction"];
 }) =>
 	api.get<BaseResponse<KeyDetailsResultSchemaType>>(`/keys/${redisKeyParam(key)}`, {
 		params: { db, cursor, limit, full, direction },

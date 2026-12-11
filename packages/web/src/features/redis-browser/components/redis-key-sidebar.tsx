@@ -21,7 +21,7 @@ import { CONSTANTS } from "@/utils/constants";
 import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
 import { formatBytes, formatTtl } from "../lib/redis-format";
 import { REDIS_KEY_TYPE_INFO } from "../lib/redis-key-types";
-import { redisValueText } from "../lib/redis-value-codec";
+import { redisKeyLabel } from "../lib/redis-value-codec";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();
@@ -179,7 +179,7 @@ export const RedisKeySidebar = () => {
 						{items.map((item) => {
 							const key = keys[item.index];
 							const keyParam = redisKeyParam(key.key.base64);
-							const label = redisValueText(key.key) || "(empty key)";
+							const label = redisKeyLabel(key.key);
 
 							return (
 								<Button
