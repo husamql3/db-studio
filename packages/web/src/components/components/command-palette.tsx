@@ -55,7 +55,8 @@ export function CommandPalette() {
 
 	const {
 		sidebar: { mode: sidebarMode },
-		setSidebarMode,
+		toggleSidebar,
+		toggleSidebarPin,
 	} = usePersonalPreferencesStore();
 
 	const { toggleTheme, isDark } = useTheme();
@@ -413,11 +414,7 @@ export function CommandPalette() {
 
 						<CommandGroup heading="View & Settings">
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										setSidebarMode(sidebarMode === "hidden" ? "peek" : "hidden"),
-									)
-								}
+								onSelect={() => handleAction(toggleSidebar)}
 								keywords={["sidebar", "show", "hide", "toggle", "view"]}
 							>
 								<Sidebar className="mr-2 size-4" />
@@ -429,11 +426,7 @@ export function CommandPalette() {
 								</div>
 							</CommandItem>
 							<CommandItem
-								onSelect={() =>
-									handleAction(() =>
-										setSidebarMode(sidebarMode === "pinned" ? "peek" : "pinned"),
-									)
-								}
+								onSelect={() => handleAction(toggleSidebarPin)}
 								keywords={["sidebar", "pin", "unpin"]}
 							>
 								{sidebarMode === "pinned" ? (

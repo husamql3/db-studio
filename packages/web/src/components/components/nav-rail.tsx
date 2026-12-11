@@ -63,7 +63,7 @@ const RailSections = () => {
 const SidebarToggle = () => {
 	const {
 		sidebar: { mode },
-		setSidebarMode,
+		toggleSidebar,
 	} = usePersonalPreferencesStore();
 
 	const isOpen = mode !== "hidden";
@@ -74,7 +74,7 @@ const SidebarToggle = () => {
 				type="button"
 				aria-label="Toggle sidebar"
 				className={railTile}
-				onClick={() => setSidebarMode(isOpen ? "hidden" : "pinned")}
+				onClick={toggleSidebar}
 			>
 				<PanelLeft className="size-5" />
 			</button>
