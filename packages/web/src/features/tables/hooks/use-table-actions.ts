@@ -10,13 +10,13 @@ import {
 } from "lucide-react";
 import { useSchemaLockReason } from "@/features/connections";
 import { openEditTable } from "@/features/schema";
-import { useExportFile } from "@/features/tables/hooks/use-export-file";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { hasSection } from "@/lib/sections";
 import { copyText } from "@/utils/copy-text";
 import type { TableRef } from "@/utils/table-id";
-import { openTableDialog } from "./table-action-dialogs";
+import { openTableDialog } from "../components/table-actions/table-action-dialogs";
 import { useCopyTableSchema } from "./use-copy-table-schema";
+import { useExportFile } from "./use-export-file";
 
 export const NO_TABLE_HINT = "Select a table first";
 
