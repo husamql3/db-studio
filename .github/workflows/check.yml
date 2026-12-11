@@ -64,8 +64,8 @@ jobs:
           - name: Knip
             run: bun run knip
 
-          - name: Web tests
-            run: bun run test --filter=@db-studio/web
+          - name: Web and www tests
+            run: bun run test --filter=@db-studio/web --filter=@db-studio/www
 
           - name: Server tests with coverage
             run: bun run --cwd packages/server test:coverage

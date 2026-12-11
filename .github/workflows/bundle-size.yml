@@ -6,8 +6,12 @@ on:
       - main
     paths:
       - "packages/server/src/**"
+      - "packages/server/tsup.config.ts"
       - "packages/web/src/**"
+      - "packages/web/vite.config.ts"
+      - "packages/ui/src/**"
       - "packages/shared/src/**"
+      - "bun.lock"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

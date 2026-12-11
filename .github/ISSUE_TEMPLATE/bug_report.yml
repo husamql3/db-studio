@@ -33,7 +33,7 @@ body:
       label: Product Surface
       description: Where did you hit the bug?
       options:
-        # - Desktop App
+        - Desktop App
         - Web App
         - CLI
         - Other
@@ -44,12 +44,17 @@ body:
     id: database
     attributes:
       label: Database Type
-      description: Which database are you connected to?
+      description: Which database are you connected to? A compatible server (CockroachDB, MariaDB, TiDB, Turso, Cloudflare D1) counts as the engine it speaks.
       options:
         - PostgreSQL
         - MySQL
-        - SQLite
         - SQL Server
+        - MongoDB
+        - SQLite / libSQL / D1
+        - Redis
+        - DuckDB
+        - Oracle
+        - ClickHouse
         - Other (please specify below)
     validations:
       required: true
@@ -59,7 +64,7 @@ body:
     attributes:
       label: Other Database Type
       description: If you selected "Other", tell us which database/vendor you are using.
-      placeholder: e.g. MariaDB, CockroachDB, PlanetScale
+      placeholder: e.g. Cassandra, Snowflake
 
   - type: textarea
     id: what-happened

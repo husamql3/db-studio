@@ -14,7 +14,6 @@ on:
       - "bunfig.toml"
       - "package.json"
       - "turbo.json"
-      - "tsconfig.json"
       - ".github/workflows/release.yml"
       - ".github/workflows/release-desktop.yml"
       - "!**/*.md"
@@ -96,10 +95,9 @@ jobs:
       - name: Install dependencies
         run: bun install --ignore-scripts
 
+      # The server build depends on the web build (turbo.json), so this builds both.
       - name: Build
-        run: |
-          bun run build:web --force
-          bun run build:server --force
+        run: bun run build:server --force
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
@@ -115,9 +113,6 @@ jobs:
           npm pack --workspace=packages/server --ignore-scripts --pack-destination release
 
       - name: Generate release notes
-        if: |
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
         env:
           VERSION: ${{ steps.get_version.outputs.version }}
         run: bun scripts/generate-release-notes.js "$VERSION" > release/release-notes.md

@@ -12,7 +12,6 @@ on:
       - "bunfig.toml"
       - "package.json"
       - "turbo.json"
-      - "tsconfig.json"
       - "packages/server/**"
       - "packages/web/**"
       - "packages/ui/**"
