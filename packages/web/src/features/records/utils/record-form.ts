@@ -1,16 +1,19 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { cellText, parseCellText } from "@/utils/cell-codec";
+import { cellText, parseCellText, readCellValue } from "@/utils/cell-codec";
 
 /** A record form's fields by column name, each holding the text its input edits. */
 export type RecordFormValues = Record<string, string>;
 
-/** A record as form text; NULL shows as an empty field. */
+/** A record as the grid's text; NULL shows as an empty field. */
 export const toFormValues = (
 	row: Record<string, unknown> | undefined,
 	tableCols: ColumnInfoSchemaType[] | undefined,
 ): RecordFormValues =>
 	Object.fromEntries(
-		(tableCols ?? []).map((col) => [col.columnName, cellText(row?.[col.columnName])]),
+		(tableCols ?? []).map((col) => [
+			col.columnName,
+			cellText(readCellValue(row?.[col.columnName], col)),
+		]),
 	);
 
 /**

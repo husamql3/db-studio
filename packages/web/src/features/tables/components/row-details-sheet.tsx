@@ -27,7 +27,7 @@ import {
 import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { cellMarker, cellText } from "@/utils/cell-codec";
+import { cellMarker, cellText, readCellValue } from "@/utils/cell-codec";
 import type { TableRef } from "@/utils/table-id";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
@@ -40,7 +40,7 @@ const RowDetailsField = ({
 	readOnly,
 }: {
 	column: ColumnInfoSchemaType;
-	/** The stored value, shown when the field cannot be edited. */
+	/** The stored value as the grid reads it, shown when the field cannot be edited. */
 	value: unknown;
 	readOnly: boolean;
 }) => {
@@ -273,7 +273,7 @@ export const RowDetailsSheet = ({
 									<RowDetailsField
 										key={col.columnName}
 										column={col}
-										value={row[col.columnName]}
+										value={readCellValue(row[col.columnName], col)}
 										readOnly={Boolean(editReason)}
 									/>
 								))}

@@ -572,7 +572,7 @@ export const TableJsonCell = memo(
 						isSelected={isSelected}
 						editorOpen={draft.open}
 					>
-						<CellContent value={draft.value}>{JSON.stringify(draft.value)}</CellContent>
+						<CellContent value={draft.value} />
 					</TableCellWrapper>
 				}
 			>

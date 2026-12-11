@@ -92,4 +92,11 @@ describe("TableJsonCell", () => {
 		fireEvent.click(screen.getByRole("button", { name: /apply/i }));
 		expect(getUpdate()).toBeNull();
 	});
+
+	// node-postgres parses the jsonb string "hello" to hello; copy and read-only cells show hello.
+	it("shows a JSON string as the other cells do, without quotes", () => {
+		renderJsonCell("hello");
+
+		expect(screen.getByText("hello")).toBeInTheDocument();
+	});
 });

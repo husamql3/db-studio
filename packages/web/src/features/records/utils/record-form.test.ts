@@ -23,6 +23,11 @@ describe("toFormValues", () => {
 			toFormValues({ id: 1, active: true, meta: { a: 1 }, note: null, extra: "x" }, cols),
 		).toEqual({ id: "1", active: "true", meta: '{"a":1}', note: "" });
 	});
+
+	// SQLite and SQL Server send a JSON column as its text; the grid shows it re-encoded.
+	it("shows JSON stored as text the way the grid does", () => {
+		expect(toFormValues({ meta: '{"a": 1}' }, cols).meta).toBe('{"a":1}');
+	});
 });
 
 describe("readFormValues", () => {
