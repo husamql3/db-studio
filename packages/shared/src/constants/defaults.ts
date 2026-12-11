@@ -16,6 +16,14 @@ export const POSTHOG = {
 	host: "https://eu.i.posthog.com",
 };
 
+/** The properties every PostHog event carries, from the server and the web app alike. */
+export const posthogProperties = (source: "server" | "client", appVersion: string) => ({
+	source,
+	app_version: appVersion,
+	// posthog-node leaves out the location unless an event asks for it.
+	$geoip_disable: false,
+});
+
 /** The release Sentry files the server's and the web app's reports and source maps under. */
 export const sentryRelease = (version: string) => `db-studio@${version}`;
 

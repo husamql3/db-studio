@@ -1,4 +1,8 @@
-import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
+import {
+	type DataTypes,
+	StandardizedDataType,
+	type FormColumnType,
+} from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 import type { KeysetDialect } from "@/adapters/sql-pagination.js";
 
@@ -73,54 +77,8 @@ export function mapColumnTypeToDuckdb(columnType: string, isArray: boolean): str
 	return isArray ? `${mapped}[]` : mapped;
 }
 
-/**
- * Maps DuckDB column types (as reported by `duckdb_columns().data_type`) to generic DataTypes.
- * LIST, ARRAY, STRUCT, MAP and UNION values arrive as JSON, so they render as json cells.
- */
-export function mapDuckdbToDataType(duckdbType: string): DataTypes {
-	const normalized = duckdbType?.toLowerCase().trim() || "";
-
-	if (
-		normalized.endsWith("]") ||
-		normalized.startsWith("struct") ||
-		normalized.startsWith("map") ||
-		normalized.startsWith("union") ||
-		normalized === "json"
-	) {
-		return DataTypes.json;
-	}
-
-	if (normalized === "boolean" || normalized === "bool") return DataTypes.boolean;
-
-	if (normalized.startsWith("enum")) return DataTypes.enum;
-
-	if (normalized === "interval") return DataTypes.text;
-
-	if (
-		normalized === "date" ||
-		normalized.startsWith("timestamp") ||
-		normalized === "datetime"
-	) {
-		return DataTypes.date;
-	}
-
-	if (
-		normalized.includes("int") ||
-		normalized === "float" ||
-		normalized === "real" ||
-		normalized === "double" ||
-		normalized.startsWith("decimal") ||
-		normalized.startsWith("numeric") ||
-		normalized === "bignum"
-	) {
-		return DataTypes.number;
-	}
-
-	return DataTypes.text;
-}
-
 export function standardizeDuckdbDataTypeLabel(duckdbType: string): StandardizedDataType {
-	const normalized = duckdbType?.toLowerCase().trim() || "";
+	const normalized = duckdbType.toLowerCase().trim();
 
 	if (normalized.endsWith("]")) return StandardizedDataType.array;
 
@@ -178,3 +136,9 @@ export function standardizeDuckdbDataTypeLabel(duckdbType: string): Standardized
 
 	return StandardizedDataType.text;
 }
+
+/** The cell variants that differ from their label's: a LIST arrives as JSON, a BIT is a bitstring. */
+export const DUCKDB_DATA_TYPES: Partial<Record<StandardizedDataType, DataTypes>> = {
+	array: "json",
+	bit: "text",
+};

@@ -12,6 +12,7 @@ import type { IDbAdapter } from "@/adapters/adapter.interface.js";
 import { DuckDbAdapter } from "@/adapters/duckdb/duckdb.adapter.js";
 import { SqliteAdapter } from "@/adapters/sqlite/sqlite.adapter.js";
 import { openEngine } from "../engine.js";
+import { pageOf } from "../page.js";
 
 const engines = [
 	{ engine: "sqlite", db: "main", adapter: new SqliteAdapter() },
@@ -35,13 +36,15 @@ const readAll = async (adapter: IDbAdapter, db: string, tableName: string) => {
 	let cursor: string | undefined;
 
 	for (let i = 0; i < 10; i++) {
-		const { data, meta } = await adapter.getTableData({
-			db,
-			tableName,
-			limit: 2,
-			sort: [{ columnName: "name", direction: "asc" }],
-			cursor,
-		});
+		const { data, meta } = await adapter.getTableData(
+			pageOf({
+				db,
+				tableName,
+				limit: 2,
+				sort: [{ columnName: "name", direction: "asc" }],
+				cursor,
+			}),
+		);
 
 		seen.push(...data);
 

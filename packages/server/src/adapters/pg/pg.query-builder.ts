@@ -1,4 +1,4 @@
-import { DataTypes, StandardizedDataType } from "@db-studio/shared/types";
+import { StandardizedDataType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 import type { KeysetDialect } from "@/adapters/sql-pagination.js";
 
@@ -43,69 +43,11 @@ export const qualifiedTable = (tableName: string, schemaName?: string): string =
 		? `${quotePgIdent(schemaName)}.${quotePgIdent(tableName)}`
 		: quotePgIdent(tableName);
 
-export function mapPostgresToDataType(pgType: string): DataTypes {
-	const normalized = pgType?.toLowerCase().trim() || "";
-
-	// information_schema reports every array column as `ARRAY`
-	if (normalized === "array" || normalized.includes("[]")) return DataTypes.array;
-
-	if (
-		normalized === "date" ||
-		normalized === "timestamp" ||
-		normalized === "timestamp without time zone" ||
-		normalized.startsWith("timestamp(") ||
-		normalized === "timestamp with time zone" ||
-		normalized === "timestamptz" ||
-		normalized.startsWith("timestamp with time zone(")
-	) {
-		return DataTypes.date;
-	}
-
-	if (
-		normalized === "integer" ||
-		normalized === "int" ||
-		normalized === "int4" ||
-		normalized === "bigint" ||
-		normalized === "int8" ||
-		normalized === "smallint" ||
-		normalized === "int2" ||
-		normalized === "decimal" ||
-		normalized.startsWith("decimal(") ||
-		normalized === "numeric" ||
-		normalized.startsWith("numeric(") ||
-		normalized === "real" ||
-		normalized === "float4" ||
-		normalized === "double precision" ||
-		normalized === "float8" ||
-		normalized === "float" ||
-		normalized === "serial" ||
-		normalized === "serial4" ||
-		normalized === "bigserial" ||
-		normalized === "serial8" ||
-		normalized === "money"
-	) {
-		return DataTypes.number;
-	}
-
-	if (normalized === "boolean" || normalized === "bool") {
-		return DataTypes.boolean;
-	}
-
-	if (normalized === "json" || normalized === "jsonb") {
-		return DataTypes.json;
-	}
-
-	return DataTypes.text;
-}
-
-export function standardizeDataTypeLabel(
-	pgType: string | null | undefined,
-): StandardizedDataType {
-	if (!pgType) {
-		return StandardizedDataType.text;
-	}
-
+/** The label of an information_schema `data_type`, which names every array `ARRAY`. */
+export function standardizeDataTypeLabel(pgType: string): StandardizedDataType {
 	const normalized = pgType.toLowerCase().trim();
+
+	if (normalized === "array") return StandardizedDataType.array;
 
 	if (
 		normalized === "integer" ||
@@ -255,9 +197,6 @@ export function standardizeDataTypeLabel(
 	if (normalized === "polygon") {
 		return StandardizedDataType.polygon;
 	}
-
-	// information_schema reports every array column as `ARRAY`
-	if (normalized === "array" || normalized.includes("[]")) return StandardizedDataType.array;
 
 	return StandardizedDataType.text;
 }

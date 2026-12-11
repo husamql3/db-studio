@@ -12,6 +12,9 @@ export const CONNECT_TIMEOUT_MS = 10_000;
  */
 export const STARTUP_TIMEOUT_MS = CONNECT_TIMEOUT_MS + 5_000;
 
+/** How long one request to an engine reached over HTTP (ClickHouse, Cloudflare D1) may take. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
 /** Connections one pool holds at most, and how long an idle one stays open. */
 export const POOL_MAX = 10;
 export const POOL_IDLE_MS = 30_000;

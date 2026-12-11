@@ -8,7 +8,7 @@ import type {
 	DatabaseSchemaType,
 	IndexInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isAutoIncrement } from "@db-studio/shared/types";
+import { DATA_TYPE_OF_LABEL, isAutoIncrement } from "@db-studio/shared/types";
 import type {
 	DuckDBConnection,
 	DuckDBPreparedStatement,
@@ -52,7 +52,7 @@ import {
 	duckdbKeyset,
 	quoteDuckdbIdent as ident,
 	mapColumnTypeToDuckdb,
-	mapDuckdbToDataType,
+	DUCKDB_DATA_TYPES,
 	standardizeDuckdbDataTypeLabel,
 } from "./duckdb.query-builder.js";
 
@@ -346,11 +346,12 @@ export class DuckDbAdapter extends SqlAdapter<DuckDBConnection> {
 			return columns.map((col) => {
 				const fk = references.get(col.column_name);
 				const isPrimaryKey = primaryKey.has(col.column_name);
+				const dataTypeLabel = standardizeDuckdbDataTypeLabel(col.data_type);
 
 				return {
 					columnName: col.column_name,
-					dataType: mapDuckdbToDataType(col.data_type),
-					dataTypeLabel: standardizeDuckdbDataTypeLabel(col.data_type),
+					dataType: DUCKDB_DATA_TYPES[dataTypeLabel] ?? DATA_TYPE_OF_LABEL[dataTypeLabel],
+					dataTypeLabel,
 					isNullable: col.is_nullable && !isPrimaryKey,
 					columnDefault: col.column_default,
 					isPrimaryKey,

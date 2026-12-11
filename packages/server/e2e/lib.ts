@@ -159,7 +159,6 @@ export const appRequest = (
 	);
 };
 
-/** The `data` of a `{ data }` response body, parsed by `schema`. */
 export const dataOf = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> =>
 	schema.parse(z.object({ data: z.unknown() }).parse(body).data);
 

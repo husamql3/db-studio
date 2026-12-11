@@ -39,7 +39,6 @@ import {
 	mssqlFilters,
 	mssqlPlaceholder,
 	quoteMssqlIdent,
-	mapMssqlToDataType,
 	standardizeMssqlDataTypeLabel,
 	mssqlString,
 } from "./mssql.query-builder.js";
@@ -503,7 +502,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 			columnName: r.columnName,
 			...listedOrTyped(
 				checkEnumMap.get(r.columnName) ?? null,
-				mapMssqlToDataType(r.dataType),
 				standardizeMssqlDataTypeLabel(r.dataType),
 			),
 			isNullable: Boolean(r.isNullable),

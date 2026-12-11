@@ -14,14 +14,12 @@ import type {
 	DeleteTableResult,
 	ExecuteQueryResult,
 	FieldDataType,
-	FilterType,
 	IndexInfoSchemaType,
 	RenameColumnSchemaType,
 	RenameTableSchemaType,
 	RoutineInfoSchemaType,
 	ServerLogsResult,
-	SortDirection,
-	SortType,
+	TableDataQuerySchemaType,
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 	UpdateRecordsSchemaType,
@@ -84,15 +82,7 @@ export type BulkInsertRecordsParams = TableParams & BulkInsertRecordsSchemaType;
 
 export type QueryParams = DbParams & { query: string };
 
-export interface GetTableDataParams extends TableParams {
-	cursor?: string;
-	limit: number;
-	direction?: SortDirection;
-	sort?: SortType[];
-	/** The key's direction when nothing is sorted. */
-	order?: SortDirection;
-	filters?: FilterType[];
-}
+export type GetTableDataParams = TableParams & TableDataQuerySchemaType;
 
 export interface IDbAdapter {
 	getDatabasesList(): Promise<DatabaseInfoSchemaType[]>;

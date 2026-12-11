@@ -1,4 +1,5 @@
 import type { ConnectionUrl } from "@/connection-url.js";
+import { REQUEST_TIMEOUT_MS } from "@/connectors/limits.js";
 import { formatFileSize } from "@/file-size.js";
 import {
 	SqliteAuthRefused,
@@ -85,7 +86,7 @@ export const createD1Client = ({ accountId, databaseId, token }: D1Target): Sqli
 			method: body === undefined ? "GET" : "POST",
 			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
 			body: body === undefined ? undefined : JSON.stringify(body),
-			signal: AbortSignal.timeout(30_000),
+			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		});
 
 		const text = await res.text();

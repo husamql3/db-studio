@@ -11,7 +11,8 @@ import type {
 	ServerLogLevel,
 	ServerLogsResult,
 } from "@db-studio/shared/types";
-import type { Connection, Metadata, Results } from "oracledb";
+import { DATA_TYPE_OF_LABEL } from "@db-studio/shared/types";
+import type { Connection, Metadata } from "oracledb";
 import type {
 	AlterColumnParams,
 	BulkInsertRecordsParams,
@@ -28,7 +29,6 @@ import {
 	SERVER_LOGS_LIMIT,
 	SERVER_LOGS_MARKER,
 } from "@/adapters/server-logs.js";
-import { createBinds } from "@/adapters/sql-filters.js";
 import {
 	groupKeyColumns,
 	SqlAdapter,
@@ -50,7 +50,6 @@ import {
 	mapColumnTypeToOracle,
 	oracleFilters,
 	oraclePlaceholder,
-	mapOracleToDataType,
 	standardizeOracleDataTypeLabel,
 } from "./oracle.query-builder.js";
 
@@ -71,27 +70,6 @@ type ColumnRow = {
 
 /** Oracle 23ai is the first release with SQL BOOLEAN and the native JSON type. */
 const supportsNativeTypes = (conn: Connection) => conn.oracleServerVersion >= 2300000000;
-
-/**
- * Consecutive records that name the same columns, in order: one executeMany statement writes
- * each run, so a column a record leaves out takes its DEFAULT instead of NULL.
- */
-const columnRuns = (records: Record<string, unknown>[]) => {
-	const runs: { columns: string[]; records: Record<string, unknown>[] }[] = [];
-	let runKey: string | undefined;
-
-	for (const record of records) {
-		const columns = Object.keys(record);
-		const key = JSON.stringify([...columns].sort());
-
-		if (key === runKey) runs[runs.length - 1].records.push(record);
-		else runs.push({ columns, records: [record] });
-
-		runKey = key;
-	}
-
-	return runs;
-};
 
 const toHex = (value: unknown) => (Buffer.isBuffer(value) ? value.toString("hex") : value);
 
@@ -594,12 +572,12 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 			return columns.map((col) => {
 				const fk = references.get(col.COLUMN_NAME);
-				const type = formatColumnType(col);
+				const dataTypeLabel = standardizeOracleDataTypeLabel(formatColumnType(col));
 
 				return {
 					columnName: col.COLUMN_NAME,
-					dataType: mapOracleToDataType(type),
-					dataTypeLabel: standardizeOracleDataTypeLabel(type),
+					dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+					dataTypeLabel,
 					isNullable: col.NULLABLE === "Y",
 					// An identity's DATA_DEFAULT names its system sequence (ISEQ$$_n); show the clause instead.
 					columnDefault: col.GENERATION_TYPE
@@ -688,53 +666,36 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 		});
 	}
 
-	async bulkInsertRecords({
+	/**
+	 * Consecutive records with the same INSERT run as one executeMany, whose batchErrors names
+	 * the record that failed; a thrown error does not.
+	 */
+	override async bulkInsertRecords({
 		tableName,
 		records,
 		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
 		await this.transaction(db, async (conn) => {
-			const types = await this.columnTypes(conn, tableName);
+			const insert = await this.inserter(conn, tableName);
+			const runs: { sql: string; rows: unknown[][] }[] = [];
+
+			for (const record of records) {
+				const { sql, values } = await insert(record);
+				const run = runs.at(-1);
+
+				if (run?.sql === sql) run.rows.push(values);
+				else runs.push({ sql, rows: [values] });
+			}
+
 			let first = 0;
 
-			for (const run of columnRuns(records)) {
-				// batchErrors reports which row failed; a thrown error does not.
-				const options = { batchErrors: true };
-				let result: Results<unknown>;
-
-				if (run.columns.length) {
-					let expressions: string[] = [];
-
-					const rows = run.records.map((record, index) => {
-						const { values, bind } = createBinds(oraclePlaceholder);
-
-						const rowExpressions = run.columns.map((column) =>
-							typedBind(types, bind)(record[column] ?? null, column),
-						);
-
-						if (index === 0) expressions = rowExpressions;
-
-						return values;
-					});
-
-					result = await conn.executeMany(
-						`INSERT INTO ${ident(tableName)} (${run.columns.map(ident).join(", ")}) VALUES (${expressions.join(", ")})`,
-						rows,
-						options,
-					);
-				} else {
-					result = await conn.executeMany(
-						`INSERT INTO ${ident(tableName)} ${await this.insertDefaultsSql(conn, tableName)}`,
-						run.records.length,
-						options,
-					);
-				}
-
+			for (const { sql, rows } of runs) {
+				const result = await conn.executeMany(sql, rows, { batchErrors: true });
 				const [failure] = result.batchErrors ?? [];
 
 				if (failure) throw this.recordInsertFailure(failure, first + (failure.offset ?? 0));
 
-				first += run.records.length;
+				first += rows.length;
 			}
 		});
 

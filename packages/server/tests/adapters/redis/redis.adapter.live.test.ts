@@ -4,8 +4,9 @@
  * Failure modes it covers:
  * - a grid insert of each type stores the wrong structure, drops its TTL, or overwrites a key
  *   that already exists; a bulk insert miscounts or overwrites on conflict;
- * - a grid update of a collection merges instead of replacing, a key edit loses the value, or
- *   a refused update deletes the key;
+ * - a grid update of a collection merges instead of replacing, a key edit loses the value,
+ *   a refused update deletes the key, or an update matched on another column than the key
+ *   applies;
  * - grid rows of a type come back in the wrong shape (hash object, list array, zset pairs,
  *   stream summary), infinite scores read as 0, a cursor for one type-table is accepted by
  *   another, or paging a type-table skips or repeats keys;
@@ -35,6 +36,7 @@ import {
 	createConnection,
 	registerConnection,
 } from "@/open-connections.js";
+import { pageOf } from "../../page.js";
 
 const REDIS_URL = process.env.REDIS_TEST_URL ?? "redis://127.0.0.1:6379";
 const DB = "13";
@@ -68,7 +70,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		await closeAllConnections();
 	});
 
-	// Through the adapter, so the type counts it keeps for 30s are dropped too.
+	// Through the adapter, so the type counts it caches are dropped too.
 	beforeEach(async () => {
 		adapter = new RedisAdapter();
 		await adapter.executeQuery({ db: DB, query: "FLUSHDB" });
@@ -182,7 +184,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await raw.xadd("x", "1700001000-0", "k", "w");
 
 			const rows = async (tableName: string) =>
-				(await adapter.getTableData({ db: DB, tableName, limit: 50 })).data;
+				(await adapter.getTableData(pageOf({ db: DB, tableName, limit: 50 }))).data;
 
 			const [strings] = await rows("strings");
 			expect(strings).toMatchObject({ key: "s", value: "value-s" });
@@ -215,12 +217,14 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			let cursor: string | undefined;
 
 			for (let page = 0; page < 100; page++) {
-				const { data, meta } = await adapter.getTableData({
-					db: DB,
-					tableName: "strings",
-					limit: 50,
-					cursor,
-				});
+				const { data, meta } = await adapter.getTableData(
+					pageOf({
+						db: DB,
+						tableName: "strings",
+						limit: 50,
+						cursor,
+					}),
+				);
 
 				seen.push(...data.map((row) => String(row.key)));
 				expect(Boolean(meta.nextCursor)).toBe(meta.hasNextPage);
@@ -239,7 +243,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			).toString("base64url");
 
 			await expect(
-				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
+				adapter.getTableData(
+					pageOf({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
+				),
 			).rejects.toMatchObject({ status: 400 });
 		});
 
@@ -248,7 +254,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await raw.set("s2", "2");
 			await raw.hset("h1", "f", "v");
 
-			const { meta } = await adapter.getTableData({ db: DB, tableName: "strings", limit: 50 });
+			const { meta } = await adapter.getTableData(
+				pageOf({ db: DB, tableName: "strings", limit: 50 }),
+			);
 
 			expect(meta.total).toBe(2);
 		});
@@ -291,11 +299,26 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(await raw.mget("session:1", "s")).toEqual(["x", null]);
 		});
 
+		it("refuses an update matched on another column than the key", async () => {
+			await raw.set("s", "a");
+
+			await expect(
+				adapter.updateRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: ["value"],
+					updates: [{ rowData: { key: "s", value: "a" }, columnName: "value", value: "b" }],
+				}),
+			).rejects.toMatchObject({ status: 400 });
+			expect(await raw.get("s")).toBe("a");
+		});
+
 		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
 			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
 
-			const [row] = (await adapter.getTableData({ db: DB, tableName: "zsets", limit: 50 }))
-				.data;
+			const [row] = (
+				await adapter.getTableData(pageOf({ db: DB, tableName: "zsets", limit: 50 }))
+			).data;
 
 			expect(row?.value).toEqual([
 				{ member: "bottom", score: "-inf" },

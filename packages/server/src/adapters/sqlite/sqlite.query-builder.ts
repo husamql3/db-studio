@@ -1,4 +1,4 @@
-import { DataTypes, StandardizedDataType } from "@db-studio/shared/types";
+import { StandardizedDataType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 import type { KeysetDialect } from "@/adapters/sql-pagination.js";
 
@@ -300,37 +300,10 @@ export function recreateTableWithColumn(
 
 /**
  * SQLite column types are any string the user declared, so numbers are recognised the way
- * SQLite assigns INTEGER, REAL and NUMERIC affinity: by substrings such as "INT" and "DOUB".
+ * SQLite assigns INTEGER and REAL affinity: by the substrings "INT", "DOUB" and "FLOA".
  */
-export function mapSqliteToDataType(sqliteType: string): DataTypes {
-	const normalized = sqliteType?.toLowerCase().trim() || "";
-
-	if (normalized === "boolean" || normalized === "bool") return DataTypes.boolean;
-
-	if (normalized === "json") return DataTypes.json;
-
-	if (normalized === "date" || normalized === "datetime" || normalized === "timestamp") {
-		return DataTypes.date;
-	}
-
-	if (
-		normalized.includes("int") ||
-		normalized === "real" ||
-		normalized.includes("floa") ||
-		normalized.includes("doub") ||
-		normalized === "numeric" ||
-		normalized.startsWith("numeric(") ||
-		normalized === "decimal" ||
-		normalized.startsWith("decimal(")
-	) {
-		return DataTypes.number;
-	}
-
-	return DataTypes.text;
-}
-
 export function standardizeSqliteDataTypeLabel(sqliteType: string): StandardizedDataType {
-	const normalized = sqliteType?.toLowerCase().trim() || "";
+	const normalized = sqliteType.toLowerCase().trim();
 
 	if (normalized === "integer" || normalized === "int") return StandardizedDataType.int;
 
@@ -348,15 +321,9 @@ export function standardizeSqliteDataTypeLabel(sqliteType: string): Standardized
 
 	if (normalized.includes("int")) return StandardizedDataType.int;
 
-	if (normalized === "real" || normalized === "float" || normalized.startsWith("float("))
-		return StandardizedDataType.float;
+	if (normalized.includes("doub")) return StandardizedDataType.double;
 
-	if (
-		normalized === "double" ||
-		normalized === "double precision" ||
-		normalized.startsWith("double(")
-	)
-		return StandardizedDataType.double;
+	if (normalized === "real" || normalized.includes("floa")) return StandardizedDataType.float;
 
 	if (
 		normalized === "numeric" ||

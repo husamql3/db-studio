@@ -1,5 +1,4 @@
 import {
-	DataTypes,
 	isAutoIncrement,
 	StandardizedDataType,
 	type FormColumnType,
@@ -157,27 +156,6 @@ export function unwrapClickhouseType(clickhouseType: string): string {
 		if (!match?.[1]) return type;
 		type = match[1].trim();
 	}
-}
-
-/**
- * Maps ClickHouse column types (as reported by `system.columns.type`) to generic DataTypes.
- */
-export function mapClickhouseToDataType(clickhouseType: string): DataTypes {
-	const type = unwrapClickhouseType(clickhouseType);
-
-	if (type.startsWith("Array(")) return DataTypes.array;
-
-	if (type.startsWith("Enum8(") || type.startsWith("Enum16(")) return DataTypes.enum;
-
-	if (type === "Bool") return DataTypes.boolean;
-
-	if (/^(Date|Date32|DateTime|DateTime64)\b/.test(type)) return DataTypes.date;
-
-	if (/^(U?Int\d+|Float\d+|BFloat16|Decimal\d*)\b/.test(type)) return DataTypes.number;
-
-	if (/^(JSON|Object|Map|Tuple|Variant|Dynamic|Nested)\b/.test(type)) return DataTypes.json;
-
-	return DataTypes.text;
 }
 
 export function standardizeClickhouseDataTypeLabel(

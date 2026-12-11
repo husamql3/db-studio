@@ -2,6 +2,7 @@ import {
 	type ColumnInfoSchemaType,
 	connectionInfoSchema,
 	type ConnectionInfoSchemaType,
+	DATA_TYPE_OF_LABEL,
 	type DatabaseInfoSchemaType,
 	type DatabaseSchemaType,
 	type FieldDataType,
@@ -9,6 +10,7 @@ import {
 	type RoutineInfoSchemaType,
 	type ServerLogLevel,
 	type ServerLogsResult,
+	StandardizedDataType,
 } from "@db-studio/shared/types";
 import type { FieldPacket, ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Connection } from "mysql2/promise";
@@ -49,7 +51,6 @@ import {
 	mysqlFilters,
 	mysqlKeyset,
 	quoteMysqlIdent,
-	mapMysqlToDataType,
 	standardizeMysqlDataTypeLabel,
 } from "./mysql.query-builder.js";
 
@@ -421,14 +422,14 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return rows.map((r) => {
 			const isEnum = r.dataType === "enum" || r.dataType === "set";
 
-			const [dataType, columnType] = r.isJsonText
-				? ["json", "json"]
-				: [r.dataType, r.columnType];
+			const dataTypeLabel = r.isJsonText
+				? StandardizedDataType.json
+				: standardizeMysqlDataTypeLabel(r.dataType, r.columnType);
 
 			return {
 				columnName: r.columnName,
-				dataType: mapMysqlToDataType(dataType, columnType),
-				dataTypeLabel: standardizeMysqlDataTypeLabel(dataType, columnType),
+				dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+				dataTypeLabel,
 				isNullable: Boolean(r.isNullable),
 				columnDefault: r.columnDefault ?? null,
 				isPrimaryKey: Boolean(r.isPrimaryKey),

@@ -13,7 +13,7 @@ import type {
 	TableDataResultSchemaType,
 	TableInfoSchemaType,
 } from "@db-studio/shared/types";
-import { isAutoIncrement } from "@db-studio/shared/types";
+import { DATA_TYPE_OF_LABEL, isAutoIncrement } from "@db-studio/shared/types";
 import type {
 	AddColumnParams,
 	AddRecordParams,
@@ -56,7 +56,6 @@ import {
 	clickhousePlaceholder,
 	quoteClickhouseIdentifier as q,
 	unwrapClickhouseType,
-	mapClickhouseToDataType,
 	standardizeClickhouseDataTypeLabel,
 } from "./clickhouse.query-builder.js";
 
@@ -208,7 +207,7 @@ export class ClickhouseAdapter extends BaseAdapter {
 
 	/** Offset pagination: the sorting key is not unique, so keyset paging could skip rows. */
 	override async getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType> {
-		const { db, tableName, filters = [], sort = [], order = "asc", limit, cursor } = params;
+		const { db, tableName, filters, sort, order, limit, cursor } = params;
 
 		const table = await this.getTable(db, tableName);
 		const tieBreakers = table.sorting_key ? [`(${table.sorting_key})`] : [];
@@ -408,20 +407,24 @@ export class ClickhouseAdapter extends BaseAdapter {
 	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
 		const columns = await this.getColumns(db, tableName);
 
-		return columns.map((col) => ({
-			columnName: col.name,
-			dataType: mapClickhouseToDataType(col.type),
-			dataTypeLabel: standardizeClickhouseDataTypeLabel(col.type),
-			isNullable: isNullableType(col.type),
-			columnDefault: col.default_expression || null,
-			isPrimaryKey: col.is_in_sorting_key === 1,
-			isForeignKey: false,
-			referencedTable: null,
-			referencedColumn: null,
-			enumValues: /^Enum(8|16)\(/.test(unwrapClickhouseType(col.type))
-				? [...col.type.matchAll(/'((?:[^'\\]|\\.)*)'\s*=/g)].map((m) => m[1] ?? "")
-				: null,
-		}));
+		return columns.map((col) => {
+			const dataTypeLabel = standardizeClickhouseDataTypeLabel(col.type);
+
+			return {
+				columnName: col.name,
+				dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+				dataTypeLabel,
+				isNullable: isNullableType(col.type),
+				columnDefault: col.default_expression || null,
+				isPrimaryKey: col.is_in_sorting_key === 1,
+				isForeignKey: false,
+				referencedTable: null,
+				referencedColumn: null,
+				enumValues: /^Enum(8|16)\(/.test(unwrapClickhouseType(col.type))
+					? [...col.type.matchAll(/'((?:[^'\\]|\\.)*)'\s*=/g)].map((m) => m[1] ?? "")
+					: null,
+			};
+		});
 	}
 
 	async addColumn(params: AddColumnParams): Promise<void> {

@@ -58,6 +58,19 @@ describe("SqliteAdapter", () => {
 		});
 	});
 
+	it("labels a REAL-affinity column as the number its cells hold", async () => {
+		await exec("CREATE TABLE reals (a FLOAT4, b FLOAT8, c BINARY_DOUBLE, d DOUBLE PRECISION)");
+
+		const cols = await adapter.getTableColumns({ db: "main", tableName: "reals" });
+
+		expect(cols.map((c) => [c.columnName, c.dataTypeLabel, c.dataType])).toEqual([
+			["a", "float", "number"],
+			["b", "float", "number"],
+			["c", "double", "number"],
+			["d", "double", "number"],
+		]);
+	});
+
 	it("exports every row with its column names", async () => {
 		await expect(adapter.exportTableData({ db: "main", tableName: "users" })).resolves.toEqual(
 			{

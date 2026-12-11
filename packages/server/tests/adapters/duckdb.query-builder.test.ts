@@ -27,6 +27,7 @@ import { createBinds } from "@/adapters/sql-filters.js";
 import { keysetOrderBy, keysetPredicate, type OrderTerm } from "@/adapters/sql-pagination.js";
 import type { SqlParam } from "@/sqlite-client.js";
 import { openEngine } from "../engine.js";
+import { pageOf } from "../page.js";
 
 type Engine = Awaited<ReturnType<typeof openEngine>>;
 
@@ -170,15 +171,17 @@ describe("duckdb getTableData paging", () => {
 		it(`pages forward and back without gaps or repeats: ORDER BY ${orderBy}`, async () => {
 			const expected = await ids(`SELECT id FROM ${TABLE} ORDER BY ${orderBy}`);
 
-			const page = (cursor?: string, direction?: "asc" | "desc") =>
-				adapter.getTableData({
-					tableName: TABLE,
-					db: "",
-					limit: LIMIT,
-					sort,
-					cursor,
-					direction,
-				});
+			const page = (cursor?: string, direction: "asc" | "desc" = "asc") =>
+				adapter.getTableData(
+					pageOf({
+						tableName: TABLE,
+						db: "",
+						limit: LIMIT,
+						sort,
+						cursor,
+						direction,
+					}),
+				);
 
 			const idsOf = (rows: Record<string, unknown>[]) => rows.map((row) => Number(row.id));
 
