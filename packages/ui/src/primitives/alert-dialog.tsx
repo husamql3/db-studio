@@ -12,17 +12,6 @@ function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimit
 	);
 }
 
-function _AlertDialogTrigger({
-	...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
-	return (
-		<AlertDialogPrimitive.Trigger
-			data-slot="alert-dialog-trigger"
-			{...props}
-		/>
-	);
-}
-
 function AlertDialogPortal({
 	...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
@@ -92,19 +81,6 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
 			data-slot="alert-dialog-footer"
 			className={cn(
 				"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function _AlertDialogMedia({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="alert-dialog-media"
-			className={cn(
-				"bg-muted mb-2 inline-flex size-8 items-center justify-center rounded-sm sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			{...props}
@@ -189,8 +165,6 @@ function AlertDialogCancel({
 }
 
 export {
-	_AlertDialogMedia as AlertDialogMedia,
-	_AlertDialogTrigger as AlertDialogTrigger,
 	AlertDialog,
 	AlertDialogAction,
 	AlertDialogCancel,

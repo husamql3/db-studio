@@ -55,42 +55,4 @@ function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitiv
 	);
 }
 
-function _PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="popover-header"
-			className={cn("flex flex-col gap-1 text-xs", className)}
-			{...props}
-		/>
-	);
-}
-
-function _PopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-	return (
-		<div
-			data-slot="popover-title"
-			className={cn("text-sm font-medium", className)}
-			{...props}
-		/>
-	);
-}
-
-function _PopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
-	return (
-		<p
-			data-slot="popover-description"
-			className={cn("text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	_PopoverDescription as PopoverDescription,
-	_PopoverHeader as PopoverHeader,
-	_PopoverTitle as PopoverTitle,
-	Popover,
-	PopoverAnchor,
-	PopoverContent,
-	PopoverTrigger,
-};
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger };
