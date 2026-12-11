@@ -216,6 +216,7 @@ try {
 	// Switch through the Connect page.
 	await footerConnection("shop.sqlite").click();
 	await page.getByRole("menuitem", { name: "All connections…" }).click();
+	await page.getByRole("button", { name: "Discard changes" }).click();
 	await urlField.fill(`sqlite://${join(dir, "blog.sqlite")}`);
 	await urlField.press("Enter");
 	await page.getByRole("link", { name: "posts" }).waitFor();
