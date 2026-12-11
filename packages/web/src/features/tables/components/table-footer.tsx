@@ -8,12 +8,10 @@ import {
 import { Label } from "@db-studio/ui/label";
 import { Pagination, PaginationContent, PaginationItem } from "@db-studio/ui/pagination";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft } from "lucide-react";
-import { useQueryState } from "nuqs";
 import { useRef } from "react";
 import { DEFAULT_PAGE_LIMIT, useTableData } from "@/hooks/use-table-data";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { CONSTANTS } from "@/utils/constants";
-import { useGridPage } from "../hooks/use-grid-page";
+import { useGridPage, useGridUrl } from "../hooks/use-grid-url";
 
 const PRESET_SIZES = [5, 10, 25, 50, 100, 500];
 
@@ -24,9 +22,7 @@ export const TableFooter = ({
 	tableName: string;
 	variant?: "row" | "document";
 }) => {
-	const [limit, setLimit] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.LIMIT);
-	const [, setCursor] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.CURSOR);
-	const [, setDirection] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.DIRECTION);
+	const { limit, setLimit, goToPage } = useGridUrl();
 
 	const { tableData, prefetchPage } = useTableData(
 		useGridPage(tableName, useTableSchemaName()),
@@ -44,24 +40,15 @@ export const TableFooter = ({
 		const num = parseInt(value, 10);
 
 		if (Number.isNaN(num) || num < 1) return;
-		const clamped = Math.min(num, 10000).toString();
-		setLimit(clamped);
-		setCursor(null);
-		setDirection(null);
+		void setLimit(Math.min(num, 10000));
 	};
 
 	const handleNextPage = () => {
-		if (tableData?.meta?.nextCursor) {
-			setCursor(tableData.meta.nextCursor);
-			setDirection("asc");
-		}
+		if (tableData?.meta?.nextCursor) void goToPage(tableData.meta.nextCursor, "asc");
 	};
 
 	const handlePrevPage = () => {
-		if (tableData?.meta?.prevCursor) {
-			setCursor(tableData.meta.prevCursor);
-			setDirection("desc");
-		}
+		if (tableData?.meta?.prevCursor) void goToPage(tableData.meta.prevCursor, "desc");
 	};
 
 	const prefetchPrevPage = () => {
@@ -70,11 +57,6 @@ export const TableFooter = ({
 
 	const prefetchNextPage = () => {
 		if (tableData?.meta?.nextCursor) prefetchPage(tableData.meta.nextCursor, "asc");
-	};
-
-	const handleFirstPage = () => {
-		setCursor(null);
-		setDirection(null);
 	};
 
 	return (
@@ -146,7 +128,7 @@ export const TableFooter = ({
 					size="sm"
 					variant="ghost"
 					className="size-6 disabled:opacity-30"
-					onClick={handleFirstPage}
+					onClick={() => void goToPage(null, null)}
 					disabled={!tableData?.meta?.hasPreviousPage || totalRows === 0}
 					aria-label="Go to first page"
 				>

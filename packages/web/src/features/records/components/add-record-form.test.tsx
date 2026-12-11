@@ -3,6 +3,7 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
@@ -14,11 +15,6 @@ vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => unde
 
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
 }));
 
 /** Opens the add-record form of `users` with `cols`; returns the requests sent. */
@@ -38,11 +34,13 @@ const openForm = (cols: ColumnInfoSchemaType[]) => {
 	});
 
 	render(
-		<QueryClientProvider client={queryClient}>
-			<TooltipProvider>
-				<AddRecordForm tableName="users" />
-			</TooltipProvider>
-		</QueryClientProvider>,
+		<NuqsTestingAdapter>
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<AddRecordForm tableName="users" />
+				</TooltipProvider>
+			</QueryClientProvider>
+		</NuqsTestingAdapter>,
 	);
 
 	return sent;

@@ -2,6 +2,7 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -73,11 +74,6 @@ vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
-
 const renderSheet = (rowIndex = 0) => {
 	useOverlayStore.getState().openOverlay("tables.row-details");
 	useRowDetailsStore.getState().selectRowDetails(rowIndex);
@@ -111,9 +107,11 @@ describe("RowDetailsSheet", () => {
 		});
 
 		wrapper = ({ children }) => (
-			<QueryClientProvider client={queryClient}>
-				<TooltipProvider>{children}</TooltipProvider>
-			</QueryClientProvider>
+			<NuqsTestingAdapter>
+				<QueryClientProvider client={queryClient}>
+					<TooltipProvider>{children}</TooltipProvider>
+				</QueryClientProvider>
+			</NuqsTestingAdapter>
 		);
 		useOverlayStore.setState({ openOverlays: [] });
 		useRowDetailsStore.setState({ rowIndex: null });

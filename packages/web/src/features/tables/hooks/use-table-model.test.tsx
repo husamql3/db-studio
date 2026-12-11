@@ -11,6 +11,7 @@ import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rootApi } from "@/shared/api/client";
@@ -21,11 +22,6 @@ import { AddRecordMenu } from "../components/header/add-record-menu";
 import { useTableModel } from "./use-table-model";
 
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
 
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
@@ -68,7 +64,9 @@ const openConnection = (readOnly: boolean) => {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	queryClient.setQueryData(connectionKeys.state(), state);
 	wrapper = ({ children }) => (
-		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		<NuqsTestingAdapter>
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		</NuqsTestingAdapter>
 	);
 };
 

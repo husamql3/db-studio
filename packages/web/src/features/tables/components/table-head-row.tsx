@@ -26,13 +26,12 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
-import { useQueryState } from "nuqs";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { DropColumnDialog } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { CONSTANTS } from "@/utils/constants";
+import { useGridUrl } from "../hooks/use-grid-url";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { TableColumnResizer } from "./table-col-resizer";
 
@@ -59,30 +58,13 @@ export const TableHeadRow = ({
 	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
 	const schemaName = useTableSchemaName();
 
-	const [, setSort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
-	const [, setOrder] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const [, setCursor] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.CURSOR);
-	const [, setDirection] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.DIRECTION);
+	const { setSort } = useGridUrl();
 
 	const virtualColumns = columnVirtualizer.getVirtualItems();
 	const isAnyColumnResizing = table.getState().columnSizingInfo.isResizingColumn;
 
-	const createSortHandler = useCallback(
-		(columnId: string) => (direction: SortDirection | null) => {
-			if (direction === null) {
-				setSort(null);
-				setOrder(null);
-			} else {
-				// The table's sort state is derived from these query params.
-				setSort(columnId);
-				setOrder(direction === "desc" ? "desc" : "asc");
-			}
-
-			setCursor(null);
-			setDirection(null);
-		},
-		[setSort, setOrder, setCursor, setDirection],
-	);
+	const createSortHandler = (columnId: string) => (order: SortDirection | null) =>
+		void setSort(order && { column: columnId, order });
 
 	return (
 		<>

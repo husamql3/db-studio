@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { useGridPage } from "../../hooks/use-grid-page";
+import { useGridPage } from "../../hooks/use-grid-url";
 
 export const RefetchBtn = ({ tableName }: { tableName: string }) => {
 	const schemaName = useTableSchemaName();

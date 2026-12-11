@@ -9,7 +9,7 @@ import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useEditScope } from "../hooks/use-edit-scope";
-import { useGridPage } from "../hooks/use-grid-page";
+import { useGridPage } from "../hooks/use-grid-url";
 import { useLiveTable } from "../hooks/use-live-table";
 import { useTableModel } from "../hooks/use-table-model";
 import { useRowDetailsStore } from "../stores/row-details.store";

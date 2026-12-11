@@ -1,5 +1,6 @@
 import { AddRecordForm, BulkInsertSheet } from "@/features/records";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { tableId } from "@/utils/table-id";
 import { TableTab } from "../components/table-tab";
 
 export const TableScreen = ({ tableName }: { tableName: string }) => {
@@ -8,7 +9,7 @@ export const TableScreen = ({ tableName }: { tableName: string }) => {
 
 	return (
 		<main
-			key={`${schemaName}.${tableName}`}
+			key={tableId({ schemaName, tableName })}
 			className="flex-1 flex flex-col overflow-hidden"
 		>
 			<TableTab tableName={tableName} />

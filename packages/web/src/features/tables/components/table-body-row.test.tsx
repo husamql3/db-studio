@@ -5,6 +5,7 @@
 import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rootApi } from "@/shared/api/client";
@@ -17,11 +18,6 @@ import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableBodyRow } from "./table-body-row";
 
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
 
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("note")];
 const rows = [{ id: 1, note: "Ada" }];
@@ -71,7 +67,9 @@ const connections: ConnectionsStateSchemaType = {
 let queryClient: QueryClient;
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-	<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+	<NuqsTestingAdapter>
+		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+	</NuqsTestingAdapter>
 );
 
 beforeEach(() => {

@@ -1,6 +1,5 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useQueryState } from "nuqs";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	CellRange,
@@ -9,7 +8,6 @@ import type {
 } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { CONSTANTS } from "@/utils/constants";
 import { TableCell } from "../components/table-cell";
 import { TableSelector } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
@@ -17,6 +15,7 @@ import { toColumnDef } from "../utils/column-def";
 import { rowKey } from "../utils/row-identity";
 import { useColumnPreferences } from "./use-column-preferences";
 import { useEditScope } from "./use-edit-scope";
+import { useGridUrl } from "./use-grid-url";
 import { useTableCapabilities } from "./use-table-capabilities";
 
 export const useTableModel = ({
@@ -28,8 +27,7 @@ export const useTableModel = ({
 	tableCols?: ColumnInfoSchemaType[];
 	tableDataRows: TableRecord[];
 }) => {
-	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
-	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
+	const { sort, order } = useGridUrl();
 	const { editReason } = useTableCapabilities(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
 	const editScope = useEditScope(tableName, tableCols);
