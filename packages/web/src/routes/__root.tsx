@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { CommandPalette } from "@/components/command-palette/command-palette";
 import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
@@ -24,7 +24,7 @@ import { TableBuilderOverlay } from "@/features/table-builder";
 import { TableActionDialogs } from "@/features/tables";
 import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
-import { useTheme } from "@/hooks/use-theme";
+import { useApplyTheme, useTheme } from "@/hooks/use-theme";
 import { posthogAnalytics } from "@/lib/posthog";
 import { sectionOf, useOpenTable } from "@/lib/sections";
 import { initTelemetry } from "@/lib/telemetry";
@@ -78,26 +78,8 @@ const ConnectedApp = () => {
 
 export const Route = createRootRoute({
 	component: function RootRouteComponent() {
+		useApplyTheme();
 		const { resolvedTheme } = useTheme();
-
-		// A layout effect, so the first frame already has the stored theme.
-		useLayoutEffect(() => {
-			const root = document.documentElement;
-			// Without this, every color transition fires at once and the theme change smears.
-			const freeze = document.createElement("style");
-			freeze.textContent = "*,*::before,*::after{transition:none!important}";
-			document.head.appendChild(freeze);
-			root.classList.toggle("dark", resolvedTheme === "dark");
-			root.classList.toggle("light", resolvedTheme === "light");
-			// Force a style flush so the new colors apply while transitions are off.
-			void getComputedStyle(root).color;
-			const frame = requestAnimationFrame(() => freeze.remove());
-
-			return () => {
-				cancelAnimationFrame(frame);
-				freeze.remove();
-			};
-		}, [resolvedTheme]);
 		const pathname = useLocation({ select: (location) => location.pathname });
 		const active = useActiveConnection();
 		const { isLoading, error } = useConnections();
