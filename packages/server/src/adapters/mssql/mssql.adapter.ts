@@ -15,7 +15,6 @@ import {
 import type { Request } from "mssql";
 import type {
 	AlterColumnParams,
-	CreateIndexParams,
 	DbParams,
 	DeleteColumnParams,
 	DeleteTableParams,
@@ -730,15 +729,6 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		);
 
 		return rows.length ? rows.map((row) => row.name) : undefined;
-	}
-
-	protected override createIndexSql({
-		tableName,
-		indexName,
-		columns,
-		isUnique,
-	}: CreateIndexParams) {
-		return `CREATE ${isUnique ? "UNIQUE " : ""}INDEX ${quoteMssqlIdent(indexName)} ON ${this.tableRef(tableName)} (${columns.map(quoteMssqlIdent).join(", ")})`;
 	}
 
 	protected override dropIndexSql(index: IndexInfoSchemaType, tableName: string) {

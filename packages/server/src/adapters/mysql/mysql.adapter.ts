@@ -328,10 +328,6 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 		return errno === MYSQL_FK_DEPENDENCY || errno === MYSQL_FK_VIOLATION;
 	}
 
-	protected override renameTableSql(tableName: string, newTableName: string) {
-		return `RENAME TABLE ${quoteMysqlIdent(tableName)} TO ${quoteMysqlIdent(newTableName)}`;
-	}
-
 	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
 		const createTableSql = await this.connect(db, async (conn) => {
 			await this.requireTable(conn, tableName);
