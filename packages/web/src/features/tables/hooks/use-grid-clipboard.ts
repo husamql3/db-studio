@@ -30,19 +30,21 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  * stage edits; a paste with values a column cannot take is previewed first.
  */
 export const useGridClipboard = (table: Table<TableRecord>) => {
-	const { getUpdate, setUpdates } = useUpdateCellStore();
+	const { getShownValue, setUpdates } = useUpdateCellStore();
 	const [preview, setPreview] = useState<PastePreview | null>(null);
 	const meta = table.options.meta;
 
 	// Only a focused grid cell copies or pastes; editors and dialogs keep the browser's behaviour.
 	const getBounds = (event: ClipboardEvent<HTMLElement>) => {
+		if (!meta) return null;
+
 		const range =
-			meta?.selection ??
-			(meta?.focusedCell && { anchor: meta.focusedCell, focus: meta.focusedCell });
+			meta.selection ??
+			(meta.focusedCell && { anchor: meta.focusedCell, focus: meta.focusedCell });
 
 		if (
 			!range ||
-			meta?.editingCell ||
+			meta.editingCell ||
 			!(event.target as HTMLElement).closest('[data-slot="grid-cell-wrapper"]')
 		) {
 			return null;
@@ -62,6 +64,7 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		if (a < 0 || b < 0) return null;
 
 		return {
+			scope: meta.editScope,
 			columns,
 			rows: table.getRowModel().rows,
 			top: Math.min(range.anchor.rowIndex, range.focus.rowIndex),
@@ -69,13 +72,6 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 			left: Math.min(a, b),
 			right: Math.max(a, b),
 		};
-	};
-
-	// What the cell shows: its pending edit, or the stored value.
-	const currentValue = (rowData: TableRecord, column: ColumnInfoSchemaType) => {
-		const pending = meta && getUpdate(rowData, column.columnName, meta.editScope);
-
-		return pending ? pending.newValue : readCellValue(rowData[column.columnName], column);
 	};
 
 	// One paste is one undo step.
@@ -103,7 +99,9 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 			columns.map((column) => column.columnName),
 			...bounds.rows
 				.slice(bounds.top, bounds.bottom + 1)
-				.map((row) => columns.map((column) => cellText(currentValue(row.original, column)))),
+				.map((row) =>
+					columns.map((column) => cellText(getShownValue(row.original, column, bounds.scope))),
+				),
 		];
 
 		event.clipboardData.setData("text/plain", toTsv(lines));
@@ -144,7 +142,7 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 					return;
 				}
 
-				const current = currentValue(row.original, column);
+				const current = getShownValue(row.original, column, bounds.scope);
 
 				if (cellText(current) === text) return;
 				const result = parseCellText(text, column);

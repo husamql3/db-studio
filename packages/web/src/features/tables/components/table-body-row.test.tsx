@@ -1,7 +1,8 @@
 /**
  * Failure modes:
  * - a cell's copy button copies the stored value while the cell shows an unsaved edit;
- * - a column whose name has a dot is read as a nested path, so its cells show nothing.
+ * - a column whose name has a dot is read as a nested path, so its cells show nothing;
+ * - the copy button copies a JSON column's stored text as is, while Ctrl+C copies the value.
  */
 import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,9 +23,11 @@ const cols = [
 	column("id", { dataType: "number", isPrimaryKey: true }),
 	column("note"),
 	column("order.total"),
+	column("meta", { dataType: "json", dataTypeLabel: "json" }),
 ];
 
-const rows = [{ id: 1, note: "Ada", "order.total": "42" }];
+// MySQL returns a JSON column as its text.
+const rows = [{ id: 1, note: "Ada", "order.total": "42", meta: '{"a": 1}' }];
 const writeText = vi.fn(() => Promise.resolve());
 
 const virtualItem = (index: number) => ({
@@ -107,5 +110,14 @@ describe("TableBodyRow", () => {
 		fireEvent.click(totalCopy);
 
 		await waitFor(() => expect(writeText).toHaveBeenCalledWith("42"));
+	});
+
+	it("copies a JSON value stored as text the way Ctrl+C copies it", async () => {
+		render(<Grid />, { wrapper });
+
+		const copies = screen.getAllByRole("button", { name: "Copy" });
+		fireEvent.click(copies[copies.length - 1]);
+
+		await waitFor(() => expect(writeText).toHaveBeenCalledWith('{"a":1}'));
 	});
 });

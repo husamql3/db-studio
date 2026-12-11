@@ -23,7 +23,7 @@ const renderJsonCell = (value: unknown = rowData.metadata) => {
 	const cell = {
 		id: "1_metadata",
 		getValue: () => value,
-		row: { id: "1", original: rowData },
+		row: { id: "1", original: { ...rowData, metadata: value } },
 		column: { id: "metadata" },
 	} as Cell<TableRecord, unknown>;
 
