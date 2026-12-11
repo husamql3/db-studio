@@ -183,15 +183,6 @@ export const getConnectionsState = async (
 	};
 };
 
-const summarize = (saved: SavedConnection) => {
-	const summary = toSummary(saved);
-
-	if (!summary)
-		throw new HTTPException(500, { message: "Saved connection has an unknown engine" });
-
-	return summary;
-};
-
 /**
  * Rename, recolor or switch read-only. A connection open in the old mode closes, in every tab: its
  * pools were opened read-write or read-only, so the tab reconnects to change mode.
@@ -199,8 +190,6 @@ const summarize = (saved: SavedConnection) => {
 export const updateConnection = (id: string, change: UpdateConnectionSchemaType) =>
 	queued(async () => {
 		const found = await findSavedConnection(id);
-		// Refuses a saved URL of an unknown engine before anything is changed.
-		summarize(found);
 
 		if (change.readOnly) assertCanOpenReadOnly(parseConnectionUrl(found.url));
 
@@ -211,6 +200,4 @@ export const updateConnection = (id: string, change: UpdateConnectionSchemaType)
 				await closeConnection(connectionId);
 			}
 		}
-
-		return summarize(updated);
 	});
