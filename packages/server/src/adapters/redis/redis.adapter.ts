@@ -362,9 +362,12 @@ export class RedisAdapter extends ForeignKeyFreeAdapter implements IKeyValueAdap
 	override async updateRecords({
 		tableName,
 		db,
+		primaryKeys,
 		updates,
 	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		const type = this.typeOf(tableName);
+
+		this.assertWholeKey([KEY_COLUMN.columnName], primaryKeys);
 		const rows = this.groupUpdatesByKey(updates, [KEY_COLUMN.columnName]);
 
 		await writeTo(db, async (client) => {

@@ -4,8 +4,9 @@
  * Failure modes it covers:
  * - a grid insert of each type stores the wrong structure, drops its TTL, or overwrites a key
  *   that already exists; a bulk insert miscounts or overwrites on conflict;
- * - a grid update of a collection merges instead of replacing, a key edit loses the value, or
- *   a refused update deletes the key;
+ * - a grid update of a collection merges instead of replacing, a key edit loses the value,
+ *   a refused update deletes the key, or an update matched on another column than the key
+ *   applies;
  * - grid rows of a type come back in the wrong shape (hash object, list array, zset pairs,
  *   stream summary), infinite scores read as 0, a cursor for one type-table is accepted by
  *   another, or paging a type-table skips or repeats keys;
@@ -296,6 +297,20 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			expect(await remove("key", "s")).toMatchObject({ deletedCount: 1 });
 			expect(await raw.mget("session:1", "s")).toEqual(["x", null]);
+		});
+
+		it("refuses an update matched on another column than the key", async () => {
+			await raw.set("s", "a");
+
+			await expect(
+				adapter.updateRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: ["value"],
+					updates: [{ rowData: { key: "s", value: "a" }, columnName: "value", value: "b" }],
+				}),
+			).rejects.toMatchObject({ status: 400 });
+			expect(await raw.get("s")).toBe("a");
 		});
 
 		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
