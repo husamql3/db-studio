@@ -145,7 +145,6 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
 			updates: [{ rowData: fixtures.rows[0], columnName: "name", value: "Grace" }],
-			primaryKey: "tenant_id",
 			primaryKeys: ["tenant_id", "user_id"],
 		});
 	});
@@ -285,7 +284,6 @@ describe("RowDetailsSheet", () => {
 		expect(saves()[0]?.body).toEqual({
 			tableName: "users",
 			updates: [{ rowData: fixtures.rows[0], columnName: "code", value: "A2" }],
-			primaryKey: "code",
 			primaryKeys: ["code"],
 		});
 	});

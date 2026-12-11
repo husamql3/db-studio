@@ -107,17 +107,19 @@ export const BulkInsertSheet = ({
 		closeOverlay(config.overlay);
 	};
 
-	const handleInsert = () => {
+	const handleInsert = async () => {
 		if (parsedRecords.length === 0) {
 			setParseError("No records to insert");
 
 			return;
 		}
 
-		bulkInsertRecords(parsedRecords, {
-			format: format === "auto" ? undefined : format,
-			onSuccess: handleClose,
-		});
+		try {
+			await bulkInsertRecords(parsedRecords, format === "auto" ? undefined : format);
+			handleClose();
+		} catch {
+			// The mutation hook already reported the failure through toast.promise.
+		}
 	};
 
 	return (

@@ -28,7 +28,7 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 		clearPrefill();
 	}, [prefill, methods, clearPrefill]);
 
-	const onSubmit = (data: RecordFormValues) => {
+	const onSubmit = async (data: RecordFormValues) => {
 		const read = readFormValues(data, tableCols ?? []);
 
 		if ("errors" in read) {
@@ -39,12 +39,13 @@ export const AddRecordForm = ({ tableName }: { tableName: string }) => {
 			return;
 		}
 
-		createRecord(read.values, {
-			onSuccess: () => {
-				methods.reset();
-				closeOverlay("records.add-record");
-			},
-		});
+		try {
+			await createRecord(read.values);
+			methods.reset();
+			closeOverlay("records.add-record");
+		} catch {
+			// The mutation hook already reported the failure through toast.promise.
+		}
 	};
 
 	const handleCancel = () => {

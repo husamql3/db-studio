@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isMac } from "@/lib/platform";
 import { cellMarker, cellText } from "@/utils/cell-codec";
-import { useUpdateCell } from "../../hooks/use-update-cell";
+import { useUpdateRecords } from "../../hooks/use-update-records";
 import { type CellUpdate, useUpdateCellStore } from "../../stores/update-cell.store";
 import { rowKey } from "../../utils/row-identity";
 
@@ -41,7 +41,7 @@ const DiffLine = ({ value, added }: { value: unknown; added: boolean }) => {
 /** The pending edits of the open table, by row, each cell revertible; ⌘Z/Ctrl+Z undoes. */
 export const ReviewBtn = ({ tableName }: { tableName: string }) => {
 	const { getUpdates, clearUpdate, undo } = useUpdateCellStore();
-	const { isUpdatingCell, editScope } = useUpdateCell(tableName);
+	const { isSaving, editScope } = useUpdateRecords(tableName);
 	const [isOpen, setIsOpen] = useState(false);
 	const updates = getUpdates(editScope.id);
 
@@ -52,7 +52,7 @@ export const ReviewBtn = ({ tableName }: { tableName: string }) => {
 				!(event.metaKey || event.ctrlKey) ||
 				event.shiftKey ||
 				event.altKey ||
-				isUpdatingCell
+				isSaving
 			) {
 				return;
 			}
@@ -75,7 +75,7 @@ export const ReviewBtn = ({ tableName }: { tableName: string }) => {
 		window.addEventListener("keydown", onKeyDown);
 
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [undo, editScope.id, isUpdatingCell]);
+	}, [undo, editScope.id, isSaving]);
 
 	if (updates.length === 0) return null;
 
@@ -159,7 +159,7 @@ export const ReviewBtn = ({ tableName }: { tableName: string }) => {
 											size="icon-sm"
 											className="self-center pointer-fine:opacity-0 pointer-fine:group-hover/change:opacity-100 pointer-fine:focus-visible:opacity-100"
 											onClick={() => clearUpdate(cell.rowData, cell.columnName, editScope)}
-											disabled={isUpdatingCell}
+											disabled={isSaving}
 											aria-label={`Revert ${cell.columnName}`}
 											title="Revert to the original value"
 										>

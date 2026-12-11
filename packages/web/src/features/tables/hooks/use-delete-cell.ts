@@ -56,19 +56,17 @@ export const useDeleteCells = ({
 	 * Resolves with `fkViolation` when other rows reference these; `force` deletes those
 	 * referencing rows too.
 	 */
-	const deleteCells = (rows: TableRecord[], { force = false }: { force?: boolean } = {}) => {
-		const promise = mutateAsync({ rows, force });
-		toast.promise(promise, {
-			loading: "Deleting records...",
-			success: (result) =>
-				result.fkViolation
-					? `Other records reference these records in "${tableName}"`
-					: `Deleted ${result.deletedCount} records from "${tableName}"`,
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to delete records"),
-		});
-
-		return promise;
-	};
+	const deleteCells = (rows: TableRecord[], { force = false }: { force?: boolean } = {}) =>
+		toast
+			.promise(mutateAsync({ rows, force }), {
+				loading: "Deleting records...",
+				success: (result) =>
+					result.fkViolation
+						? `Other records reference these records in "${tableName}"`
+						: `Deleted ${result.deletedCount} records from "${tableName}"`,
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete records"),
+			})
+			.unwrap();
 
 	return { deleteCells, isDeletingCells, resetDeleteResult };
 };

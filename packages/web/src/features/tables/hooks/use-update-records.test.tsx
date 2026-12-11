@@ -7,7 +7,7 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
 import type { CellUpdate } from "../stores/update-cell.store";
-import { useUpdateCell } from "./use-update-cell";
+import { useUpdateRecords } from "./use-update-records";
 
 // The hook reads the open table's schema from the router; these tests render it without one.
 vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
@@ -45,7 +45,7 @@ const renderUpdateCell = async (
 		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 	);
 
-	const { result } = renderHook(() => useUpdateCell("members"), { wrapper });
+	const { result } = renderHook(() => useUpdateRecords("members"), { wrapper });
 	await waitFor(() => expect(sent.length > 0 && queryClient.isFetching() === 0).toBe(true));
 
 	return { result, sent };
@@ -53,7 +53,7 @@ const renderUpdateCell = async (
 
 const saved = (sent: SentRequest[]) => sent.find((request) => request.method === "PATCH");
 
-describe("useUpdateCell", () => {
+describe("useUpdateRecords", () => {
 	beforeEach(() => {
 		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
 	});
@@ -66,7 +66,7 @@ describe("useUpdateCell", () => {
 			col("name"),
 		]);
 
-		await result.current.updateCell([cellUpdate]);
+		await result.current.saveRecords([cellUpdate]);
 
 		expect(saved(sent)).toEqual({
 			method: "PATCH",
@@ -75,7 +75,6 @@ describe("useUpdateCell", () => {
 			body: {
 				tableName: "members",
 				updates: [{ rowData: cellUpdate.rowData, columnName: "name", value: "Grace" }],
-				primaryKey: "tenant_id",
 				primaryKeys: ["tenant_id", "user_id"],
 			},
 		});
@@ -84,15 +83,15 @@ describe("useUpdateCell", () => {
 	it("falls back to an id column when the table has no primary key", async () => {
 		const { result, sent } = await renderUpdateCell([col("id"), col("name")]);
 
-		await result.current.updateCell([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]);
+		await result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]);
 
-		expect(saved(sent)?.body).toMatchObject({ primaryKey: "id", primaryKeys: ["id"] });
+		expect(saved(sent)?.body).toMatchObject({ primaryKeys: ["id"] });
 	});
 
 	it("sends no key hint when the schema offers nothing to address the record with", async () => {
 		const { result, sent } = await renderUpdateCell([col("name")]);
 
-		await result.current.updateCell([cellUpdate]);
+		await result.current.saveRecords([cellUpdate]);
 
 		expect(saved(sent)?.body).not.toHaveProperty("primaryKey");
 		expect(saved(sent)?.body).not.toHaveProperty("primaryKeys");
@@ -105,7 +104,7 @@ describe("useUpdateCell", () => {
 		});
 
 		await expect(
-			result.current.updateCell([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]),
+			result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]),
 		).rejects.toThrow("connection lost");
 	});
 });

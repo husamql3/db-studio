@@ -31,7 +31,7 @@ import { cellMarker, cellText } from "@/utils/cell-codec";
 import { useDeleteCells } from "../hooks/use-delete-cell";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
 import { useTableCapabilities } from "../hooks/use-table-capabilities";
-import { useUpdateRecord } from "../hooks/use-update-record";
+import { useUpdateRecords } from "../hooks/use-update-records";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { isGeneratedColumn } from "../utils/row-details-utils";
 
@@ -115,7 +115,7 @@ export const RowDetailsSheet = ({
 	const schemaName = useTableSchemaName();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
-	const { updateRecord, isUpdatingRecord } = useUpdateRecord({ tableName, schemaName });
+	const { saveRecords, isSaving } = useUpdateRecords(tableName);
 	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });
 
 	// Confirmation dialogs go through the overlay registry; the local state below
@@ -136,9 +136,9 @@ export const RowDetailsSheet = ({
 
 	const open = isOverlayOpen("tables.row-details") && rowIndex !== null;
 	const row = rowIndex === null ? undefined : rows[rowIndex];
-	const isBusy = isUpdatingRecord || isDeletingCells;
+	const isBusy = isSaving || isDeletingCells;
 
-	const { methods, isDirty, pkDirty, keyColumns } = useRowDetailsForm({
+	const { methods, isDirty, pkDirty } = useRowDetailsForm({
 		tableName,
 		tableCols,
 		row,
@@ -214,12 +214,13 @@ export const RowDetailsSheet = ({
 		if (!row) return;
 
 		try {
-			await updateRecord({
-				rowData: row,
-				updates: Object.entries(values).map(([columnName, value]) => ({ columnName, value })),
-				primaryKey: keyColumns[0],
-				primaryKeys: keyColumns,
-			});
+			await saveRecords(
+				Object.entries(values).map(([columnName, newValue]) => ({
+					rowData: row,
+					columnName,
+					newValue,
+				})),
+			);
 			reset(getValues());
 			closeSheet();
 		} catch {

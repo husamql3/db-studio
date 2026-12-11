@@ -4,7 +4,7 @@ import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { isMac } from "@/lib/platform";
-import { useUpdateCell } from "../../hooks/use-update-cell";
+import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 
 export const SaveBtn = ({
@@ -16,8 +16,8 @@ export const SaveBtn = ({
 	setRowSelection: OnChangeFn<RowSelectionState>;
 	disabledReason?: string;
 }) => {
-	const { getUpdates, getUpdateCount } = useUpdateCellStore();
-	const { updateCell, isUpdatingCell, editScope } = useUpdateCell(tableName);
+	const { getUpdates, getUpdateCount, removeUpdates } = useUpdateCellStore();
+	const { saveRecords, isSaving, editScope } = useUpdateRecords(tableName);
 
 	const handleSave = useCallback(async () => {
 		if (disabledReason) return;
@@ -26,12 +26,13 @@ export const SaveBtn = ({
 		if (updates.length === 0) return;
 
 		try {
-			await updateCell(updates);
+			await saveRecords(updates);
+			removeUpdates(updates);
 			setRowSelection({});
 		} catch {
 			// The mutation hook already reported the failure through toast.promise.
 		}
-	}, [disabledReason, getUpdates, editScope.id, updateCell, setRowSelection]);
+	}, [disabledReason, getUpdates, editScope.id, saveRecords, removeUpdates, setRowSelection]);
 
 	const updateCount = getUpdateCount(editScope.id);
 
@@ -40,7 +41,7 @@ export const SaveBtn = ({
 		"mod+s",
 		() => void handleSave(),
 		{
-			enabled: updateCount > 0 && !isUpdatingCell && !disabledReason,
+			enabled: updateCount > 0 && !isSaving && !disabledReason,
 			preventDefault: true,
 			enableOnFormTags: true,
 		},
@@ -59,7 +60,7 @@ export const SaveBtn = ({
 			className="border-l-0 border-r border-border bg-green-700 text-white hover:bg-green-800"
 			onClick={handleSave}
 			aria-label="Save changes to the table"
-			disabled={isUpdatingCell || Boolean(disabledReason)}
+			disabled={isSaving || Boolean(disabledReason)}
 			title={disabledReason}
 		>
 			Save Changes

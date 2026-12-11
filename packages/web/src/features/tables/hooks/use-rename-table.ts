@@ -41,16 +41,14 @@ export const useRenameTable = ({
 		},
 	});
 
-	const renameTable = async (data: RenameTableSchemaType) => {
-		const promise = renameTableMutation(data);
-		toast.promise(promise, {
-			loading: "Renaming table...",
-			success: (message) => message || "Table renamed successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to rename table"),
-		});
-
-		return promise;
-	};
+	const renameTable = (data: RenameTableSchemaType) =>
+		toast
+			.promise(renameTableMutation(data), {
+				loading: "Renaming table...",
+				success: (message) => message || "Table renamed successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to rename table"),
+			})
+			.unwrap();
 
 	return {
 		renameTable,

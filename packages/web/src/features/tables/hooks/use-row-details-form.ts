@@ -7,9 +7,9 @@ import { useRowDetailsStore } from "../stores/row-details.store";
 import { rowKey, rowKeyColumns } from "../utils/row-identity";
 
 /**
- * The row-details draft: the form itself, how it re-syncs against refreshed
- * rows, and the key columns a save must address. Kept apart from the sheet so
- * the synchronization rules can change without touching the rendering.
+ * The row-details draft: the form itself and how it re-syncs against refreshed
+ * rows. Kept apart from the sheet so the synchronization rules can change without
+ * touching the rendering.
  */
 export const useRowDetailsForm = ({
 	tableName,
@@ -107,6 +107,5 @@ export const useRowDetailsForm = ({
 		methods,
 		isDirty,
 		pkDirty,
-		keyColumns,
 	};
 };
