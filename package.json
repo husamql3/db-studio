@@ -42,6 +42,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:server": "turbo run test --filter=db-studio",
+    "test:lint-rules": "vitest run --globals --dir tools/oxlint/anti-slop",
     "prepare": "husky",
     "clean": "rm -rf node_modules packages/*/node_modules packages/*/dist www/node_modules www/dist .turbo",
     "knip": "knip"
@@ -55,7 +56,8 @@
     "knip": "^6.44.1",
     "oxfmt": "0.75.0",
     "oxlint": "1.90.0",
-    "portless": "^0.15.12"
+    "portless": "^0.15.12",
+    "vitest": "^5.0.5"
   },
   "peerDependencies": {
     "typescript": "^7.0.2"

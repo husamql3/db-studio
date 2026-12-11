@@ -173,10 +173,10 @@ Two export paths:
 ## Tooling
 
 - **Formatter**: oxfmt (`.oxfmtrc.json`: tabs, 95-char width, sorted imports), JS/TS only.
-- **Linter**: oxlint (`.oxlintrc.json`) with the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (ours to edit; `UPSTREAM.md` records the source commit). Rules set to `warn` are being worked down; turn one to `error` once it reaches zero. `bun run format` formats and applies lint fixes.
+- **Linter**: oxlint (`.oxlintrc.json`) with the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (ours to edit; `UPSTREAM.md` records the source commit; `bun run test:lint-rules` runs their tests). Rules set to `warn` are being worked down; turn one to `error` once it reaches zero. `bun run format` formats and applies lint fixes.
 - **Tests**: Vitest (`server`, `web`, `www`). Deliberately minimal — see [Testing](#testing) before adding any.
 - **Pre-commit hook**: runs `bun run format && bun run typecheck && bun run test && bun run build` via Husky.
-- **CI**: `check.yml` on pushes to `stage` and on PRs to `stage` and `main` (except the `stage` → `main` PR, whose commit the push already checked) — build (without desktop) → oxfmt check, oxlint, typecheck, knip, web and www tests, server tests with coverage.
+- **CI**: `check.yml` on pushes to `stage` and on PRs to `stage` and `main` (except the `stage` → `main` PR, whose commit the push already checked) — build (without desktop) → oxfmt check, oxlint, typecheck, knip, web and www tests, the lint rule tests, server tests with coverage.
 
 ## Conventions
 
