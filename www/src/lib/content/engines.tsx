@@ -3,6 +3,7 @@ import {
 	DATABASE_TYPES,
 	type DatabaseTypeSchema,
 	FOREIGN_KEY_ACTIONS,
+	type ProtocolTraits,
 } from "@db-studio/shared/types";
 import { slug } from "github-slugger";
 import type { ComponentType, ReactNode } from "react";
@@ -31,8 +32,6 @@ type Logo =
 	| { icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }> };
 
 type Display = Logo & {
-	/** Also the heading of its section on /docs/databases. */
-	name: string;
 	/** A landing page, at its ENGINE_PAGES path. */
 	page?: EnginePage;
 };
@@ -43,42 +42,42 @@ type Display = Logo & {
  */
 const SCHEMES = {
 	postgres: null,
-	postgresql: {
-		name: "PostgreSQL",
-		wordmark: <PostgresqlWordmarkDark className="h-9 w-auto" />,
-	},
-	cockroachdb: { name: "CockroachDB", icon: CockroachdbIcon },
-	mysql: { name: "MySQL", wordmark: <MysqlWordmarkDark className="h-9 w-auto" /> },
+	postgresql: { wordmark: <PostgresqlWordmarkDark className="h-9 w-auto" /> },
+	cockroachdb: { icon: CockroachdbIcon },
+	mysql: { wordmark: <MysqlWordmarkDark className="h-9 w-auto" /> },
 	mysql2: null,
-	mariadb: { name: "MariaDB", icon: MariadbIconDark },
-	tidb: { name: "TiDB", icon: TidbIcon },
-	mssql: { name: "SQL Server", icon: SqlServer },
+	mariadb: { icon: MariadbIconDark },
+	tidb: { icon: TidbIcon },
+	mssql: { icon: SqlServer },
 	sqlserver: null,
-	mongodb: { name: "MongoDB", wordmark: <MongodbWordmarkDark className="h-8 w-auto" /> },
+	mongodb: { wordmark: <MongodbWordmarkDark className="h-8 w-auto" /> },
 	"mongodb+srv": null,
-	sqlite: { name: "SQLite", wordmark: <SQLite className="h-9 w-auto" /> },
-	libsql: { name: "Turso", wordmark: <TursoWordmarkDark className="h-7 w-auto" /> },
-	d1: { name: "Cloudflare D1", icon: SiCloudflare },
-	redis: { name: "Redis", icon: SiRedis },
+	sqlite: { wordmark: <SQLite className="h-9 w-auto" /> },
+	libsql: { wordmark: <TursoWordmarkDark className="h-7 w-auto" /> },
+	d1: { icon: SiCloudflare },
+	redis: { icon: SiRedis },
 	rediss: null,
-	duckdb: { name: "DuckDB", icon: DuckdbIcon, page: DUCKDB_PAGE },
-	oracle: { name: "Oracle", icon: OracleIcon },
-	clickhouse: { name: "ClickHouse", icon: ClickhouseIcon, page: CLICKHOUSE_PAGE },
+	duckdb: { icon: DuckdbIcon, page: DUCKDB_PAGE },
+	oracle: { icon: OracleIcon },
+	clickhouse: { icon: ClickhouseIcon, page: CLICKHOUSE_PAGE },
 	clickhouses: null,
 } satisfies Record<Protocol, Display | null>;
 
 const isProtocol = (scheme: string): scheme is Protocol => Object.hasOwn(SCHEMES, scheme);
 
 /** Every product db-studio connects to, grouped by engine in `DATABASE_ENGINES` order. */
-export const PRODUCTS = DATABASE_TYPES.flatMap((engine) =>
-	Object.keys(DATABASE_ENGINES[engine].protocols)
-		.filter(isProtocol)
-		.flatMap((scheme) => {
-			const display: Display | null = SCHEMES[scheme];
+export const PRODUCTS = DATABASE_TYPES.flatMap((engine) => {
+	const { label, protocols } = DATABASE_ENGINES[engine];
+	const entries: [string, ProtocolTraits][] = Object.entries(protocols);
 
-			return display ? [{ ...display, scheme, engine, slug: slug(display.name) }] : [];
-		}),
-);
+	return entries.flatMap(([scheme, traits]) => {
+		const display: Display | null = isProtocol(scheme) ? SCHEMES[scheme] : null;
+		// Also the heading of its section on /docs/databases.
+		const name = traits.label ?? label;
+
+		return display ? [{ ...display, name, scheme, engine, slug: slug(name) }] : [];
+	});
+});
 
 /** The first product of each engine, for prose that names the engines rather than every product. */
 export const ENGINE_NAMES = PRODUCTS.filter(

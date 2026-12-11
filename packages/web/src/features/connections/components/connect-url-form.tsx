@@ -151,7 +151,7 @@ export const ConnectUrlForm = () => {
 					<span className="mr-1 text-xs text-muted-foreground">Formats</span>
 					{FORM_ENGINES.map((e) => (
 						<Button
-							key={e.id}
+							key={e.scheme}
 							type="button"
 							variant="outline"
 							size="xs"

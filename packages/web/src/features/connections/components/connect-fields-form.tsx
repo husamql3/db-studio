@@ -101,9 +101,9 @@ export const ConnectFieldsForm = ({
 	onEdit: () => void;
 }) => {
 	const id = useId();
-	const [engineId, setEngineId] = useState<string>(FORM_ENGINES[0].id);
+	const [scheme, setScheme] = useState(FORM_ENGINES[0].scheme);
 	const [fields, setFields] = useState<ConnectionFields>(EMPTY_FIELDS);
-	const engine = FORM_ENGINES.find((e) => e.id === engineId) ?? FORM_ENGINES[0];
+	const engine = FORM_ENGINES.find((e) => e.scheme === scheme) ?? FORM_ENGINES[0];
 
 	const set = (patch: Partial<ConnectionFields>) => {
 		setFields({ ...fields, ...patch });
@@ -138,9 +138,9 @@ export const ConnectFieldsForm = ({
 				className="col-span-2"
 			>
 				<Select
-					value={engine.id}
+					value={engine.scheme}
 					onValueChange={(value) => {
-						setEngineId(value);
+						setScheme(value);
 						onEdit();
 					}}
 				>
@@ -154,8 +154,8 @@ export const ConnectFieldsForm = ({
 					<SelectContent>
 						{FORM_ENGINES.map((e) => (
 							<SelectItem
-								key={e.id}
-								value={e.id}
+								key={e.scheme}
+								value={e.scheme}
 							>
 								{e.label}
 							</SelectItem>
@@ -198,13 +198,13 @@ export const ConnectFieldsForm = ({
 						/>
 					</Field>
 					<Field
-						label={"databaseLabel" in engine ? engine.databaseLabel : "Database"}
+						label={engine.databaseLabel ?? "Database"}
 						htmlFor={`${id}-database`}
-						className={"tls" in engine ? "col-span-4" : "col-span-6"}
+						className={engine.tls ? "col-span-4" : "col-span-6"}
 					>
 						{text("database")}
 					</Field>
-					{"tls" in engine && (
+					{engine.tls && (
 						<div className="col-span-2 flex items-end">
 							<Label className="flex h-8 items-center gap-2">
 								<Switch
@@ -232,7 +232,7 @@ export const ConnectFieldsForm = ({
 				</Field>
 			)}
 
-			{engine.kind === "libsql" && (
+			{engine.kind === "hosted" && (
 				<>
 					<Field
 						label="Database host"
@@ -255,7 +255,7 @@ export const ConnectFieldsForm = ({
 				</>
 			)}
 
-			{engine.kind === "d1" && (
+			{engine.kind === "service" && (
 				<>
 					<Field
 						label="Account ID"
