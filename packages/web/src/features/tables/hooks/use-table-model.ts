@@ -14,10 +14,10 @@ import { TableCell } from "../components/table-cell";
 import { TableSelector } from "../components/table-selector";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
-import { getRecordKey } from "../utils/table-diff";
+import { rowKey } from "../utils/row-identity";
 import { useColumnPreferences } from "./use-column-preferences";
 import { useEditScope } from "./use-edit-scope";
-import { useRowMutation } from "./use-row-mutation";
+import { useTableCapabilities } from "./use-table-capabilities";
 
 export const useTableModel = ({
 	tableName,
@@ -30,7 +30,7 @@ export const useTableModel = ({
 }) => {
 	const [sort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
 	const [order] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const { canMutateRows, rowMutationReason } = useRowMutation(tableCols);
+	const { editReason } = useTableCapabilities(tableCols);
 	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
 	const editScope = useEditScope(tableName, tableCols);
 
@@ -76,8 +76,8 @@ export const useTableModel = ({
 	}, [tableName]);
 
 	useEffect(() => {
-		if (!canMutateRows) setEditingCell(null);
-	}, [canMutateRows]);
+		if (editReason) setEditingCell(null);
+	}, [editReason]);
 
 	// The server sorts the page; the state only marks the sorted column's header.
 	const sorting = useMemo(
@@ -96,16 +96,16 @@ export const useTableModel = ({
 
 	const handleCellDoubleClick = useCallback(
 		(rowIndex: number, columnId: string) => {
-			if (canMutateRows) setEditingCell({ rowIndex, columnId });
+			if (!editReason) setEditingCell({ rowIndex, columnId });
 		},
-		[canMutateRows],
+		[editReason],
 	);
 
 	const handleCellEditingStart = useCallback(
 		(rowIndex: number, columnId: string) => {
-			if (canMutateRows) setEditingCell({ rowIndex, columnId });
+			if (!editReason) setEditingCell({ rowIndex, columnId });
 		},
-		[canMutateRows],
+		[editReason],
 	);
 
 	const columnIds = useMemo(
@@ -212,18 +212,15 @@ export const useTableModel = ({
 		[selection, columnIndexes],
 	);
 
-	const pkCols = useMemo(
-		() => tableCols?.filter((col) => col.isPrimaryKey).map((col) => col.columnName) ?? [],
-		[tableCols],
+	const getRowId = useCallback(
+		(row: TableRecord) => rowKey(row, editScope.keyColumns),
+		[editScope.keyColumns],
 	);
-
-	const getRowId = useCallback((row: TableRecord) => getRecordKey(row, pkCols), [pkCols]);
 
 	const tableMeta = useMemo(
 		() => ({
 			editScope,
-			canMutateRows,
-			rowMutationReason,
+			editReason,
 			focusedCell,
 			editingCell,
 			selection,
@@ -239,8 +236,7 @@ export const useTableModel = ({
 		}),
 		[
 			editScope,
-			canMutateRows,
-			rowMutationReason,
+			editReason,
 			focusedCell,
 			editingCell,
 			selection,

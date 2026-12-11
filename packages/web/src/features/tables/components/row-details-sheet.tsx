@@ -25,7 +25,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { formatCellValue } from "@/utils/format-cell-value";
 import { useDeleteCells } from "../hooks/use-delete-cell";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
-import { useRowMutation } from "../hooks/use-row-mutation";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { useUpdateRecord } from "../hooks/use-update-record";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { buildRowUpdates, isGeneratedColumn } from "../utils/row-details-utils";
@@ -103,7 +103,7 @@ export const RowDetailsSheet = ({
 	const { rowIndex, selectRowDetails, clearRowDetails } = useRowDetailsStore();
 	const schemaName = useTableSchemaName();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
-	const { canMutateRows, rowMutationReason } = useRowMutation();
+	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 	const { updateRecord, isUpdatingRecord } = useUpdateRecord({ tableName, schemaName });
 	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });
 
@@ -126,8 +126,12 @@ export const RowDetailsSheet = ({
 	const row = rowIndex === null ? undefined : rows[rowIndex];
 	const isBusy = isUpdatingRecord || isDeletingCells;
 
-	const { methods, isDirty, pkDirty, primaryKeyColumn, identityColumnNames } =
-		useRowDetailsForm({ tableName, tableCols, row, rowIndex });
+	const { methods, isDirty, pkDirty, keyColumns } = useRowDetailsForm({
+		tableName,
+		tableCols,
+		row,
+		rowIndex,
+	});
 
 	const { formState, reset, handleSubmit } = methods;
 
@@ -172,7 +176,7 @@ export const RowDetailsSheet = ({
 	};
 
 	const requestDelete = () => {
-		if (isBusy || !canMutateRows) return;
+		if (isBusy || deleteReason) return;
 
 		if (isDirty) {
 			openDiscardConfirm("delete");
@@ -195,7 +199,7 @@ export const RowDetailsSheet = ({
 	};
 
 	const doSave = async (data: Record<string, string>) => {
-		if (!row || !tableCols || !canMutateRows) return;
+		if (!row || !tableCols || editReason) return;
 		const updates = buildRowUpdates(formState.dirtyFields, data, tableCols);
 
 		if (updates.length === 0) return;
@@ -204,8 +208,8 @@ export const RowDetailsSheet = ({
 			await updateRecord({
 				rowData: row,
 				updates,
-				primaryKey: identityColumnNames[0],
-				primaryKeys: identityColumnNames,
+				primaryKey: keyColumns[0],
+				primaryKeys: keyColumns,
 			});
 			reset(data);
 			closeSheet();
@@ -215,7 +219,7 @@ export const RowDetailsSheet = ({
 	};
 
 	const onSubmit = (data: Record<string, string>) => {
-		if (!canMutateRows) return;
+		if (editReason) return;
 
 		if (pkDirty) {
 			setPendingSave(data);
@@ -228,7 +232,7 @@ export const RowDetailsSheet = ({
 	};
 
 	const confirmDelete = async () => {
-		if (!row || !canMutateRows) return;
+		if (!row || deleteReason) return;
 		closeOverlay("tables.row-delete-record");
 
 		try {
@@ -316,11 +320,11 @@ export const RowDetailsSheet = ({
 							className="flex flex-col h-full"
 						>
 							<div className="space-y-6">
-								{rowMutationReason && (
+								{editReason && (
 									<Alert
 										variant="info"
 										title="Row editing unavailable"
-										message={rowMutationReason}
+										message={editReason}
 									/>
 								)}
 								{tableCols.map((col) => (
@@ -328,7 +332,7 @@ export const RowDetailsSheet = ({
 										key={col.columnName}
 										column={col}
 										displayValue={formatCellValue(row[col.columnName])}
-										readOnly={!canMutateRows || isGeneratedColumn(col)}
+										readOnly={Boolean(editReason) || isGeneratedColumn(col)}
 									/>
 								))}
 							</div>
@@ -338,13 +342,8 @@ export const RowDetailsSheet = ({
 									type="button"
 									variant="destructive"
 									size="lg"
-									disabled={isBusy || !canMutateRows || !primaryKeyColumn}
-									title={
-										rowMutationReason ??
-										(primaryKeyColumn
-											? undefined
-											: "Records in tables without a primary key can't be deleted")
-									}
+									disabled={isBusy || Boolean(deleteReason)}
+									title={deleteReason}
 									onClick={requestDelete}
 								>
 									<Trash2 className="size-4" />
@@ -364,15 +363,8 @@ export const RowDetailsSheet = ({
 									<Button
 										type="submit"
 										size="lg"
-										disabled={
-											isBusy || !canMutateRows || !isDirty || identityColumnNames.length === 0
-										}
-										title={
-											rowMutationReason ??
-											(identityColumnNames.length > 0
-												? undefined
-												: "Saving needs a primary key or an id column to address the record")
-										}
+										disabled={isBusy || Boolean(editReason) || !isDirty}
+										title={editReason}
 									>
 										Save changes
 									</Button>

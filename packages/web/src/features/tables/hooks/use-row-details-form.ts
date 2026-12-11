@@ -3,13 +3,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import {
-	getIdentityColumnNames,
-	getPrimaryKeyColumn,
-	getPrimaryKeyColumns,
-	toFormValues,
-} from "../utils/row-details-utils";
-import { getRecordKey } from "../utils/table-diff";
+import { toFormValues } from "../utils/row-details-utils";
+import { rowKey, rowKeyColumns } from "../utils/row-identity";
 
 /**
  * The row-details draft: the form itself, how it re-syncs against refreshed
@@ -29,12 +24,7 @@ export const useRowDetailsForm = ({
 }) => {
 	const { setDirty } = useRowDetailsStore();
 
-	const primaryKeyColumn = useMemo(() => getPrimaryKeyColumn(tableCols), [tableCols]);
-	const primaryKeyColumns = useMemo(() => getPrimaryKeyColumns(tableCols), [tableCols]);
-	// The server falls back to an "id" column when no primary key is sent, so
-	// saving works for keyless tables that still carry an "id" column. Composite
-	// keys are sent in full so the update can only ever match one record.
-	const identityColumnNames = useMemo(() => getIdentityColumnNames(tableCols), [tableCols]);
+	const keyColumns = useMemo(() => rowKeyColumns(tableCols ?? []), [tableCols]);
 
 	const columnsSignature = useMemo(
 		() => JSON.stringify((tableCols ?? []).map((col) => col.columnName)),
@@ -53,8 +43,8 @@ export const useRowDetailsForm = ({
 		setDirty(isDirty);
 	}, [isDirty, setDirty]);
 
-	const pkDirty = primaryKeyColumns.some((col) =>
-		Boolean(formState.dirtyFields[col.columnName]),
+	const pkDirty = (tableCols ?? []).some(
+		(col) => col.isPrimaryKey && Boolean(formState.dirtyFields[col.columnName]),
 	);
 
 	const lastRowRef = useRef<TableRecord | undefined>(undefined);
@@ -68,7 +58,7 @@ export const useRowDetailsForm = ({
 	// only when the refreshed row has the same stable record identity.
 	useEffect(() => {
 		const currentIdentity =
-			row && tableCols ? getRecordKey(row, identityColumnNames) : undefined;
+			row && tableCols ? rowKey(row, keyColumns) : undefined;
 
 		const isSameSelection =
 			tableName === lastTableNameRef.current &&
@@ -115,7 +105,7 @@ export const useRowDetailsForm = ({
 	}, [
 		row,
 		tableCols,
-		identityColumnNames,
+		keyColumns,
 		tableName,
 		rowIndex,
 		columnsSignature,
@@ -127,7 +117,6 @@ export const useRowDetailsForm = ({
 		methods,
 		isDirty,
 		pkDirty,
-		primaryKeyColumn,
-		identityColumnNames,
+		keyColumns,
 	};
 };

@@ -113,8 +113,8 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		if (!bounds || !text) return;
 		event.preventDefault();
 
-		if (meta?.canMutateRows === false) {
-			toast.error(meta.rowMutationReason ?? "This table can't be edited");
+		if (meta?.editReason) {
+			toast.error(meta.editReason);
 
 			return;
 		}

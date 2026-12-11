@@ -1,5 +1,4 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -13,7 +12,8 @@ const LIVE_POLL_INTERVAL_MS = 1000;
 
 interface UseLiveTableProps {
 	tableName: string;
-	tableCols?: ColumnInfoSchemaType[];
+	/** The columns that identify a row, so a changed row is told from a new one. */
+	keyColumns: string[];
 	tableDataRows: TableRecord[];
 	refetchTableData: () => Promise<{ isError: boolean }>;
 	isEditingCell?: boolean;
@@ -21,7 +21,7 @@ interface UseLiveTableProps {
 
 export const useLiveTable = ({
 	tableName,
-	tableCols,
+	keyColumns,
 	tableDataRows,
 	refetchTableData,
 	isEditingCell = false,
@@ -43,11 +43,6 @@ export const useLiveTable = ({
 	const isEditing =
 		isEditingCell || hasCellUpdates || hasOpenRecordOverlay || hasDirtyRowDetails;
 
-	const pkCols = useMemo(
-		() => tableCols?.filter((c) => c.isPrimaryKey).map((c) => c.columnName) ?? [],
-		[tableCols],
-	);
-
 	const prevRowsRef = useRef<TableRecord[] | null>(null);
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
@@ -65,7 +60,7 @@ export const useLiveTable = ({
 
 	useEffect(() => {
 		if (isLive && prevRowsRef.current !== null) {
-			const diff = diffTableRows(prevRowsRef.current, tableDataRows, pkCols);
+			const diff = diffTableRows(prevRowsRef.current, tableDataRows, keyColumns);
 
 			if (diff.hasVisibleChanges) {
 				triggerPulse();
@@ -74,7 +69,7 @@ export const useLiveTable = ({
 		}
 
 		prevRowsRef.current = tableDataRows;
-	}, [tableDataRows, isLive, pkCols, triggerPulse, setHighlights]);
+	}, [tableDataRows, isLive, keyColumns, triggerPulse, setHighlights]);
 
 	const executePoll = useCallback(async () => {
 		if (typeof document !== "undefined" && document.hidden) {

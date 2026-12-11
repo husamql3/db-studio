@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import type { EditScope } from "@/features/tables/table.type";
 import { onConnectionReset } from "@/stores/connection-reset";
-import { getRowIdentity, stableStringify } from "../utils/table-diff";
+import { stableStringify } from "@/utils/stable-stringify";
+import { rowKey } from "../utils/row-identity";
 
 /** A pending value meaning "set this cell to its column default"; compared by identity. */
 export const CELL_DEFAULT = Object.freeze({ default: true });
@@ -65,7 +66,7 @@ const getCellKey = (
 	columnName: string,
 	scope = GLOBAL_SCOPE,
 ): string =>
-	stableStringify([scope.id, getRowIdentity(rowData, scope.keyColumns), columnName]);
+	stableStringify([scope.id, rowKey(rowData, scope.keyColumns), columnName]);
 
 const toChange = (
 	{ rowData, columnName, newValue, originalValue }: StagedEdit,

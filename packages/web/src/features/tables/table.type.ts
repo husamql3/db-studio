@@ -48,8 +48,8 @@ declare module "@tanstack/react-table" {
 
 	interface TableMeta<TData extends RowData> {
 		editScope?: EditScope;
-		canMutateRows?: boolean;
-		rowMutationReason?: string;
+		/** Why the rows cannot be edited; undefined when they can. */
+		editReason?: string;
 		focusedCell?: CellPosition | null;
 		editingCell?: CellPosition | null;
 		selection?: CellRange | null;

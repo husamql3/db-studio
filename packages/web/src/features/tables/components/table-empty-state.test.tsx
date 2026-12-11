@@ -8,10 +8,8 @@ import { TableEmptyState } from "./table-empty-state";
 const connection = vi.hoisted(() => ({ readOnly: false }));
 
 vi.mock("@/features/connections", () => ({
-	useConnections: () => ({
-		connections: [{ id: "c1", readOnly: connection.readOnly }],
-		active: { id: "c1" },
-	}),
+	READ_ONLY_REASON: "This connection is read-only",
+	useIsReadOnlyConnection: () => connection.readOnly,
 }));
 
 const renderEmpty = (searchParams: Record<string, string>) => {

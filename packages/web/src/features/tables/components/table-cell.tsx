@@ -44,10 +44,9 @@ export const TableCell = ({
 	const isSelected = meta?.getIsCellSelected?.(rowIndex, columnId) ?? false;
 
 	const cellVariant = cell.column.columnDef.meta?.variant;
-	const isForeignKey = cell.column.columnDef.meta?.isForeignKey;
-	const referencedTable = cell.column.columnDef.meta?.referencedTable;
+	const { isForeignKey, referencedTable, referencedColumn } = cell.column.columnDef.meta ?? {};
 
-	if (meta?.canMutateRows === false) {
+	if (meta?.editReason) {
 		const value = cell.getValue();
 
 		return (
@@ -60,7 +59,7 @@ export const TableCell = ({
 				isFocused={isFocused}
 				isSelected={isSelected}
 				aria-readonly="true"
-				title={meta.rowMutationReason}
+				title={meta.editReason}
 				className="pr-7"
 			>
 				<CellContent value={value} />
@@ -68,7 +67,7 @@ export const TableCell = ({
 		);
 	}
 
-	if (isForeignKey && referencedTable) {
+	if (isForeignKey && referencedTable && referencedColumn) {
 		return (
 			<TableForeignKeyCell
 				cell={cell}

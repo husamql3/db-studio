@@ -28,6 +28,7 @@ describe("useLiveTable", () => {
 		renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -57,6 +58,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 				isEditingCell,
@@ -83,6 +85,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -110,6 +113,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -134,7 +138,8 @@ describe("useLiveTable", () => {
 		const refetch = vi.fn().mockResolvedValue({ isError: false });
 
 		const { rerender } = renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({ tableName: "users",
+				keyColumns: [], tableDataRows: [], refetchTableData: refetch }),
 		);
 
 		act(() => {
@@ -159,7 +164,8 @@ describe("useLiveTable", () => {
 		);
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({ tableName: "users",
+				keyColumns: [], tableDataRows: [], refetchTableData: refetch }),
 		);
 
 		act(() => useLiveModeStore.getState().setLive(true));
@@ -179,6 +185,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: ["id"],
 				tableDataRows: rows,
 				refetchTableData: refetch,
 			}),
@@ -195,8 +202,8 @@ describe("useLiveTable", () => {
 		rerender();
 
 		expect(useLiveModeStore.getState().isPulsing).toBe(true);
-		expect(useLiveModeStore.getState().highlightedRowIds.has("2")).toBe(true);
-		expect(useLiveModeStore.getState().highlightedCellKeys.has("1:name")).toBe(true);
+		expect(useLiveModeStore.getState().highlightedRowIds.has("[2]")).toBe(true);
+		expect(useLiveModeStore.getState().highlightedCellKeys.has("[1]:name")).toBe(true);
 	});
 
 	it("cleans up Live state on unmount", () => {
@@ -205,6 +212,7 @@ describe("useLiveTable", () => {
 		const { unmount } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -225,6 +233,7 @@ describe("useLiveTable", () => {
 		renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -266,6 +275,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),
@@ -302,6 +312,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 				isEditingCell,
@@ -344,6 +355,7 @@ describe("useLiveTable", () => {
 		const { rerender } = renderHook(() =>
 			useLiveTable({
 				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 			}),

@@ -70,7 +70,7 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 
 	useLiveTable({
 		tableName,
-		tableCols,
+		keyColumns: editScope.keyColumns,
 		tableDataRows,
 		refetchTableData: () => {
 			// Each Live poll also refreshes the sidebar row counts.

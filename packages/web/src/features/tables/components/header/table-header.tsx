@@ -6,7 +6,7 @@ import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useTableFilters } from "../../hooks/use-grid-page";
-import { useRowMutation } from "../../hooks/use-row-mutation";
+import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 import { AddRecordMenu } from "./add-record-menu";
 import { ClearBtn } from "./clear-btn";
 import { ColumnPreferencesMenu } from "./column-preferences-menu";
@@ -29,7 +29,7 @@ export const TableHeader = ({
 	const canLiveMode = engine?.liveMode ?? false;
 	const schemaName = useTableSchemaName();
 	const { tableCols } = useTableCols({ tableName, schemaName });
-	const { rowMutationReason } = useRowMutation(tableCols);
+	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 
 	const { filters, applyFilters } = useTableFilters();
 
@@ -51,7 +51,7 @@ export const TableHeader = ({
 				<SaveBtn
 					tableName={tableName}
 					setRowSelection={setRowSelection}
-					disabledReason={rowMutationReason}
+					disabledReason={editReason}
 				/>
 				<ReviewBtn tableName={tableName} />
 				<ClearBtn tableName={tableName} />
@@ -59,13 +59,13 @@ export const TableHeader = ({
 					tableName={tableName}
 					selectedRows={selectedRows}
 					setRowSelection={setRowSelection}
-					disabledReason={rowMutationReason}
+					disabledReason={deleteReason}
 				/>
 			</div>
-			{rowMutationReason && (
+			{editReason && (
 				<p className="flex shrink-0 items-center gap-1.5 px-3 text-xs text-muted-foreground">
 					<Lock className="size-3" />
-					{rowMutationReason}
+					{editReason}
 				</p>
 			)}
 		</header>

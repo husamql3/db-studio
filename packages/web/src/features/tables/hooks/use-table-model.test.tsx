@@ -45,7 +45,7 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 
 	return {
 		opened: result.current.isEditingCell,
-		reason: result.current.table.options.meta?.rowMutationReason,
+		reason: result.current.table.options.meta?.editReason,
 	};
 };
 

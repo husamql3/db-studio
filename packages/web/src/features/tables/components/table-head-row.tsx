@@ -28,12 +28,12 @@ import {
 } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useCallback, useState } from "react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
 import { DropColumnDialog } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { CONSTANTS } from "@/utils/constants";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 import { TableColumnResizer } from "./table-col-resizer";
 
 interface TableHeadRowProps {
@@ -54,7 +54,7 @@ export const TableHeadRow = ({
 	tableName,
 }: TableHeadRowProps) => {
 	const engine = useDatabaseEngine();
-	const readOnly = useIsReadOnlyConnection();
+	const { schemaReason } = useTableCapabilities();
 
 	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
 	const schemaName = useTableSchemaName();
@@ -216,8 +216,8 @@ export const TableHeadRow = ({
 												)}
 												<DropdownMenuItem
 													variant="destructive"
-													disabled={engine?.schemaMutation === false || readOnly}
-													title={readOnly ? READ_ONLY_REASON : undefined}
+													disabled={Boolean(schemaReason)}
+													title={schemaReason}
 													onClick={() => setColumnToDelete(header.column.id)}
 												>
 													<Trash2 />

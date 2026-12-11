@@ -1024,11 +1024,11 @@ export const TableForeignKeyCell = memo((props: CellVariantProps<TableRecord>) =
 					onOpenChange={setDrawerOpen}
 				>
 					<DrawerContent className="h-[70vh]">
-						{meta?.referencedTable && (
+						{meta?.referencedTable && meta.referencedColumn && (
 							<FkDrawerContent
 								referencedTable={meta.referencedTable}
 								referencedSchema={meta.referencedSchema}
-								referencedColumn={meta.referencedColumn ?? "id"}
+								referencedColumn={meta.referencedColumn}
 								fkValue={drawerValue}
 							/>
 						)}
