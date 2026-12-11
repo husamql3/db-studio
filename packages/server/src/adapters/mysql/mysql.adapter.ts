@@ -395,11 +395,17 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			  NULLIF(kcu.REFERENCED_TABLE_SCHEMA, DATABASE()) AS referencedSchema,
 			  kcu.REFERENCED_COLUMN_NAME AS referencedColumn
 			FROM information_schema.COLUMNS c
+			-- A column in several foreign keys shows the first by name.
 			LEFT JOIN information_schema.KEY_COLUMN_USAGE kcu
 			  ON  c.TABLE_SCHEMA            = kcu.TABLE_SCHEMA
 			  AND c.TABLE_NAME              = kcu.TABLE_NAME
 			  AND c.COLUMN_NAME             = kcu.COLUMN_NAME
 			  AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
+			  AND kcu.CONSTRAINT_NAME = (
+			    SELECT MIN(k.CONSTRAINT_NAME) FROM information_schema.KEY_COLUMN_USAGE k
+			    WHERE k.TABLE_SCHEMA = c.TABLE_SCHEMA AND k.TABLE_NAME = c.TABLE_NAME
+			      AND k.COLUMN_NAME = c.COLUMN_NAME AND k.REFERENCED_TABLE_NAME IS NOT NULL
+			  )
 			WHERE c.TABLE_SCHEMA = DATABASE()
 			  AND c.TABLE_NAME = ?
 			ORDER BY c.ORDINAL_POSITION`,
