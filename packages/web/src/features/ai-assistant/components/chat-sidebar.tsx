@@ -215,7 +215,7 @@ export const ChatSidebar = () => {
 	const { isOverlayOpen, closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
 	const { includeSchemaInAiContext, provider, model } = useAiSettingsStore();
-	const { rateLimit, hasPersonalKey } = useAiQuota();
+	const { rateLimit } = useAiQuota();
 	const { stopDraftingQuery } = useAssistantRequestStore();
 	const [chatNumber, setChatNumber] = useState(0);
 
@@ -224,7 +224,7 @@ export const ChatSidebar = () => {
 			title="AI Assistant"
 			cta={
 				<div className="flex items-center gap-2">
-					{rateLimit && !hasPersonalKey && (
+					{rateLimit && (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span className="text-xs px-2 py-1 cursor-default text-muted-foreground">

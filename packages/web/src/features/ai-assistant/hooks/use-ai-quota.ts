@@ -32,17 +32,15 @@ export const useAiQuota = () => {
 	const hasPersonalKey = keyStatus?.state === "set" || keyStatus?.state === "locked";
 	const usesHostedQuota = provider === HOSTED_AI_PROVIDER && !hasPersonalKey;
 
-	const {
-		data: rateLimit,
-		isLoading: isLoadingRateLimit,
-		error: errorRateLimit,
-		refetch: refetchRateLimit,
-	} = useQuery<RateLimitResponse>({
+	const query = useQuery<RateLimitResponse>({
 		queryKey: chatKeys.rateLimit(),
 		queryFn: async () => (await getRateLimit()).data.data,
 		enabled: isByokReady && usesHostedQuota,
 	});
 
+	// The cached quota outlives a switch to another provider or a personal key; it only applies
+	// while the hosted quota does.
+	const rateLimit = usesHostedQuota ? query.data : undefined;
 	const remaining = rateLimit?.remaining ?? 0;
 
 	return {
@@ -52,9 +50,9 @@ export const useAiQuota = () => {
 		usesHostedQuota,
 		rateLimit,
 		remaining,
-		isLoadingRateLimit,
-		errorRateLimit,
-		refetchRateLimit,
+		isLoadingRateLimit: usesHostedQuota && query.isLoading,
+		errorRateLimit: usesHostedQuota ? query.error : null,
+		refetchRateLimit: query.refetch,
 		canSend: hasPersonalKey || (usesHostedQuota && remaining > 0),
 	};
 };
