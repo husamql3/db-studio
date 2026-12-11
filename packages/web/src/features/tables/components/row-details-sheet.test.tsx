@@ -306,6 +306,21 @@ describe("RowDetailsSheet", () => {
 		});
 	});
 
+	// A keyless table's rows are addressed by `id`, but only a primary key asked first.
+	it("asks for confirmation before changing the id of a table without a primary key", async () => {
+		fixtures.cols = [column("id", { dataType: "number" }), column("name")];
+		fixtures.rows = [{ id: 5, name: "Ada" }];
+		renderSheet();
+
+		const idInput = await screen.findByDisplayValue("5");
+		await user.clear(idInput);
+		await user.type(idInput, "6");
+		await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+		expect(await screen.findByText("Change the primary key?")).toBeInTheDocument();
+		expect(saves()).toEqual([]);
+	});
+
 	it("confirms the discard before showing the delete confirmation", async () => {
 		renderSheet();
 

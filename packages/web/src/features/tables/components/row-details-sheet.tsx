@@ -122,7 +122,7 @@ export const RowDetailsSheet = ({
 	const row = rowIndex === null ? undefined : rows[rowIndex];
 	const isBusy = isSaving;
 
-	const { methods, isDirty, pkDirty } = useRowDetailsForm({
+	const { methods, isDirty, keyDirty } = useRowDetailsForm({
 		tableCols,
 		row,
 		rowIndex,
@@ -180,7 +180,7 @@ export const RowDetailsSheet = ({
 
 		if (Object.keys(read.values).length === 0) return;
 
-		if (pkDirty) {
+		if (keyDirty) {
 			setPendingSave(read.values);
 			openOverlay("tables.row-change-primary-key");
 

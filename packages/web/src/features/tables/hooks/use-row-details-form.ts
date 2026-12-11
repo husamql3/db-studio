@@ -37,9 +37,7 @@ export const useRowDetailsForm = ({
 		setDirty(isDirty);
 	}, [isDirty, setDirty]);
 
-	const pkDirty = (tableCols ?? []).some(
-		(col) => col.isPrimaryKey && Boolean(formState.dirtyFields[col.columnName]),
-	);
+	const keyDirty = keyColumns.some((column) => Boolean(formState.dirtyFields[column]));
 
 	const lastRowRef = useRef<TableRecord | undefined>(undefined);
 	const lastRecordIdentityRef = useRef<string | undefined>(undefined);
@@ -96,6 +94,6 @@ export const useRowDetailsForm = ({
 	return {
 		methods,
 		isDirty,
-		pkDirty,
+		keyDirty,
 	};
 };
