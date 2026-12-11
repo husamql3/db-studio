@@ -142,7 +142,7 @@ describe("list editor pushes", () => {
 		expect(item).toHaveAttribute("aria-invalid", "true");
 		expect(screen.getByRole("button", { name: "Push left" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Push right" })).toBeDisabled();
-		fireEvent.submit(item.closest("form") as HTMLFormElement);
+		fireEvent.submit(item);
 		expect(props.act).not.toHaveBeenCalled();
 
 		// A parseable hex draft re-enables pushing and sends the real bytes.

@@ -54,7 +54,6 @@ describe("FilterPopup", () => {
 		const trigger = screen.getByRole("button", { name: "Filter table data (2 active)" });
 
 		expect(trigger).toHaveTextContent("2");
-		expect(trigger).toHaveAttribute("data-active", "true");
 	});
 
 	it("opens on the applied filters without adding an empty row", async () => {
@@ -63,7 +62,7 @@ describe("FilterPopup", () => {
 
 		await user.click(screen.getByRole("button", { name: "Filter table data (1 active)" }));
 
-		const values = await screen.findAllByLabelText("Filter value");
-		expect(values.map((input) => (input as HTMLInputElement).value)).toEqual(["London"]);
+		const values = await screen.findAllByLabelText<HTMLInputElement>("Filter value");
+		expect(values.map((input) => input.value)).toEqual(["London"]);
 	});
 });

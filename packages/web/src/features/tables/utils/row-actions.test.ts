@@ -12,13 +12,18 @@
  *   reused, or drops a composite key part the user must keep
  * - a duplicate turns a NULL into "", which inserts an empty string instead of the default
  */
-import { DATABASE_ENGINES, type SqlInsertDialect } from "@db-studio/shared/types";
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import { column } from "../../../../tests/column";
 import { toDuplicateValues, toInsertStatement } from "./row-actions";
 
-const dialect = (engine: "pg" | "mysql" | "mssql" | "oracle") =>
-	DATABASE_ENGINES[engine].sqlInsert as SqlInsertDialect;
+const dialect = (engine: "pg" | "mysql" | "mssql" | "oracle") => {
+	const { sqlInsert } = DATABASE_ENGINES[engine];
+
+	if (!sqlInsert) throw new Error(`${engine} writes no SQL inserts`);
+
+	return sqlInsert;
+};
 
 describe("toInsertStatement", () => {
 	it("quotes identifiers per dialect and doubles quotes inside them", () => {

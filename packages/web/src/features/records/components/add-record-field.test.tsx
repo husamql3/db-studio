@@ -43,9 +43,9 @@ describe("AddRecordField — binary columns", () => {
 			/>,
 		);
 
-		const picker = within(screen.getByRole("group", { name: "avatar" })).getByLabelText(
-			"avatar",
-		) as HTMLInputElement;
+		const picker = within(
+			screen.getByRole("group", { name: "avatar" }),
+		).getByLabelText<HTMLInputElement>("avatar");
 
 		expect(picker.type).toBe("file");
 		expect(picker.getAttribute("value")).toBeNull();
