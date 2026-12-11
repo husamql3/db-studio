@@ -18,13 +18,14 @@ import type {
 import type { TableRef } from "@/utils/table-id";
 import { api } from "./client";
 
-type TableDataParams = {
-	tableName: string;
-	schemaName?: string;
-	db?: string;
-	limit?: string;
-	cursor?: string | null;
-	direction?: string | null;
+/** One grid page's request, and its cache key (`tableKeys.data`). */
+export type TableDataParams = TableRef & {
+	db: string | null;
+	cursor: string | null;
+	direction: string | null;
+	/** None reads the server's default page size. */
+	limit: string | null;
+	/** JSON arrays; none leaves the table's order and rows. */
 	sort?: string;
 	filters?: string;
 };
@@ -50,29 +51,11 @@ export const getTableColumns = (tableName: string, db?: string | null, schemaNam
 		{ params: { db, schemaName } },
 	);
 
-export const getTableData = ({
-	tableName,
-	schemaName,
-	db,
-	limit,
-	cursor,
-	direction,
-	sort,
-	filters,
-}: TableDataParams) =>
+// axios leaves out null and undefined params.
+export const getTableData = ({ tableName, ...params }: TableDataParams) =>
 	api.get<BaseResponse<TableDataResultSchemaType>>(
 		`/tables/${encodeURIComponent(tableName)}/data`,
-		{
-			params: {
-				db,
-				schemaName,
-				limit,
-				cursor: cursor ?? undefined,
-				direction: direction ?? undefined,
-				sort,
-				filters,
-			},
-		},
+		{ params },
 	);
 
 export const createTable = (data: CreateTableSchemaType, db?: string | null) =>
