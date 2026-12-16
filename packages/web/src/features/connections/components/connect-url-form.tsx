@@ -25,7 +25,9 @@ export const ConnectUrlForm = () => {
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
-	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
+
+	const { connectUrl, cancelConnectUrl, isConnectingUrl, urlError, clearUrlError } =
+		useConnect();
 
 	const engine = dbTypeFromProtocol(
 		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
@@ -67,7 +69,7 @@ export const ConnectUrlForm = () => {
 					onSubmit={(e) => {
 						e.preventDefault();
 
-						if (url.trim()) connect(url.trim());
+						if (url.trim() && !isConnectingUrl) connect(url.trim());
 					}}
 				>
 					<div className="flex h-8">
@@ -95,25 +97,30 @@ export const ConnectUrlForm = () => {
 								</span>
 							)}
 						</div>
-						<Button
-							type="submit"
-							disabled={!url.trim() || isConnectingUrl}
-							className="h-full w-28 rounded-l-none bg-clip-border"
-						>
-							{isConnectingUrl ? (
+						{isConnectingUrl ? (
+							<Button
+								type="button"
+								onClick={cancelConnectUrl}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
 								<Spinner
 									size="size-3.5"
 									color="bg-primary-foreground"
 								/>
-							) : (
-								<>
-									Connect
-									<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
-										↵
-									</Kbd>
-								</>
-							)}
-						</Button>
+								Cancel
+							</Button>
+						) : (
+							<Button
+								type="submit"
+								disabled={!url.trim()}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
+								Connect
+								<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
+									↵
+								</Kbd>
+							</Button>
+						)}
 					</div>
 				</form>
 			</div>
@@ -121,6 +128,7 @@ export const ConnectUrlForm = () => {
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
 					onConnect={connect}
+					onCancel={cancelConnectUrl}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
 				/>

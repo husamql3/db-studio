@@ -21,6 +21,10 @@ Use a disposable database: most scripts create and drop `dbstudio_*` tables, and
 sharing one database drop each other's tables. `bun run init-db:<engine>` from the repo root
 seeds one.
 
+## No database needed
+
+- `connect-not-blocked.ts`: an open that hangs (a TCP server that never answers) holds up no other open, the sample included; it answers 400 and closes its socket; two opens of one URL at once register one connection. `bunx tsx e2e/connect-not-blocked.ts`
+
 ## Any SQL engine
 
 - `contract.ts`: the API contract the web app relies on, through a scratch table. `DATABASE_URL=<url> bun run e2e -- <label>`

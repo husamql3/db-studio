@@ -92,10 +92,13 @@ const SecretInput = ({
  */
 export const ConnectFieldsForm = ({
 	onConnect,
+	onCancel,
 	isConnecting,
 	onEdit,
 }: {
 	onConnect: (url: string) => void;
+	/** Stops waiting for the test in flight. */
+	onCancel: () => void;
 	isConnecting: boolean;
 	/** Called on every change, to clear a previous failure. */
 	onEdit: () => void;
@@ -129,7 +132,8 @@ export const ConnectFieldsForm = ({
 			onSubmit={(e) => {
 				e.preventDefault();
 
-				if (canConnect(engine, fields)) onConnect(buildConnectionUrl(engine, fields));
+				if (canConnect(engine, fields) && !isConnecting)
+					onConnect(buildConnectionUrl(engine, fields));
 			}}
 		>
 			<Field
@@ -287,20 +291,27 @@ export const ConnectFieldsForm = ({
 			)}
 
 			<div className="col-span-6 flex justify-end">
-				<Button
-					type="submit"
-					disabled={!canConnect(engine, fields) || isConnecting}
-					className="h-8 w-28"
-				>
-					{isConnecting ? (
+				{isConnecting ? (
+					<Button
+						type="button"
+						onClick={onCancel}
+						className="h-8 w-28"
+					>
 						<Spinner
 							size="size-3.5"
 							color="bg-primary-foreground"
 						/>
-					) : (
-						"Connect"
-					)}
-				</Button>
+						Cancel
+					</Button>
+				) : (
+					<Button
+						type="submit"
+						disabled={!canConnect(engine, fields)}
+						className="h-8 w-28"
+					>
+						Connect
+					</Button>
+				)}
 			</div>
 		</form>
 	);

@@ -10,8 +10,8 @@ import { rootApi } from "./client";
 export const getConnections = () =>
 	rootApi.get<BaseResponse<ConnectionsStateSchemaType>>("/connections");
 
-export const connectUrl = (data: ConnectUrlSchemaType) =>
-	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections", data);
+export const connectUrl = (data: ConnectUrlSchemaType, signal?: AbortSignal) =>
+	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections", data, { signal });
 
 export const connectSampleDatabase = () =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections/sample");

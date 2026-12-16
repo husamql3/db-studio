@@ -130,6 +130,32 @@ export const checks = () => {
 
 export type ApiResponse = { status: number; body: unknown };
 
+/** One request to the in-process app, as the tab whose `connectionId` it names, if any. */
+export const appRequest = (
+	app: { handle: (request: Request) => Promise<Response> },
+	method: string,
+	pathname: string,
+	{ body, connectionId }: { body?: unknown; connectionId?: string } = {},
+) => {
+	const headers: Record<string, string> = {};
+
+	if (body !== undefined) headers["Content-Type"] = "application/json";
+
+	if (connectionId) headers["X-Connection-Id"] = connectionId;
+
+	return app.handle(
+		new Request(new URL(pathname, "http://localhost"), {
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		}),
+	);
+};
+
+/** The `data` of an API body, parsed with `schema`. */
+export const dataOf = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> =>
+	schema.parse(z.object({ data: z.unknown() }).parse(body).data);
+
 const currentSchema = z.object({ data: z.object({ db: z.string() }) });
 
 const rowsSchema = z.object({

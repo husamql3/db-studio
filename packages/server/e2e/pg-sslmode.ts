@@ -26,7 +26,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { checks, databaseName, requireDatabaseUrl, writeArtifact } from "./lib.js";
+import { appRequest, checks, databaseName, requireDatabaseUrl, writeArtifact } from "./lib.js";
 
 const { url } = requireDatabaseUrl("pg");
 const rootCert = process.env.PG_SSL_ROOT_CERT;
@@ -45,26 +45,6 @@ process.on("warning", (warning) => {
 const { createServer } = await import("../src/app.js");
 const { closeAllConnections } = await import("../src/open-connections.js");
 const { app } = createServer();
-
-const appRequest = (
-	method: string,
-	pathname: string,
-	{ body, connectionId }: { body?: unknown; connectionId?: string } = {},
-) => {
-	const headers: Record<string, string> = {};
-
-	if (body !== undefined) headers["Content-Type"] = "application/json";
-
-	if (connectionId) headers["X-Connection-Id"] = connectionId;
-
-	return app.handle(
-		new Request(new URL(pathname, "http://localhost"), {
-			method,
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
-		}),
-	);
-};
 
 const withParams = (params: Record<string, string>) => {
 	const target = new URL(url);
@@ -118,7 +98,7 @@ const sslRowsSchema = z.object({
 
 /** Whether the session the connection opened runs over TLS, from the server's own view. */
 const sessionEncrypted = async (connectionId: string) => {
-	const response = await appRequest("POST", `/api/pg/query?db=${databaseName(url)}`, {
+	const response = await appRequest(app, "POST", `/api/pg/query?db=${databaseName(url)}`, {
 		connectionId,
 		body: { query: "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()" },
 	});
@@ -134,7 +114,7 @@ try {
 		if (env) process.env.PGSSLMODE = env;
 
 		try {
-			const response = await appRequest("POST", "/api/connections", {
+			const response = await appRequest(app, "POST", "/api/connections", {
 				body: { url: withParams(params) },
 			});
 

@@ -103,10 +103,20 @@ export const useConnect = () => {
 	const queryClient = useQueryClient();
 	const { active } = useConnections();
 
-	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
-		mutationFn: async (data) => (await connectUrl(data)).data.data,
+	// The pasted URL's test in flight, so Cancel can stop waiting for it.
+	const urlTest = useRef<AbortController | null>(null);
+
+	const urlMutation = useMutation<
+		ConnectionsStateSchemaType,
+		ApiError,
+		{ data: ConnectUrlSchemaType; signal: AbortSignal }
+	>({
+		mutationFn: async ({ data, signal }) => (await connectUrl(data, signal)).data.data,
 		onSuccess: resetTo,
 	});
+
+	// Leaving the form (another connection opened) stops the wait, so a late answer cannot switch.
+	useEffect(() => () => urlTest.current?.abort(), []);
 
 	const savedMutation = useMutation<
 		ConnectionsStateSchemaType,
@@ -131,15 +141,30 @@ export const useConnect = () => {
 	});
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
-	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
-		toast.promise(urlMutation.mutateAsync(data), {
+	const connectPastedUrl = (data: ConnectUrlSchemaType) => {
+		const test = new AbortController();
+		urlTest.current = test;
+
+		return toast.promise(urlMutation.mutateAsync({ data, signal: test.signal }), {
 			loading: "Connecting…",
 			success: "Connected",
 			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+				test.signal.aborted
+					? "Connection cancelled"
+					: active
+						? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+						: apiErrorMessage(error, "Failed to connect"),
 		});
+	};
+
+	/**
+	 * Stops waiting for the pasted URL. The server finishes its test on its own, closing what it
+	 * opened if the test fails, and holds up no other open meanwhile.
+	 */
+	const cancelConnectUrl = () => {
+		urlTest.current?.abort();
+		urlMutation.reset();
+	};
 
 	/** One click on a saved connection: the test runs behind a loading toast. */
 	const connectSaved = (connection: ConnectionSummarySchemaType) =>
@@ -171,6 +196,7 @@ export const useConnect = () => {
 
 	return {
 		connectUrl: connectPastedUrl,
+		cancelConnectUrl,
 		isConnectingUrl: urlMutation.isPending,
 		urlError: urlMutation.error
 			? apiErrorMessage(urlMutation.error, "Failed to connect")
