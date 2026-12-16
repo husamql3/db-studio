@@ -1,7 +1,9 @@
 import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { EditingCell, TableRecord } from "@/features/tables/table.type";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import { TableNumberCell } from "./table-cell-variant";
 
@@ -26,6 +28,34 @@ const numberCell = (row: TableRecord, isEditing = false, isNullable = true) => (
 		isSelected={false}
 	/>
 );
+
+/** A focused, closed number cell that opens its editor the way the grid does, on a key. */
+const FocusedNumberCell = ({ row }: { row: TableRecord }) => {
+	const [editing, setEditing] = useState<EditingCell | null>(null);
+
+	const grid = {
+		options: {
+			meta: {
+				editingCell: editing,
+				onCellEditingStart: (rowIndex: number, columnId: string, initialText?: string) =>
+					setEditing({ rowIndex, columnId, initialText }),
+				onCellEditingStop: () => setEditing(null),
+			},
+		},
+	} as Table<TableRecord>;
+
+	return (
+		<TableNumberCell
+			cell={cellFor(row, true)}
+			table={grid}
+			rowIndex={0}
+			columnId="qty"
+			isEditing={editing !== null}
+			isFocused
+			isSelected={false}
+		/>
+	);
+};
 
 const staged = (row: TableRecord) =>
 	useUpdateCellStore.getState().getUpdate(row, "qty")?.newValue;
@@ -53,6 +83,15 @@ describe("TableNumberCell", () => {
 		fireEvent.blur(screen.getByRole("spinbutton"));
 		rerender(numberCell({ id: 1, qty: 42 }));
 		expect(screen.getByRole("button")).toHaveTextContent("15");
+	});
+
+	it("replaces the number with a digit typed on the focused cell", async () => {
+		const row = { id: 1, qty: 8 };
+		render(<FocusedNumberCell row={row} />);
+
+		await userEvent.keyboard("42{Enter}");
+
+		expect(staged(row)).toBe(42);
 	});
 
 	it("stages the typed digits of a big integer exactly", () => {

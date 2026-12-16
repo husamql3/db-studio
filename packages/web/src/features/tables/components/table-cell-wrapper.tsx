@@ -203,7 +203,7 @@ export function TableCellWrapper<TData>({
 			if (event.key.length === 1 && event.key !== "/" && !event.ctrlKey && !event.metaKey) {
 				event.preventDefault();
 				event.stopPropagation();
-				meta?.onCellEditingStart?.(rowIndex, columnId);
+				meta?.onCellEditingStart?.(rowIndex, columnId, event.key);
 			}
 		},
 		[onKeyDownProp, isFocused, isEditing, editorOpen, meta, rowIndex, columnId],
