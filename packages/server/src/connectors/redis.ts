@@ -62,13 +62,26 @@ export const redisConnector = (url: ConnectionUrl) => {
 
 		const { Redis } = await loadDriver("redis");
 		const client = new Redis(options);
+		// connect() rejects only with "Connection is closed."; why it closed (ECONNREFUSED,
+		// WRONGPASS) arrives as an "error" event.
+		let lastError: unknown;
+
+		const onError = (error: unknown) => {
+			lastError = error;
+		};
+
+		client.on("error", onError);
 
 		try {
-			await client.connect();
+			await client.connect().catch((error: unknown) => {
+				throw lastError ?? error;
+			});
 			await assertSupportedServer(client);
 		} catch (error) {
 			await client.quit().catch(() => {});
 			throw error;
+		} finally {
+			client.off("error", onError);
 		}
 
 		return client;

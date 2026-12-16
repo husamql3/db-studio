@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { cn } from "@db-studio/ui/utils";
 import { useRef, useState } from "react";
 import { useConnect } from "../hooks/use-connections";
-import { FORM_ENGINES } from "../utils/connection-url";
+import { type ConnectionFields, FORM_ENGINES, sslRetryUrl } from "../utils/connection-url";
 import { ConnectFieldsForm } from "./connect-fields-form";
 
 /**
@@ -20,12 +20,21 @@ import { ConnectFieldsForm } from "./connect-fields-form";
  * way the URL is tested first; a failure shows under the form. Read-only opens it in a session
  * that refuses writes, for engines that have one.
  */
-export const ConnectUrlForm = () => {
-	const [mode, setMode] = useState<"url" | "fields">("url");
+export const ConnectUrlForm = ({
+	prefill,
+}: {
+	/** Opens on Fields with this engine and these fields, the password left to type. */
+	prefill?: { engineId: string; fields: Partial<ConnectionFields> };
+}) => {
+	const [mode, setMode] = useState<"url" | "fields">(prefill ? "fields" : "url");
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
-	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
+	/** The URL last tried, which Retry with SSL tries again with SSL on. */
+	const [attempted, setAttempted] = useState("");
+
+	const { connectUrl, cancelConnectUrl, isConnectingUrl, urlError, clearUrlError } =
+		useConnect();
 
 	const engine = dbTypeFromProtocol(
 		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
@@ -40,9 +49,14 @@ export const ConnectUrlForm = () => {
 		);
 
 		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
+		setAttempted(target);
 
 		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
 	};
+
+	const tlsRetryUrl = urlError
+		? sslRetryUrl(pastedConnectionUrl(attempted), urlError)
+		: undefined;
 
 	return (
 		<div className="space-y-2">
@@ -67,7 +81,7 @@ export const ConnectUrlForm = () => {
 					onSubmit={(e) => {
 						e.preventDefault();
 
-						if (url.trim()) connect(url.trim());
+						if (url.trim() && !isConnectingUrl) connect(url.trim());
 					}}
 				>
 					<div className="flex h-8">
@@ -95,25 +109,30 @@ export const ConnectUrlForm = () => {
 								</span>
 							)}
 						</div>
-						<Button
-							type="submit"
-							disabled={!url.trim() || isConnectingUrl}
-							className="h-full w-28 rounded-l-none bg-clip-border"
-						>
-							{isConnectingUrl ? (
+						{isConnectingUrl ? (
+							<Button
+								type="button"
+								onClick={cancelConnectUrl}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
 								<Spinner
 									size="size-3.5"
 									color="bg-primary-foreground"
 								/>
-							) : (
-								<>
-									Connect
-									<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
-										↵
-									</Kbd>
-								</>
-							)}
-						</Button>
+								Cancel
+							</Button>
+						) : (
+							<Button
+								type="submit"
+								disabled={!url.trim()}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
+								Connect
+								<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
+									↵
+								</Kbd>
+							</Button>
+						)}
 					</div>
 				</form>
 			</div>
@@ -121,19 +140,37 @@ export const ConnectUrlForm = () => {
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
 					onConnect={connect}
+					onCancel={cancelConnectUrl}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
+					initial={prefill}
 				/>
 			</div>
 
 			<div className="flex items-start justify-between gap-4">
-				<p
-					id="connect-url-hint"
-					role={urlError ? "alert" : undefined}
-					className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
-				>
-					{urlError ?? "The connection is tested first. Nothing changes if it fails."}
-				</p>
+				<div className="min-w-0 space-y-2">
+					<p
+						id="connect-url-hint"
+						role={urlError ? "alert" : undefined}
+						className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
+					>
+						{urlError ?? "The connection is tested first. Nothing changes if it fails."}
+					</p>
+					{tlsRetryUrl && (
+						<Button
+							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isConnectingUrl}
+							onClick={() => {
+								if (mode === "url") setUrl(tlsRetryUrl);
+								connect(tlsRetryUrl);
+							}}
+						>
+							Retry with SSL
+						</Button>
+					)}
+				</div>
 				<label
 					className={cn(
 						"flex shrink-0 items-center gap-1.5 text-xs",

@@ -4,6 +4,7 @@ import { useQueryState } from "nuqs";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	CellRange,
+	EditingCell,
 	NavigationDirection,
 	TableRecord,
 } from "@/features/tables/table.type";
@@ -52,10 +53,7 @@ export const useTableModel = ({
 		columnId: string;
 	} | null>(null);
 
-	const [editingCell, setEditingCell] = useState<{
-		rowIndex: number;
-		columnId: string;
-	} | null>(null);
+	const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
 
 	const [selection, setSelection] = useState<CellRange | null>(null);
 	const isDragging = useRef(false);
@@ -112,8 +110,8 @@ export const useTableModel = ({
 	);
 
 	const handleCellEditingStart = useCallback(
-		(rowIndex: number, columnId: string) => {
-			if (canMutateRows) setEditingCell({ rowIndex, columnId });
+		(rowIndex: number, columnId: string, initialText?: string) => {
+			if (canMutateRows) setEditingCell({ rowIndex, columnId, initialText });
 		},
 		[canMutateRows],
 	);

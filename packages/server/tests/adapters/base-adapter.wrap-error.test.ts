@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MongoAdapter } from "@/adapters/mongo/mongo.adapter.js";
 import { MsSqlAdapter } from "@/adapters/mssql/mssql.adapter.js";
 import { MySqlAdapter } from "@/adapters/mysql/mysql.adapter.js";
+import { OracleAdapter } from "@/adapters/oracle/oracle.adapter.js";
 import { PgAdapter } from "@/adapters/pg/pg.adapter.js";
 import { loadDriver } from "@/drivers.js";
 import { HTTPException } from "@/http-exception.js";
@@ -35,6 +36,19 @@ describe("BaseAdapter.classifyError()", () => {
 		// pg-pool's checkout timeout, a plain Error without a code.
 		const error = new Error("timeout exceeded when trying to connect");
 		expect(new PgAdapter().classifyError(error).status).toBe(503);
+	});
+
+	// DB-STUDIO-SERVER-1G: creating a table without CREATE TABLE answered 500 and reached Sentry.
+	it("maps an Oracle privilege refusal (ORA-01031) to 403 that says what to ask for", () => {
+		const error = new Error(
+			"ORA-01031: insufficient privileges\nHelp: https://docs.oracle.com",
+		);
+
+		expect(new OracleAdapter().classifyError(error)).toMatchObject({
+			status: 403,
+			message:
+				"This Oracle user lacks the privilege for this; ask your DBA to grant it (ORA-01031: insufficient privileges)",
+		});
 	});
 
 	it("preserves HTTPException instances and maps generic errors to 500", () => {

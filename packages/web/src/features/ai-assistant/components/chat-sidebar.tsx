@@ -308,7 +308,8 @@ const ChatSidebarContent = ({
 								className="h-8!"
 								status={status}
 								onClick={isLoading ? handleStop : undefined}
-								disabled={!canSend}
+								// While a reply streams this is Stop, which must work even if the quota just ran out.
+								disabled={!isLoading && !canSend}
 							/>
 						</PromptInputFooter>
 					</PromptInput>

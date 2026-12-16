@@ -2,18 +2,23 @@ import type {
 	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
 	ConnectUrlSchemaType,
+	DiscoveredConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
+	connectDiscoveredConnection,
 	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
+	dismissStartupFailure,
 	getConnectionId,
 	getConnections,
+	getDiscoveredConnections,
 	resetSampleDatabase,
+	retryStartupConnection,
 	setConnectionId,
 	type ApiError,
 	apiErrorMessage,
@@ -55,6 +60,7 @@ export const useConnections = () => {
 	return {
 		connections: data?.connections ?? [],
 		active: data?.active ?? null,
+		startupFailure: data?.startupFailure ?? null,
 		isLoading,
 		// A refetch of a query that never loaded drops its error until it settles, so a failed load
 		// stays unreachable through each reconnect attempt instead of flashing back to loading.
@@ -63,6 +69,16 @@ export const useConnections = () => {
 		error,
 		reconnect: refetch,
 	};
+};
+
+/** Databases the server found in its working directory and on default local ports. */
+export const useDiscoveredConnections = () => {
+	const { data } = useQuery({
+		queryKey: connectionKeys.discovered(),
+		queryFn: async () => (await getDiscoveredConnections()).data.data,
+	});
+
+	return { discovered: data ?? [] };
 };
 
 export const READ_ONLY_REASON = "This connection is read-only";
@@ -103,10 +119,20 @@ export const useConnect = () => {
 	const queryClient = useQueryClient();
 	const { active } = useConnections();
 
-	const urlMutation = useMutation<ConnectionsStateSchemaType, ApiError, ConnectUrlSchemaType>({
-		mutationFn: async (data) => (await connectUrl(data)).data.data,
+	// The pasted URL's test in flight, so Cancel can stop waiting for it.
+	const urlTest = useRef<AbortController | null>(null);
+
+	const urlMutation = useMutation<
+		ConnectionsStateSchemaType,
+		ApiError,
+		{ data: ConnectUrlSchemaType; signal: AbortSignal }
+	>({
+		mutationFn: async ({ data, signal }) => (await connectUrl(data, signal)).data.data,
 		onSuccess: resetTo,
 	});
+
+	// Leaving the form (another connection opened) stops the wait, so a late answer cannot switch.
+	useEffect(() => () => urlTest.current?.abort(), []);
 
 	const savedMutation = useMutation<
 		ConnectionsStateSchemaType,
@@ -114,6 +140,11 @@ export const useConnect = () => {
 		ConnectionSummarySchemaType
 	>({
 		mutationFn: async ({ id }) => (await connectSavedConnection(id)).data.data,
+		onSuccess: resetTo,
+	});
+
+	const discoveredMutation = useMutation<ConnectionsStateSchemaType, ApiError, string>({
+		mutationFn: async (id) => (await connectDiscoveredConnection(id)).data.data,
 		onSuccess: resetTo,
 	});
 
@@ -131,21 +162,50 @@ export const useConnect = () => {
 	});
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
-	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
-		toast.promise(urlMutation.mutateAsync(data), {
+	const connectPastedUrl = (data: ConnectUrlSchemaType) => {
+		const test = new AbortController();
+		urlTest.current = test;
+
+		return toast.promise(urlMutation.mutateAsync({ data, signal: test.signal }), {
 			loading: "Connecting…",
 			success: "Connected",
 			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+				test.signal.aborted
+					? "Connection cancelled"
+					: active
+						? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+						: apiErrorMessage(error, "Failed to connect"),
 		});
+	};
+
+	/**
+	 * Stops waiting for the pasted URL. The server finishes its test on its own, closing what it
+	 * opened if the test fails, and holds up no other open meanwhile.
+	 */
+	const cancelConnectUrl = () => {
+		urlTest.current?.abort();
+		urlMutation.reset();
+	};
 
 	/** One click on a saved connection: the test runs behind a loading toast. */
 	const connectSaved = (connection: ConnectionSummarySchemaType) =>
 		toast.promise(savedMutation.mutateAsync(connection), {
 			loading: `Connecting to ${connection.name}…`,
 			success: `Connected to ${connection.name}`,
+			error: (error: ApiError) =>
+				active
+					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+					: apiErrorMessage(error, "Failed to connect"),
+		});
+
+	/** One click on a URL found in a `.env` file or a database file in the project. */
+	const connectDiscovered = ({
+		id,
+		label,
+	}: Extract<DiscoveredConnectionSchemaType, { kind: "url" }>) =>
+		toast.promise(discoveredMutation.mutateAsync(id), {
+			loading: `Connecting to ${label}…`,
+			success: `Connected to ${label}`,
 			error: (error: ApiError) =>
 				active
 					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
@@ -171,17 +231,53 @@ export const useConnect = () => {
 
 	return {
 		connectUrl: connectPastedUrl,
+		cancelConnectUrl,
 		isConnectingUrl: urlMutation.isPending,
 		urlError: urlMutation.error
 			? apiErrorMessage(urlMutation.error, "Failed to connect")
 			: null,
 		clearUrlError: urlMutation.reset,
 		connectSaved,
+		connectDiscovered,
+		isConnectingDiscovered: discoveredMutation.isPending,
 		connectSample,
 		isConnectingSample: sampleMutation.isPending,
 		resetSample,
 		isResettingSample: resetSampleMutation.isPending,
 	};
+};
+
+/** The database URL from `.env` or the shell that did not open at startup, to retry or dismiss. */
+export const useStartupFailure = () => {
+	const { startupFailure } = useConnections();
+	const queryClient = useQueryClient();
+	const resetTo = useResetToConnection();
+
+	const retryMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await retryStartupConnection()).data.data,
+		onSuccess: resetTo,
+		// The server keeps the new reason, which replaces the one shown.
+		onError: () => void queryClient.invalidateQueries({ queryKey: connectionKeys.state() }),
+	});
+
+	const dismissMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await dismissStartupFailure()).data.data,
+		onSuccess: (state) => queryClient.setQueryData(connectionKeys.state(), state),
+	});
+
+	const retry = () =>
+		toast.promise(retryMutation.mutateAsync(), {
+			loading: "Connecting…",
+			success: "Connected",
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to connect"),
+		});
+
+	const dismiss = () =>
+		toast.promise(dismissMutation.mutateAsync(), {
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to dismiss"),
+		});
+
+	return { startupFailure, retry, isRetrying: retryMutation.isPending, dismiss };
 };
 
 /**
@@ -190,7 +286,7 @@ export const useConnect = () => {
  * after a close: the Connect page) and says why.
  */
 export const useConnectionChangeWatcher = () => {
-	const { active, connections, isLoading } = useConnections();
+	const { active, connections, startupFailure, isLoading } = useConnections();
 	const resetTo = useResetToConnection();
 	const seen = useRef<string | null | undefined>(undefined);
 	const connectionId = active?.connectionId ?? null;
@@ -209,7 +305,7 @@ export const useConnectionChangeWatcher = () => {
 			return;
 		}
 
-		void resetTo({ connections, active });
+		void resetTo({ connections, active, startupFailure });
 		const name = connections.find((c) => c.id === active?.id)?.name;
 		toast.info(
 			name
@@ -218,5 +314,5 @@ export const useConnectionChangeWatcher = () => {
 					? "The connection changed"
 					: "The connection was closed",
 		);
-	}, [isLoading, connectionId, connections, active, resetTo]);
+	}, [isLoading, connectionId, connections, active, startupFailure, resetTo]);
 };

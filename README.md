@@ -62,6 +62,7 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 | `-d, --database-url <url>` | Pass the connection string directly           | `npx db-studio -d "postgresql://localhost/mydb"` |
 | `--open`                   | Open the browser even when output is piped | `npx db-studio --open`                           |
 | `--no-open`                | Do not open the browser         | `npx db-studio --no-open`                        |
+| `--sample`                 | Open the sample database instead of a configured one | `npx db-studio --sample` |
 | `-s, --status`             | Check the connection only, without the UI     | `npx db-studio --status`                         |
 | `-v, --version`            | Show the installed version                    | `npx db-studio --version`                        |
 | `-h, --help`               | Show all options                              | `npx db-studio --help`                           |

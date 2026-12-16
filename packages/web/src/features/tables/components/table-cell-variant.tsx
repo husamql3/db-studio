@@ -262,13 +262,14 @@ export const TableTextCell = memo(
 
 		useEffect(() => {
 			if (isEditing && !open) {
-				setEditorValue(editorStart);
+				// A key typed on the closed cell replaces its text, as in a spreadsheet.
+				setEditorValue(meta?.editingCell?.initialText ?? editorStart);
 				editingRef.current = true;
 				setOpen(true);
 			} else if (!isEditing && open) {
 				setOpen(false);
 			}
-		}, [isEditing, open, editorStart]);
+		}, [isEditing, open, editorStart, meta]);
 
 		useHotkeys("enter", () => onSave(), { enabled: open });
 
@@ -417,10 +418,12 @@ export const TableNumberCell = memo(
 		// save again.
 		const editingRef = useRef(false);
 
-		// Follow the grid's editing state, starting each edit from the value the cell shows.
+		// Follow the grid's editing state, starting each edit from the value the cell shows, or
+		// from a key a number can start with typed on the closed cell. A letter keeps the value.
 		if (isEditing !== open) {
 			if (isEditing) {
-				setEditorValue(editorStart);
+				const typedKey = meta?.editingCell?.initialText;
+				setEditorValue(typedKey && /[\d.-]/.test(typedKey) ? typedKey : editorStart);
 				editingRef.current = true;
 			}
 

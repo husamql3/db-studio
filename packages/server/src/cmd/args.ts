@@ -8,6 +8,7 @@ type Args = {
 	databaseUrl?: string;
 	varName?: string;
 	open?: boolean;
+	sample?: boolean;
 	status?: boolean;
 	version?: boolean;
 };
@@ -18,11 +19,13 @@ Supported databases:
 		.map(({ label }) => label)
 		.join(", ")}
 
-Without a database URL, choose one on the Connect page in the browser.
+Without a database URL, choose one on the Connect page in the browser,
+or start with --sample to explore a small shop database.
 Connections are saved to ~/.dbstudio/connections.json.
 
 Examples:
   db-studio
+  db-studio --sample
   db-studio --no-open
   db-studio -p 4000
   db-studio -d postgresql://user:pass@localhost:5432/mydb
@@ -42,6 +45,7 @@ export const args = () => {
 			"-n, --var-name <name>",
 			`Custom environment variable name (default: ${DEFAULTS.VAR_NAME})`,
 		)
+		.option("--sample", "Open the sample database instead of a configured one")
 		.option("--open", "Open db-studio in the default browser (default in a terminal)")
 		.option("--no-open", "Do not open the browser (default in CI and when output is piped)")
 		.option("-s, --status", "Show whether a database URL is configured")

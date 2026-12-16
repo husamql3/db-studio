@@ -44,7 +44,12 @@ export const checkConnection = async (connector: Connector): Promise<void> => {
 			connector.ping(),
 			new Promise<never>((_, reject) => {
 				timeout = setTimeout(
-					() => reject(new Error("Database startup check timed out")),
+					() =>
+						reject(
+							Object.assign(new Error("Database startup check timed out"), {
+								code: "CONNECT_TIMEOUT",
+							}),
+						),
 					STARTUP_TIMEOUT_MS,
 				);
 			}),

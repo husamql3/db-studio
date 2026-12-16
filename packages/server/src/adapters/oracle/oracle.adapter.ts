@@ -314,6 +314,14 @@ export class OracleAdapter extends SqlAdapter<Connection> {
 
 		if (limitation) return { status: 400, message: `${limitation[1]} (${firstLine})` };
 
+		// The connected user lacks a privilege, such as CREATE TABLE: the database's refusal.
+		if (e.message.startsWith("ORA-01031")) {
+			return {
+				status: 403,
+				message: `This Oracle user lacks the privilege for this; ask your DBA to grant it (${firstLine})`,
+			};
+		}
+
 		if (startsWithAny(e, CONFLICTS)) return { status: 409, message: firstLine };
 
 		if (startsWithAny(e, INVALID_VALUES)) return { status: 400, message: firstLine };

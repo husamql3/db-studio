@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiError } from "@/shared/api";
+import { useDatabaseStore } from "@/stores/database.store";
 import { TableErrorState } from "./table-error-state";
 
 const FILTERS = JSON.stringify([{ columnName: "missing", operator: "=", value: "1" }]);
@@ -90,5 +91,39 @@ describe("TableErrorState", () => {
 		);
 		expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+	});
+
+	/*
+	 * Reporting a problem. Failure modes:
+	 * - a db-studio bug (500) leaves the user no way to tell the maintainer, or a report so bare
+	 *   it cannot be matched to the server log or error report;
+	 * - the report carries the error text, which can quote the user's rows, to GitHub;
+	 * - the user's own stopped database (503) or SQL mistake (400) is offered as a db-studio bug.
+	 */
+	it("offers a bug report for a server fault, with its request ID but not its text", async () => {
+		useDatabaseStore.setState({ dbType: "pg" });
+		await renderError(
+			{},
+			Object.assign(new Error("Key (email)=(ada@example.com) broke"), {
+				status: 500,
+				requestId: "req-42",
+			}),
+		);
+
+		const href = screen.getByRole("link", { name: "Report a problem" }).getAttribute("href");
+		const url = new URL(href ?? "");
+		expect(url.origin + url.pathname).toBe("https://github.com/husamql3/db-studio/issues/new");
+		expect(url.searchParams.get("template")).toBe("bug_report.yml");
+		expect(url.searchParams.get("logs")).toBe("Database: pg\nStatus: 500\nRequest ID: req-42");
+		expect(href).not.toContain("ada");
+	});
+
+	it.each([
+		["a stopped database", 503],
+		["a mistake in the request", 400],
+	])("offers no bug report for %s", async (_case, status) => {
+		await renderError({}, Object.assign(new Error("refused"), { status }));
+
+		expect(screen.queryByRole("link", { name: "Report a problem" })).not.toBeInTheDocument();
 	});
 });

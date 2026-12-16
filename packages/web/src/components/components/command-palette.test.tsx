@@ -49,6 +49,7 @@ const renderPalette = () => {
 	const state: ConnectionsStateSchemaType = {
 		connections: [pg, appA, appB],
 		active: { id: pg.id, dbType: "pg", connectionId: "tab-pg", readOnly: false },
+		startupFailure: null,
 	};
 
 	const switched: ConnectionsStateSchemaType = {

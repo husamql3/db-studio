@@ -1,6 +1,6 @@
 import { cn } from "@db-studio/ui/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.type";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
@@ -24,6 +24,12 @@ import { TableFooter } from "./table-footer";
 import { TableGrid } from "./table-grid";
 import { TableLoadingState } from "./table-loading-state";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
+
+/**
+ * The sidebar's row counts run a COUNT per table, so Live mode refreshes them on this cadence
+ * rather than on every one-second poll.
+ */
+const LIVE_COUNTS_REFRESH_MS = 10_000;
 
 export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 	const engine = useDatabaseEngine();
@@ -71,16 +77,20 @@ export const TableTabContainer = ({ tableName }: { tableName: string }) => {
 		};
 	}, [tableName]);
 
+	const countsRefreshedAtRef = useRef(0);
+
 	useLiveTable({
 		tableName,
 		tableCols,
 		tableDataRows,
 		refetchTableData: () => {
-			// Each Live poll also refreshes the sidebar row counts.
-			void queryClient.refetchQueries(
-				{ queryKey: tableKeys.list(selectedDatabase), exact: true },
-				{ cancelRefetch: false },
-			);
+			if (Date.now() - countsRefreshedAtRef.current >= LIVE_COUNTS_REFRESH_MS) {
+				countsRefreshedAtRef.current = Date.now();
+				void queryClient.refetchQueries(
+					{ queryKey: tableKeys.list(selectedDatabase), exact: true },
+					{ cancelRefetch: false },
+				);
+			}
 
 			return refetchTableData();
 		},

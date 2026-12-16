@@ -1,5 +1,6 @@
 import { Button } from "@db-studio/ui/button";
 import { Link } from "@tanstack/react-router";
+import { ReportProblemLink } from "@/components/report-problem-link";
 import type { ApiError } from "@/shared/api";
 import { useTableFilters } from "../hooks/use-grid-page";
 
@@ -76,6 +77,7 @@ export const TableErrorState = ({
 						<Link to="/connect">Switch connection</Link>
 					</Button>
 				)}
+				{error && <ReportProblemLink error={error} />}
 			</div>
 		</div>
 	);

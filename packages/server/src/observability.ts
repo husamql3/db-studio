@@ -31,6 +31,10 @@ type ServerEvent =
 				duration_bucket: DurationBucket;
 				db_type?: DatabaseTypeSchema;
 			};
+	  }
+	| {
+			event: "connect_failed";
+			properties: { db_type: DatabaseTypeSchema; error_type: string; error_code?: string };
 	  };
 
 const isTestOrDevelopment = () =>

@@ -21,6 +21,10 @@ Use a disposable database: most scripts create and drop `dbstudio_*` tables, and
 sharing one database drop each other's tables. `bun run init-db:<engine>` from the repo root
 seeds one.
 
+## No database needed
+
+- `connect-not-blocked.ts`: an open that hangs (a TCP server that never answers) holds up no other open, the sample included; it answers 400 and closes its socket; two opens of one URL at once register one connection. `bunx tsx e2e/connect-not-blocked.ts`
+
 ## Any SQL engine
 
 - `contract.ts`: the API contract the web app relies on, through a scratch table. `DATABASE_URL=<url> bun run e2e -- <label>`
@@ -39,6 +43,7 @@ seeds one.
 - `pg-oversized-query-result.ts`: a result too large for JSON answers 4xx. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-oversized-query-result.ts`
 - `pg-missing-database.ts`: a dropped or unknown database answers 404. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-missing-database.ts`
 - `pg-schema-resolution.ts`: bare table names resolve through the widened search path; renames and added columns reach the right schema's table. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-schema-resolution.ts`
+- `pg-sslmode.ts`: each `sslmode` (and `PGSSLMODE`) against a server with a self-signed or private-CA certificate opens, encrypts or is refused as libpq would, with no SSL warning on stderr. `DATABASE_URL=postgresql://... PG_SSL_ROOT_CERT=/path/ca.crt bunx tsx e2e/pg-sslmode.ts`
 - `pg-permission-denied.ts`: missing privileges answer 403 (superuser URL). `DATABASE_URL=postgresql://... bunx tsx e2e/pg-permission-denied.ts`
 - `http-surface.ts` (source server on a free port, needs `packages/web/dist`): pins routing, errors, CORS, static files and chat streaming for diffing two versions. `DATABASE_URL=postgresql://... bunx tsx e2e/http-surface.ts <label>`
 - `shutdown.ts` (CLI): Ctrl+C and SIGTERM answer the request in flight and exit within 5 s. `DATABASE_URL=postgresql://... bunx tsx e2e/shutdown.ts [build]`
@@ -86,6 +91,7 @@ seeds one.
 - `read-only.ts`: read-only connections on scratch DuckDB and SQLite files; set `PG_URL`, `MYSQL_URL` or `CLICKHOUSE_URL` to add those engines. `bun run e2e:read-only`
 - `connect-flow.ts` (CLI, browser): connect and switch from the browser against scratch SQLite files. `bun run e2e:connect-flow`
 - `missing-web-build.ts`: a server without a web build answers 404 with build instructions. `bunx tsx e2e/missing-web-build.ts`
+- `port-in-use.ts` (CLI, holds 127.0.0.1:3333): a taken `--port` exits 1 naming the port; a taken default port moves to the next free one. `bunx tsx e2e/port-in-use.ts [build]`
 
 ## Website
 
