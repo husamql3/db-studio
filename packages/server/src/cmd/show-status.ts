@@ -39,7 +39,8 @@ export const showStatus = async (env?: string, databaseUrl?: string, varName?: s
 		);
 		console.log(color.dim("  • Use -d flag: db-studio -d <url>"));
 		console.log(color.dim("  • Use -e flag: db-studio -e <path-to-env>"));
-		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>\n"));
+		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>"));
+		console.log(color.dim("  • No database yet? db-studio --sample opens a sample one\n"));
 
 		outro(color.yellow("⚠ No database connection configured"));
 	}

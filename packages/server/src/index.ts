@@ -60,7 +60,7 @@ const listenOnFreePort = async (app: App, host: string, port: number, portGiven:
 };
 
 export const main = async () => {
-	const { env, port, databaseUrl, varName, open, status, version } = args();
+	const { env, port, databaseUrl, varName, open, sample, status, version } = args();
 
 	if (version) {
 		showVersion();
@@ -107,7 +107,13 @@ export const main = async () => {
 
 	initServerObservability();
 
-	if (DATABASE_URL) {
+	if (sample) {
+		// Imported after the .env file is loaded, like the database layer below.
+		const { connect } = await import("@/connection.js");
+		const { SAMPLE_DATABASE_NAME, sampleDatabaseUrl } = await import("@/sample-database.js");
+		await connect(await sampleDatabaseUrl(), { name: SAMPLE_DATABASE_NAME });
+		log.success("Opened the sample database");
+	} else if (DATABASE_URL) {
 		const source =
 			ENV && ENV.values[VAR_NAME] === DATABASE_URL
 				? `${VAR_NAME} in ${env ?? relative(process.cwd(), ENV.sources[VAR_NAME])}`
@@ -145,7 +151,9 @@ export const main = async () => {
 			log.warn(`${message}\nChoose or fix a connection in the browser.`);
 		}
 	} else {
-		log.info(`No ${VAR_NAME} found. Choose a database in the browser.`);
+		log.info(
+			`No ${VAR_NAME} found. Choose a database in the browser, or run db-studio --sample to try a sample one.`,
+		);
 	}
 
 	const { createServer } = await import("@/app.js");
