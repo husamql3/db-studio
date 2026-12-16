@@ -39,6 +39,7 @@ seeds one.
 - `pg-oversized-query-result.ts`: a result too large for JSON answers 4xx. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-oversized-query-result.ts`
 - `pg-missing-database.ts`: a dropped or unknown database answers 404. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-missing-database.ts`
 - `pg-schema-resolution.ts`: bare table names resolve through the widened search path; renames and added columns reach the right schema's table. `DATABASE_URL=postgresql://... bunx tsx e2e/pg-schema-resolution.ts`
+- `pg-sslmode.ts`: each `sslmode` (and `PGSSLMODE`) against a server with a self-signed or private-CA certificate opens, encrypts or is refused as libpq would, with no SSL warning on stderr. `DATABASE_URL=postgresql://... PG_SSL_ROOT_CERT=/path/ca.crt bunx tsx e2e/pg-sslmode.ts`
 - `pg-permission-denied.ts`: missing privileges answer 403 (superuser URL). `DATABASE_URL=postgresql://... bunx tsx e2e/pg-permission-denied.ts`
 - `http-surface.ts` (source server on a free port, needs `packages/web/dist`): pins routing, errors, CORS, static files and chat streaming for diffing two versions. `DATABASE_URL=postgresql://... bunx tsx e2e/http-surface.ts <label>`
 - `shutdown.ts` (CLI): Ctrl+C and SIGTERM answer the request in flight and exit within 5 s. `DATABASE_URL=postgresql://... bunx tsx e2e/shutdown.ts [build]`

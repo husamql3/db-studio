@@ -5,13 +5,41 @@ import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
 import { openOnce } from "./open-once.js";
 
-/** The URL with `database` as its path; the name is literal, so it is encoded for the driver. */
-const connectionString = (driverUrl: string, database: string) => {
-	if (!database) return driverUrl;
-	const url = new URL(driverUrl);
-	url.pathname = `/${encodeURIComponent(database)}`;
+/**
+ * The URL pg opens: `database` as its path (the name is literal, so it is encoded), and the
+ * URL's `sslmode`, else `PGSSLMODE`, read the way libpq reads it.
+ *
+ * pg 8 reads `require`, `prefer` and `verify-ca` as `verify-full`, so `sslmode=require` refused
+ * the certificates of RDS, Heroku, DigitalOcean, Render and self-signed servers, and printed a
+ * warning. `uselibpqcompat` gives libpq's meaning instead (`require` encrypts without verifying
+ * the certificate; `verify-ca` checks it against `sslrootcert`, not the host name), and keeps
+ * `sslrootcert`, `sslcert` and `sslkey`. `prefer` encrypts without verifying, as libpq does with
+ * a server that offers TLS; pg cannot fall back to plaintext, so a server without TLS refuses it,
+ * rather than the password crossing in clear. pg's own `no-verify` is libpq's `require`, and
+ * `verify-ca` with no `sslrootcert` keeps pg's `verify-full` against the system CAs, which libpq
+ * would refuse outright.
+ */
+const driverUrl = (url: ConnectionUrl, database: string) => {
+	const target = new URL(url.driverUrl);
 
-	return url.toString();
+	if (database) target.pathname = `/${encodeURIComponent(database)}`;
+
+	const params = target.searchParams;
+	const mode = params.get("sslmode") ?? process.env.PGSSLMODE;
+
+	if (mode) {
+		const libpqMode =
+			mode === "no-verify"
+				? "require"
+				: mode === "verify-ca" && !params.has("sslrootcert")
+					? "verify-full"
+					: mode;
+
+		params.set("sslmode", libpqMode);
+		params.set("uselibpqcompat", "true");
+	}
+
+	return target.toString();
 };
 
 export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
@@ -29,7 +57,7 @@ export const pgConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		// name collision, as before. A single set_config() rather than a DO
 		// block, because CockroachDB does not run PL/pgSQL.
 		const pool = new Pool({
-			connectionString: connectionString(url.driverUrl, database),
+			connectionString: driverUrl(url, database),
 			max: 10,
 			idleTimeoutMillis: 30000,
 			connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
