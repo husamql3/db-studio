@@ -10,7 +10,10 @@ import { closeAllConnections, listOpenConnections } from "@/open-connections.js"
 // The real CLI runs against a real .env file; only the terminal output and the HTTP listener
 // are replaced, so the test sees where the server would listen.
 const { listen, cli } = vi.hoisted(() => ({
-	listen: vi.fn(),
+	// Answers like @elysiajs/node: the callback gets the server, whose srvx `raw` is ready.
+	listen: vi.fn((_options: unknown, onListen: (server: unknown) => void) =>
+		onListen({ raw: { ready: () => Promise.resolve({}) } }),
+	),
 	cli: { program: undefined as unknown },
 }));
 

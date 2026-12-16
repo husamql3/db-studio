@@ -11,6 +11,54 @@ import { showVersion } from "@/cmd/show-version.js";
 import { isLoopbackAddress } from "@/loopback.js";
 import { sanitizeErrorMessage } from "@/sanitize-error.js";
 
+/** How many ports, from the default one, the CLI tries when neither `--port` nor `PORT` names one. */
+const PORT_ATTEMPTS = 10;
+
+type App = ReturnType<typeof import("@/app.js").createServer>["app"];
+
+/**
+ * Resolves once the server listens on the port, and rejects with the listen error. `app.listen`
+ * returns before the port is bound and srvx, under @elysiajs/node, drops the error, so this
+ * waits on the srvx server's `ready()`.
+ */
+const listen = (app: App, hostname: string, port: number) =>
+	new Promise<void>((resolve, reject) => {
+		app.listen({ hostname, port }, (server) => {
+			// SAFETY: @elysiajs/node types its server as Bun's; its `raw` is the srvx server it started.
+			// oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the types name no `raw`
+			const { raw } = server as unknown as { raw: { ready: () => Promise<object> } };
+			raw.ready().then(() => resolve(), reject);
+		});
+	});
+
+/**
+ * Listens on `port`. When that port is taken and no flag or variable chose it, tries the next
+ * ones; a chosen port that is taken fails startup. Returns the port it listens on.
+ */
+const listenOnFreePort = async (app: App, host: string, port: number, portGiven: boolean) => {
+	for (let candidate = port; ; candidate++) {
+		try {
+			await listen(app, host, candidate);
+
+			return candidate;
+		} catch (error) {
+			const inUse = error instanceof Error && "code" in error && error.code === "EADDRINUSE";
+
+			if (!inUse) throw error;
+
+			if (portGiven) {
+				throw new Error(`Port ${candidate} is already in use. Try --port ${candidate + 1}.`);
+			}
+
+			if (candidate - port + 1 >= PORT_ATTEMPTS) {
+				throw new Error(
+					`Ports ${port} to ${candidate} are already in use. Choose another with --port.`,
+				);
+			}
+		}
+	}
+};
+
 export const main = async () => {
 	const { env, port, databaseUrl, varName, open, status, version } = args();
 
@@ -37,7 +85,8 @@ export const main = async () => {
 		}
 	}
 
-	const PORT = Number.parseInt(port ?? process.env.PORT ?? String(DEFAULTS.PORT), 10);
+	const portSetting = port ?? process.env.PORT;
+	const PORT = Number.parseInt(portSetting ?? String(DEFAULTS.PORT), 10);
 	// Loopback only by default: the server holds saved database passwords. HOST opts in to more.
 	const HOST = process.env.HOST ?? "127.0.0.1";
 
@@ -114,10 +163,16 @@ export const main = async () => {
 
 	process.once("SIGINT", stop);
 	process.once("SIGTERM", stop);
-	app.listen({ hostname: HOST, port: PORT });
+	const listening = await listenOnFreePort(app, HOST, PORT, portSetting !== undefined);
+
+	if (listening !== PORT) {
+		log.warn(`Port ${PORT} is already in use, so db-studio uses ${listening}.`);
+	}
 
 	const serverUrl =
-		process.env.DB_STUDIO_SERVER_URL ?? process.env.PORTLESS_URL ?? `http://localhost:${PORT}`;
+		process.env.DB_STUDIO_SERVER_URL ??
+		process.env.PORTLESS_URL ??
+		`http://localhost:${listening}`;
 
 	log.success(`Server listening at ${color.cyan(serverUrl)}`);
 
