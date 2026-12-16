@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { log } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getConnectionsState } from "@/connection.js";
 import { main } from "@/index.js";
 import { closeAllConnections, listOpenConnections } from "@/open-connections.js";
 
@@ -128,6 +129,20 @@ describe("main configuration resolution", () => {
 		const warning = String(vi.mocked(log.warn).mock.calls.at(-1)?.[0]);
 		expect(warning).toContain("Choose or fix a connection in the browser");
 		expect(warning).not.toContain("secret");
+	});
+
+	// The CLI said "Choose or fix a connection in the browser", yet the Connect page showed no
+	// error and no way to try the .env URL again once its database was up.
+	it("keeps an unreachable .env DATABASE_URL for the Connect page, masked", async () => {
+		await run(`DATABASE_URL=${STALE_URL}\n`);
+
+		const { startupFailure } = await getConnectionsState();
+		expect(startupFailure).toMatchObject({
+			source: `DATABASE_URL in ${join(dir, ".env")}`,
+			maskedUrl: "postgres://user:••••@127.0.0.1:1/dead",
+			message: expect.stringContaining("Could not connect"),
+		});
+		expect(JSON.stringify(startupFailure)).not.toContain("secret");
 	});
 
 	// The shell's DATABASE_URL lost to the one in .env, so `DATABASE_URL=… npx db-studio` in a

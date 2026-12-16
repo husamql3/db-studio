@@ -1,6 +1,13 @@
 import { connectUrlSchema, updateConnectionSchema } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
-import { connect, connectSaved, getConnectionsState, updateConnection } from "@/connection.js";
+import {
+	connect,
+	connectSaved,
+	forgetStartupFailure,
+	getConnectionsState,
+	retryStartupConnection,
+	updateConnection,
+} from "@/connection.js";
 import { deleteSavedConnection } from "@/connections-store.js";
 import { discoverConnections, discoveredUrl } from "@/discover.js";
 import { HTTPException } from "@/http-exception.js";
@@ -60,6 +67,17 @@ export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 		const id = await connect(await discoveredUrl(params.id), { requireExistingFile: true });
 
 		return { data: await getConnectionsState(id) };
+	})
+
+	// The database URL from .env or the shell that did not open at startup: try it again, or drop it.
+	.post("/startup/retry", async () => ({
+		data: await getConnectionsState(await retryStartupConnection()),
+	}))
+
+	.delete("/startup", async () => {
+		forgetStartupFailure();
+
+		return { data: await getConnectionsState() };
 	})
 
 	.post("/:id/connect", async ({ params }) => ({

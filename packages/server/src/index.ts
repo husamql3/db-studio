@@ -108,16 +108,15 @@ export const main = async () => {
 	initServerObservability();
 
 	if (DATABASE_URL) {
-		log.success(
-			databaseUrl
-				? "Using database URL from --database-url"
-				: ENV && ENV.values[VAR_NAME] === DATABASE_URL
-					? `Found ${VAR_NAME} in ${env ?? relative(process.cwd(), ENV.sources[VAR_NAME])}`
-					: `Found ${VAR_NAME} in environment`,
-		);
+		const source =
+			ENV && ENV.values[VAR_NAME] === DATABASE_URL
+				? `${VAR_NAME} in ${env ?? relative(process.cwd(), ENV.sources[VAR_NAME])}`
+				: `${VAR_NAME} in environment`;
+
+		log.success(databaseUrl ? "Using database URL from --database-url" : `Found ${source}`);
 		// Imported after the .env file is loaded: the database layer reads driver settings from it.
 		const { getDatabaseConnectionDetails } = await import("@/cmd/connection-details.js");
-		const { connect } = await import("@/connection.js");
+		const { connect, rememberStartupFailure } = await import("@/connection.js");
 		const details = getDatabaseConnectionDetails(DATABASE_URL);
 		const label = details ? `${details.name} at ${details.destination}` : "the database";
 		const connectionSpinner = spinner();
@@ -137,8 +136,13 @@ export const main = async () => {
 				throw error;
 			}
 
-			const message = error instanceof Error ? error.message : String(error);
-			log.warn(`${sanitizeErrorMessage(message)}\nChoose or fix a connection in the browser.`);
+			const message = sanitizeErrorMessage(
+				error instanceof Error ? error.message : String(error),
+			);
+
+			// The Connect page shows it, with Retry for when the database is up.
+			rememberStartupFailure(DATABASE_URL, source, message);
+			log.warn(`${message}\nChoose or fix a connection in the browser.`);
 		}
 	} else {
 		log.info(`No ${VAR_NAME} found. Choose a database in the browser.`);

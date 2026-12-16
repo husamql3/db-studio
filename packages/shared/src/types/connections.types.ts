@@ -50,6 +50,13 @@ export const connectionsStateSchema = z.object({
 			readOnly: z.boolean(),
 		})
 		.nullable(),
+	/**
+	 * The database URL from the env files or the shell that did not open at startup, until it opens
+	 * or is dismissed; `source` is where it came from, such as `DATABASE_URL in .env`.
+	 */
+	startupFailure: z
+		.object({ source: z.string(), maskedUrl: z.string(), message: z.string() })
+		.nullable(),
 });
 
 export type ConnectionsStateSchemaType = z.infer<typeof connectionsStateSchema>;

@@ -44,6 +44,7 @@ export const useManageConnection = (connection: ConnectionSummarySchemaType) => 
 		mutationFn: async () => (await deleteConnection(connection.id)).data.data,
 		onSuccess: () =>
 			setState((state) => ({
+				...state,
 				connections: state.connections.filter((c) => c.id !== connection.id),
 				active:
 					state.active?.id === connection.id ? { ...state.active, id: null } : state.active,

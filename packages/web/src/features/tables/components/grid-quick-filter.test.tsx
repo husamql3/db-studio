@@ -62,6 +62,7 @@ const renderGrid = (filters: FilterType[] = []) => {
 	const state: ConnectionsStateSchemaType = {
 		connections: [],
 		active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
+		startupFailure: null,
 	};
 
 	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>

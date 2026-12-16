@@ -9,6 +9,7 @@ import {
 	FOUND_SERVER_HOST,
 } from "../components/discovered-connections";
 import { SavedConnectionsTable } from "../components/saved-connections-table";
+import { StartupFailureBanner } from "../components/startup-failure-banner";
 import { TrySampleDatabaseButton } from "../components/try-sample-database-button";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { FORM_ENGINES } from "../utils/connection-url";
@@ -62,6 +63,7 @@ export const ConnectScreen = ({ openId }: { openId?: string }) => {
 			</header>
 			<main className="flex-1 overflow-auto">
 				<div className="mx-auto w-full max-w-3xl space-y-8 px-6 pb-16 pt-[10vh]">
+					<StartupFailureBanner />
 					<div className="space-y-3">
 						<div className="flex items-end justify-between gap-3">
 							<div className="space-y-1">

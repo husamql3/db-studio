@@ -74,6 +74,7 @@ beforeEach(() => {
 	const state: ConnectionsStateSchemaType = {
 		connections: [],
 		active: { id: null, dbType: "duckdb", connectionId: "tab", readOnly: false },
+		startupFailure: null,
 	};
 
 	queryClient.setQueryData(connectionKeys.state(), state);

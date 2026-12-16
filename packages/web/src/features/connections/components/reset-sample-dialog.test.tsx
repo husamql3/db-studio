@@ -36,6 +36,7 @@ const sample: ConnectionSummarySchemaType = {
 const state: ConnectionsStateSchemaType = {
 	connections: [sample],
 	active: { id: sample.id, dbType: "sqlite", connectionId: "tab-1", readOnly: false },
+	startupFailure: null,
 };
 
 const renderInRow = (resetStatus: number) => {

@@ -54,6 +54,7 @@ const openConnection = (readOnly: boolean) => {
 	const state: ConnectionsStateSchemaType = {
 		connections: [],
 		active: { id: null, dbType: "duckdb", connectionId: "tab", readOnly },
+		startupFailure: null,
 	};
 
 	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>

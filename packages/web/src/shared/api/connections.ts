@@ -41,3 +41,10 @@ export const updateConnection = (id: string, data: UpdateConnectionSchemaType) =
 
 export const deleteConnection = (id: string) =>
 	rootApi.delete<BaseResponse<string>>(`/connections/${encodeURIComponent(id)}`);
+
+/** Tries the database URL from `.env` or the shell that did not open at startup again. */
+export const retryStartupConnection = () =>
+	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections/startup/retry");
+
+export const dismissStartupFailure = () =>
+	rootApi.delete<BaseResponse<ConnectionsStateSchemaType>>("/connections/startup");

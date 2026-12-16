@@ -248,6 +248,42 @@ const toSummary = (saved: SavedConnection): ConnectionSummarySchemaType | null =
 	};
 };
 
+/**
+ * The database URL from the env files or the shell that did not open at startup, kept until it
+ * opens or the user dismisses it. The browser sees its source and masked URL, never the URL.
+ */
+let startupFailure: { url: string; source: string; message: string } | null = null;
+
+/** `message` is the sanitized reason, which the browser shows. */
+export const rememberStartupFailure = (url: string, source: string, message: string) => {
+	startupFailure = { url, source, message };
+};
+
+export const forgetStartupFailure = () => {
+	startupFailure = null;
+};
+
+/** Opens the startup URL that failed, as startup would have; a new failure replaces the message. */
+export const retryStartupConnection = async (): Promise<string> => {
+	const failed = startupFailure;
+
+	if (!failed) throw new HTTPException(404, { message: "No startup connection to retry" });
+
+	try {
+		const id = await connect(failed.url);
+
+		if (startupFailure === failed) startupFailure = null;
+
+		return id;
+	} catch (error) {
+		if (startupFailure === failed) {
+			startupFailure = { ...failed, message: connectFailureMessage(error) };
+		}
+
+		throw error;
+	}
+};
+
 /** The saved connections and the open one `connectionId` names: by default, the requesting tab's. */
 export const getConnectionsState = async (
 	connectionId = requestConnectionId(),
@@ -261,10 +297,17 @@ export const getConnectionsState = async (
 
 	const open = connectionId && getOpenConnection(connectionId);
 
-	if (!connectionId || !open) return { connections, active: null };
+	const failed = startupFailure && {
+		source: startupFailure.source,
+		maskedUrl: maskConnectionUrl(startupFailure.url),
+		message: startupFailure.message,
+	};
+
+	if (!connectionId || !open) return { connections, active: null, startupFailure: failed };
 
 	return {
 		connections,
+		startupFailure: failed,
 		active: {
 			id: saved.find((c) => sameConnection(c.url, open.url))?.id ?? null,
 			dbType: open.dbType,

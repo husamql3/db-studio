@@ -13,10 +13,12 @@ import {
 	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
+	dismissStartupFailure,
 	getConnectionId,
 	getConnections,
 	getDiscoveredConnections,
 	resetSampleDatabase,
+	retryStartupConnection,
 	setConnectionId,
 	type ApiError,
 	apiErrorMessage,
@@ -58,6 +60,7 @@ export const useConnections = () => {
 	return {
 		connections: data?.connections ?? [],
 		active: data?.active ?? null,
+		startupFailure: data?.startupFailure ?? null,
 		isLoading,
 		// A refetch of a query that never loaded drops its error until it settles, so a failed load
 		// stays unreachable through each reconnect attempt instead of flashing back to loading.
@@ -244,13 +247,46 @@ export const useConnect = () => {
 	};
 };
 
+/** The database URL from `.env` or the shell that did not open at startup, to retry or dismiss. */
+export const useStartupFailure = () => {
+	const { startupFailure } = useConnections();
+	const queryClient = useQueryClient();
+	const resetTo = useResetToConnection();
+
+	const retryMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await retryStartupConnection()).data.data,
+		onSuccess: resetTo,
+		// The server keeps the new reason, which replaces the one shown.
+		onError: () => void queryClient.invalidateQueries({ queryKey: connectionKeys.state() }),
+	});
+
+	const dismissMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+		mutationFn: async () => (await dismissStartupFailure()).data.data,
+		onSuccess: (state) => queryClient.setQueryData(connectionKeys.state(), state),
+	});
+
+	const retry = () =>
+		toast.promise(retryMutation.mutateAsync(), {
+			loading: "Connecting…",
+			success: "Connected",
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to connect"),
+		});
+
+	const dismiss = () =>
+		toast.promise(dismissMutation.mutateAsync(), {
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to dismiss"),
+		});
+
+	return { startupFailure, retry, isRetrying: retryMutation.isPending, dismiss };
+};
+
 /**
  * This tab's connection is gone: the server restarted, or closed it to switch read-only. Its
  * cached data belongs to that database, so it starts over on the one the server now offers (none
  * after a close: the Connect page) and says why.
  */
 export const useConnectionChangeWatcher = () => {
-	const { active, connections, isLoading } = useConnections();
+	const { active, connections, startupFailure, isLoading } = useConnections();
 	const resetTo = useResetToConnection();
 	const seen = useRef<string | null | undefined>(undefined);
 	const connectionId = active?.connectionId ?? null;
@@ -269,7 +305,7 @@ export const useConnectionChangeWatcher = () => {
 			return;
 		}
 
-		void resetTo({ connections, active });
+		void resetTo({ connections, active, startupFailure });
 		const name = connections.find((c) => c.id === active?.id)?.name;
 		toast.info(
 			name
@@ -278,5 +314,5 @@ export const useConnectionChangeWatcher = () => {
 					? "The connection changed"
 					: "The connection was closed",
 		);
-	}, [isLoading, connectionId, connections, active, resetTo]);
+	}, [isLoading, connectionId, connections, active, startupFailure, resetTo]);
 };
