@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { cn } from "@db-studio/ui/utils";
 import { useRef, useState } from "react";
 import { useConnect } from "../hooks/use-connections";
-import { type ConnectionFields, FORM_ENGINES } from "../utils/connection-url";
+import { type ConnectionFields, FORM_ENGINES, sslRetryUrl } from "../utils/connection-url";
 import { ConnectFieldsForm } from "./connect-fields-form";
 
 /**
@@ -30,6 +30,8 @@ export const ConnectUrlForm = ({
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
+	/** The URL last tried, which Retry with SSL tries again with SSL on. */
+	const [attempted, setAttempted] = useState("");
 
 	const { connectUrl, cancelConnectUrl, isConnectingUrl, urlError, clearUrlError } =
 		useConnect();
@@ -47,9 +49,14 @@ export const ConnectUrlForm = ({
 		);
 
 		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
+		setAttempted(target);
 
 		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
 	};
+
+	const tlsRetryUrl = urlError
+		? sslRetryUrl(pastedConnectionUrl(attempted), urlError)
+		: undefined;
 
 	return (
 		<div className="space-y-2">
@@ -141,13 +148,29 @@ export const ConnectUrlForm = ({
 			</div>
 
 			<div className="flex items-start justify-between gap-4">
-				<p
-					id="connect-url-hint"
-					role={urlError ? "alert" : undefined}
-					className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
-				>
-					{urlError ?? "The connection is tested first. Nothing changes if it fails."}
-				</p>
+				<div className="min-w-0 space-y-2">
+					<p
+						id="connect-url-hint"
+						role={urlError ? "alert" : undefined}
+						className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
+					>
+						{urlError ?? "The connection is tested first. Nothing changes if it fails."}
+					</p>
+					{tlsRetryUrl && (
+						<Button
+							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isConnectingUrl}
+							onClick={() => {
+								if (mode === "url") setUrl(tlsRetryUrl);
+								connect(tlsRetryUrl);
+							}}
+						>
+							Retry with SSL
+						</Button>
+					)}
+				</div>
 				<label
 					className={cn(
 						"flex shrink-0 items-center gap-1.5 text-xs",

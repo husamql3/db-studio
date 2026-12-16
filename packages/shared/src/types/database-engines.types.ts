@@ -319,14 +319,55 @@ export const DATABASE_ENGINES = {
 export const dbTypeFromProtocol = (protocol: string): DatabaseTypeSchema | undefined =>
 	DATABASE_TYPES.find((type) => Object.hasOwn(DATABASE_ENGINES[type].protocols, protocol));
 
+/** A user name or password percent-encoded, keeping the escapes it already has (`%23`). */
+const encodeUrlPart = (value: string) =>
+	value.replace(/%(?![0-9a-f]{2})|[^%]/giu, (char) => encodeURIComponent(char));
+
+/**
+ * `url` with its user name and password percent-encoded, so a password typed with `#`, `?` or `/`
+ * (`postgres://ada:p#ss@db/shop`) opens `db` instead of ending the credentials early. The
+ * credentials run to the last `@`, unless the text before that `@` holds a query
+ * (`?application_name=me@laptop`). File URLs and URLs whose every `@` sits before the path are
+ * kept as typed.
+ */
+export const encodeUrlCredentials = (url: string): string => {
+	const [, typed = "", rest = ""] = url.match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is) ?? [];
+	const scheme = typed.toLowerCase();
+	const dbType = dbTypeFromProtocol(scheme);
+
+	const protocols: Readonly<Record<string, ProtocolTraits>> | undefined =
+		dbType && DATABASE_ENGINES[dbType].protocols;
+
+	const traits = protocols?.[scheme];
+	const at = rest.lastIndexOf("@");
+	const authorityEnd = rest.search(/[/?#]/);
+
+	if (!traits || "file" in traits || authorityEnd < 0 || at < authorityEnd) return url;
+
+	if (/\?[^@]*=/.test(rest.slice(authorityEnd, at))) return url;
+
+	const credentials = rest.slice(0, at);
+	const colon = credentials.indexOf(":");
+
+	const userinfo =
+		colon < 0
+			? encodeUrlPart(credentials)
+			: `${encodeUrlPart(credentials.slice(0, colon))}:${encodeUrlPart(credentials.slice(colon + 1))}`;
+
+	return `${typed}://${userinfo}@${rest.slice(at + 1)}`;
+};
+
 /**
  * A connection URL as pasted from a `.env` file or a Prisma schema: without its `export NAME=`
- * prefix and matching outer quotes, and with Prisma's SQLite `file:` URL (`file:./dev.db`,
- * `file:/abs.db`, `file:///abs.db`) as `sqlite://`.
+ * prefix and matching outer quotes, with Prisma's SQLite `file:` URL (`file:./dev.db`,
+ * `file:/abs.db`, `file:///abs.db`) as `sqlite://`, and with its credentials encoded
+ * (`encodeUrlCredentials`).
  */
 export const pastedConnectionUrl = (text: string): string => {
 	const value = text.trim().replace(/^(?:export\s+)?[a-z_][a-z0-9_]*\s*=\s*/i, "");
 	const url = (value.match(/^(["'])(.*)\1$/s)?.[2] ?? value).trim();
 
-	return /^file:/i.test(url) ? `sqlite://${url.slice(5).replace(/^\/\/(?=\/)/, "")}` : url;
+	return /^file:/i.test(url)
+		? `sqlite://${url.slice(5).replace(/^\/\/(?=\/)/, "")}`
+		: encodeUrlCredentials(url);
 };
