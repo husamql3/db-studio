@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { cn } from "@db-studio/ui/utils";
 import { useRef, useState } from "react";
 import { useConnect } from "../hooks/use-connections";
-import { FORM_ENGINES } from "../utils/connection-url";
+import { type ConnectionFields, FORM_ENGINES } from "../utils/connection-url";
 import { ConnectFieldsForm } from "./connect-fields-form";
 
 /**
@@ -20,8 +20,13 @@ import { ConnectFieldsForm } from "./connect-fields-form";
  * way the URL is tested first; a failure shows under the form. Read-only opens it in a session
  * that refuses writes, for engines that have one.
  */
-export const ConnectUrlForm = () => {
-	const [mode, setMode] = useState<"url" | "fields">("url");
+export const ConnectUrlForm = ({
+	prefill,
+}: {
+	/** Opens on Fields with this engine and these fields, the password left to type. */
+	prefill?: { engineId: string; fields: Partial<ConnectionFields> };
+}) => {
+	const [mode, setMode] = useState<"url" | "fields">(prefill ? "fields" : "url");
 	const [url, setUrl] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
@@ -131,6 +136,7 @@ export const ConnectUrlForm = () => {
 					onCancel={cancelConnectUrl}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
+					initial={prefill}
 				/>
 			</div>
 

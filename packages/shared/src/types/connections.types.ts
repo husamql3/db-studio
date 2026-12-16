@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { databaseTypeSchema } from "./database.types.js";
+import { type DatabaseTypeSchema, databaseTypeSchema } from "./database.types.js";
 
 export const CONNECTION_COLORS = [
 	"red",
@@ -69,3 +69,27 @@ export const updateConnectionSchema = z.object({
 });
 
 export type UpdateConnectionSchemaType = z.infer<typeof updateConnectionSchema>;
+
+/**
+ * A database the server found on its own machine for the Connect page: never the URL itself.
+ * A `url` was read from a `.env` file or names a database file, and opens by `id`; a `port` is a
+ * server listening on its engine's default loopback port, which the Fields form fills in.
+ */
+export type DiscoveredConnectionSchemaType = {
+	dbType: DatabaseTypeSchema;
+	/** The URL scheme, which names the product (`sqlite` is SQLite, not libSQL or D1). */
+	scheme: string;
+} & (
+	| {
+			kind: "url";
+			/** Stable for the same URL; `POST /connections/discover/:id/connect` opens it. */
+			id: string;
+			/** The variable (`POSTGRES_URL`) or the file's path from the working directory. */
+			label: string;
+			/** The `.env` file the variable is in, for a variable. */
+			envFile?: string;
+			/** The URL with its password and auth token replaced by `••••`. */
+			maskedUrl: string;
+	  }
+	| { kind: "port"; port: number }
+);

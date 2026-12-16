@@ -2,11 +2,25 @@ import { connectUrlSchema, updateConnectionSchema } from "@db-studio/shared/type
 import { Elysia } from "elysia";
 import { connect, connectSaved, getConnectionsState, updateConnection } from "@/connection.js";
 import { deleteSavedConnection } from "@/connections-store.js";
+import { discoverConnections, discoveredUrl } from "@/discover.js";
+import { HTTPException } from "@/http-exception.js";
+import { isLoopbackHostname } from "@/loopback.js";
 import {
 	resetSampleDatabase,
 	SAMPLE_DATABASE_NAME,
 	sampleDatabaseUrl,
 } from "@/sample-database.js";
+
+/**
+ * Discovery answers a browser on the server's machine only: one that reaches it through a LAN name
+ * or a proxy (a server listening off loopback) gets nothing, since the server's `.env` files and
+ * local ports are not that user's to look through.
+ */
+const fromThisMachine = (request: Request) => {
+	const host = request.headers.get("host") ?? new URL(request.url).host;
+
+	return isLoopbackHostname(host.replace(/:\d+$/, "").toLowerCase());
+};
 
 // Saved URLs never leave the server; the browser refers to them by id and sees masked URLs.
 export const connectionsRoutes = new Elysia({ prefix: "/connections" })
@@ -36,6 +50,17 @@ export const connectionsRoutes = new Elysia({ prefix: "/connections" })
 	.post("/sample/reset", async () => ({
 		data: await getConnectionsState(await resetSampleDatabase()),
 	}))
+
+	.get("/discover", async ({ request }) => ({
+		data: fromThisMachine(request) ? await discoverConnections() : [],
+	}))
+
+	.post("/discover/:id/connect", async ({ params, request }) => {
+		if (!fromThisMachine(request)) throw new HTTPException(404, { message: "Not found" });
+		const id = await connect(await discoveredUrl(params.id), { requireExistingFile: true });
+
+		return { data: await getConnectionsState(id) };
+	})
 
 	.post("/:id/connect", async ({ params }) => ({
 		data: await getConnectionsState(await connectSaved(params.id)),

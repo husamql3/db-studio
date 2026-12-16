@@ -1,5 +1,7 @@
 export const connectionKeys = {
 	state: () => ["connections"] as const,
+	/** Not app-wide: dropped on a connection switch, so the Connect page asks again. */
+	discovered: () => ["discoveredConnections"] as const,
 };
 
 export const databaseKeys = {

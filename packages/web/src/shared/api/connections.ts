@@ -3,6 +3,7 @@ import type {
 	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
 	ConnectUrlSchemaType,
+	DiscoveredConnectionSchemaType,
 	UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { rootApi } from "./client";
@@ -18,6 +19,14 @@ export const connectSampleDatabase = () =>
 
 export const resetSampleDatabase = () =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>("/connections/sample/reset");
+
+export const getDiscoveredConnections = () =>
+	rootApi.get<BaseResponse<DiscoveredConnectionSchemaType[]>>("/connections/discover");
+
+export const connectDiscoveredConnection = (id: string) =>
+	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>(
+		`/connections/discover/${encodeURIComponent(id)}/connect`,
+	);
 
 export const connectSavedConnection = (id: string) =>
 	rootApi.post<BaseResponse<ConnectionsStateSchemaType>>(

@@ -2,17 +2,20 @@ import type {
 	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
 	ConnectUrlSchemaType,
+	DiscoveredConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
+	connectDiscoveredConnection,
 	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
 	getConnectionId,
 	getConnections,
+	getDiscoveredConnections,
 	resetSampleDatabase,
 	setConnectionId,
 	type ApiError,
@@ -63,6 +66,16 @@ export const useConnections = () => {
 		error,
 		reconnect: refetch,
 	};
+};
+
+/** Databases the server found in its working directory and on default local ports. */
+export const useDiscoveredConnections = () => {
+	const { data } = useQuery({
+		queryKey: connectionKeys.discovered(),
+		queryFn: async () => (await getDiscoveredConnections()).data.data,
+	});
+
+	return { discovered: data ?? [] };
 };
 
 export const READ_ONLY_REASON = "This connection is read-only";
@@ -127,6 +140,11 @@ export const useConnect = () => {
 		onSuccess: resetTo,
 	});
 
+	const discoveredMutation = useMutation<ConnectionsStateSchemaType, ApiError, string>({
+		mutationFn: async (id) => (await connectDiscoveredConnection(id)).data.data,
+		onSuccess: resetTo,
+	});
+
 	const sampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
 		mutationFn: async () => (await connectSampleDatabase()).data.data,
 		onSuccess: resetTo,
@@ -177,6 +195,20 @@ export const useConnect = () => {
 					: apiErrorMessage(error, "Failed to connect"),
 		});
 
+	/** One click on a URL found in a `.env` file or a database file in the project. */
+	const connectDiscovered = ({
+		id,
+		label,
+	}: Extract<DiscoveredConnectionSchemaType, { kind: "url" }>) =>
+		toast.promise(discoveredMutation.mutateAsync(id), {
+			loading: `Connecting to ${label}…`,
+			success: `Connected to ${label}`,
+			error: (error: ApiError) =>
+				active
+					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+					: apiErrorMessage(error, "Failed to connect"),
+		});
+
 	/** The bundled SQLite shop, seeded on first use, so there is something to explore. */
 	const connectSample = () =>
 		toast.promise(sampleMutation.mutateAsync(), {
@@ -203,6 +235,8 @@ export const useConnect = () => {
 			: null,
 		clearUrlError: urlMutation.reset,
 		connectSaved,
+		connectDiscovered,
+		isConnectingDiscovered: discoveredMutation.isPending,
 		connectSample,
 		isConnectingSample: sampleMutation.isPending,
 		resetSample,

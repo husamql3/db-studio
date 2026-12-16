@@ -49,11 +49,13 @@ const SecretInput = ({
 	value,
 	onChange,
 	placeholder,
+	autoFocus,
 }: {
 	id: string;
 	value: string;
 	onChange: (value: string) => void;
 	placeholder?: string;
+	autoFocus?: boolean;
 }) => {
 	const [visible, setVisible] = useState(false);
 
@@ -61,6 +63,7 @@ const SecretInput = ({
 		<div className="relative">
 			<Input
 				id={id}
+				autoFocus={autoFocus}
 				type={visible ? "text" : "password"}
 				variant="outline"
 				value={value}
@@ -95,6 +98,7 @@ export const ConnectFieldsForm = ({
 	onCancel,
 	isConnecting,
 	onEdit,
+	initial,
 }: {
 	onConnect: (url: string) => void;
 	/** Stops waiting for the test in flight. */
@@ -102,10 +106,17 @@ export const ConnectFieldsForm = ({
 	isConnecting: boolean;
 	/** Called on every change, to clear a previous failure. */
 	onEdit: () => void;
+	/** Filled in from a server found on this machine; the password field takes focus. */
+	initial?: { engineId: string; fields: Partial<ConnectionFields> };
 }) => {
 	const id = useId();
-	const [engineId, setEngineId] = useState<string>(FORM_ENGINES[0].id);
-	const [fields, setFields] = useState<ConnectionFields>(EMPTY_FIELDS);
+	const [engineId, setEngineId] = useState<string>(initial?.engineId ?? FORM_ENGINES[0].id);
+
+	const [fields, setFields] = useState<ConnectionFields>({
+		...EMPTY_FIELDS,
+		...initial?.fields,
+	});
+
 	const engine = FORM_ENGINES.find((e) => e.id === engineId) ?? FORM_ENGINES[0];
 
 	const set = (patch: Partial<ConnectionFields>) => {
@@ -199,6 +210,7 @@ export const ConnectFieldsForm = ({
 							id={`${id}-password`}
 							value={fields.password}
 							onChange={(password) => set({ password })}
+							autoFocus={Boolean(initial)}
 						/>
 					</Field>
 					<Field
