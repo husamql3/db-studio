@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { intro, log, outro, spinner } from "@clack/prompts";
+import { slowConnectionHint } from "@db-studio/shared/constants";
 import openUrl from "open";
 import color from "picocolors";
 import { createServer } from "@/app.js";
@@ -55,6 +56,13 @@ export const main = async () => {
 		const label = details ? `${details.name} at ${details.destination}` : "the database";
 		const connectionSpinner = spinner();
 		connectionSpinner.start(`Connecting to ${label}...`);
+		const started = Date.now();
+
+		const progress = setInterval(() => {
+			const hint = slowConnectionHint(Math.floor((Date.now() - started) / 1000));
+
+			if (hint) connectionSpinner.message(`Still connecting ${hint}`);
+		}, 1000);
 
 		try {
 			await connect(databaseUrl.url);
@@ -67,11 +75,16 @@ export const main = async () => {
 			if (flags.databaseUrl) throw error;
 			const message = error instanceof Error ? error.message : String(error);
 			log.warn(`${sanitizeErrorMessage(message)}\nChoose or fix a connection in the browser.`);
+		} finally {
+			clearInterval(progress);
 		}
-	} else if (flags.databaseUrl === false) {
-		log.info("Starting without a database. Choose one in the browser.");
 	} else {
-		log.info(`No ${flags.varName} found. Choose a database in the browser.`);
+		const reason =
+			flags.databaseUrl === false
+				? "Starting without a database."
+				: `No ${flags.varName} found.`;
+
+		log.info(`${reason} Connect your own or choose “Try sample database” in the browser.`);
 	}
 
 	// Ctrl+C or SIGTERM: let open requests finish, then close the database connections, whose

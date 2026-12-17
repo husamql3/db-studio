@@ -25,6 +25,27 @@ export const CHANGELOG_GROUPS = [
 /** Newest first; the first entry is the version the release workflow publishes (see changelog.test.ts). */
 export const changelog: ChangelogItem[] = [
 	{
+		version: "2.4.0",
+		date: "2026-12-17",
+		title: "First queries and easier connections",
+		features: [
+			{ text: "Run an example query in an empty database without replacing your draft" },
+		],
+		improvements: [
+			{ text: "Open the first table with rows when you connect" },
+			{ text: "Find the sample database at the top of Connect and in the CLI" },
+			{ text: "Enable SSL and retry a pasted URL when your database requires encryption" },
+			{ text: "See elapsed time on slow connections and what to check after a timeout" },
+		],
+		bugsFixed: [
+			{ text: "Cmd/Ctrl+S saves the cell you are editing along with your other changes" },
+			{ text: "Retry a failed table list or open the Query Runner from the same screen" },
+			{
+				text: "The CLI checks URL syntax with --status and explains how to fix a missing protocol",
+			},
+		],
+	},
+	{
 		version: "2.2.1",
 		date: "2026-11-04",
 		title: "Faster Linux launch",

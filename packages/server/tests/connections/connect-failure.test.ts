@@ -7,6 +7,7 @@
  * 3. A specific message is replaced by its less useful cause.
  * 4. An inner error or cause echoes a connection URL or auth token, and it reaches the page.
  * 5. An error with no message at all still renders blank.
+ * 6. A connect timeout gives no recovery steps, or TLS instructions expose credentials.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,6 +32,26 @@ const refused = (address: string) =>
 	Object.assign(new Error(`connect ECONNREFUSED ${address}`), { code: "ECONNREFUSED" });
 
 describe("connectFailureMessage", () => {
+	it("suggests a verified TLS setting for a PostgreSQL plaintext refusal", () => {
+		const url = "postgres://user:secret@db/shop";
+
+		const message = connectFailureMessage(
+			new Error(`no pg_hba.conf entry for host db, no encryption ${url}`),
+			url,
+		);
+
+		expect(message).toContain("sslmode=verify-full");
+		expect(message).not.toContain("secret");
+	});
+
+	it.each([
+		"connect ETIMEDOUT",
+		"Database startup check timed out",
+		"timeout exceeded when trying to connect",
+	])("offers recovery for %s", (message) => {
+		expect(connectFailureMessage(new Error(message))).toMatch(/host.*port.*retry/i);
+	});
+
 	it("reads the first inner error of an AggregateError", () => {
 		const error = Object.assign(
 			new AggregateError([refused("::1:5432"), refused("127.0.0.1:5432")], ""),

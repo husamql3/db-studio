@@ -2,10 +2,10 @@ import { Button } from "@db-studio/ui/button";
 import { cn } from "@db-studio/ui/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { AlignLeft, Heart, Save } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toggleFavoriteQuery, useQueriesStore } from "@/features/saved-queries";
-import { useRunnerRequestStore } from "@/stores/runner-request.store";
+import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
 import { QueryRunner, type QueryRunnerHandle } from "../components/query-runner";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
 
@@ -19,6 +19,7 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	const saved = queryId ? getQuery(queryId) : undefined;
 	const { draft, setDraft } = useRunnerDraftStore();
 	const { request } = useRunnerRequestStore();
+	const [preserveDraft, setPreserveDraft] = useState(false);
 
 	useEffect(() => {
 		// Read from the store, not the render: the request is taken exactly once.
@@ -26,8 +27,13 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 
 		if (!pending) return;
 		useRunnerRequestStore.setState({ request: null });
+		// An example can use an empty scratchpad, but never replace someone's work.
+		const keepDraft = pending.example && !!useRunnerDraftStore.getState().draft;
+		setPreserveDraft(keepDraft);
+
+		if (!keepDraft && !queryId) setDraft(pending.query);
 		runnerRef.current?.load(pending.query, pending.run);
-	}, [request]);
+	}, [request, queryId, setDraft]);
 
 	const save = (query: string) => {
 		if (!query) return;
@@ -36,7 +42,8 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 			updateQuery(queryId, { query });
 		} else {
 			const newQueryId = addQuery(query);
-			setDraft(null);
+
+			if (!preserveDraft) setDraft(null);
 			void navigate({ to: "/runner/$queryId", params: { queryId: newQueryId } });
 		}
 
@@ -51,7 +58,7 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 				ref={runnerRef}
 				initialQuery={queryId ? saved?.query : (draft ?? undefined)}
 				// The bare `/runner` scratchpad survives leaving the runner; saved queries are saved.
-				onQueryChange={queryId ? undefined : setDraft}
+				onQueryChange={queryId || preserveDraft ? undefined : setDraft}
 				onSaveQuery={save}
 			>
 				{(query) => (
@@ -77,6 +84,17 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 						>
 							Save <Save />
 						</Button>
+
+						{preserveDraft && draft && (
+							<Button
+								size="segment"
+								variant="ghost"
+								className={ACTION_CLASS}
+								onClick={() => openInRunner(draft)}
+							>
+								Back to draft
+							</Button>
+						)}
 
 						{saved && (
 							<Button

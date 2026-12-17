@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import {
 	type ConnectionSummarySchemaType,
 	type ConnectionsStateSchemaType,
+	tlsRetry,
 	type UpdateConnectionSchemaType,
 } from "@db-studio/shared/types";
 import { normalizeConnectionUrl, parseConnectionUrl, urlDbType } from "@/connection-url.js";
@@ -60,7 +61,15 @@ const reason = (error: unknown): string => {
 };
 
 /** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
-export const connectFailureMessage = (error: unknown) => sanitizeErrorMessage(reason(error));
+export const connectFailureMessage = (error: unknown, url?: string) => {
+	const message = sanitizeErrorMessage(reason(error));
+
+	const hint = /\b(?:ETIMEDOUT|timeout|timed out)\b/i.test(message)
+		? "Check the host and port, then retry when the database is awake."
+		: url && tlsRetry(url, message)?.hint;
+
+	return hint ? `${message.replace(/\.$/, "")}. ${hint}` : message;
+};
 
 /** Already open: a second client on the same DuckDB file would fail to lock it. */
 const reuseOpen = (url: string, readOnly: boolean) =>
@@ -75,7 +84,7 @@ const open = async (candidate: OpenConnection): Promise<string> => {
 	} catch (error) {
 		await closeClients(candidate);
 		throw new HTTPException(400, {
-			message: `Could not connect: ${connectFailureMessage(error)}`,
+			message: `Could not connect: ${connectFailureMessage(error, candidate.url)}`,
 			cause: error,
 		});
 	}

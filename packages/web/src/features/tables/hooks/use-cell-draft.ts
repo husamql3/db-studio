@@ -1,6 +1,6 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import type { Cell, Table } from "@tanstack/react-table";
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
 import { cellText, parseCellText, readCellValue } from "@/utils/cell-codec";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 import type { NavigationDirection, TableRecord } from "../table.types";
@@ -70,6 +70,19 @@ export const useCellDraft = ({
 		end(direction);
 	};
 
+	const save = (direction?: NavigationDirection) => {
+		if (ended.current === opened) return true;
+
+		if (error) return false;
+
+		if (typed && "value" in typed) commit(typed.value, direction);
+		else end(direction);
+
+		return true;
+	};
+
+	useImperativeHandle(open ? meta?.activeEditor : null, () => save);
+
 	return {
 		value,
 		open,
@@ -83,12 +96,7 @@ export const useCellDraft = ({
 		/** Stages a value and ends the edit. */
 		commit,
 		/** Confirms the typed text; text the column cannot take keeps the editor open. */
-		save: (direction?: NavigationDirection) => {
-			if (ended.current === opened || error) return;
-
-			if (typed && "value" in typed) commit(typed.value, direction);
-			else end(direction);
-		},
+		save,
 		/** Focus left the editor: the typed text is staged, or dropped when the column cannot take it. */
 		leave: () => {
 			if (ended.current === opened) return;

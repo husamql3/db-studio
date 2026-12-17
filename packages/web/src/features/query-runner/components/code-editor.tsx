@@ -7,7 +7,16 @@ import { useMonacoEditor } from "@/hooks/use-monaco-editor";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { registerSqlLanguage } from "../utils/sql-language";
 
-export type CodeEditorHandle = { format: () => void };
+export type CodeEditorHandle = { format: () => void; selection: () => string };
+
+const selectedText = (editor: monaco.editor.ICodeEditor) => {
+	const selection = editor.getSelection();
+
+	if (!selection || selection.isEmpty()) return "";
+	const text = editor.getModel()?.getValueInRange(selection) ?? "";
+
+	return text.trim() ? text : "";
+};
 
 const formatDocument = (editor: monaco.editor.IStandaloneCodeEditor) => {
 	editor.trigger("keyboard", "editor.action.formatDocument", {});
@@ -19,6 +28,7 @@ export const CodeEditor = ({
 	initialQuery,
 	language,
 	onQueryChange,
+	onSelectionChange,
 	onExecuteQuery,
 	onSaveQuery,
 }: {
@@ -26,6 +36,7 @@ export const CodeEditor = ({
 	initialQuery: string;
 	language: EditorLanguage;
 	onQueryChange: (query: string) => void;
+	onSelectionChange: (hasSelection: boolean) => void;
 	onExecuteQuery: (query: string) => void;
 	onSaveQuery?: (query: string) => void;
 }) => {
@@ -38,6 +49,7 @@ export const CodeEditor = ({
 	useImperativeHandle(
 		ref,
 		() => ({
+			selection: () => (editorRef.current ? selectedText(editorRef.current) : ""),
 			format: () => {
 				if (editorRef.current) formatDocument(editorRef.current);
 			},
@@ -86,7 +98,7 @@ export const CodeEditor = ({
 		});
 
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-			latest.current.onExecuteQuery(editor.getValue());
+			latest.current.onExecuteQuery(selectedText(editor) || editor.getValue());
 		});
 
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () =>
@@ -98,6 +110,9 @@ export const CodeEditor = ({
 		});
 
 		disposables.push(
+			editor.onDidChangeCursorSelection(() =>
+				onSelectionChange(Boolean(selectedText(editor))),
+			),
 			editor.onDidChangeModelContent(() => latest.current.onQueryChange(editor.getValue())),
 		);
 
@@ -105,7 +120,7 @@ export const CodeEditor = ({
 			for (const disposable of disposables) disposable.dispose();
 			editor.dispose();
 		};
-	}, [initialQuery, language, dbType]);
+	}, [initialQuery, language, dbType, onSelectionChange]);
 
 	return (
 		<div

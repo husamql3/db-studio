@@ -14,7 +14,7 @@ const helpFooter = () => `
 Supported databases:
   ${SUPPORTED_DATABASES}
 
-Without a database URL, open the printed address and choose one in the browser.
+Without a database URL, open the printed address and choose “Try sample database”.
 Connections are saved to connections.json in DB_STUDIO_CONFIG_DIR, else ~/.dbstudio.
 
 Examples:
@@ -41,7 +41,7 @@ export const args = (): Args =>
 		.option("-n, --var-name <name>", "Custom environment variable name", DEFAULTS.VAR_NAME)
 		.option("--open", "Open db-studio in the default browser")
 		.option("--no-open", "Do not open db-studio in the default browser (default)")
-		.option("-s, --status", "Show whether a database URL is configured")
+		.option("-s, --status", "Check the configured URL syntax without connecting")
 		.helpOption("-h, --help", "Show help")
 		.option("-v, --version", "Show version")
 		.addHelpText("after", helpFooter)

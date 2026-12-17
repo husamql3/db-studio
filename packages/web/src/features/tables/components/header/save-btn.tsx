@@ -7,13 +7,16 @@ import { isMac } from "@/utils/platform";
 import type { TableRef } from "@/utils/table-id";
 import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
+import type { ActiveCellEditor } from "../../table.types";
 
 export const SaveBtn = ({
+	activeEditor,
 	tableName,
 	schemaName,
 	setRowSelection,
 	disabledReason,
 }: TableRef & {
+	activeEditor?: ActiveCellEditor;
 	setRowSelection: OnChangeFn<RowSelectionState>;
 	disabledReason?: string;
 }) => {
@@ -21,7 +24,7 @@ export const SaveBtn = ({
 	const { saveRecords, isSaving, editScope } = useUpdateRecords({ tableName, schemaName });
 
 	const handleSave = useCallback(async () => {
-		if (disabledReason) return;
+		if (disabledReason || isSaving || activeEditor?.current?.() === false) return;
 		const updates = getUpdates(editScope.id);
 
 		if (updates.length === 0) return;
@@ -30,18 +33,29 @@ export const SaveBtn = ({
 			removeUpdates(updates);
 			setRowSelection({});
 		}
-	}, [disabledReason, getUpdates, editScope.id, saveRecords, removeUpdates, setRowSelection]);
+	}, [
+		disabledReason,
+		isSaving,
+		activeEditor,
+		getUpdates,
+		editScope.id,
+		saveRecords,
+		removeUpdates,
+		setRowSelection,
+	]);
 
 	const updateCount = getUpdateCount(editScope.id);
 
-	// Cmd/Ctrl+S saves the staged edits instead of opening the browser's Save Page dialog.
+	// Capture before the embedded JSON editor handles its own save shortcut.
 	useHotkeys(
 		"mod+s",
 		() => void handleSave(),
 		{
-			enabled: updateCount > 0 && !isSaving && !disabledReason,
+			enabled: (updateCount > 0 || !!activeEditor) && !isSaving && !disabledReason,
 			preventDefault: true,
 			enableOnFormTags: true,
+			enableOnContentEditable: true,
+			eventListenerOptions: { capture: true },
 		},
 		[handleSave],
 	);

@@ -29,7 +29,7 @@ No installation required:
 npx db-studio
 ```
 
-db-studio searches the current directory, then its parents, for a `.env` file with `DATABASE_URL`, then the environment. Without one, open the printed address and paste a connection URL on the Connect page.
+db-studio searches the current directory, then its parents, for a `.env` file with `DATABASE_URL`, then the environment. Without one, open the printed address and paste a URL, fill in **Fields**, or choose **Try sample database**.
 
 Every connection that opens is saved to `~/.dbstudio/connections.json`, readable only by your user, so you can switch between them from the sidebar. The server listens on `127.0.0.1` only; to serve it on your network, set `HOST` and list the hostname or IP you connect through in `ALLOWED_HOSTS`. db-studio then asks for a password: any username, and the password printed at startup or set in `DB_STUDIO_PASSWORD`.
 
@@ -65,7 +65,7 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 | `--no-database-url`        | Start on the Connect page, even when a URL is configured | `npx db-studio --no-database-url`                |
 | `--open`                   | Open db-studio in your browser once it starts            | `npx db-studio --open`                           |
 | `--no-open`                | Do not open the browser (the default)                    | `npx db-studio --no-open`                        |
-| `-s, --status`             | Show whether a database URL is configured, then exit     | `npx db-studio --status`                         |
+| `-s, --status`             | Check the configured URL syntax without connecting       | `npx db-studio --status`                         |
 | `-v, --version`            | Show the installed version                               | `npx db-studio --version`                        |
 | `-h, --help`               | Show all options                                         | `npx db-studio --help`                           |
 
@@ -82,7 +82,7 @@ Full documentation: [dbstudio.sh](https://dbstudio.sh)
 
 ### Table Browser
 
-- 📋 Spreadsheet-like grid with inline cell editing
+- 📋 Edit cells inline and press Cmd/Ctrl+S to save the active cell and all staged edits
 - 🔎 Filter, sort, and paginate rows
 - 🔴 Live mode refreshes the grid and highlights changed rows and cells
 - 🧾 Row details sheet with keyboard navigation between rows
@@ -105,6 +105,7 @@ Full documentation: [dbstudio.sh](https://dbstudio.sh)
 ### Query Runner
 
 - ⌨️ Monaco-powered editor with syntax highlighting and autocomplete
+- ▶️ Run the selected text or the whole query with Cmd/Ctrl+Enter
 - ✨ Generate, optimize, or fix queries with AI
 
 ### AI Assistant

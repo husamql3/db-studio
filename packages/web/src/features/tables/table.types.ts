@@ -1,7 +1,11 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import type { RowData } from "@tanstack/react-table";
+import type { RefObject } from "react";
 
 export type TableRecord = Record<string, unknown>;
+
+/** The open cell stages its draft before a grid save. False keeps an invalid edit open. */
+export type ActiveCellEditor = RefObject<(() => boolean) | null>;
 
 /** The table a draft cell edit belongs to, and the columns that tell its rows apart. */
 export type EditScope = {
@@ -29,6 +33,7 @@ declare module "@tanstack/react-table" {
 
 	interface TableMeta<TData extends RowData> {
 		editScope: EditScope;
+		activeEditor?: ActiveCellEditor;
 		/** Why the rows cannot be edited; undefined when they can. */
 		editReason?: string;
 		focusedCell?: CellPosition | null;

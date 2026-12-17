@@ -10,6 +10,7 @@ export const useTablesList = () => {
 		data: tablesList,
 		isLoading: isLoadingTablesList,
 		error: errorTablesList,
+		refetch: refetchTablesList,
 	} = useQuery({
 		queryKey: tableKeys.list(selectedDatabase),
 		queryFn: () => getTables(selectedDatabase),
@@ -17,5 +18,5 @@ export const useTablesList = () => {
 		enabled: !!selectedDatabase,
 	});
 
-	return { tablesList, isLoadingTablesList, errorTablesList };
+	return { tablesList, isLoadingTablesList, errorTablesList, refetchTablesList };
 };

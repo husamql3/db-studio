@@ -5,10 +5,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { Braces, Command, CornerDownLeft, Sparkles, Table, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { askAssistant, draftQueryWithAssistant } from "@/stores/assistant-request.store";
+import { isMac } from "@/utils/platform";
 import { RESULT_VIEWS, type ResultView } from "../utils/result-view";
 
 export const RunnerHeader = ({
 	query,
+	hasSelection,
 	isExecuting,
 	result,
 	view,
@@ -17,6 +19,7 @@ export const RunnerHeader = ({
 	children,
 }: {
 	query: string;
+	hasSelection: boolean;
 	isExecuting: boolean;
 	result: ExecuteQueryResult | undefined;
 	view: ResultView;
@@ -33,10 +36,10 @@ export const RunnerHeader = ({
 				className="border-l-0 border-r border-border bg-green-700 text-white hover:bg-green-800 disabled:opacity-50"
 				onClick={onRun}
 				disabled={isExecuting}
-				aria-label="Run the query"
+				aria-label={hasSelection ? "Run selection" : "Run the query"}
 			>
-				Run
-				<Command className="size-3" />
+				{hasSelection ? "Run selection" : "Run"}
+				{isMac ? <Command className="size-3" /> : <span className="text-xs">Ctrl</span>}
 				<CornerDownLeft className="size-3" />
 			</Button>
 

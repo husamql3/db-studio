@@ -54,6 +54,7 @@ export const QueryRunner = ({
 	}));
 
 	const [query, setQuery] = useState(loaded.query);
+	const [hasSelection, setHasSelection] = useState(false);
 
 	const [view, setView] = useQueryState(
 		"view",
@@ -91,9 +92,11 @@ export const QueryRunner = ({
 	useImperativeHandle(ref, () => ({
 		load: (text, runIt) => {
 			setLoaded(({ id }) => ({ id: id + 1, query: text }));
-			changeQuery(text);
+			setQuery(text);
+			setHasSelection(false);
 
 			if (runIt) run(text);
+			else execution.reset();
 		},
 		format: () => editorRef.current?.format(),
 	}));
@@ -102,11 +105,12 @@ export const QueryRunner = ({
 		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				query={query}
+				hasSelection={hasSelection}
 				isExecuting={execution.isPending}
 				result={execution.data}
 				view={view}
 				onViewChange={setView}
-				onRun={() => run(query)}
+				onRun={() => run(editorRef.current?.selection() || query)}
 			>
 				{children?.(query)}
 			</RunnerHeader>
@@ -118,6 +122,7 @@ export const QueryRunner = ({
 					initialQuery={loaded.query}
 					language={language}
 					onQueryChange={changeQuery}
+					onSelectionChange={setHasSelection}
 					onExecuteQuery={run}
 					onSaveQuery={onSaveQuery}
 				/>

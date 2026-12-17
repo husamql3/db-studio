@@ -5,7 +5,7 @@ import type {
 } from "@db-studio/shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { createElement, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useActiveConnection, useDatabaseEngine } from "@/hooks/use-database-engine";
 import { posthogAnalytics } from "@/lib/posthog";
@@ -21,6 +21,7 @@ import {
 } from "@/shared/api";
 import { connectionKeys, isOpenConnectionQuery } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
+import { ConnectionProgress } from "../components/connection-progress";
 
 const adopt = (state: ConnectionsStateSchemaType) => {
 	setActiveConnection(state.active);
@@ -127,7 +128,7 @@ export const useConnect = () => {
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
 	const connectPastedUrl = (data: ConnectUrlSchemaType) =>
 		toast.promise(urlMutation.mutateAsync(data), {
-			loading: "Connecting…",
+			loading: createElement(ConnectionProgress, { label: "Connecting…" }),
 			success: "Connected",
 			error: connectError,
 		});
@@ -135,7 +136,9 @@ export const useConnect = () => {
 	/** One click on a saved connection: the test runs behind a loading toast. */
 	const connectSaved = (connection: ConnectionSummarySchemaType) =>
 		toast.promise(savedMutation.mutateAsync(connection), {
-			loading: `Connecting to ${connection.name}…`,
+			loading: createElement(ConnectionProgress, {
+				label: `Connecting to ${connection.name}…`,
+			}),
 			success: `Connected to ${connection.name}`,
 			error: connectError,
 		});
