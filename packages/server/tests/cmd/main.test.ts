@@ -181,6 +181,22 @@ describe("main configuration resolution", () => {
 		}
 
 		expect(vi.mocked(outro)).toHaveBeenCalledWith(expect.stringContaining("--database-url"));
+		expect(outro).toHaveBeenCalledWith(expect.stringMatching(/not tested/i));
+	});
+
+	// A nonempty value got a green check even when startup would refuse its syntax.
+	it("explains a missing protocol without printing the malformed credentials", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Error("reported success");
+		});
+
+		try {
+			const attempt = run("DATABASE_URL=ada:secret@localhost/shop", ["--status"]);
+			await expect(attempt).rejects.toThrow(/postgres:\/\/.*Fields/);
+			await expect(attempt).rejects.not.toThrow("secret");
+		} finally {
+			exit.mockRestore();
+		}
 	});
 
 	it("refuses to start when the --database-url is unreachable", async () => {

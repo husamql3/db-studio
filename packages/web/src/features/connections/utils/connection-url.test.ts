@@ -1,4 +1,4 @@
-import { dbTypeFromProtocol } from "@db-studio/shared/types";
+import { dbTypeFromProtocol, tlsRetry } from "@db-studio/shared/types";
 import { describe, expect, it } from "vitest";
 import {
 	buildConnectionUrl,
@@ -14,6 +14,8 @@ import {
  * - The SSL/TLS switch adds nothing, or the parameter or scheme the server does not read.
  * - A file path is percent-encoded, so the server (which reads it unparsed) opens `My%20Data`.
  * - An engine's scheme is one the server does not accept.
+ * - Retrying TLS loses credentials, changes the database, or weakens certificate verification.
+ * - A certificate or password failure offers an unrelated retry.
  */
 
 const engine = (scheme: string) => {
@@ -26,6 +28,44 @@ const engine = (scheme: string) => {
 
 const build = (scheme: string, fields: Partial<ConnectionFields>) =>
 	buildConnectionUrl(engine(scheme), { ...EMPTY_FIELDS, ...fields });
+
+describe("retry with SSL", () => {
+	it("keeps a pasted assignment's credentials, database and unrelated options", () => {
+		const retry = tlsRetry(
+			'DATABASE_URL="postgresql://a:p%23ss@h/db?sslmode=disable&application_name=a%2Bb"',
+			"SSL connection is required",
+		);
+
+		expect(retry?.url).toBe(
+			"postgresql://a:p%23ss@h/db?sslmode=verify-full&application_name=a%2Bb",
+		);
+	});
+
+	it.each([
+		[
+			"mysql://h/db?ssl-mode=disabled",
+			"Connections using insecure transport are prohibited while --require_secure_transport=ON.",
+			"mysql://h/db?sslmode=verify-full",
+		],
+		["redis://h:6380/2", "TLS required", "rediss://h:6380/2"],
+		["mssql://h/app", "Server requires encryption", "mssql://h/app?encrypt=true"],
+		["mongodb://h/app", "TLS is required", "mongodb://h/app?tls=true"],
+		["clickhouse://h/db", "SSL required", "clickhouses://h/db"],
+	])("enables TLS for %s", (url, reason, expected) => {
+		expect(tlsRetry(url, reason)?.url).toBe(expected);
+	});
+
+	it.each([
+		["postgres://h/db?sslmode=verify-full", "SSL required"],
+		["postgres://h/db?sslmode=verify-ca", "SSL required"],
+		["postgres://h/db", "self-signed certificate in certificate chain"],
+		["mysql://h/db", "Access denied for user"],
+		["rediss://h/2", "TLS required"],
+		["sqlite://shop.db", "SSL required"],
+	])("does not suggest a misleading retry for %s (%s)", (url, reason) => {
+		expect(tlsRetry(url, reason)).toBeUndefined();
+	});
+});
 
 describe("buildConnectionUrl", () => {
 	it("keeps special characters inside the credentials and database", () => {

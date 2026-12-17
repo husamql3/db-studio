@@ -10,6 +10,10 @@ export const DEFAULTS = {
 	API_PREFIX: "/api",
 };
 
+/** Progress for a slow connection in both the terminal and the Connect page. */
+export const slowConnectionHint = (seconds: number) =>
+	seconds >= 3 ? `(${seconds}s) Hosted databases can take time to wake up` : "";
+
 /** The PostHog project the server's and the web app's events go to. */
 export const POSTHOG = {
 	key: "phc_nxaQk54MWAehmL72J4gjVbrQCpbSTedMyHn3PvFxAhkd",

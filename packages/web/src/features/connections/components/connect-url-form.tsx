@@ -2,6 +2,7 @@ import {
 	DATABASE_ENGINES,
 	dbTypeFromProtocol,
 	pastedUrlDbType,
+	tlsRetry,
 } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
@@ -31,6 +32,7 @@ export const ConnectUrlForm = () => {
 	const urlEngine = pastedUrlDbType(url);
 	const engine = mode === "url" ? urlEngine : dbTypeFromProtocol(scheme);
 	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
+	const retry = mode === "url" && urlError ? tlsRetry(url, urlError) : undefined;
 
 	const connect = (target: string) =>
 		connectUrl({ url: target, readOnly: readOnly && !noReadOnly });
@@ -120,13 +122,29 @@ export const ConnectUrlForm = () => {
 			</div>
 
 			<div className="flex items-start justify-between gap-4">
-				<p
-					id="connect-url-hint"
-					role={urlError ? "alert" : undefined}
-					className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
-				>
-					{urlError ?? "The connection is tested first. Nothing changes if it fails."}
-				</p>
+				<div className="min-w-0 space-y-2">
+					<p
+						id="connect-url-hint"
+						role={urlError ? "alert" : undefined}
+						className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
+					>
+						{urlError ?? "The connection is tested first. Nothing changes if it fails."}
+					</p>
+					{retry && (
+						<Button
+							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isConnectingUrl}
+							onClick={() => {
+								setUrl(retry.url);
+								connect(retry.url);
+							}}
+						>
+							Enable SSL and retry
+						</Button>
+					)}
+				</div>
 				<label
 					className={cn(
 						"flex shrink-0 items-center gap-1.5 text-xs",

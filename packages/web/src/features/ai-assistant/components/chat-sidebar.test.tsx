@@ -53,6 +53,7 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 		<>
 			<RunnerHeader
 				query={currentQuery}
+				hasSelection={false}
 				isExecuting={false}
 				result={undefined}
 				view="table"

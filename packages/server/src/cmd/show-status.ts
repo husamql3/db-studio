@@ -4,6 +4,7 @@ import color from "picocolors";
 import { SUPPORTED_DATABASES } from "@/cmd/args.js";
 import { loadEnv } from "@/cmd/load-env.js";
 import { type CliFlags, startupDatabaseUrl } from "@/config.js";
+import { normalizeConnectionUrl, parseConnectionUrl } from "@/connection-url.js";
 
 export const showStatus = async (flags: CliFlags) => {
 	intro(color.inverse(" db-studio "));
@@ -13,7 +14,8 @@ export const showStatus = async (flags: CliFlags) => {
 	const databaseUrl = startupDatabaseUrl(flags, process.env, dotenv.vars, dotenv.path);
 
 	if (databaseUrl) {
-		outro(color.green(`✓ Database connection configured (using ${databaseUrl.source})`));
+		parseConnectionUrl(normalizeConnectionUrl(databaseUrl.url));
+		outro(color.green(`✓ Valid URL syntax (${databaseUrl.source}). Connection not tested.`));
 	} else {
 		note(color.red(`✗ ${varName} not found`), "Status");
 		console.log(color.yellow("\n  To configure database connection:"));
@@ -32,6 +34,6 @@ export const showStatus = async (flags: CliFlags) => {
 		console.log(color.dim("  • Use -e flag: db-studio -e <path-to-env>"));
 		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>\n"));
 
-		outro(color.yellow("⚠ No database connection configured"));
+		outro("No database? Run npx db-studio and choose “Try sample database” in the browser.");
 	}
 };
