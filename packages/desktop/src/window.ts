@@ -1,8 +1,10 @@
 import path from "node:path";
 import { app, BrowserWindow, shell } from "electron";
 
-/** Linux draws the menu bar inside the window; macOS and Windows draw their own. */
+/** Linux only: #463 is a Linux report, and Windows keeps its menu bar for now. */
 const hidesMenuBar = process.platform === "linux";
+
+let installed = false;
 
 const openOutside = (target: string) => {
 	if (/^https?:/.test(target)) void shell.openExternal(target);
@@ -13,8 +15,14 @@ const openOutside = (target: string) => {
  * the app's own origin opens as an app window under the same rules, anything else goes to the
  * system browser. On Linux the window hides its menu bar until Alt is pressed.
  */
-export const installWindowRules = (origin: string) => {
-	const isApp = (target: string) => target.startsWith(`${origin}/`);
+/** Installs the window rules once, for every window the app opens afterwards. */
+export const installWindowRules = (url: string) => {
+	if (installed) return;
+
+	installed = true;
+
+	const appOrigin = new URL(url).origin;
+	const isApp = (target: string) => target.startsWith(`${appOrigin}/`);
 
 	app.on("browser-window-created", (_event, window) => {
 		if (hidesMenuBar) {

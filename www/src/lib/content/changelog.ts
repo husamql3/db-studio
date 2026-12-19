@@ -16,6 +16,17 @@ export type ChangelogItem = {
 
 export const changelog: ChangelogItem[] = [
 	{
+		version: "2.4.0",
+		date: "2026-12-19",
+		title: "A quieter menu bar on Linux",
+		improvements: [
+			{
+				text: "The desktop app on Linux hides its menu bar until you press Alt",
+				username: "TurkishTM",
+			},
+		],
+	},
+	{
 		version: "2.3.0",
 		date: "2026-12-10",
 		title: "Smoother first run, a stronger query runner and routines",
