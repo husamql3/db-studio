@@ -25,6 +25,8 @@ db-studio looks for your database connection in this order:
 4. Reads `DATABASE_URL` from those files; when both exist, `.env.local` overrides `.env`
 5. If there is still no URL, the app opens on the Connect page, where you paste one
 
+After connecting, db-studio opens the table you last used, or else the first one with rows. If the database has no tables, choose **Run example query** to see a result without creating one.
+
 ### Saved connections
 
 Every connection that opens, from the CLI or the Connect page, is saved to
@@ -75,7 +77,7 @@ You can customize how db-studio runs with these options:
 | `--sample` | Open the sample database instead of a configured one | `npx db-studio --sample` |
 | `--open` | Open the browser even when output is piped (opens by default in a terminal) | `npx db-studio --open` |
 | `--no-open` | Do not open the browser | `npx db-studio --no-open` |
-| `-s, --status` | Show whether a database URL is configured, without starting db-studio | `npx db-studio --status` |
+| `-s, --status` | Check the configured URL syntax without connecting | `npx db-studio --status` |
 | `-v, --version` | Show the installed version | `npx db-studio --version` |
 | `-h, --help` | Show all available options | `npx db-studio --help` |
 
@@ -94,7 +96,7 @@ npx db-studio --database-url "postgresql://user:pass@host:5432/prod"
 # Use custom variable name with specific env file
 npx db-studio --env .env.staging --var-name STAGING_DB_URL
 
-# Check that a database URL is configured
+# Check the configured URL syntax without connecting
 npx db-studio --status
 ```
 

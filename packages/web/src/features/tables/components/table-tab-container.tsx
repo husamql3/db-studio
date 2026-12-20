@@ -97,6 +97,7 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	return (
 		<div className="flex-1 w-full flex flex-col overflow-hidden">
 			<TableHeader
+				activeEditor={isEditingCell ? table.options.meta?.activeEditor : undefined}
 				selectedRows={selectedRows}
 				setRowSelection={setRowSelection}
 				tableName={tableName}

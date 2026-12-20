@@ -1,6 +1,6 @@
 import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
-import type { TableRecord } from "@/features/tables/table.types";
+import type { ActiveCellEditor, TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import type { TableRef } from "@/utils/table-id";
@@ -16,11 +16,13 @@ import { ReviewBtn } from "./review-btn";
 import { SaveBtn } from "./save-btn";
 
 export const TableHeader = ({
+	activeEditor,
 	selectedRows,
 	setRowSelection,
 	tableName,
 	schemaName,
 }: TableRef & {
+	activeEditor?: ActiveCellEditor;
 	selectedRows: Row<TableRecord>[];
 	setRowSelection: OnChangeFn<RowSelectionState>;
 }) => {
@@ -52,6 +54,7 @@ export const TableHeader = ({
 				)}
 				<AddRecordMenu />
 				<SaveBtn
+					activeEditor={activeEditor}
 					tableName={tableName}
 					schemaName={schemaName}
 					setRowSelection={setRowSelection}

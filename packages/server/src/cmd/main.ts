@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { intro, log, outro, spinner } from "@clack/prompts";
+import { slowConnectionHint } from "@db-studio/shared/constants";
 import openUrl from "open";
 import color from "picocolors";
 import { createServer } from "@/app.js";
@@ -107,6 +108,13 @@ export const main = async () => {
 		const label = details ? `${details.name} at ${details.destination}` : "the database";
 		const connectionSpinner = spinner();
 		connectionSpinner.start(`Connecting to ${label}...`);
+		const started = Date.now();
+
+		const progress = setInterval(() => {
+			const hint = slowConnectionHint(Math.floor((Date.now() - started) / 1000));
+
+			if (hint) connectionSpinner.message(`Still connecting ${hint}`);
+		}, 1000);
 
 		try {
 			await connect(databaseUrl.url);
@@ -129,6 +137,8 @@ export const main = async () => {
 			// The Connect page shows it, with Retry for when the database is up.
 			rememberStartupFailure(databaseUrl.url, databaseUrl.source, message);
 			log.warn(`${message}\nChoose or fix a connection in the browser.`);
+		} finally {
+			clearInterval(progress);
 		}
 	} else if (flags.databaseUrl === false) {
 		log.info("Starting without a database. Choose one in the browser.");

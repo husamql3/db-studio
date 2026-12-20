@@ -61,6 +61,8 @@ interface DatabaseEngineBase {
 	/** What a table holds: rows, documents, or keys (a key-value engine also has the key browser). */
 	dataModel: DataModel;
 	editorLanguage: EditorLanguage;
+	/** A read-only example the runner can execute even without any tables. */
+	exampleQuery: string;
 	/** The grid offers Live mode, which polls the open page and highlights the rows that changed. */
 	liveMode: boolean;
 	/** The table and routine lists and the schema diagram offer a dropdown of their schemas. */
@@ -178,6 +180,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT current_database() AS database_name, version() AS version;",
 		liveMode: true,
 		schemaSelector: true,
 		cellDefault: true,
@@ -216,6 +219,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT DATABASE() AS database_name, VERSION() AS version;",
 		liveMode: true,
 		schemaSelector: false,
 		cellDefault: true,
@@ -249,6 +253,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT DB_NAME() AS database_name, @@VERSION AS version;",
 		liveMode: true,
 		schemaSelector: false,
 		cellDefault: true,
@@ -285,6 +290,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "document",
 		editorLanguage: "json",
+		exampleQuery: '{ "collection": "example", "operation": "count" }',
 		liveMode: false,
 		schemaSelector: false,
 		cellDefault: false,
@@ -319,6 +325,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT sqlite_version() AS version, CURRENT_TIMESTAMP AS database_time;",
 		liveMode: true,
 		schemaSelector: false,
 		cellDefault: false,
@@ -353,6 +360,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "key-value",
 		editorLanguage: "plaintext",
+		exampleQuery: "PING",
 		liveMode: false,
 		schemaSelector: false,
 		cellDefault: false,
@@ -374,6 +382,7 @@ export const DATABASE_ENGINES = {
 		protocols: { duckdb: { file: true, example: "duckdb:///absolute/path/to/data.duckdb" } },
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT current_database() AS database_name, version() AS version;",
 		liveMode: true,
 		schemaSelector: false,
 		cellDefault: true,
@@ -410,6 +419,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS database_name FROM dual",
 		liveMode: true,
 		schemaSelector: false,
 		cellDefault: true,
@@ -449,6 +459,7 @@ export const DATABASE_ENGINES = {
 		},
 		dataModel: "relational",
 		editorLanguage: "pgsql",
+		exampleQuery: "SELECT currentDatabase() AS database_name, version() AS version",
 		liveMode: false,
 		schemaSelector: false,
 		cellDefault: false,

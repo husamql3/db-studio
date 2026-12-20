@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { toggleFavoriteQuery, useQueriesStore } from "@/features/saved-queries";
 import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
-import { useRunnerRequestStore } from "@/stores/runner-request.store";
+import { openInRunner, useRunnerRequestStore } from "@/stores/runner-request.store";
 import { QueryRunner, type QueryRunnerHandle } from "../components/query-runner";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
 import { starterQuery } from "../utils/starter-query";
@@ -32,6 +32,9 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	const [editedStart, setEditedStart] = useState<{ query: string | undefined }>();
 	const scratchpadQuery = editedStart ? editedStart.query : (restoredDraft ?? starter);
 
+	// An example is on screen over the user's unsaved scratchpad, which its edits must not replace.
+	const [preserveDraft, setPreserveDraft] = useState(false);
+
 	const changeScratchpad = (text: string) => {
 		setDraft(text);
 
@@ -44,8 +47,12 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 
 		if (!pending) return;
 		useRunnerRequestStore.setState({ request: null });
+		const keepDraft = pending.example && Boolean(useRunnerDraftStore.getState().draft);
+		setPreserveDraft(keepDraft);
+
+		if (!queryId && !keepDraft) changeScratchpad(pending.query);
 		runnerRef.current?.load(pending.query, pending.run);
-	}, [request]);
+	}, [request, queryId, changeScratchpad]);
 
 	const save = (query: string) => {
 		if (!query) return;
@@ -54,7 +61,8 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 			updateQuery(queryId, { query });
 		} else {
 			const newQueryId = addQuery(query);
-			setDraft(null);
+
+			if (!preserveDraft) setDraft(null);
 			void navigate({ to: "/runner/$queryId", params: { queryId: newQueryId } });
 		}
 
@@ -70,7 +78,7 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 				ref={runnerRef}
 				initialQuery={queryId ? saved?.query : scratchpadQuery}
 				// The bare `/runner` scratchpad survives leaving the runner; saved queries are saved.
-				onQueryChange={queryId ? undefined : changeScratchpad}
+				onQueryChange={queryId || preserveDraft ? undefined : changeScratchpad}
 				onSaveQuery={save}
 			>
 				{(query) => (
@@ -96,6 +104,18 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 						>
 							Save <Save />
 						</Button>
+
+						{preserveDraft && draft && (
+							<Button
+								size="segment"
+								type="button"
+								variant="ghost"
+								className={ACTION_CLASS}
+								onClick={() => openInRunner(draft)}
+							>
+								Back to draft
+							</Button>
+						)}
 
 						{saved && (
 							<Button

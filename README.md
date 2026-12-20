@@ -66,7 +66,7 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 | `--sample`                 | Open the sample database instead of a configured one     | `npx db-studio --sample`                         |
 | `--open`                   | Open the browser even when output is piped               | `npx db-studio --open`                           |
 | `--no-open`                | Do not open the browser                                  | `npx db-studio --no-open`                        |
-| `-s, --status`             | Show whether a database URL is configured, then exit     | `npx db-studio --status`                         |
+| `-s, --status`             | Check the configured URL syntax without connecting       | `npx db-studio --status`                         |
 | `-v, --version`            | Show the installed version                               | `npx db-studio --version`                        |
 | `-h, --help`               | Show all options                                         | `npx db-studio --help`                           |
 
@@ -83,7 +83,7 @@ Full documentation: [dbstudio.sh](https://dbstudio.sh)
 
 ### Table Browser
 
-- 📋 Spreadsheet-like grid with inline cell editing
+- 📋 Edit cells inline and press Cmd/Ctrl+S to save the active cell and all staged edits
 - 🔎 Filter, sort, and paginate rows
 - 🔴 Live mode refreshes the grid and highlights changed rows and cells
 - 🧾 Row details sheet with keyboard navigation between rows

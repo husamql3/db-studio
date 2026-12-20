@@ -25,6 +25,37 @@ export const CHANGELOG_GROUPS = [
 /** Newest first; the first entry is the version the release workflow publishes (see changelog.test.ts). */
 export const changelog: ChangelogItem[] = [
 	{
+		version: "2.5.0",
+		date: "2026-12-20",
+		title: "Save the cell you are editing",
+		features: [
+			{
+				text: "Run an example query in an empty database without replacing your draft",
+				usernames: ["husamql3"],
+			},
+		],
+		improvements: [
+			{
+				text: "A database opens on its first table with rows when you have no last-used table",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "See elapsed time while a slow database connects",
+				usernames: ["husamql3"],
+			},
+		],
+		bugsFixed: [
+			{
+				text: "Cmd/Ctrl+S saves the cell you are editing along with your other changes",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "--status checks the URL syntax, and a URL without a protocol gets a hint on how to fix it",
+				usernames: ["husamql3"],
+			},
+		],
+	},
+	{
 		version: "2.4.0",
 		date: "2026-12-19",
 		title: "A quieter menu bar on Linux",

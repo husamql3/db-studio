@@ -98,9 +98,10 @@ export const QueryRunner = ({
 	useImperativeHandle(ref, () => ({
 		load: (text, runIt) => {
 			setLoaded(({ id }) => ({ id: id + 1, query: text }));
-			changeQuery(text);
+			setQuery(text);
 
 			if (runIt) run(text);
+			else execution.reset();
 		},
 		format: () => editorRef.current?.format(),
 	}));

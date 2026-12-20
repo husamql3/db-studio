@@ -92,6 +92,7 @@ seeds one.
 - `read-only.ts`: read-only connections on scratch DuckDB and SQLite files; set `PG_URL`, `MYSQL_URL` or `CLICKHOUSE_URL` to add those engines. `bunx tsx e2e/read-only.ts`
 - `connect-flow.ts` (CLI, browser): connect and switch from the browser against scratch SQLite files. `bunx tsx e2e/connect-flow.ts`
 - `first-table.ts` (CLI, browser): where the app lands after connecting, with and without tables, against scratch SQLite files. `bunx tsx e2e/first-table.ts`
+- `first-result.ts` (CLI, browser): a slow or malformed connection, saving the cell being edited, landing on a table with rows and trying an example with no tables. `bunx tsx e2e/first-result.ts`
 - `missing-web-build.ts`: a server without a web build answers 404 with build instructions. `bunx tsx e2e/missing-web-build.ts`
 - `port-in-use.ts` (CLI, holds 127.0.0.1:3333): a taken `--port` exits 1 naming the port; a taken default port moves to the next free one. `bunx tsx e2e/port-in-use.ts [build]`
 

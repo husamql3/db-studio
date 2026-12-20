@@ -63,7 +63,7 @@ export const args = (): Args => {
 		.option("--sample", "Open the sample database instead of a configured one")
 		.option("--open", "Open db-studio in the default browser (default in a terminal)")
 		.option("--no-open", "Do not open the browser (default in CI and when output is piped)")
-		.option("-s, --status", "Show whether a database URL is configured")
+		.option("-s, --status", "Check the configured URL syntax without connecting")
 		.helpOption("-h, --help", "Show help")
 		.option("-v, --version", "Show version")
 		.addHelpText("after", helpFooter)

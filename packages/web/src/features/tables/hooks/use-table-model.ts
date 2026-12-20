@@ -55,6 +55,7 @@ export const useTableModel = ({
 
 	const [selection, setSelection] = useState<CellRange | null>(null);
 	const isDragging = useRef(false);
+	const activeEditor = useRef<(() => boolean) | null>(null);
 
 	const { visibleColumns } = useColumnPreferences({ tableName, schemaName, tableCols });
 
@@ -237,6 +238,7 @@ export const useTableModel = ({
 
 	const tableMeta = useMemo(
 		() => ({
+			activeEditor,
 			editScope,
 			editReason,
 			focusedCell,
