@@ -36,6 +36,19 @@ export function buildMatchStage(filters: FilterType[]): Record<string, unknown> 
 				break;
 			}
 
+			case "is null":
+				andConditions.push({ [field]: null });
+				break;
+			case "is not null":
+				andConditions.push({ [field]: { $ne: null } });
+				break;
+			// The raw text, not its readings: "007" stays a string and "true" no boolean.
+			case "contains":
+				andConditions.push({ [field]: { $regex: pattern, $options: "i" } });
+				break;
+			case "not contains":
+				andConditions.push({ [field]: { $not: { $regex: pattern, $options: "i" } } });
+				break;
 			case "like":
 				andConditions.push({ [field]: { $regex: pattern, $options: "" } });
 				break;

@@ -68,6 +68,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 				return (
 					<td
 						key={cell.id}
+						data-column-id={cell.column.id === SELECT_COLUMN_ID ? undefined : cell.column.id}
 						className="group relative flex self-stretch border-r border-border"
 						style={{ width: cell.column.getSize() }}
 					>
@@ -75,6 +76,8 @@ export const TableBodyRow = memo(function TableBodyRow({
 						{cell.column.id === SELECT_COLUMN_ID && (
 							<button
 								type="button"
+								// Space opens row details from the focused cell, so the button stays off the Tab order.
+								tabIndex={-1}
 								className="absolute right-1 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none group-hover/row:opacity-100"
 								onClick={() => tableMeta?.onRowDetailsOpen?.(virtualRow.index)}
 								aria-label="Open row details"

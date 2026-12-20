@@ -45,6 +45,7 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 /** One open DuckDB connection. */
 const openConnection = (readOnly: boolean) => {
 	connectTo("duckdb", readOnly);
+
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	wrapper = ({ children }) => (
 		<NuqsTestingAdapter>

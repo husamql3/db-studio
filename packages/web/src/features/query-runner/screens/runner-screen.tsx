@@ -2,12 +2,15 @@ import { Button } from "@db-studio/ui/button";
 import { cn } from "@db-studio/ui/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { AlignLeft, Heart, Save } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { toggleFavoriteQuery, useQueriesStore } from "@/features/saved-queries";
+import { useActiveConnection } from "@/hooks/use-database-engine";
+import { useTablesList } from "@/hooks/use-tables-list";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { QueryRunner, type QueryRunnerHandle } from "../components/query-runner";
 import { useRunnerDraftStore } from "../stores/runner-draft.store";
+import { starterQuery } from "../utils/starter-query";
 
 const ACTION_CLASS =
 	"border-l-0 border-r border-border text-muted-foreground hover:text-foreground hover:bg-muted/60";
@@ -19,6 +22,21 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	const saved = queryId ? getQuery(queryId) : undefined;
 	const { draft, setDraft } = useRunnerDraftStore();
 	const { request } = useRunnerRequestStore();
+	const dbType = useActiveConnection()?.dbType;
+	const { tablesList } = useTablesList();
+	// An untouched scratchpad opens on the first table's rows, swapped in when the tables arrive.
+	const starter = dbType ? starterQuery(dbType, tablesList?.[0]) : undefined;
+	// Read once: the scratchpad the user left, which no starter replaces.
+	const [restoredDraft] = useState(draft);
+	// Pinned on the first edit, so tables loading or changing later cannot replace typed text.
+	const [editedStart, setEditedStart] = useState<{ query: string | undefined }>();
+	const scratchpadQuery = editedStart ? editedStart.query : (restoredDraft ?? starter);
+
+	const changeScratchpad = (text: string) => {
+		setDraft(text);
+
+		if (!editedStart && text !== scratchpadQuery) setEditedStart({ query: scratchpadQuery });
+	};
 
 	useEffect(() => {
 		// Read from the store, not the render: the request is taken exactly once.
@@ -46,12 +64,13 @@ export const RunnerScreen = ({ queryId }: { queryId?: string }) => {
 	return (
 		<main className="flex min-h-0 flex-1 flex-col">
 			<QueryRunner
-				// Another saved query is another document, with its own editor and result.
-				key={queryId}
+				// Another saved query is another document, with its own editor and result; the untouched
+				// scratchpad is recreated when its starter query changes.
+				key={queryId ?? `scratchpad:${scratchpadQuery}`}
 				ref={runnerRef}
-				initialQuery={queryId ? saved?.query : (draft ?? undefined)}
+				initialQuery={queryId ? saved?.query : scratchpadQuery}
 				// The bare `/runner` scratchpad survives leaving the runner; saved queries are saved.
-				onQueryChange={queryId ? undefined : setDraft}
+				onQueryChange={queryId ? undefined : changeScratchpad}
 				onSaveQuery={save}
 			>
 				{(query) => (

@@ -13,13 +13,15 @@ export const EDITOR_FONT_SIZES = [12, 14, 16, 18] as const;
 type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
 
 /** `peek` overlays the content and hides again when the pointer leaves it. */
-type SidebarMode = "hidden" | "peek" | "pinned";
+export type SidebarMode = "hidden" | "peek" | "pinned";
 
 type PersonalPreferencesState = {
 	sidebar: {
 		width: number;
 		mode: SidebarMode;
 	};
+	/** Whether the overlay sidebar of a narrow window is open; not saved, so `sidebar.mode` stays as chosen. */
+	narrowSidebarOpen: boolean;
 	editor: {
 		tabSize: TabSize;
 		fontSize: EditorFontSize;
@@ -30,10 +32,9 @@ type PersonalPreferencesState = {
 	toggleTheme: () => void;
 	setSidebarWidth: (width: number) => void;
 	setSidebarMode: (mode: SidebarMode) => void;
-	/** Shows the sidebar pinned, or hides it. */
-	toggleSidebar: () => void;
 	/** Unpinning keeps the sidebar over the content until the pointer leaves it. */
 	toggleSidebarPin: () => void;
+	setNarrowSidebarOpen: (open: boolean) => void;
 	setTabSize: (tabSize: TabSize) => void;
 	setEditorFontSize: (fontSize: EditorFontSize) => void;
 	setEditorWordWrap: (wordWrap: boolean) => void;
@@ -46,6 +47,7 @@ export const usePersonalPreferencesStore = create<PersonalPreferencesState>()(
 				width: SIDEBAR_DEFAULT_WIDTH,
 				mode: "pinned",
 			},
+			narrowSidebarOpen: false,
 			editor: {
 				tabSize: 2,
 				fontSize: 14,
@@ -68,10 +70,9 @@ export const usePersonalPreferencesStore = create<PersonalPreferencesState>()(
 				set((state) => ({
 					sidebar: { ...state.sidebar, mode },
 				})),
-			toggleSidebar: () =>
-				get().setSidebarMode(get().sidebar.mode === "hidden" ? "pinned" : "hidden"),
 			toggleSidebarPin: () =>
 				get().setSidebarMode(get().sidebar.mode === "pinned" ? "peek" : "pinned"),
+			setNarrowSidebarOpen: (open) => set({ narrowSidebarOpen: open }),
 			setTabSize: (tabSize) =>
 				set((state) => ({
 					editor: { ...state.editor, tabSize },
@@ -88,6 +89,7 @@ export const usePersonalPreferencesStore = create<PersonalPreferencesState>()(
 		{
 			name: "db-studio-personal-preferences",
 			version: 1,
+			partialize: ({ sidebar, editor, theme }) => ({ sidebar, editor, theme }),
 			// Version 0 kept two flags, `isOpen` and `isPinned`.
 			migrate: (persisted, version) => {
 				// SAFETY: version 0 is the only older shape this key was ever written in.

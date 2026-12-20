@@ -12,7 +12,7 @@ import {
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
@@ -44,8 +44,14 @@ const referencedBy = {
 	},
 };
 
-/** The users table at `/`, beside another page at `/logs`; returns the router. */
-const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
+/** A table (`users` unless named) at `/`, beside another page at `/logs`; returns the router. */
+const renderTable = (
+	dbType: DatabaseTypeSchema = "pg",
+	{
+		tableName = "users",
+		searchParams = {},
+	}: { tableName?: string; searchParams?: Record<string, string> } = {},
+) => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
@@ -60,7 +66,7 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 			path: "/",
 			component: () => (
 				<TableTabContainer
-					tableName="users"
+					tableName={tableName}
 					schemaName={undefined}
 				/>
 			),
@@ -75,7 +81,7 @@ const renderTable = (dbType: DatabaseTypeSchema = "pg") => {
 	const router = createRouter({ routeTree, history: createMemoryHistory() });
 
 	render(
-		<NuqsTestingAdapter>
+		<NuqsTestingAdapter searchParams={searchParams}>
 			<QueryClientProvider client={queryClient}>
 				<TooltipProvider>
 					<RouterProvider router={router} />
@@ -224,5 +230,80 @@ describe("TableTabContainer", () => {
 			"Discard unsaved changes?",
 		);
 		expect(screen.queryByText("Other page")).not.toBeInTheDocument();
+	});
+});
+
+/**
+ * A page with no rows keeps the table's column headers above its empty state.
+ * Failure modes:
+ * - an empty table shows only the empty message, so the user cannot see which columns the
+ *   table has (names, types, primary key) before adding the first record;
+ * - a filter that matches nothing hides the headers the user was filtering on;
+ * - a document collection, which may have no fields yet, gets a header row it cannot fill.
+ */
+const COLS = [
+	column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
+	column("action"),
+	column("payload", { dataType: "json", dataTypeLabel: "jsonb" }),
+];
+
+/** `audit_log` with no rows, at the grid's URL state `searchParams`. */
+const renderEmptyTab = (
+	dbType: DatabaseTypeSchema,
+	searchParams: Record<string, string> = {},
+) => {
+	fakeServer({
+		"GET /tables/audit_log/columns": { data: { data: COLS } },
+		"GET /tables/audit_log/data": {
+			data: {
+				data: { data: [], meta: { total: 0, hasNextPage: false, hasPreviousPage: false } },
+			},
+		},
+	});
+
+	renderTable(dbType, { tableName: "audit_log", searchParams });
+};
+
+const expectColumnHeaders = () => {
+	const id = screen.getByRole("button", { name: "id int" });
+	expect(id.querySelector(".lucide-key")).not.toBeNull();
+	expect(screen.getByRole("button", { name: "action text" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "payload jsonb" })).toBeInTheDocument();
+};
+
+describe("TableTabContainer with no rows", () => {
+	beforeEach(() => {
+		useDatabaseStore.setState({ selectedDatabase: "app" });
+		// happy-dom lays nothing out, and the grid virtualizes its columns to the visible width.
+		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("keeps the column headers above the empty table's message", async () => {
+		renderEmptyTab("pg");
+
+		expect(await screen.findByText('No rows in "audit_log"')).toBeInTheDocument();
+		expectColumnHeaders();
+		expect(within(screen.getByRole("table")).queryAllByRole("row")).toHaveLength(1);
+	});
+
+	it("keeps the column headers when the filters match no row", async () => {
+		renderEmptyTab("pg", {
+			filters: JSON.stringify([{ columnName: "action", operator: "=", value: "nope" }]),
+		});
+
+		expect(await screen.findByText("No rows match the current filters")).toBeInTheDocument();
+		expectColumnHeaders();
+	});
+
+	it("shows no header row for an empty document collection", async () => {
+		renderEmptyTab("mongodb");
+
+		expect(await screen.findByText('No rows in "audit_log"')).toBeInTheDocument();
+		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 	});
 });

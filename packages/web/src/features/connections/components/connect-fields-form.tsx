@@ -49,11 +49,13 @@ const SecretInput = ({
 	value,
 	onChange,
 	placeholder,
+	autoFocus,
 }: {
 	id: string;
 	value: string;
 	onChange: (value: string) => void;
 	placeholder?: string;
+	autoFocus?: boolean;
 }) => {
 	const [visible, setVisible] = useState(false);
 
@@ -61,6 +63,7 @@ const SecretInput = ({
 		<div className="relative">
 			<Input
 				id={id}
+				autoFocus={autoFocus}
 				type={visible ? "text" : "password"}
 				variant="outline"
 				value={value}
@@ -94,18 +97,24 @@ export const ConnectFieldsForm = ({
 	scheme,
 	onSchemeChange,
 	onConnect,
+	onCancel,
 	isConnecting,
 	onEdit,
+	initial,
 }: {
 	scheme: string;
 	onSchemeChange: (scheme: string) => void;
 	onConnect: (url: string) => void;
+	/** Stops waiting for the test in flight. */
+	onCancel: () => void;
 	isConnecting: boolean;
 	/** Called on every change, to clear a previous failure. */
 	onEdit: () => void;
+	/** Filled in from a server found on this machine; the password field takes focus. */
+	initial?: Partial<ConnectionFields>;
 }) => {
 	const id = useId();
-	const [fields, setFields] = useState<ConnectionFields>(EMPTY_FIELDS);
+	const [fields, setFields] = useState<ConnectionFields>({ ...EMPTY_FIELDS, ...initial });
 	const engine = FORM_ENGINES.find((e) => e.scheme === scheme) ?? FORM_ENGINES[0];
 	const exampleHost = /^[^:]+:\/\/([^/?]*)/.exec(engine.example)?.[1];
 
@@ -133,7 +142,8 @@ export const ConnectFieldsForm = ({
 			onSubmit={(e) => {
 				e.preventDefault();
 
-				if (canConnect(engine, fields)) onConnect(buildConnectionUrl(engine, fields));
+				if (canConnect(engine, fields) && !isConnecting)
+					onConnect(buildConnectionUrl(engine, fields));
 			}}
 		>
 			<Field
@@ -199,6 +209,7 @@ export const ConnectFieldsForm = ({
 							id={`${id}-password`}
 							value={fields.password}
 							onChange={(password) => set({ password })}
+							autoFocus={Boolean(initial)}
 						/>
 					</Field>
 					<Field
@@ -291,20 +302,27 @@ export const ConnectFieldsForm = ({
 			)}
 
 			<div className="col-span-6 flex justify-end">
-				<Button
-					type="submit"
-					disabled={!canConnect(engine, fields) || isConnecting}
-					className="h-8 w-28"
-				>
-					{isConnecting ? (
+				{isConnecting ? (
+					<Button
+						type="button"
+						onClick={onCancel}
+						className="h-8 w-28"
+					>
 						<Spinner
 							size="size-3.5"
 							color="bg-primary-foreground"
 						/>
-					) : (
-						"Connect"
-					)}
-				</Button>
+						Cancel
+					</Button>
+				) : (
+					<Button
+						type="submit"
+						disabled={!canConnect(engine, fields)}
+						className="h-8 w-28"
+					>
+						Connect
+					</Button>
+				)}
 			</div>
 		</form>
 	);

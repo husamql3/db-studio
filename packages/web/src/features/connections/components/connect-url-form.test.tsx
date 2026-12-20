@@ -17,6 +17,7 @@ const connectUrl = vi.fn();
 vi.mock("../hooks/use-connections", () => ({
 	useConnect: () => ({
 		connectUrl,
+		cancelConnectUrl: () => {},
 		isConnectingUrl: false,
 		urlError: null,
 		clearUrlError: () => {},

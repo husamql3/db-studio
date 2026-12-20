@@ -129,6 +129,8 @@ export interface CellVariantProps {
 	rowIndex: number;
 	isEditing: boolean;
 	isFocused: boolean;
+	/** The one cell in the grid's Tab order. */
+	isTabStop: boolean;
 	isSelected: boolean;
 }
 
@@ -157,13 +159,15 @@ export const TableTextCell = memo(
 		rowIndex,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 		renderValue,
 	}: CellVariantProps & {
 		/** How the closed cell shows its value; the plain cell text when omitted. */
 		renderValue?: (value: unknown) => ReactNode;
 	}) => {
-		const draft = useCellDraft({ cell, table, column, isEditing });
+		// A key typed on the closed cell replaces its text, as in a spreadsheet.
+		const draft = useCellDraft({ cell, table, column, isEditing, typedStart: (key) => key });
 		const textareaRef = useRef<HTMLTextAreaElement>(null);
 		const marker = cellMarker(draft.value);
 
@@ -209,6 +213,7 @@ export const TableTextCell = memo(
 						columnId={column.columnName}
 						isEditing={isEditing}
 						isFocused={isFocused}
+						isTabStop={isTabStop}
 						isSelected={isSelected}
 						editorOpen={draft.open}
 					>
@@ -294,10 +299,26 @@ const focusAtEnd = (input: HTMLInputElement | null) => {
 };
 
 export const TableNumberCell = memo(
-	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
+	({
+		cell,
+		table,
+		column,
+		rowIndex,
+		isEditing,
+		isFocused,
+		isTabStop,
+		isSelected,
+	}: CellVariantProps) => {
 		// The input exists only while the cell is edited; a page holds hundreds of number cells.
-		// It keeps the typed text: Number() would round a bigint or numeric past 2^53.
-		const draft = useCellDraft({ cell, table, column, isEditing });
+		// It keeps the typed text: Number() would round a bigint or numeric past 2^53. A key a
+		// number can start with, typed on the closed cell, replaces the value; a letter keeps it.
+		const draft = useCellDraft({
+			cell,
+			table,
+			column,
+			isEditing,
+			typedStart: (key) => (/[\d.-]/.test(key) ? key : undefined),
+		});
 
 		return (
 			<TableCellWrapper
@@ -307,6 +328,7 @@ export const TableNumberCell = memo(
 				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 			>
 				{draft.open ? (
@@ -352,6 +374,7 @@ const TableSelectCell = memo(
 		rowIndex,
 		isEditing,
 		isFocused,
+		isTabStop,
 		isSelected,
 		options,
 		fromOption,
@@ -370,6 +393,7 @@ const TableSelectCell = memo(
 				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 				className="p-0!"
 			>
@@ -446,7 +470,16 @@ export const TableEnumCell = (props: CellVariantProps) => (
 );
 
 export const TableDateCell = memo(
-	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
+	({
+		cell,
+		table,
+		column,
+		rowIndex,
+		isEditing,
+		isFocused,
+		isTabStop,
+		isSelected,
+	}: CellVariantProps) => {
 		const draft = useCellDraft({ cell, table, column, isEditing });
 		const showTime = hasTimeOfDay(column.dataTypeLabel);
 
@@ -494,6 +527,7 @@ export const TableDateCell = memo(
 				columnId={column.columnName}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 				onKeyDown={onWrapperKeyDown}
 				className={isEditing ? "p-0!" : undefined}
@@ -529,7 +563,16 @@ export const TableDateCell = memo(
 TableDateCell.displayName = "TableDateCell";
 
 export const TableJsonCell = memo(
-	({ cell, table, column, rowIndex, isEditing, isFocused, isSelected }: CellVariantProps) => {
+	({
+		cell,
+		table,
+		column,
+		rowIndex,
+		isEditing,
+		isFocused,
+		isTabStop,
+		isSelected,
+	}: CellVariantProps) => {
 		const tabSize = usePersonalPreferencesStore((state) => state.editor.tabSize);
 
 		// The editor shows the value indented, the cell on one line.
@@ -562,6 +605,7 @@ export const TableJsonCell = memo(
 						columnId={column.columnName}
 						isEditing={isEditing}
 						isFocused={isFocused}
+						isTabStop={isTabStop}
 						isSelected={isSelected}
 						editorOpen={draft.open}
 					>

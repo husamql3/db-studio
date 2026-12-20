@@ -1,4 +1,5 @@
 import {
+	type ChatActiveViewSchemaType,
 	type ColumnInfoSchemaType,
 	DATABASE_ENGINES,
 	type DatabaseSchemaType,
@@ -102,7 +103,28 @@ const columnLine = (col: ColumnInfoSchemaType) => {
 	return `  - ${col.columnName}: ${col.dataTypeLabel} ${nullable}${pk}${fk}${enumValues}\n`;
 };
 
-/** The system prompt with the tables of `db`, read through the connection's adapter. */
+/** The table the user has open, and the columns its filters name, never their values. */
+const activeViewSection = ({
+	activeTable,
+	activeSchema,
+	activeFilterColumns = [],
+}: ChatActiveViewSchemaType): string => {
+	if (!activeTable) return "";
+
+	const filtered =
+		activeFilterColumns.length > 0 ? `, filtered on ${activeFilterColumns.join(", ")}` : "";
+
+	return `
+**Current View:**
+The user has \`${qualifiedName(activeSchema, activeTable)}\` open${filtered}. Read "this table" or a question that names no table as being about it.
+`;
+};
+
+/**
+ * The system prompt with the tables of `db`, read through the connection's adapter, and the
+ * table the user has open. Without the schema there is no prompt from here, so a user who chose
+ * not to share it shares no table names either.
+ */
 export async function schemaPrompt(
 	{
 		connection: { dbType },
@@ -112,6 +134,7 @@ export async function schemaPrompt(
 		adapter: Parameters<typeof tablesWithColumns>[0];
 	},
 	db: DatabaseSchemaType["db"],
+	activeView: ChatActiveViewSchemaType = {},
 ): Promise<string> {
 	// Structure only: the prompt goes to an external AI provider, and the setting promises table
 	// and column metadata, never row values.
@@ -124,6 +147,8 @@ export async function schemaPrompt(
 		context += `\n### ${qualifiedName(schemaName, tableName)}\nColumns:\n`;
 		context += columns.map(columnLine).join("");
 	}
+
+	context += activeViewSection(activeView);
 
 	return CHAT_PROMPTS[editorLanguage]({
 		context,

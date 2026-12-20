@@ -49,6 +49,7 @@ export const CopyButton = ({
 	copiedLabel = "Copied",
 	variant = "cell",
 	tooltip = false,
+	tabIndex,
 	className,
 }: {
 	value?: string;
@@ -57,6 +58,7 @@ export const CopyButton = ({
 	copiedLabel?: string;
 	variant?: keyof typeof VARIANTS;
 	tooltip?: boolean;
+	tabIndex?: number;
 	className?: string;
 }) => {
 	const { copied, copy } = useCopy();
@@ -66,6 +68,7 @@ export const CopyButton = ({
 	const button = (
 		<button
 			type="button"
+			tabIndex={tabIndex}
 			className={cn(VARIANTS[variant], className)}
 			aria-label={copied ? copiedLabel : label}
 			onClick={(event) => {

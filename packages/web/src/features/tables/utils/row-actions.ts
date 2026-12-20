@@ -2,13 +2,8 @@ import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/t
 import { toFormValues } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.types";
 import { cellText } from "@/utils/cell-codec";
+import { quoteIdentifier } from "@/utils/quote-identifier";
 import type { TableRef } from "@/utils/table-id";
-
-const quoteIdentifier = (name: string, { quote }: SqlInsertDialect) => {
-	const close = quote === "[" ? "]" : quote;
-
-	return `${quote}${name.replaceAll(close, close + close)}${close}`;
-};
 
 // shortcut: arrays are written as JSON text, which PostgreSQL array columns reject; format
 // them per engine if users copy array rows.

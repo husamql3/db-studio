@@ -8,6 +8,7 @@ import {
 import { normalizeConnectionUrl, parseConnectionUrl, urlDbType } from "@/connection-url.js";
 import {
 	findSavedConnection,
+	isSampleDatabaseUrl,
 	listSavedConnections,
 	maskConnectionUrl,
 	recordConnection,
@@ -17,6 +18,7 @@ import {
 } from "@/connections-store.js";
 import { checkConnection } from "@/connectors/index.js";
 import { HTTPException } from "@/http-exception.js";
+import { captureServerEvent } from "@/observability.js";
 import {
 	assertCanOpenReadOnly,
 	closeClients,
@@ -33,11 +35,12 @@ import { sanitizeErrorMessage } from "@/sanitize-error.js";
 import { serialized } from "@/serialized.js";
 
 /**
- * Opening connections and switching their mode, one at a time: an open that read the old mode must
- * not register after the switch closed that mode's connections. A new URL is tested on its own
- * clients before it joins the open ones; the connections other browser tabs work with are never touched.
+ * Registering connections and switching their mode, one at a time: an open that read the old mode
+ * must not register after the switch closed that mode's connections. A new URL is tested on its
+ * own clients first, outside the queue, so a URL that hangs until its timeout holds up no other
+ * open; the connections other browser tabs work with are never touched.
  */
-const queued = serialized();
+export const queued = serialized();
 
 /**
  * What went wrong, never blank: Node's `AggregateError` for `localhost` (one refusal per
@@ -59,8 +62,57 @@ const reason = (error: unknown): string => {
 	return error.message || error.name;
 };
 
+/**
+ * What to check next, by the driver's error code: its text alone rarely says. `connect_failed`
+ * reports the codes that get no hint, so the common ones can be added here.
+ */
+const CONNECT_HINTS: Array<[codes: string[], hint: string]> = [
+	[
+		["ECONNREFUSED"],
+		"Nothing is listening at that host and port: check that the database is running and the port is right.",
+	],
+	[["ENOTFOUND", "EAI_AGAIN"], "That host name does not resolve: check it for typos."],
+	[
+		["ETIMEDOUT", "ETIMEOUT", "CONNECT_TIMEOUT"],
+		"The host did not answer: check the host, the port, and any firewall or VPN in between.",
+	],
+	[
+		// PostgreSQL, MySQL, SQL Server, Oracle, Redis, MongoDB, ClickHouse
+		["28P01", "ER_ACCESS_DENIED_ERROR", "ELOGIN", "ORA-01017", "WRONGPASS", "18", "516"],
+		"Check the user name and password.",
+	],
+	[["3D000", "ER_BAD_DB_ERROR"], "Check the database name at the end of the URL."],
+];
+
+/**
+ * The hint for `error`'s own code, else for an error it wraps: SQL Server's ESOCKET keeps the
+ * refusal in `originalError`, then `cause`, then one `AggregateError` entry per address.
+ */
+const hintFor = (error: unknown): string | undefined => {
+	if (!(error instanceof Error)) return undefined;
+
+	const code = errorFields(error).error_code;
+
+	// SQL Server raises every server error during login as ELOGIN; only this one is the credentials.
+	const known =
+		code === "ELOGIN" && !error.message.startsWith("Login failed for user") ? undefined : code;
+
+	const originalError = "originalError" in error ? error.originalError : undefined;
+	const inner = error instanceof AggregateError ? error.errors : [];
+
+	return (
+		(known && CONNECT_HINTS.find(([codes]) => codes.includes(known))?.[1]) ||
+		[error.cause, originalError, ...inner].map(hintFor).find(Boolean)
+	);
+};
+
 /** The reason a URL could not be opened, without the credentials or URL a driver echoes. */
-export const connectFailureMessage = (error: unknown) => sanitizeErrorMessage(reason(error));
+export const connectFailureMessage = (error: unknown) => {
+	const message = sanitizeErrorMessage(reason(error));
+	const hint = hintFor(error);
+
+	return hint ? `${message.replace(/\.$/, "")}. ${hint}` : message;
+};
 
 /** Already open: a second client on the same DuckDB file would fail to lock it. */
 const reuseOpen = (url: string, readOnly: boolean) =>
@@ -68,18 +120,52 @@ const reuseOpen = (url: string, readOnly: boolean) =>
 		([, open]) => open.url === url && open.readOnly === readOnly,
 	)?.[0];
 
-/** Tests `candidate` on its own clients, then opens it; resolves to the id the tab sends back. */
-const open = async (candidate: OpenConnection): Promise<string> => {
+/** Asked for read-only, or a pasted URL of a read-only saved connection. */
+const opensReadOnly = async (url: string, requested: boolean) =>
+	requested ||
+	(await listSavedConnections()).some((c) => c.readOnly && sameConnection(c.url, url));
+
+/** New clients for `url`, tested; on a failed test they are closed and it answers 400. */
+const tested = async (
+	url: string,
+	readOnly: boolean,
+	requireExistingFile: boolean,
+): Promise<OpenConnection> => {
+	let candidate: OpenConnection;
+
+	try {
+		candidate = createConnection(url, readOnly);
+	} catch (error) {
+		throw new HTTPException(400, { message: connectFailureMessage(error), cause: error });
+	}
+
+	const { file, inMemory } = candidate.parsed;
+
+	if (requireExistingFile && file && !inMemory) {
+		await access(file).catch(() => {
+			throw new HTTPException(400, { message: `No database file at ${file}` });
+		});
+	}
+
 	try {
 		await checkConnection(candidate.connector);
 	} catch (error) {
 		await closeClients(candidate);
+		captureServerEvent({
+			event: "connect_failed",
+			properties: { db_type: candidate.parsed.dbType, ...errorFields(error) },
+		});
 		throw new HTTPException(400, {
 			message: `Could not connect: ${connectFailureMessage(error)}`,
 			cause: error,
 		});
 	}
 
+	return candidate;
+};
+
+/** Opens a tested candidate under a new id. */
+const register = (candidate: OpenConnection) => {
 	const id = randomUUID();
 	registerConnection(id, candidate);
 
@@ -92,39 +178,35 @@ const open = async (candidate: OpenConnection): Promise<string> => {
  * browser should not leave an empty database file behind. With `readOnly`, it opens read-only
  * (400 for an engine that cannot) and is saved read-only. `name` names it when it is first saved.
  */
-export const connect = (
+export const connect = async (
 	rawUrl: string,
-	{
-		requireExistingFile = false,
-		readOnly: requestedReadOnly = false,
-		name,
-	}: { requireExistingFile?: boolean; readOnly?: boolean; name?: string } = {},
+	options: { requireExistingFile?: boolean; readOnly?: boolean; name?: string } = {},
 ): Promise<string> => {
+	const { requireExistingFile = false, readOnly: requested = false, name } = options;
 	const url = normalizeConnectionUrl(rawUrl);
+	const readOnly = await opensReadOnly(url, requested);
 
-	return queued(async () => {
-		// A pasted URL of a read-only saved connection opens read-only too.
-		const readOnly =
-			requestedReadOnly ||
-			(await listSavedConnections()).some((c) => c.readOnly && sameConnection(c.url, url));
+	const candidate = reuseOpen(url, readOnly)
+		? undefined
+		: await tested(url, readOnly, requireExistingFile);
 
-		let candidate: OpenConnection;
+	const id = await queued(async () => {
+		// The saved mode changed while it was tested, and the switch closed that mode's connections.
+		if ((await opensReadOnly(url, requested)) !== readOnly) {
+			if (candidate) await closeClients(candidate);
 
-		try {
-			candidate = createConnection(url, readOnly);
-		} catch (error) {
-			throw new HTTPException(400, { message: connectFailureMessage(error), cause: error });
+			return undefined;
 		}
 
-		const { file, inMemory } = candidate.parsed;
+		const openId = reuseOpen(url, readOnly);
 
-		if (requireExistingFile && file && !inMemory) {
-			await access(file).catch(() => {
-				throw new HTTPException(400, { message: `No database file at ${file}` });
-			});
-		}
+		// Another open of the same URL registered first.
+		if (openId && candidate) await closeClients(candidate);
 
-		const id = reuseOpen(url, readOnly) ?? (await open(candidate));
+		const id = openId ?? (candidate && register(candidate));
+
+		if (!id) return undefined;
+
 		await recordConnection(url, { readOnly, name }).catch((error) => {
 			// The connection works; only remembering it failed.
 			writeOperationalLog("warn", "connection_save_failed", errorFields(error));
@@ -132,6 +214,9 @@ export const connect = (
 
 		return id;
 	});
+
+	// Its mode switched, or the open connection it would have reused closed: start over.
+	return id ?? connect(rawUrl, options);
 };
 
 export const connectSaved = async (id: string) => {
@@ -154,7 +239,44 @@ const toSummary = (saved: SavedConnection): ConnectionSummarySchemaType | null =
 		lastUsedAt,
 		dbType,
 		maskedUrl: maskConnectionUrl(saved.url),
+		isSample: isSampleDatabaseUrl(saved.url),
 	};
+};
+
+/**
+ * The database URL from the env files or the shell that did not open at startup, kept until it
+ * opens or the user dismisses it. The browser sees its source and masked URL, never the URL.
+ */
+let startupFailure: { url: string; source: string; message: string } | null = null;
+
+/** `message` is the sanitized reason, which the browser shows. */
+export const rememberStartupFailure = (url: string, source: string, message: string) => {
+	startupFailure = { url, source, message };
+};
+
+export const forgetStartupFailure = () => {
+	startupFailure = null;
+};
+
+/** Opens the startup URL that failed, as startup would have; a new failure replaces the message. */
+export const retryStartupConnection = async (): Promise<string> => {
+	const failed = startupFailure;
+
+	if (!failed) throw new HTTPException(404, { message: "No startup connection to retry" });
+
+	try {
+		const id = await connect(failed.url);
+
+		if (startupFailure === failed) startupFailure = null;
+
+		return id;
+	} catch (error) {
+		if (startupFailure === failed) {
+			startupFailure = { ...failed, message: connectFailureMessage(error) };
+		}
+
+		throw error;
+	}
 };
 
 /** The saved connections and the open one `connectionId` names: by default, the requesting tab's. */
@@ -170,10 +292,17 @@ export const getConnectionsState = async (
 
 	const open = connectionId && getOpenConnection(connectionId);
 
-	if (!connectionId || !open) return { connections, active: null };
+	const failed = startupFailure && {
+		source: startupFailure.source,
+		maskedUrl: maskConnectionUrl(startupFailure.url),
+		message: startupFailure.message,
+	};
+
+	if (!connectionId || !open) return { connections, active: null, startupFailure: failed };
 
 	return {
 		connections,
+		startupFailure: failed,
 		active: {
 			id: saved.find((c) => sameConnection(c.url, open.url))?.id ?? null,
 			dbType: open.dbType,

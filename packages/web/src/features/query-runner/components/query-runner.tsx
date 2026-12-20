@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useExecuteQuery } from "../hooks/use-execute-query";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { RESULT_VIEWS } from "../utils/result-view";
 import type { CodeEditorHandle } from "./code-editor";
 import { QueryResultContainer } from "./query-result-container";
@@ -61,6 +62,8 @@ export const QueryRunner = ({
 	);
 
 	const execution = useExecuteQuery();
+	const { recordExecution } = useQueryHistoryStore();
+	const [hasSelection, setHasSelection] = useState(false);
 
 	const changeQuery = (text: string) => {
 		setQuery(text);
@@ -85,7 +88,11 @@ export const QueryRunner = ({
 			return;
 		}
 
-		execution.mutate(text);
+		execution.mutate(text, {
+			onSuccess: (data) =>
+				recordExecution({ query: text, durationMs: data.duration, rowCount: data.rowCount }),
+			onError: (error) => recordExecution({ query: text, error: error.message }),
+		});
 	};
 
 	useImperativeHandle(ref, () => ({
@@ -106,7 +113,9 @@ export const QueryRunner = ({
 				result={execution.data}
 				view={view}
 				onViewChange={setView}
-				onRun={() => run(query)}
+				// Monaco keeps its selection when the button takes focus, so it is still readable here.
+				onRun={() => run(editorRef.current?.getExecutableQuery() ?? query)}
+				hasSelection={hasSelection}
 			>
 				{children?.(query)}
 			</RunnerHeader>
@@ -120,6 +129,7 @@ export const QueryRunner = ({
 					onQueryChange={changeQuery}
 					onExecuteQuery={run}
 					onSaveQuery={onSaveQuery}
+					onSelectionChange={setHasSelection}
 				/>
 			</Suspense>
 

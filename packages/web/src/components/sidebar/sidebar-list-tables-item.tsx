@@ -27,7 +27,8 @@ export const SidebarListTablesItem = ({
 		<li className="group">
 			<SidebarRow
 				isActive={isActive}
-				className="gap-0.5"
+				// The row is a div, so it shows keyboard focus on its link.
+				className="gap-0.5 has-[a:focus-visible]:bg-sidebar-accent has-[a:focus-visible]:text-sidebar-accent-foreground"
 			>
 				<div>
 					<Link

@@ -1,7 +1,7 @@
 ---
 title: Getting Started
-description: "Run db-studio with npx, connect it through DATABASE_URL in your .env file or --database-url, and use the CLI options for ports, env files, and package scripts."
-lastmod: "2026-10-18"
+description: "Run db-studio with npx, connect it through DATABASE_URL in your .env or .env.local file or --database-url, and use the CLI options for ports, env files, and package scripts."
+lastmod: "2026-12-20"
 ---
 
 import { DEFAULTS } from "@db-studio/shared/constants";
@@ -19,10 +19,10 @@ This runs the latest version of db-studio using your current folder as the proje
 
 db-studio looks for your database connection in this order:
 
-1. Checks for a `.env` file in your current folder
-2. If not found, searches parent folders until it finds one
-3. Reads `DATABASE_URL` from that file
-4. If `DATABASE_URL` isn't in the file, checks your system environment variables
+1. Uses `DATABASE_URL` from your system environment variables, if set
+2. Otherwise checks for a `.env` or `.env.local` file in your current folder
+3. If neither is there, searches parent folders and stops at the first one that has either file
+4. Reads `DATABASE_URL` from those files; when both exist, `.env.local` overrides `.env`
 5. If there is still no URL, the app opens on the Connect page, where you paste one
 
 ### Saved connections
@@ -37,7 +37,7 @@ The server listens on `127.0.0.1` only. To reach it from another machine, set `H
 
 ### Setting Up Your Database Connection
 
-Create a `.env` file in your project:
+Create a `.env` file in your project (or `.env.local`, as Next.js, Vite and TanStack projects use):
 
 ```bash
 # .env
@@ -51,11 +51,13 @@ npx db-studio
 ```
 
 db-studio will:
-1. Find and read your `.env` file
+1. Find and read your `.env` and `.env.local` files
 2. Start a server on port <code>{DEFAULTS.PORT}</code>
-3. Print the address, <code>{`http://localhost:${DEFAULTS.PORT}`}</code>, for you to open in your browser
+3. Open <code>{`http://localhost:${DEFAULTS.PORT}`}</code> in your browser
 
-Add `--open` to open it in your browser automatically.
+The browser opens only when db-studio runs in a terminal. In CI, or when its output is piped
+(scripts, the desktop app), it just prints the address. Pass `--no-open` to never open it, or
+`--open` to always open it.
 
 ## Command Options
 
@@ -63,15 +65,16 @@ You can customize how db-studio runs with these options:
 
 | Option | What It Does | Example |
 |--------|--------------|---------|
-| `-e, --env <path>` | Use a specific `.env` file | `npx db-studio --env .env.local` |
-| `--no-env` | Do not read a `.env` file | `npx db-studio --no-env` |
+| `-e, --env <path>` | Use only this env file instead of `.env` and `.env.local` | `npx db-studio --env .env.staging` |
+| `--no-env` | Do not read a `.env` or `.env.local` file | `npx db-studio --no-env` |
 | `-n, --var-name <name>` | Use a different variable name instead of `DATABASE_URL` | `npx db-studio --var-name MY_DB_URL` |
 | `-p, --port <number>` | Change the server port (default is {DEFAULTS.PORT}) | `npx db-studio --port 4000` |
 | `--host <address>` | Listen on another address (default is 127.0.0.1); off loopback, db-studio asks for a password | `npx db-studio --host 0.0.0.0` |
 | `-d, --database-url <url>` | Provide connection string directly without `.env` file | `npx db-studio -d "postgresql://user:pass@localhost:5432/mydb"` |
 | `--no-database-url` | Start without a database, even when one is configured | `npx db-studio --no-database-url` |
-| `--open` | Open db-studio in your browser once it starts | `npx db-studio --open` |
-| `--no-open` | Do not open the browser (the default) | `npx db-studio --no-open` |
+| `--sample` | Open the sample database instead of a configured one | `npx db-studio --sample` |
+| `--open` | Open the browser even when output is piped (opens by default in a terminal) | `npx db-studio --open` |
+| `--no-open` | Do not open the browser | `npx db-studio --no-open` |
 | `-s, --status` | Show whether a database URL is configured, without starting db-studio | `npx db-studio --status` |
 | `-v, --version` | Show the installed version | `npx db-studio --version` |
 | `-h, --help` | Show all available options | `npx db-studio --help` |
@@ -79,8 +82,8 @@ You can customize how db-studio runs with these options:
 ### Real Examples
 
 ```bash
-# Use a different env file for local development
-npx db-studio --env .env.local
+# Start without opening the browser
+npx db-studio --no-open
 
 # Use production env file with custom port
 npx db-studio --env .env.production --port 4444
@@ -119,7 +122,7 @@ When using `npm run` or `bun run`, add `--` before your options:
 
 ```bash
 # Local dev with custom env file
-npm run db:studio -- --env .env.local
+npm run db:studio -- --env .env.staging
 
 # Production with custom port
 bun run db:studio -- --env .env.production --port 4444

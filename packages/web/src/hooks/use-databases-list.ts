@@ -33,12 +33,14 @@ export const useInitializeDatabase = () => {
 		data: databases,
 		isLoading: isLoadingDatabases,
 		error: databasesError,
+		refetch: refetchDatabases,
 	} = useQuery(databasesListQuery);
 
 	const {
 		data: currentDatabase,
 		isLoading: isLoadingCurrentDatabase,
 		error: currentDatabaseError,
+		refetch: refetchCurrentDatabase,
 	} = useQuery({
 		queryKey: databaseKeys.current(),
 		queryFn: async () => (await getCurrentDatabase()).data.data.db,
@@ -57,5 +59,9 @@ export const useInitializeDatabase = () => {
 	return {
 		isInitialized: !isLoading && (selectedDatabase !== null || !databaseToSelect),
 		error: databasesError || currentDatabaseError,
+		retry: () => {
+			void refetchDatabases();
+			void refetchCurrentDatabase();
+		},
 	};
 };

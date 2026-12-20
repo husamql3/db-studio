@@ -29,7 +29,7 @@ No installation required:
 npx db-studio
 ```
 
-db-studio searches the current directory, then its parents, for a `.env` file with `DATABASE_URL`, then the environment. Without one, open the printed address and paste a connection URL on the Connect page.
+db-studio uses `DATABASE_URL` from your shell first. Otherwise it reads the `.env` and `.env.local` files (`.env.local` wins) in the nearest directory, starting from the current one, that has either file; it stops there even if they lack `DATABASE_URL`. Without a URL, paste a connection URL on the Connect page. In a terminal, db-studio opens your browser once it starts; pass `--no-open` to skip that.
 
 Every connection that opens is saved to `~/.dbstudio/connections.json`, readable only by your user, so you can switch between them from the sidebar. The server listens on `127.0.0.1` only; to serve it on your network, set `HOST` and list the hostname or IP you connect through in `ALLOWED_HOSTS`. db-studio then asks for a password: any username, and the password printed at startup or set in `DB_STUDIO_PASSWORD`.
 
@@ -56,15 +56,16 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 
 | Flag                       | Description                                              | Example                                          |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------ |
-| `-e, --env <path>`         | Use a specific `.env` file                               | `npx db-studio --env .env.local`                 |
-| `--no-env`                 | Do not read a `.env` file                                | `npx db-studio --no-env`                         |
+| `-e, --env <path>`         | Use only this env file                                   | `npx db-studio --env .env.staging`               |
+| `--no-env`                 | Do not read a `.env` or `.env.local` file                | `npx db-studio --no-env`                         |
 | `-n, --var-name <name>`    | Read a different environment variable                    | `npx db-studio --var-name MY_DB_URL`             |
 | `-p, --port <number>`      | Change the server port (default: 3333)                   | `npx db-studio --port 4000`                      |
 | `--host <address>`         | Listen on another address (default: 127.0.0.1)           | `npx db-studio --host 0.0.0.0`                   |
 | `-d, --database-url <url>` | Pass the connection string directly                      | `npx db-studio -d "postgresql://localhost/mydb"` |
 | `--no-database-url`        | Start on the Connect page, even when a URL is configured | `npx db-studio --no-database-url`                |
-| `--open`                   | Open db-studio in your browser once it starts            | `npx db-studio --open`                           |
-| `--no-open`                | Do not open the browser (the default)                    | `npx db-studio --no-open`                        |
+| `--sample`                 | Open the sample database instead of a configured one     | `npx db-studio --sample`                         |
+| `--open`                   | Open the browser even when output is piped               | `npx db-studio --open`                           |
+| `--no-open`                | Do not open the browser                                  | `npx db-studio --no-open`                        |
 | `-s, --status`             | Show whether a database URL is configured, then exit     | `npx db-studio --status`                         |
 | `-v, --version`            | Show the installed version                               | `npx db-studio --version`                        |
 | `-h, --help`               | Show all options                                         | `npx db-studio --help`                           |

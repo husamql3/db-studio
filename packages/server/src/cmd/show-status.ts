@@ -10,7 +10,7 @@ export const showStatus = async (flags: CliFlags) => {
 
 	const { varName } = flags;
 	const dotenv = await loadEnv(flags.env);
-	const databaseUrl = startupDatabaseUrl(flags, process.env, dotenv.vars, dotenv.path);
+	const databaseUrl = startupDatabaseUrl(flags, process.env, dotenv);
 
 	if (databaseUrl) {
 		outro(color.green(`✓ Database connection configured (using ${databaseUrl.source})`));
@@ -27,10 +27,15 @@ export const showStatus = async (flags: CliFlags) => {
 					.join(", ")}`,
 			),
 		);
-		console.log(color.dim(`  • Add ${varName} to your .env file or set it in process.env`));
+		console.log(
+			color.dim(
+				`  • Add ${varName} to your .env or .env.local file, or set it in process.env`,
+			),
+		);
 		console.log(color.dim("  • Use -d flag: db-studio -d <url>"));
 		console.log(color.dim("  • Use -e flag: db-studio -e <path-to-env>"));
-		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>\n"));
+		console.log(color.dim("  • Use -n flag: db-studio -n <var-name>"));
+		console.log(color.dim("  • No database yet? db-studio --sample opens a sample one\n"));
 
 		outro(color.yellow("⚠ No database connection configured"));
 	}

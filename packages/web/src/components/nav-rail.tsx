@@ -9,6 +9,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@db-studio/ui/dropdown-menu";
+import { Kbd } from "@db-studio/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
@@ -26,25 +27,38 @@ import {
 import type { ReactNode } from "react";
 import { LuGithub } from "react-icons/lu";
 import {
+	ASSISTANT_SHORTCUT_LABEL,
 	AssistantSidebar,
 	preloadAssistant,
 	useAssistantStatus,
 } from "@/features/ai-assistant";
+import { SIDEBAR_SHORTCUT, useSidebar } from "@/hooks/use-sidebar";
 import { useTheme } from "@/hooks/use-theme";
 import { sectionLink, useEngineSections, useOpenTable, useSection } from "@/lib/sections";
 import { openAssistant } from "@/stores/assistant-request.store";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
 import { CONSTANTS } from "@/utils/constants";
 
 const railTile =
 	"relative flex h-12 w-full shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-const RailTip = ({ label, children }: { label: string; children: ReactNode }) => (
+const RailTip = ({
+	label,
+	shortcut,
+	children,
+}: {
+	label: string;
+	shortcut?: string;
+	children: ReactNode;
+}) => (
 	<Tooltip>
 		<TooltipTrigger asChild>{children}</TooltipTrigger>
-		<TooltipContent side="right">
+		<TooltipContent
+			side="right"
+			className="flex items-center gap-2"
+		>
 			<p>{label}</p>
+			{shortcut && <Kbd>{shortcut}</Kbd>}
 		</TooltipContent>
 	</Tooltip>
 );
@@ -76,20 +90,19 @@ const RailSections = () => {
 };
 
 const SidebarToggle = () => {
-	const {
-		sidebar: { mode },
-		toggleSidebar,
-	} = usePersonalPreferencesStore();
-
-	const isOpen = mode !== "hidden";
+	const { mode, toggle } = useSidebar();
 
 	return (
-		<RailTip label={isOpen ? "Hide sidebar" : "Show sidebar"}>
+		<RailTip
+			label={mode === "hidden" ? "Show sidebar" : "Hide sidebar"}
+			shortcut={SIDEBAR_SHORTCUT}
+		>
 			<button
 				type="button"
 				aria-label="Toggle sidebar"
+				data-sidebar-toggle
 				className={railTile}
-				onClick={toggleSidebar}
+				onClick={toggle}
 			>
 				<PanelLeft className="size-5" />
 			</button>
@@ -101,7 +114,10 @@ const AssistantButton = () => {
 	const { color, label } = useAssistantStatus();
 
 	return (
-		<RailTip label={label}>
+		<RailTip
+			label={label}
+			shortcut={ASSISTANT_SHORTCUT_LABEL}
+		>
 			<button
 				type="button"
 				aria-label="Open AI assistant"
@@ -112,6 +128,7 @@ const AssistantButton = () => {
 			>
 				<Sparkles className="size-5" />
 				<span
+					data-testid="chat-status-indicator"
 					className={cn(
 						"absolute top-2 right-2 size-2 rounded-full ring-2 ring-background",
 						color,

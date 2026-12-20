@@ -1,6 +1,6 @@
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { useState } from "react";
-import { SavedQueriesSidebar } from "@/features/saved-queries";
+import { SavedQueriesSidebar, useQueriesStore } from "@/features/saved-queries";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { isKeyValue } from "@/lib/sections";
 import { SidebarContentSchemaTree } from "./sidebar-content-schema-tree";
@@ -9,7 +9,9 @@ type View = "queries" | "tables";
 
 export const SidebarContentQueriesList = () => {
 	const engine = useDatabaseEngine();
-	const [view, setView] = useState<View>("queries");
+	const { queries } = useQueriesStore();
+	// Nothing saved yet: the tables are what there is to look at.
+	const [view, setView] = useState<View>(queries.length > 0 ? "queries" : "tables");
 
 	// Key-value engines have no tables or columns to browse.
 	if (engine && isKeyValue(engine)) return <SavedQueriesSidebar />;

@@ -3,7 +3,11 @@ import type { FilterDialect } from "@/adapters/sql-filters.js";
 
 export const quoteMssqlIdent = (name: string) => `[${name.replaceAll("]", "]]")}]`;
 
-export const mssqlFilters: FilterDialect = { quote: quoteMssqlIdent, ilike: "like" };
+export const mssqlFilters: FilterDialect = {
+	quote: quoteMssqlIdent,
+	ilike: "like",
+	likeEscape: "brackets",
+};
 
 /** A Unicode string literal; T-SQL escapes a quote only by doubling it. */
 export const mssqlString = (value: string) => `N'${value.replaceAll("'", "''")}'`;

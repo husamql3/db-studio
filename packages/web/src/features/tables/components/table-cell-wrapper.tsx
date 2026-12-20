@@ -2,6 +2,7 @@ import { cn } from "@db-studio/ui/utils";
 import type { Cell, Table } from "@tanstack/react-table";
 import {
 	type ComponentProps,
+	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
 	useCallback,
@@ -30,6 +31,8 @@ interface TableCellWrapperProps extends ComponentProps<"div"> {
 	columnId: string;
 	isEditing: boolean;
 	isFocused: boolean;
+	/** The one cell in the grid's Tab order. */
+	isTabStop: boolean;
 	isSelected: boolean;
 	/**
 	 * Whether the cell's editor popover is open. Given, Escape and Tab end an edit whose editor
@@ -45,6 +48,7 @@ export function TableCellWrapper({
 	columnId,
 	isEditing,
 	isFocused,
+	isTabStop,
 	isSelected,
 	editorOpen,
 	ref,
@@ -70,6 +74,16 @@ export function TableCellWrapper({
 	useEffect(() => {
 		if (isFocused && !isEditing) elementRef.current?.focus();
 	}, [isFocused, isEditing]);
+
+	// Tab into a grid with nothing focused lands here; make it the focused cell.
+	const onFocus = useCallback(
+		(event: FocusEvent<HTMLDivElement>) => {
+			if (event.target === event.currentTarget && !meta?.focusedCell) {
+				meta?.onCellClick?.(rowIndex, columnId);
+			}
+		},
+		[meta, rowIndex, columnId],
+	);
 
 	const hasUpdate = useUpdateCellStore(
 		(state) => !!meta && !!state.getUpdate(cell.row.original, columnId, meta.editScope),
@@ -170,10 +184,26 @@ export function TableCellWrapper({
 				return;
 			}
 
-			if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+			// F filters by the cell's column instead of starting an edit with it.
+			if (
+				event.key.toLowerCase() === "f" &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				meta?.onColumnFilter
+			) {
 				event.preventDefault();
 				event.stopPropagation();
-				meta?.onCellEditingStart?.(rowIndex, columnId);
+				meta.onColumnFilter(columnId);
+
+				return;
+			}
+
+			// `/` falls through to the page's search shortcut instead of starting an edit.
+			if (event.key.length === 1 && event.key !== "/" && !event.ctrlKey && !event.metaKey) {
+				event.preventDefault();
+				event.stopPropagation();
+				meta?.onCellEditingStart?.(rowIndex, columnId, event.key);
 			}
 		},
 		[onKeyDownProp, isFocused, isEditing, editorOpen, meta, rowIndex, columnId],
@@ -192,7 +222,7 @@ export function TableCellWrapper({
 			data-focused={isFocused ? "" : undefined}
 			data-selected={isSelected ? "" : undefined}
 			data-has-update={hasUpdate ? "" : undefined}
-			tabIndex={isFocused && !isEditing ? 0 : -1}
+			tabIndex={isTabStop && !isEditing ? 0 : -1}
 			className={cn(
 				"size-full px-2 py-1.5 text-left text-sm outline-none has-data-[slot=checkbox]:pt-2.5",
 				"**:data-[slot=grid-cell-content]:line-clamp-1",
@@ -207,6 +237,7 @@ export function TableCellWrapper({
 				className,
 			)}
 			onClick={onClick}
+			onFocus={onFocus}
 			onContextMenu={onContextMenu}
 			onDoubleClick={onDoubleClick}
 			onMouseDown={onMouseDown}

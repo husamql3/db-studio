@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { editScope, GridCell } from "../../../../tests/cell";
+import { editScope, FocusedGridCell, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 
@@ -43,5 +43,38 @@ describe("TableTextCell", () => {
 			"a",
 			"b",
 		]);
+	});
+
+	it("replaces the text with what is typed on the focused cell", async () => {
+		const customer = { id: 1, name: "Amara Okafor" };
+		render(
+			<FocusedGridCell
+				column={column("name")}
+				row={customer}
+			/>,
+		);
+
+		await userEvent.keyboard("Ada{Enter}");
+
+		expect(
+			useUpdateCellStore.getState().getUpdate(customer, "name", editScope)?.newValue,
+		).toBe("Ada");
+	});
+
+	it("edits the existing text when Enter opens the editor", async () => {
+		const customer = { id: 1, name: "Amara Okafor" };
+		render(
+			<FocusedGridCell
+				column={column("name")}
+				row={customer}
+			/>,
+		);
+
+		await userEvent.keyboard("{Enter}");
+		await userEvent.keyboard(" Jr{Enter}");
+
+		expect(
+			useUpdateCellStore.getState().getUpdate(customer, "name", editScope)?.newValue,
+		).toBe("Amara Okafor Jr");
 	});
 });

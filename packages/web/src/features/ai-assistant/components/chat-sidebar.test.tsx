@@ -33,6 +33,9 @@ vi.mock("../hooks/use-ai-quota", () => ({
 	}),
 }));
 
+// The open-table context has its own tests (chat-context.test.tsx); these render no router.
+vi.mock("../hooks/use-active-view", () => ({ useActiveView: () => ({}) }));
+
 vi.mock("@/hooks/use-tables-list", () => ({
 	useTablesList: () => ({
 		tablesList: [
@@ -50,7 +53,7 @@ const Wrapper = ({ children }: { children: ReactNode }) => (
 
 const renderRunnerWithAssistant = (currentQuery = "") =>
 	render(
-		<>
+		<Wrapper>
 			<RunnerHeader
 				query={currentQuery}
 				isExecuting={false}
@@ -60,8 +63,7 @@ const renderRunnerWithAssistant = (currentQuery = "") =>
 				onRun={vi.fn()}
 			/>
 			<ChatSidebar />
-		</>,
-		{ wrapper: Wrapper },
+		</Wrapper>,
 	);
 
 beforeEach(() => {
@@ -81,8 +83,9 @@ describe("Generate with AI", () => {
 	it("opens the assistant with its input focused and sends nothing", async () => {
 		renderRunnerWithAssistant();
 
+		const button = await screen.findByRole("button", { name: "Generate a query with AI" });
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Generate a query with AI" }));
+			fireEvent.click(button);
 		});
 
 		const input = await screen.findByPlaceholderText(/Describe the query you need/);
@@ -93,8 +96,9 @@ describe("Generate with AI", () => {
 	it("still sends Optimize with AI right away, since it carries the query", async () => {
 		renderRunnerWithAssistant("SELECT * FROM satellites");
 
+		const button = await screen.findByRole("button", { name: "Optimize the query with AI" });
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Optimize the query with AI" }));
+			fireEvent.click(button);
 		});
 
 		expect(sendMessage).toHaveBeenCalledWith(
@@ -106,6 +110,7 @@ describe("Generate with AI", () => {
 describe("starter suggestions", () => {
 	it("offers prompts about the connected database's own tables", async () => {
 		renderRunnerWithAssistant();
+		await screen.findByRole("button", { name: "Generate a query with AI" });
 
 		await act(async () => {
 			useOverlayStore.getState().openOverlay("ai-assistant.chat");

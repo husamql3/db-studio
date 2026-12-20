@@ -50,6 +50,8 @@ export const requestHeaders = () => {
 export type ApiError = Error & {
 	status?: number;
 	details?: string;
+	/** The ID the request was sent with, which the server log and error report carry too. */
+	requestId?: string;
 };
 
 /** The server's details when it sent any, else the error message, else `fallback`. */
@@ -121,7 +123,12 @@ const setupInterceptors = (instance: AxiosInstance) => {
 
 			const apiError: ApiError = Object.assign(
 				new Error(data?.error ?? error.message ?? "An error occurred"),
-				{ status: error.response?.status, details: data?.details },
+				{
+					status: error.response?.status,
+					details: data?.details,
+					requestId:
+						data?.requestId ?? error.config?.headers.get(HEADERS.REQUEST_ID)?.toString(),
+				},
 			);
 
 			return Promise.reject(apiError);

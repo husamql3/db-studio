@@ -36,4 +36,24 @@ describe("Mongo pipeline builder", () => {
 		});
 		expect(buildMatchStage([])).toEqual({});
 	});
+
+	// `is null` arrives with an empty value; `contains` must not read its value as a number,
+	// boolean or ObjectId, nor its regex characters as a pattern.
+	it("matches null without a value, and contains as a literal case-insensitive regex", () => {
+		expect(
+			buildMatchStage([
+				{ columnName: "notes", operator: "is null", value: "" },
+				{ columnName: "notes", operator: "is not null", value: "" },
+				{ columnName: "code", operator: "contains", value: "007" },
+				{ columnName: "path", operator: "not contains", value: "a.b(c)" },
+			]),
+		).toEqual({
+			$and: [
+				{ notes: null },
+				{ notes: { $ne: null } },
+				{ code: { $regex: "007", $options: "i" } },
+				{ path: { $not: { $regex: "a\\.b\\(c\\)", $options: "i" } } },
+			],
+		});
+	});
 });

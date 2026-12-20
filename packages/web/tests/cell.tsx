@@ -1,7 +1,8 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { getCoreRowModel, type TableMeta, useReactTable } from "@tanstack/react-table";
+import { useState } from "react";
 import { TableCell } from "@/features/tables/components/table-cell";
-import type { EditScope, TableRecord } from "@/features/tables/table.types";
+import type { EditingCell, EditScope, TableRecord } from "@/features/tables/table.types";
 import { toColumnDef } from "@/features/tables/utils/column-def";
 
 /** The table every `GridCell` edits. */
@@ -15,11 +16,15 @@ export const GridCell = ({
 	column,
 	row,
 	isEditing = true,
+	initialText,
+	onCellEditingStart,
 	onCellEditingStop,
 }: {
 	column: ColumnInfoSchemaType;
 	row: TableRecord;
 	isEditing?: boolean;
+	initialText?: string;
+	onCellEditingStart?: TableMeta<TableRecord>["onCellEditingStart"];
 	onCellEditingStop?: TableMeta<TableRecord>["onCellEditingStop"];
 }) => {
 	const position = { rowIndex: 0, columnId: column.columnName };
@@ -31,7 +36,8 @@ export const GridCell = ({
 		meta: {
 			editScope,
 			focusedCell: position,
-			editingCell: isEditing ? position : null,
+			editingCell: isEditing ? { ...position, initialText } : null,
+			onCellEditingStart,
 			onCellEditingStop,
 		},
 	});
@@ -42,6 +48,30 @@ export const GridCell = ({
 		<TableCell
 			cell={cell}
 			table={table}
+		/>
+	);
+};
+
+/** A focused, closed cell that opens its editor the way the grid does: on a key or Enter. */
+export const FocusedGridCell = ({
+	column,
+	row,
+}: {
+	column: ColumnInfoSchemaType;
+	row: TableRecord;
+}) => {
+	const [editing, setEditing] = useState<EditingCell | null>(null);
+
+	return (
+		<GridCell
+			column={column}
+			row={row}
+			isEditing={editing !== null}
+			initialText={editing?.initialText}
+			onCellEditingStart={(rowIndex, columnId, initialText) =>
+				setEditing({ rowIndex, columnId, initialText })
+			}
+			onCellEditingStop={() => setEditing(null)}
 		/>
 	);
 };

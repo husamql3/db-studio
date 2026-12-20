@@ -6,11 +6,15 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { type ReactElement, StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQueriesStore } from "@/features/saved-queries";
+import { tableKeys } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
+import { useDatabaseStore } from "@/stores/database.store";
 import { openInRunner } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { giveElementsAViewport } from "../../../../tests/viewport";
 import { QueryRunner } from "../components/query-runner";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { RunnerScreen } from "./runner-screen";
 
 /*
@@ -27,6 +31,13 @@ import { RunnerScreen } from "./runner-screen";
  * - A SQL read that matched nothing hides its column headers behind a bare "OK".
  * - After a failed run, the toolbar still shows the previous run's duration and row count.
  * - The scratchpad offers a Favorite button that does nothing.
+ * - An untouched scratchpad opens on a comment that runs nothing, instead of a query on a real
+ *   table.
+ * - The tables arriving after the runner opened replace what the user already typed, or never
+ *   replace the placeholder.
+ * - The starter query replaces a restored draft, a saved query or a routine's query.
+ * - A query that fails never reaches the history, so the user cannot get it back to fix it.
+ * - The history records the row count or duration of another run.
  */
 
 // Monaco does not run in happy-dom; a textarea stands in with the same props contract.
@@ -81,7 +92,7 @@ const typeQuery = async (text: string) =>
 
 const runQuery = async (text: string) => {
 	await typeQuery(text);
-	fireEvent.click(screen.getByRole("button", { name: "Run the query" }));
+	fireEvent.click(screen.getByRole("button", { name: "Run" }));
 };
 
 beforeEach(() => {
@@ -248,5 +259,121 @@ describe("RunnerScreen results", () => {
 		expect(await screen.findByRole("button", { name: "Suggest fix" })).toBeInTheDocument();
 		expect(screen.queryByText("12.50ms")).not.toBeInTheDocument();
 		expect(screen.queryByText("1 rows")).not.toBeInTheDocument();
+	});
+});
+
+describe("RunnerScreen starter query", () => {
+	const starter = 'SELECT * FROM "customers" LIMIT 50;\n';
+
+	// React Query tells its observers on the next tick; wait for it so the screen has the tables.
+	const loadTables = () =>
+		act(async () => {
+			queryClient.setQueryData(tableKeys.list("shop"), {
+				data: {
+					data: [
+						{ tableName: "customers", rowCount: 3 },
+						{ tableName: "orders", rowCount: 9 },
+					],
+				},
+			});
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+
+	beforeEach(() => {
+		connectTo("sqlite");
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		// The tables arrive only when a test puts them in the cache.
+		fakeServer({ "GET /tables": () => new Promise(() => {}) });
+		queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+	});
+
+	it("opens an untouched scratchpad on the first table", async () => {
+		await loadTables();
+		renderRunner();
+
+		expect((await editor()).value).toBe(starter);
+	});
+
+	it("swaps the placeholder for the starter when the tables load later", async () => {
+		renderRunner();
+		expect((await editor()).value).toBe(EDITOR_LANGUAGES.pgsql.placeholder);
+
+		await loadTables();
+
+		expect((await editor()).value).toBe(starter);
+	});
+
+	it("keeps what the user typed before the tables loaded", async () => {
+		renderRunner();
+		await typeQuery("SELECT 1");
+
+		await loadTables();
+
+		expect((await editor()).value).toBe("SELECT 1");
+	});
+
+	it("keeps a restored draft, a saved query and a routine's query", async () => {
+		await loadTables();
+		const first = renderRunner();
+		await typeQuery("SELECT email FROM customers");
+		first.unmount();
+
+		const restored = renderRunner();
+		expect((await editor()).value).toBe("SELECT email FROM customers");
+		restored.unmount();
+
+		const queryId = useQueriesStore.getState().addQuery("SELECT * FROM orders");
+		const saved = renderRunner(<RunnerScreen queryId={queryId} />);
+		expect((await editor()).value).toBe("SELECT * FROM orders");
+		saved.unmount();
+
+		renderRunner(<QueryRunner initialQuery="SELECT 2" />);
+		expect((await editor()).value).toBe("SELECT 2");
+	});
+});
+
+describe("RunnerScreen execution history", () => {
+	beforeEach(() => {
+		useQueryHistoryStore.setState({ entries: [] });
+	});
+
+	it("records a successful run with its row count and duration", async () => {
+		fakeServer({
+			"POST /query": {
+				data: {
+					data: result({
+						columns: ["id"],
+						rows: [{ id: 1 }, { id: 2 }],
+						rowCount: 2,
+						duration: 4.5,
+					}),
+				},
+			},
+		});
+		renderRunner();
+
+		await runQuery("SELECT id FROM customers;");
+
+		await vi.waitFor(() =>
+			expect(useQueryHistoryStore.getState().entries).toMatchObject([
+				{ query: "SELECT id FROM customers;", rowCount: 2, durationMs: 4.5 },
+			]),
+		);
+		expect(useQueryHistoryStore.getState().entries[0].error).toBeUndefined();
+	});
+
+	it("records a failed run with its error", async () => {
+		fakeServer({
+			"POST /query": { status: 400, data: { error: 'relation "missing" does not exist' } },
+		});
+		renderRunner();
+
+		await runQuery("SELECT * FROM missing;");
+
+		await vi.waitFor(() =>
+			expect(useQueryHistoryStore.getState().entries).toMatchObject([
+				{ query: "SELECT * FROM missing;", error: 'relation "missing" does not exist' },
+			]),
+		);
 	});
 });

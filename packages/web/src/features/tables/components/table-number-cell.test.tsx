@@ -1,13 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { TableRecord } from "@/features/tables/table.types";
-import { editScope, GridCell } from "../../../../tests/cell";
+import { editScope, FocusedGridCell, GridCell } from "../../../../tests/cell";
 import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
 
+const qty = (isNullable = true) =>
+	column("qty", { dataType: "number", dataTypeLabel: "int", isNullable });
+
 const numberCell = (row: TableRecord, isEditing = false, isNullable = true) => (
 	<GridCell
-		column={column("qty", { dataType: "number", dataTypeLabel: "int", isNullable })}
+		column={qty(isNullable)}
 		row={row}
 		isEditing={isEditing}
 	/>
@@ -39,6 +43,20 @@ describe("TableNumberCell", () => {
 		fireEvent.blur(screen.getByRole("spinbutton"));
 		rerender(numberCell({ id: 1, qty: 42 }));
 		expect(screen.getByRole("button", { name: "15" })).toBeInTheDocument();
+	});
+
+	it("replaces the number with a digit typed on the focused cell", async () => {
+		const row = { id: 1, qty: 8 };
+		render(
+			<FocusedGridCell
+				column={qty()}
+				row={row}
+			/>,
+		);
+
+		await userEvent.keyboard("42{Enter}");
+
+		expect(staged(row)).toBe(42);
 	});
 
 	it("stages the typed digits of a big integer exactly", () => {

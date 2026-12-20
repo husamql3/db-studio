@@ -22,16 +22,19 @@ import {
 	ArrowUp,
 	ChevronDown,
 	ChevronUp,
+	Filter,
 	Key,
 	Link,
 	Trash2,
 	X,
 } from "lucide-react";
+import { useRef } from "react";
 import { useSchemaLockReason } from "@/features/connections";
 import { openDropColumn } from "@/features/schema";
 import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useGridUrl } from "../hooks/use-grid-url";
+import { openGridFilter } from "../stores/grid-filter.store";
 import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableHeadRowProps {
@@ -53,6 +56,8 @@ export const TableHeadRow = ({
 	const schemaLock = useSchemaLockReason();
 
 	const { setSort } = useGridUrl();
+	// The column whose filter opens once its header menu has closed.
+	const filterColumn = useRef<string | null>(null);
 
 	const virtualColumns = columnVirtualizer.getVirtualItems();
 	const isAnyColumnResizing = table.getState().columnSizingInfo.isResizingColumn;
@@ -159,6 +164,13 @@ export const TableHeadRow = ({
 											<DropdownMenuContent
 												className="w-44"
 												align="start"
+												onCloseAutoFocus={(event) => {
+													if (filterColumn.current === null) return;
+													// Focus returning to the header would close the popup at once.
+													event.preventDefault();
+													openGridFilter(filterColumn.current);
+													filterColumn.current = null;
+												}}
 											>
 												{engine?.filterSort !== false && (
 													<>
@@ -185,6 +197,13 @@ export const TableHeadRow = ({
 																	Remove sort
 																</DropdownMenuItem>
 															)}
+
+															<DropdownMenuItem
+																onClick={() => (filterColumn.current = header.column.id)}
+															>
+																<Filter />
+																Filter by {header.column.id}
+															</DropdownMenuItem>
 														</DropdownMenuGroup>
 														<DropdownMenuSeparator />
 													</>

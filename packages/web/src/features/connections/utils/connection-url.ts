@@ -1,6 +1,7 @@
 import {
 	DATABASE_ENGINES,
 	DATABASE_TYPES,
+	dbTypeFromProtocol,
 	type ProtocolTraits,
 } from "@db-studio/shared/types";
 
@@ -51,6 +52,43 @@ export const FORM_ENGINES: readonly FormEngine[] = DATABASE_TYPES.flatMap((type)
 			: [],
 	);
 });
+
+/**
+ * Driver texts that say the server refuses a connection without TLS: PostgreSQL's `pg_hba.conf`
+ * refusal, MySQL's `require_secure_transport`, and the wording other servers and proxies use.
+ */
+const TLS_REQUIRED =
+	/no pg_hba\.conf entry .*no encryption|insecure transport are prohibited|SSL (?:connection )?is required|requires? (?:an? )?(?:SSL|TLS|encrypted)/i;
+
+/**
+ * `url` with SSL turned on the way the Fields form's switch does (`sslmode=require`,
+ * `rediss://`), when `error` says the server only accepts SSL; `undefined` otherwise, or when the
+ * engine has no switch or the URL already turned it on.
+ */
+export const sslRetryUrl = (url: string, error: string): string | undefined => {
+	if (!TLS_REQUIRED.test(error)) return undefined;
+	const [, typed = "", rest = ""] = url.match(/^([a-z][a-z0-9+.-]*):\/\/(.*)$/is) ?? [];
+	const dbType = dbTypeFromProtocol(typed.toLowerCase());
+
+	const tls = FORM_ENGINES.find(
+		(engine) => engine.tls && dbTypeFromProtocol(engine.scheme) === dbType,
+	)?.tls;
+
+	if (!dbType || !tls) return undefined;
+
+	if ("scheme" in tls) {
+		return typed.toLowerCase() === tls.scheme ? undefined : `${tls.scheme}://${rest}`;
+	}
+
+	const [key] = tls.param.split("=");
+	const existing = new RegExp(`([?&])${key}=[^&#]*`, "i");
+
+	const next = existing.test(url)
+		? url.replace(existing, `$1${tls.param}`)
+		: `${url}${url.includes("?") ? "&" : "?"}${tls.param}`;
+
+	return next === url ? undefined : next;
+};
 
 export interface ConnectionFields {
 	host: string;

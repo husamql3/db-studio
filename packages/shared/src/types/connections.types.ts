@@ -27,6 +27,8 @@ export type ConnectionSummarySchemaType = {
 	dbType: DatabaseTypeSchema;
 	/** The URL with its password and auth token replaced by `••••`. */
 	maskedUrl: string;
+	/** The bundled sample database, which the app can reset to its seeded rows. */
+	isSample: boolean;
 };
 
 export type ConnectionsStateSchemaType = {
@@ -45,6 +47,11 @@ export type ConnectionsStateSchemaType = {
 		/** The session refuses writes, so the app offers none. */
 		readOnly: boolean;
 	} | null;
+	/**
+	 * The database URL from the env files or the shell that did not open at startup, until it opens
+	 * or is dismissed; `source` is where it came from, such as `DATABASE_URL in .env`.
+	 */
+	startupFailure: { source: string; maskedUrl: string; message: string } | null;
 };
 
 export const connectUrlSchema = z.object({
@@ -62,3 +69,27 @@ export const updateConnectionSchema = z.object({
 });
 
 export type UpdateConnectionSchemaType = z.infer<typeof updateConnectionSchema>;
+
+/**
+ * A database the server found on its own machine for the Connect page: never the URL itself.
+ * A `url` was read from a `.env` file or names a database file, and opens by `id`; a `port` is a
+ * server listening on its engine's default loopback port, which the Fields form fills in.
+ */
+export type DiscoveredConnectionSchemaType = {
+	dbType: DatabaseTypeSchema;
+	/** The URL scheme, which names the product (`sqlite` is SQLite, not libSQL or D1). */
+	scheme: string;
+} & (
+	| {
+			kind: "url";
+			/** Stable for the same URL; `POST /connections/discover/:id/connect` opens it. */
+			id: string;
+			/** The variable (`POSTGRES_URL`) or the file's path from the working directory. */
+			label: string;
+			/** The `.env` file the variable is in, for a variable. */
+			envFile?: string;
+			/** The URL with its password and auth token replaced by `••••`. */
+			maskedUrl: string;
+	  }
+	| { kind: "port"; port: number }
+);

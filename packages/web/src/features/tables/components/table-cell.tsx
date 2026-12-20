@@ -58,8 +58,18 @@ export const TableCell = ({
 	const isEditing =
 		meta?.editingCell?.rowIndex === rowIndex && meta?.editingCell?.columnId === columnId;
 
+	const isTabStop =
+		meta?.tabStopCell?.rowIndex === rowIndex && meta?.tabStopCell?.columnId === columnId;
+
 	const isSelected = meta?.getIsCellSelected?.(rowIndex, columnId) ?? false;
-	const copy = <CopyButton value={copyText} />;
+
+	// Shown on hover only; the keyboard copies the focused cell with Ctrl+C.
+	const copy = (
+		<CopyButton
+			value={copyText}
+			tabIndex={-1}
+		/>
+	);
 
 	if (meta?.editReason) {
 		return (
@@ -71,6 +81,7 @@ export const TableCell = ({
 					columnId={columnId}
 					isEditing={false}
 					isFocused={isFocused}
+					isTabStop={isTabStop}
 					isSelected={isSelected}
 					aria-readonly="true"
 					title={meta.editReason}
@@ -97,6 +108,7 @@ export const TableCell = ({
 				rowIndex={rowIndex}
 				isEditing={isEditing}
 				isFocused={isFocused}
+				isTabStop={isTabStop}
 				isSelected={isSelected}
 			/>
 			{copy}

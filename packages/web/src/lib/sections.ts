@@ -112,7 +112,7 @@ export const SECTIONS = [
 		id: "visualizer",
 		label: "Visualizer",
 		description: "See the tables and how they relate",
-		keywords: ["diagram", "relations", "erd"],
+		keywords: ["diagram", "relations", "er", "erd", "schema", "graph"],
 		icon: Workflow,
 		sidebar: null,
 		idParam: null,
