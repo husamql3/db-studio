@@ -41,6 +41,9 @@
       "dependsOn": [
         "@db-studio/web#build"
       ],
+      "passThroughEnv": [
+        "DB_STUDIO_PROXY_URL"
+      ],
       "cache": false,
       "persistent": true
     },
