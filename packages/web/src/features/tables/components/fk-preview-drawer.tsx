@@ -13,7 +13,7 @@ import { useTableCols } from "@/hooks/use-table-cols";
 import { useTableData } from "@/hooks/use-table-data";
 import { tableLink } from "@/lib/sections";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { cellText } from "@/utils/cell-codec";
+import { cellText, readCellValue } from "@/utils/cell-codec";
 import { type FkPreview, useFkPreviewStore } from "../stores/fk-preview.store";
 import { toColumnDef } from "../utils/column-def";
 
@@ -60,6 +60,8 @@ const FkDrawerContent = ({ tableName, schemaName, columnName, value }: FkPreview
 		() =>
 			tableCols?.map((col) => ({
 				...toColumnDef(col),
+				// Read as the grid reads it, so the cell and its copy button show the grid's text.
+				accessorFn: (row) => readCellValue(row[col.columnName], col),
 				cell: ({ getValue }) => cellText(getValue()),
 			})) ?? [],
 		[tableCols],
