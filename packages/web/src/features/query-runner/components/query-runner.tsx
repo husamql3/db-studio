@@ -69,7 +69,7 @@ export const QueryRunner = ({
 
 	const run = (text: string) => {
 		if (!text.trim()) {
-			toast.error("Query is empty!");
+			toast.error("Query is empty");
 
 			return;
 		}
