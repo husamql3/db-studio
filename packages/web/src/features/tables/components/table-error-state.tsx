@@ -1,4 +1,6 @@
 import { Button } from "@db-studio/ui/button";
+import { Link } from "@tanstack/react-router";
+import { ReportProblemLink } from "@/components/report-problem-link";
 import type { ApiError } from "@/shared/api";
 import { useGridUrl } from "../hooks/use-grid-url";
 
@@ -15,11 +17,17 @@ export const TableErrorState = ({
 }) => {
 	const { filters, applyFilters, cursor, goToPage } = useGridUrl();
 	const error = errorTableData || errorTableCols;
+	// The server answers 503 when the database refuses, drops or times out the connection.
+	const isDatabaseUnreachable = error?.status === 503;
 
 	let errorTitle = "Something went wrong";
 	let errorDescription = error?.message || "An unexpected error occurred";
 
-	if (error?.status === 404) {
+	if (isDatabaseUnreachable) {
+		errorTitle = "Database unreachable";
+		errorDescription =
+			error?.message || "The database is not responding. Check that it is running.";
+	} else if (error?.status === 404) {
 		errorTitle = "Table not found";
 		errorDescription =
 			error.message || `The table "${tableName}" does not exist or has been deleted`;
@@ -60,6 +68,15 @@ export const TableErrorState = ({
 				>
 					Retry
 				</Button>
+				{isDatabaseUnreachable && (
+					<Button
+						variant="outline"
+						asChild
+					>
+						<Link to="/connect">Switch connection</Link>
+					</Button>
+				)}
+				{error && <ReportProblemLink error={error} />}
 			</div>
 		</div>
 	);

@@ -10,6 +10,10 @@ export const FILTER_OPERATORS = [
 	"<=",
 	"is",
 	"is not",
+	"is null",
+	"is not null",
+	"contains",
+	"not contains",
 	"like",
 	"not like",
 	"ilike",
@@ -19,7 +23,7 @@ export const FILTER_OPERATORS = [
 export type FilterOperator = (typeof FILTER_OPERATORS)[number];
 
 export const filterSchema = z.object({
-	columnName: z.string(),
+	columnName: z.string().min(1),
 	operator: z.enum(FILTER_OPERATORS),
 	value: z.string(),
 });
@@ -31,7 +35,7 @@ export const sortDirections = ["asc", "desc"] as const;
 export type SortDirection = (typeof sortDirections)[number];
 
 export const sortSchema = z.object({
-	columnName: z.string(),
+	columnName: z.string().min(1),
 	direction: z.enum(sortDirections),
 });
 

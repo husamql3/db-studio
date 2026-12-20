@@ -7,8 +7,18 @@ import { useMonacoEditor } from "@/hooks/use-monaco-editor";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
 import { registerSqlLanguage } from "../utils/sql-language";
 
-export type CodeEditorHandle = { format: () => void; selection: () => string };
+export type CodeEditorHandle = {
+	format: () => void;
+	/** The highlighted text, or the whole editor when nothing but whitespace is highlighted. */
+	getExecutableQuery: () => string;
+};
 
+const formatDocument = (editor: monaco.editor.IStandaloneCodeEditor) => {
+	editor.trigger("keyboard", "editor.action.formatDocument", {});
+	toast.success("Query formatted");
+};
+
+/** The highlighted text, or "" when the selection is empty or only whitespace. */
 const selectedText = (editor: monaco.editor.ICodeEditor) => {
 	const selection = editor.getSelection();
 
@@ -18,27 +28,26 @@ const selectedText = (editor: monaco.editor.ICodeEditor) => {
 	return text.trim() ? text : "";
 };
 
-const formatDocument = (editor: monaco.editor.IStandaloneCodeEditor) => {
-	editor.trigger("keyboard", "editor.action.formatDocument", {});
-	toast.success("Query formatted");
-};
+const executableQuery = (editor: monaco.editor.ICodeEditor) =>
+	selectedText(editor) || editor.getValue();
 
 export const CodeEditor = ({
 	ref,
 	initialQuery,
 	language,
 	onQueryChange,
-	onSelectionChange,
 	onExecuteQuery,
 	onSaveQuery,
+	onSelectionChange,
 }: {
 	ref: Ref<CodeEditorHandle>;
 	initialQuery: string;
 	language: EditorLanguage;
 	onQueryChange: (query: string) => void;
-	onSelectionChange: (hasSelection: boolean) => void;
 	onExecuteQuery: (query: string) => void;
 	onSaveQuery?: (query: string) => void;
+	/** Whether some non-whitespace text is highlighted, so Run runs only that. */
+	onSelectionChange?: (hasSelection: boolean) => void;
 }) => {
 	const hostRef = useRef<HTMLDivElement>(null);
 	const { editorRef, create } = useMonacoEditor();
@@ -49,20 +58,26 @@ export const CodeEditor = ({
 	useImperativeHandle(
 		ref,
 		() => ({
-			selection: () => (editorRef.current ? selectedText(editorRef.current) : ""),
 			format: () => {
 				if (editorRef.current) formatDocument(editorRef.current);
 			},
+			getExecutableQuery: () => (editorRef.current ? executableQuery(editorRef.current) : ""),
 		}),
 		[],
 	);
 
 	// The editor is created once per query; reading these through a ref keeps a new callback or
 	// the schema loading from recreating it mid-typing.
-	const latest = useRef({ onQueryChange, onExecuteQuery, onSaveQuery, tables });
+	const latest = useRef({
+		onQueryChange,
+		onExecuteQuery,
+		onSaveQuery,
+		onSelectionChange,
+		tables,
+	});
 
 	useEffect(() => {
-		latest.current = { onQueryChange, onExecuteQuery, onSaveQuery, tables };
+		latest.current = { onQueryChange, onExecuteQuery, onSaveQuery, onSelectionChange, tables };
 	});
 
 	useEffect(() => {
@@ -97,8 +112,12 @@ export const CodeEditor = ({
 			},
 		});
 
-		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-			latest.current.onExecuteQuery(selectedText(editor) || editor.getValue());
+		// An action, not a command, so tests and the command palette can trigger it by id.
+		editor.addAction({
+			id: "runner.execute",
+			label: "Run Query",
+			keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+			run: () => latest.current.onExecuteQuery(executableQuery(editor)),
 		});
 
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () =>
@@ -109,18 +128,20 @@ export const CodeEditor = ({
 			latest.current.onSaveQuery?.(editor.getValue());
 		});
 
+		latest.current.onSelectionChange?.(false);
+
 		disposables.push(
-			editor.onDidChangeCursorSelection(() =>
-				onSelectionChange(Boolean(selectedText(editor))),
-			),
 			editor.onDidChangeModelContent(() => latest.current.onQueryChange(editor.getValue())),
+			editor.onDidChangeCursorSelection(() =>
+				latest.current.onSelectionChange?.(selectedText(editor) !== ""),
+			),
 		);
 
 		return () => {
 			for (const disposable of disposables) disposable.dispose();
 			editor.dispose();
 		};
-	}, [initialQuery, language, dbType, onSelectionChange]);
+	}, [initialQuery, language, dbType]);
 
 	return (
 		<div

@@ -10,21 +10,22 @@ import { RESULT_VIEWS, type ResultView } from "../utils/result-view";
 
 export const RunnerHeader = ({
 	query,
-	hasSelection,
 	isExecuting,
 	result,
 	view,
 	onViewChange,
 	onRun,
+	hasSelection = false,
 	children,
 }: {
 	query: string;
-	hasSelection: boolean;
 	isExecuting: boolean;
 	result: ExecuteQueryResult | undefined;
 	view: ResultView;
 	onViewChange: (view: ResultView) => void;
 	onRun: () => void;
+	/** Text is highlighted in the editor, so Run runs only that. */
+	hasSelection?: boolean;
 	children?: ReactNode;
 }) => (
 	<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center justify-between bg-background text-foreground sticky top-0 left-0 right-0 z-0">
@@ -36,7 +37,7 @@ export const RunnerHeader = ({
 				className="border-l-0 border-r border-border bg-green-700 text-white hover:bg-green-800 disabled:opacity-50"
 				onClick={onRun}
 				disabled={isExecuting}
-				aria-label={hasSelection ? "Run selection" : "Run the query"}
+				aria-label={hasSelection ? "Run selection" : "Run"}
 			>
 				{hasSelection ? "Run selection" : "Run"}
 				{isMac ? <Command className="size-3" /> : <span className="text-xs">Ctrl</span>}

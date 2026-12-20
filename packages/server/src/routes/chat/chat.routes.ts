@@ -99,10 +99,10 @@ export const chatRoutes = (proxyUrl: string) =>
 		.post(
 			"/",
 			async ({ body: { messages, data, provider, model }, headers, set }) => {
-				const { db, conversationId, includeSchema } = data;
+				const { db, conversationId, includeSchema, ...activeView } = data;
 
 				const systemPrompt = includeSchema
-					? await schemaPrompt(requestAdapter(), db)
+					? await schemaPrompt(requestAdapter(), db, activeView)
 					: NO_SCHEMA_PROMPT;
 
 				const payload: ProxyChatRequestSchemaType = {

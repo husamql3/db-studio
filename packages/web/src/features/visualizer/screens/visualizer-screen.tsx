@@ -9,7 +9,7 @@ export const VisualizerScreen = () => (
 );
 
 const SchemaGraph = () => {
-	const { tables, edges, isLoading, error } = useSchemaGraph();
+	const { tables, edges, schemaFilter, isLoading, error } = useSchemaGraph();
 
 	if (isLoading) {
 		return (
@@ -40,10 +40,11 @@ const SchemaGraph = () => {
 			<VisualizerCanvas
 				tables={tables}
 				edges={edges}
+				schemaFilter={schemaFilter}
 			/>
 			{edges.length === 0 && (
-				<p className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
-					This database has no foreign keys.
+				<p className="pointer-events-none absolute top-11 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+					No foreign keys between these tables.
 				</p>
 			)}
 		</div>

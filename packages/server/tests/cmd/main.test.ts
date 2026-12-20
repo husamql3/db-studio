@@ -6,14 +6,23 @@ import { DEFAULTS } from "@db-studio/shared/constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerOptions } from "@/app.js";
 import { main } from "@/cmd/main.js";
+import { getConnectionsState } from "@/connection.js";
+import { closeAllConnections, listOpenConnections } from "@/open-connections.js";
 
 // The real CLI runs against a real .env file; only the terminal output and the HTTP server are
 // replaced, so the test sees what the server is built with and where it would listen.
-const { listen, createServer, cli } = vi.hoisted(() => ({
-	listen: vi.fn(),
-	createServer: vi.fn((_options: ServerOptions) => ({ app: { listen } })),
-	cli: { program: undefined as unknown },
-}));
+const { listen, createServer, cli } = vi.hoisted(() => {
+	// Answers like @elysiajs/node: the callback gets the server, whose srvx `raw` is ready.
+	const listen = vi.fn((_options: unknown, onListen: (server: unknown) => void) =>
+		onListen({ raw: { ready: () => Promise.resolve({}) } }),
+	);
+
+	return {
+		listen,
+		createServer: vi.fn((_options: ServerOptions) => ({ app: { listen } })),
+		cli: { program: undefined as unknown },
+	};
+});
 
 // commander keeps parsed options on its module-level program, so each run gets a fresh one.
 vi.mock("commander", async (importOriginal) => {
@@ -68,7 +77,8 @@ describe("main configuration resolution", () => {
 		delete process.env.DATABASE_URL;
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
+		await closeAllConnections();
 		process.env = { ...initialEnv };
 		process.argv = initialArgv;
 		rmSync(dir, { recursive: true, force: true });
@@ -83,16 +93,6 @@ describe("main configuration resolution", () => {
 
 	it("prefers the CLI port over .env PORT", async () => {
 		expect(await run("PORT=8080\n", ["--port", "9000"])).toMatchObject({ port: 9000 });
-	});
-
-	it("opens the DATABASE_URL of the .env file over one the shell exports", async () => {
-		process.env.DATABASE_URL = "postgres://user:secret@127.0.0.1:1/shell";
-
-		await run(`DATABASE_URL=postgres://user:secret@127.0.0.1:1/project\n`);
-
-		expect(vi.mocked(log.success)).toHaveBeenCalledWith(
-			expect.stringContaining(`DATABASE_URL in ${join(dir, ".env")}`),
-		);
 	});
 
 	it("prefers environment variables over .env PORT and HOST", async () => {
@@ -197,6 +197,32 @@ describe("main configuration resolution", () => {
 		} finally {
 			exit.mockRestore();
 		}
+	});
+
+	// The CLI said "Choose or fix a connection in the browser", yet the Connect page showed no
+	// error and no way to try the .env URL again once its database was up.
+	it("keeps an unreachable .env DATABASE_URL for the Connect page, masked", async () => {
+		await run(`DATABASE_URL=${STALE_URL}\n`);
+
+		const { startupFailure } = await getConnectionsState();
+		expect(startupFailure).toMatchObject({
+			source: `DATABASE_URL in ${join(dir, ".env")}`,
+			maskedUrl: "postgres://user:••••@127.0.0.1:1/dead",
+			message: expect.stringContaining("Could not connect"),
+		});
+		expect(JSON.stringify(startupFailure)).not.toContain("secret");
+	});
+
+	// The shell's DATABASE_URL lost to the one in .env, so `DATABASE_URL=… npx db-studio` in a
+	// project with its own .env opened the project's database instead.
+	it("connects to the environment's DATABASE_URL over the one in .env", async () => {
+		const shellUrl = `sqlite://${join(dir, "shell.sqlite")}`;
+		process.env.DATABASE_URL = shellUrl;
+
+		await run(`DATABASE_URL=${STALE_URL}\n`);
+
+		expect(listOpenConnections().map(([, connection]) => connection.url)).toEqual([shellUrl]);
+		expect(log.warn).not.toHaveBeenCalled();
 	});
 
 	it("refuses to start when the --database-url is unreachable", async () => {

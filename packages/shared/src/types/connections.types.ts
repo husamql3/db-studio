@@ -1,68 +1,5 @@
 import { z } from "zod";
-import {
-	DATABASE_ENGINES,
-	pastedConnectionUrl,
-	pastedUrlDbType,
-	type ProtocolTraits,
-} from "./database-engines.types.js";
 import type { DatabaseTypeSchema } from "./database.types.js";
-
-const TLS_REQUIRED =
-	/no pg_hba\.conf entry .*?(?:no encryption|SSL off)|try using sslmode=require|insecure transport (?:is|are) prohibited|\b(?:SSL|TLS|encryption)(?: connection)? (?:is )?required\b|\brequires? (?:an? )?(?:SSL|TLS|encryption|encrypted connection)\b/i;
-
-/** Only offer a change on an explicit plaintext refusal. The URL stays with the caller. */
-export const tlsRetry = (rawUrl: string, message: string) => {
-	if (!TLS_REQUIRED.test(message)) return;
-	const dbType = pastedUrlDbType(rawUrl);
-
-	if (!dbType) return;
-
-	// Aliases (postgresql, mysql2, …) take the same option as the engine's Fields form.
-	const protocols: ProtocolTraits[] = Object.values(DATABASE_ENGINES[dbType].protocols);
-	const tls = protocols.map((p) => ("tls" in p ? p.tls : undefined)).find(Boolean);
-
-	if (!tls) return;
-	const url = pastedConnectionUrl(rawUrl);
-
-	if (!URL.canParse(url)) return;
-	const parsed = new URL(url);
-
-	if ("scheme" in tls) {
-		if (parsed.protocol === `${tls.scheme}:`) return;
-		parsed.protocol = tls.scheme;
-
-		return {
-			url: parsed.href,
-			hint: `Use the ${tls.scheme} scheme for SSL.`,
-		};
-	}
-
-	const params = parsed.searchParams;
-	const split = tls.param.indexOf("=");
-	const key = tls.param.slice(0, split);
-	const value = tls.param.slice(split + 1);
-	const keys = new Set([key, ...(tls.aliases ?? [])]);
-
-	for (const name of new Set(params.keys())) {
-		if (!keys.has(name.toLowerCase())) continue;
-
-		// Never replace an explicit verification mode, certificate or CA.
-		if (
-			params
-				.getAll(name)
-				.some((mode) => !/^(?:0|false|no|disabled?|prefer(?:red)?)$/i.test(mode))
-		) {
-			return;
-		}
-
-		if (name !== key) params.delete(name);
-	}
-
-	// MySQL's "require" encrypts without checking the server certificate.
-	params.set(key, key === "sslmode" ? "verify-full" : value);
-
-	return { url: parsed.href, hint: `Set ${key}=${params.get(key)} in the connection URL.` };
-};
 
 export const CONNECTION_COLORS = [
 	"red",
@@ -90,6 +27,8 @@ export type ConnectionSummarySchemaType = {
 	dbType: DatabaseTypeSchema;
 	/** The URL with its password and auth token replaced by `••••`. */
 	maskedUrl: string;
+	/** The bundled sample database, which the app can reset to its seeded rows. */
+	isSample: boolean;
 };
 
 export type ConnectionsStateSchemaType = {
@@ -108,6 +47,11 @@ export type ConnectionsStateSchemaType = {
 		/** The session refuses writes, so the app offers none. */
 		readOnly: boolean;
 	} | null;
+	/**
+	 * The database URL from the env files or the shell that did not open at startup, until it opens
+	 * or is dismissed; `source` is where it came from, such as `DATABASE_URL in .env`.
+	 */
+	startupFailure: { source: string; maskedUrl: string; message: string } | null;
 };
 
 export const connectUrlSchema = z.object({
@@ -125,3 +69,27 @@ export const updateConnectionSchema = z.object({
 });
 
 export type UpdateConnectionSchemaType = z.infer<typeof updateConnectionSchema>;
+
+/**
+ * A database the server found on its own machine for the Connect page: never the URL itself.
+ * A `url` was read from a `.env` file or names a database file, and opens by `id`; a `port` is a
+ * server listening on its engine's default loopback port, which the Fields form fills in.
+ */
+export type DiscoveredConnectionSchemaType = {
+	dbType: DatabaseTypeSchema;
+	/** The URL scheme, which names the product (`sqlite` is SQLite, not libSQL or D1). */
+	scheme: string;
+} & (
+	| {
+			kind: "url";
+			/** Stable for the same URL; `POST /connections/discover/:id/connect` opens it. */
+			id: string;
+			/** The variable (`POSTGRES_URL`) or the file's path from the working directory. */
+			label: string;
+			/** The `.env` file the variable is in, for a variable. */
+			envFile?: string;
+			/** The URL with its password and auth token replaced by `••••`. */
+			maskedUrl: string;
+	  }
+	| { kind: "port"; port: number }
+);

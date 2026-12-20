@@ -2,17 +2,19 @@ import { Button } from "@db-studio/ui/button";
 import { SheetClose } from "@db-studio/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { Plus, X } from "lucide-react";
+import { Plus, Table2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
-import { chatUrl, requestHeaders } from "@/shared/api";
+import { chatUrl, getActiveConnection, requestHeaders } from "@/shared/api";
 import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { useActiveView } from "../hooks/use-active-view";
 import { useAiQuota } from "../hooks/use-ai-quota";
 import { aiProviderOption, useAiSettingsStore } from "../stores/ai-settings.store";
+import { conversationKey, useChatHistoryStore } from "../stores/chat-history.store";
 import { aiByok } from "../utils/byok";
 import { starterSuggestions } from "../utils/starter-suggestions";
 import { Conversation, ConversationContent, ConversationScrollButton } from "./conversation";
@@ -28,7 +30,10 @@ import { Reasoning } from "./reasoning";
 import { Shimmer } from "./shimmer";
 import { Suggestion, Suggestions } from "./suggestion";
 
-const ChatSidebarContent = ({ db }: { db: string }) => {
+// Keyed on `historyKey`, so each database gets its own chat client, seeded with the conversation
+// saved for it. `useChat` hands later `body` and `forwardedProps` values to the same client, so
+// settings and the open table change per message without restarting the conversation.
+const ChatSidebarContent = ({ db, historyKey }: { db: string; historyKey: string }) => {
 	const [text, setText] = useState("");
 	const { openOverlay } = useOverlayStore();
 
@@ -50,26 +55,34 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 		provider,
 		isByokReady,
 		usesHostedQuota,
-		isLoadingRateLimit,
-		errorRateLimit,
+		quotaUnavailable,
+		quotaExhausted,
 		refetchRateLimit,
 		canSend,
 	} = useAiQuota();
 
+	// The open table is schema metadata, so it is shared only while the schema is.
+	const activeView = useActiveView();
+	const sharedView = includeSchemaInAiContext ? activeView : {};
+	const { activeTable, activeSchema } = sharedView;
+
 	const providerLabel = aiProviderOption(provider)?.label;
 
+	// Not while the hosted quota is loading or unknown: only a quota the proxy reported.
 	const cannotSendReason =
-		canSend || isLoadingRateLimit
+		canSend || !isByokReady
 			? undefined
 			: !usesHostedQuota
 				? `Add a ${providerLabel} API key to use this provider.`
-				: errorRateLimit
-					? `The hosted AI limit is unavailable right now. Add a personal ${providerLabel} key to continue.`
-					: `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`;
+				: quotaExhausted
+					? `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`
+					: undefined;
 
 	const { messages, sendMessage, isLoading, error, stop } = useChat({
 		connection: fetchServerSentEvents(chatUrl, () => ({ headers: requestHeaders() })),
-		body: { db, includeSchema: includeSchemaInAiContext },
+		body: { db, includeSchema: includeSchemaInAiContext, ...sharedView },
+		// Read once: the client takes initial messages only when it is created.
+		initialMessages: useChatHistoryStore.getState().conversations[historyKey],
 		byok: aiByok,
 		forwardedProps: { provider, model },
 		onFinish: () => {
@@ -89,7 +102,14 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 	}, [canSend, consumePrompt, isByokReady, isLoading, pendingPrompt, sendMessage]);
 
 	useEffect(() => {
-		if (draftingQuery) textareaRef.current?.focus();
+		useChatHistoryStore.getState().saveConversation(historyKey, messages);
+	}, [historyKey, messages]);
+
+	// The sheet mounts this content each time it opens, so this puts the cursor in the input on
+	// every open, and again when a "Generate with AI" request arrives while it is already open.
+	// Radix leaves focus where it is when it is already inside the sheet.
+	useEffect(() => {
+		textareaRef.current?.focus();
 	}, [draftingQuery]);
 
 	const send = (message: string) => {
@@ -168,6 +188,23 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 						{error.message}
 					</div>
 				)}
+				{!canSend && quotaUnavailable && (
+					<div className="mx-4 rounded-lg border p-3 text-sm">
+						<p className="text-muted-foreground">
+							AI service is currently unreachable. Check your internet connection or proxy
+							settings.
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="mt-2"
+							onClick={() => void refetchRateLimit()}
+						>
+							Retry
+						</Button>
+					</div>
+				)}
 				{cannotSendReason && (
 					<div className="mx-4 rounded-lg border p-3 text-sm">
 						<p className="text-muted-foreground">{cannotSendReason}</p>
@@ -196,6 +233,15 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 				)}
 
 				<div className="w-full px-4 pb-4">
+					{activeTable && (
+						<p className="mb-2 flex items-center gap-1.5 text-muted-foreground">
+							<Table2 className="size-3.5" />
+							Viewing
+							<span className="font-medium text-foreground">
+								{activeSchema ? `${activeSchema}.${activeTable}` : activeTable}
+							</span>
+						</p>
+					)}
 					<PromptInput onSubmit={() => send(text)}>
 						<PromptInputBody>
 							<PromptInputTextarea
@@ -215,7 +261,8 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 								className="h-8!"
 								isStreaming={isLoading}
 								onStop={handleStop}
-								disabled={!canSend}
+								// While a reply streams this is Stop, which must work even if the quota just ran out.
+								disabled={!isLoading && !canSend}
 							/>
 						</PromptInputFooter>
 					</PromptInput>
@@ -228,8 +275,12 @@ const ChatSidebarContent = ({ db }: { db: string }) => {
 export const ChatSidebar = () => {
 	const { isOverlayOpen, closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
-	const { includeSchemaInAiContext, provider, model } = useAiSettingsStore();
-	const { rateLimit } = useAiQuota();
+
+	const historyKey =
+		selectedDatabase &&
+		conversationKey(getActiveConnection()?.connectionId ?? null, selectedDatabase);
+
+	const { rateLimit, quotaUnavailable } = useAiQuota();
 	const { stopDraftingQuery } = useAssistantRequestStore();
 	const [chatNumber, setChatNumber] = useState(0);
 
@@ -238,7 +289,7 @@ export const ChatSidebar = () => {
 			title="AI Assistant"
 			cta={
 				<div className="flex items-center gap-2">
-					{rateLimit && (
+					{rateLimit && !quotaUnavailable && (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span className="text-xs px-2 py-1 cursor-default text-muted-foreground">
@@ -256,7 +307,12 @@ export const ChatSidebar = () => {
 							type="button"
 							variant="outline"
 							size="lg"
-							onClick={() => setChatNumber((count) => count + 1)}
+							onClick={() => {
+								// A new chat starts empty: drop the saved conversation the remount would restore.
+								if (historyKey)
+									useChatHistoryStore.getState().saveConversation(historyKey, []);
+								setChatNumber((count) => count + 1);
+							}}
 						>
 							<Plus className="size-4 mr-1" />
 							New Chat
@@ -291,9 +347,10 @@ export const ChatSidebar = () => {
 				}
 			}}
 		>
-			{selectedDatabase ? (
+			{historyKey && selectedDatabase ? (
 				<ChatSidebarContent
-					key={`${chatNumber}:${selectedDatabase}:${includeSchemaInAiContext}:${provider}:${model}`}
+					key={`${chatNumber}:${historyKey}`}
+					historyKey={historyKey}
 					db={selectedDatabase}
 				/>
 			) : (

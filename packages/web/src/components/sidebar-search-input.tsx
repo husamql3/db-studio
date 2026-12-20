@@ -2,7 +2,7 @@ import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { Search } from "lucide-react";
 import { type ComponentProps, useRef } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
+import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 
 /** The search box at the top of a sidebar list; `/` focuses it. */
 export const SidebarSearchInput = (
@@ -10,7 +10,7 @@ export const SidebarSearchInput = (
 ) => {
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	useHotkeys("/", () => inputRef.current?.focus(), { preventDefault: true });
+	useFocusOnSlash(inputRef);
 
 	return (
 		<div className="relative min-w-0 flex-1">

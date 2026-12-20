@@ -14,6 +14,8 @@ import { FkPreviewDrawer } from "./fk-preview-drawer";
  * Failure modes:
  * - A JSON object or array the driver parsed shows as `[object Object]` or `a,b`, not the JSON
  *   text its copy button copies.
+ * - A boolean the driver sends as 0/1 (MySQL tinyint(1), SQLite) shows as 1/0, not the
+ *   true/false the grid shows.
  */
 
 describe("FkPreviewDrawer", () => {
@@ -23,7 +25,7 @@ describe("FkPreviewDrawer", () => {
 		useDatabaseStore.setState({ selectedDatabase: "shop" });
 	});
 
-	it("shows a JSON cell as its JSON text", async () => {
+	it("shows each cell as the grid does: JSON as its text, a 0/1 boolean as true/false", async () => {
 		fakeServer({
 			"GET /tables/customers/columns": {
 				data: {
@@ -31,13 +33,14 @@ describe("FkPreviewDrawer", () => {
 						column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
 						column("profile", { dataType: "json", dataTypeLabel: "jsonb" }),
 						column("tags", { dataType: "array", dataTypeLabel: "array" }),
+						column("active", { dataType: "boolean", dataTypeLabel: "boolean" }),
 					],
 				},
 			},
 			"GET /tables/customers/data": {
 				data: {
 					data: {
-						data: [{ id: 7, profile: { tier: "gold" }, tags: ["a", "b"] }],
+						data: [{ id: 7, profile: { tier: "gold" }, tags: ["a", "b"], active: 1 }],
 						meta: { total: 1, nextCursor: null, prevCursor: null },
 					},
 				},
@@ -63,5 +66,6 @@ describe("FkPreviewDrawer", () => {
 		expect(await screen.findByText('{"tier":"gold"}')).toBeInTheDocument();
 		expect(screen.getByText('["a","b"]')).toBeInTheDocument();
 		expect(screen.queryByText("[object Object]")).not.toBeInTheDocument();
+		expect(screen.getByText("true")).toBeInTheDocument();
 	});
 });

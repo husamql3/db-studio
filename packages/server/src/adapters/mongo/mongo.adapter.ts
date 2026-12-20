@@ -824,11 +824,17 @@ export class MongoAdapter extends ForeignKeyFreeAdapter {
 
 			return bulkInsertOutcome(records.length, []);
 		} catch (e) {
+			// The driver also wraps a network or write-concern failure of the whole insert in a
+			// MongoBulkWriteError; only document errors are per-record failures.
 			if (!(e instanceof loadedDriver("mongodb").MongoBulkWriteError)) throw e;
+
+			const writeErrors = [e.writeErrors].flat();
+
+			if (writeErrors.length === 0 || e.result.getWriteConcernError()) throw e;
 
 			return bulkInsertOutcome(
 				records.length,
-				[e.writeErrors].flat().map(({ index, errmsg }) => ({
+				writeErrors.map(({ index, errmsg }) => ({
 					recordIndex: index,
 					error: errmsg ?? "Refused by MongoDB",
 				})),

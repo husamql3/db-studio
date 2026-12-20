@@ -1,34 +1,65 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parse as parseDotenv } from "dotenv";
 
-const nearestEnvFile = (startDir: string): string | null => {
-	for (let dir = resolve(startDir); ; dir = dirname(dir)) {
-		const envPath = resolve(dir, ".env");
+/** Read in this order, so `.env.local` overrides `.env`, as in Next.js, Vite and TanStack. */
+const ENV_FILES = [".env", ".env.local"];
 
-		if (existsSync(envPath)) return envPath;
+/** Each value, and the path of the file it came from. */
+export type LoadedEnv = { values: Record<string, string>; sources: Record<string, string> };
 
-		if (dirname(dir) === dir) return null;
+const readEnvFile = async (path: string) => {
+	try {
+		return parseDotenv(await readFile(path, "utf-8"));
+	} catch (err) {
+		if (err instanceof Error && "code" in err && err.code === "ENOENT") return null;
+		throw err;
 	}
 };
 
+const merge = (files: [path: string, values: Record<string, string>][]): LoadedEnv => {
+	const loaded: LoadedEnv = { values: {}, sources: {} };
+
+	for (const [path, values] of files) {
+		for (const [key, value] of Object.entries(values)) {
+			loaded.values[key] = value;
+			loaded.sources[key] = path;
+		}
+	}
+
+	return loaded;
+};
+
 /**
- * The variables of the `.env` file `env` names, which must exist; without a name, of the nearest
- * `.env` from the working directory up, when there is one; none for `false` (`--no-env`).
+ * The variables of the env file `env` names, which must exist. Without a name, `.env` and
+ * `.env.local` of the nearest directory, walking up from `cwd`, that has either; none for
+ * `false` (`--no-env`).
  */
 export const loadEnv = async (
 	env: string | false | undefined,
-): Promise<{ path: string; vars: Record<string, string> }> => {
+	cwd = process.cwd(),
+): Promise<LoadedEnv> => {
 	if (env) {
-		const envPath = resolve(env);
+		const path = resolve(cwd, env);
+		const values = await readEnvFile(path);
 
-		if (!existsSync(envPath)) throw new Error(`No .env file at ${envPath}`);
+		if (!values) throw new Error(`No .env file at ${path}`);
 
-		return { path: env, vars: parseDotenv(await readFile(envPath, "utf-8")) };
+		return merge([[path, values]]);
 	}
 
-	const found = env === false ? null : nearestEnvFile(process.cwd());
+	if (env === false) return merge([]);
 
-	return { path: ".env", vars: found ? parseDotenv(await readFile(found, "utf-8")) : {} };
+	for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+		const files: [string, Record<string, string>][] = [];
+
+		for (const name of ENV_FILES) {
+			const path = resolve(dir, name);
+			const values = await readEnvFile(path);
+
+			if (values) files.push([path, values]);
+		}
+
+		if (files.length > 0 || dirname(dir) === dir) return merge(files);
+	}
 };

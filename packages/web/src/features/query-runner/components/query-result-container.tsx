@@ -5,16 +5,32 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import JsonView from "@uiw/react-json-view";
-import { X } from "lucide-react";
+import { Braces, Download, X } from "lucide-react";
 import { useMemo } from "react";
 import { copyCellAccessory } from "@/components/copy-button";
+import { ReportProblemLink } from "@/components/report-problem-link";
 import { useTheme } from "@/hooks/use-theme";
 import type { ApiError } from "@/shared/api";
 import { askAssistant } from "@/stores/assistant-request.store";
 import { cellText } from "@/utils/cell-codec";
+import { copyText } from "@/utils/copy-text";
+import { downloadBlob } from "@/utils/download-blob";
 import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/utils/json-view-theme";
 import type { useExecuteQuery } from "../hooks/use-execute-query";
+import { resultsToCsv } from "../utils/export-results";
 import type { ResultView } from "../utils/result-view";
+
+const downloadCsv = (result: ExecuteQueryResult) =>
+	downloadBlob(
+		new Blob([resultsToCsv(result)], { type: "text/csv;charset=utf-8" }),
+		"query-results.csv",
+	);
+
+const copyJson = (result: ExecuteQueryResult) =>
+	copyText(
+		JSON.stringify(result.rows, null, 2),
+		`Copied ${result.rows.length} ${result.rows.length === 1 ? "row" : "rows"} as JSON`,
+	);
 
 const QueryError = ({ error, query }: { error: ApiError; query: string }) => (
 	<div className="flex h-full p-2">
@@ -32,6 +48,7 @@ const QueryError = ({ error, query }: { error: ApiError; query: string }) => (
 			>
 				Suggest fix
 			</Button>
+			<ReportProblemLink error={error} />
 		</div>
 	</div>
 );
@@ -86,7 +103,7 @@ const QueryResult = ({ result, view }: { result: ExecuteQueryResult; view: Resul
 					shortenTextAfterLength={100}
 					highlightUpdates={false}
 					style={isDark ? JSON_VIEW_DARK : JSON_VIEW_LIGHT}
-					enableClipboard={false}
+					enableClipboard={true}
 					className="size-full"
 				/>
 			</div>
@@ -116,8 +133,30 @@ export const QueryResultContainer = ({
 		aria-label="Query results"
 		className="h-[45%] min-h-40 max-h-[65%] shrink-0 border-t border-border flex flex-col bg-background text-foreground w-full"
 	>
-		<header className="h-7 shrink-0 flex items-center justify-between border-b border-border pl-2 text-xs text-muted-foreground">
-			Results
+		<header className="h-7 shrink-0 flex items-center gap-1 border-b border-border pl-2 text-xs text-muted-foreground">
+			<span className="flex-1">Results</span>
+			{execution.status === "success" && execution.data.rows.length > 0 && (
+				<>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => downloadCsv(execution.data)}
+					>
+						<Download />
+						Export CSV
+					</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => void copyJson(execution.data)}
+					>
+						<Braces />
+						Copy JSON
+					</Button>
+				</>
+			)}
 			<Button
 				type="button"
 				variant="ghost"

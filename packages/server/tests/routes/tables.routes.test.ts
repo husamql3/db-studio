@@ -94,6 +94,15 @@ describe("Tables Routes", () => {
 				"a filter that is not a filter object",
 				`filters=${encodeURIComponent(JSON.stringify([{ columnName: "id", operator: "=" }]))}`,
 			],
+			// MongoDB skipped a filter without a column and answered an unfiltered page.
+			[
+				"a filter without a column",
+				`filters=${encodeURIComponent(JSON.stringify([{ columnName: "", operator: "=", value: "Ada" }]))}`,
+			],
+			[
+				"a sort without a column",
+				`sort=${encodeURIComponent(JSON.stringify([{ columnName: "", direction: "asc" }]))}`,
+			],
 			// Filters that were not JSON answered an unfiltered page, as if the filter had matched every row.
 			["filters that are not JSON", "filters=invalid-json"],
 			["an invalid direction", "direction=invalid"],

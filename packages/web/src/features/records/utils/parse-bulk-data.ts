@@ -35,7 +35,8 @@ export const parseBulkData = (
 		}
 	}
 
-	return parseCSV(trimmedInput, tableCols);
+	// Only line breaks: the last row's trailing tab or comma is its empty last field.
+	return parseCSV(input.replace(/^[\r\n]+|[\r\n]+$/g, ""), tableCols);
 };
 
 const parseCSV = (

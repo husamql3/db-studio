@@ -4,7 +4,9 @@
  * - typed text is written as text into a number, boolean or JSON column;
  * - text a column cannot take is written anyway instead of named on its field;
  * - a record's values show as something other than the grid's text (NULL as "null", JSON as
- *   "[object Object]").
+ *   "[object Object]");
+ * - a JSON string loses its quotes on the way into the form, so a record copied into the form
+ *   cannot be saved ("hello" is no JSON) or saves another value ("true" becomes true).
  */
 import { describe, expect, it } from "vitest";
 import { column } from "../../../../tests/column";
@@ -33,6 +35,21 @@ describe("toFormValues", () => {
 	it("shows a boolean stored as 0/1 as true/false", () => {
 		expect(toFormValues({ active: 1 }, cols).active).toBe("true");
 		expect(toFormValues({ active: 0 }, cols).active).toBe("false");
+	});
+});
+
+describe("a record through the form unedited", () => {
+	const json = [column("meta", { dataType: "json", dataTypeLabel: "jsonb" })];
+
+	it.each([
+		['"hello"', "hello"],
+		['"true"', "true"],
+		['"null"', "null"],
+		['{"a":1}', { a: 1 }],
+	])("keeps the JSON value stored as %s", (stored, value) => {
+		expect(readFormValues(toFormValues({ meta: stored }, json), json)).toEqual({
+			values: { meta: value },
+		});
 	});
 });
 

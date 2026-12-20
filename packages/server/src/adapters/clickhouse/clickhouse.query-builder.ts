@@ -19,6 +19,7 @@ export const clickhouseFilters: FilterDialect = {
 	quote: quoteClickhouseIdentifier,
 	likeOperand: (column) => `toString(${column})`,
 	ilike: "keyword",
+	likeEscape: "backslash",
 };
 
 /** `{p0:String}`, `{p1:String}`, …: ClickHouse binds each by name from {@link clickhouseParams}. */

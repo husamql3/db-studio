@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useExecuteQuery } from "../hooks/use-execute-query";
+import { useQueryHistoryStore } from "../stores/query-history.store";
 import { RESULT_VIEWS } from "../utils/result-view";
 import type { CodeEditorHandle } from "./code-editor";
 import { QueryResultContainer } from "./query-result-container";
@@ -54,7 +55,6 @@ export const QueryRunner = ({
 	}));
 
 	const [query, setQuery] = useState(loaded.query);
-	const [hasSelection, setHasSelection] = useState(false);
 
 	const [view, setView] = useQueryState(
 		"view",
@@ -62,6 +62,8 @@ export const QueryRunner = ({
 	);
 
 	const execution = useExecuteQuery();
+	const { recordExecution } = useQueryHistoryStore();
+	const [hasSelection, setHasSelection] = useState(false);
 
 	const changeQuery = (text: string) => {
 		setQuery(text);
@@ -70,7 +72,7 @@ export const QueryRunner = ({
 
 	const run = (text: string) => {
 		if (!text.trim()) {
-			toast.error("Query is empty!");
+			toast.error("Query is empty");
 
 			return;
 		}
@@ -86,14 +88,17 @@ export const QueryRunner = ({
 			return;
 		}
 
-		execution.mutate(text);
+		execution.mutate(text, {
+			onSuccess: (data) =>
+				recordExecution({ query: text, durationMs: data.duration, rowCount: data.rowCount }),
+			onError: (error) => recordExecution({ query: text, error: error.message }),
+		});
 	};
 
 	useImperativeHandle(ref, () => ({
 		load: (text, runIt) => {
 			setLoaded(({ id }) => ({ id: id + 1, query: text }));
 			setQuery(text);
-			setHasSelection(false);
 
 			if (runIt) run(text);
 			else execution.reset();
@@ -105,12 +110,13 @@ export const QueryRunner = ({
 		<div className="flex-1 min-h-0 w-full flex flex-col">
 			<RunnerHeader
 				query={query}
-				hasSelection={hasSelection}
 				isExecuting={execution.isPending}
 				result={execution.data}
 				view={view}
 				onViewChange={setView}
-				onRun={() => run(editorRef.current?.selection() || query)}
+				// Monaco keeps its selection when the button takes focus, so it is still readable here.
+				onRun={() => run(editorRef.current?.getExecutableQuery() ?? query)}
+				hasSelection={hasSelection}
 			>
 				{children?.(query)}
 			</RunnerHeader>
@@ -122,9 +128,9 @@ export const QueryRunner = ({
 					initialQuery={loaded.query}
 					language={language}
 					onQueryChange={changeQuery}
-					onSelectionChange={setHasSelection}
 					onExecuteQuery={run}
 					onSaveQuery={onSaveQuery}
+					onSelectionChange={setHasSelection}
 				/>
 			</Suspense>
 

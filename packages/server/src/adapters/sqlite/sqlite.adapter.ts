@@ -201,7 +201,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 	/** Matched by message, which a local file, a libSQL server and D1 share. */
 	protected override queryError(e: Error) {
-		return /syntax error|incomplete input|unrecognized token|no such (table|column|function)|ambiguous column name/.test(
+		return /syntax error|incomplete input|unrecognized token|no such (table|column|function)|has no column named|ambiguous column name/.test(
 			e.message,
 		)
 			? { status: 400 }

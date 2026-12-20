@@ -23,7 +23,7 @@ import { FilterPopup } from "@/components/filter-popup";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { adjacentPages, type PageCursor, useTableData } from "@/hooks/use-table-data";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { cellText } from "@/utils/cell-codec";
+import { cellText, readCellValue } from "@/utils/cell-codec";
 import type { TableRef } from "@/utils/table-id";
 import type { RecordFormValues } from "../utils/record-form";
 import { ReferencedTableSortPopup } from "./referenced-table-sort-popup";
@@ -74,7 +74,8 @@ export const ReferencedTable = ({
 			tableCols?.map((item): ColumnDef<Record<string, unknown>> => ({
 				// Not accessorKey: a dot in a column's name is not a path.
 				id: item.columnName,
-				accessorFn: (row) => row[item.columnName],
+				// Read as the grid reads it, so a row shows and picks the grid's text.
+				accessorFn: (row) => readCellValue(row[item.columnName], item),
 				header: item.columnName,
 				cell: ({ getValue }) => (
 					<div className="font-medium max-w-[200px] truncate">{cellText(getValue())}</div>
@@ -90,7 +91,7 @@ export const ReferencedTable = ({
 	});
 
 	const handleSelectRow = (row: Row<Record<string, unknown>>) => {
-		setValue(columnName, cellText(row.original[referencedColumn]), { shouldDirty: true });
+		setValue(columnName, cellText(row.getValue(referencedColumn)), { shouldDirty: true });
 		closeOverlay("records.record-reference");
 	};
 

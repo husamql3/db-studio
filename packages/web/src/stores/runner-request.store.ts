@@ -11,7 +11,8 @@ export const useRunnerRequestStore = create<{
 
 /**
  * Loads `query` into the Query Runner, and runs it when `run`, opening the runner unless one is
- * open already. The query stays out of the URL, so long queries are never cut.
+ * open already. The query stays out of the URL, so long queries are never cut. An `example` leaves
+ * the unsaved scratchpad in place.
  */
 export const openInRunner = (query: string, { run = false, example = false } = {}) => {
 	useRunnerRequestStore.setState({ request: { query, run, example } });

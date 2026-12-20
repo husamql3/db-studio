@@ -38,6 +38,20 @@ export const draftQueryWithAssistant = () => {
 	openAssistant();
 };
 
+/** Opens the assistant, or closes it when it is open: the Cmd/Ctrl+J shortcut. */
+export const toggleAssistant = () => {
+	const overlays = useOverlayStore.getState();
+
+	if (!overlays.isOverlayOpen("ai-assistant.chat")) {
+		openAssistant();
+
+		return;
+	}
+
+	overlays.closeOverlay("ai-assistant.chat");
+	useAssistantRequestStore.getState().stopDraftingQuery();
+};
+
 onConnectionReset(() =>
 	useAssistantRequestStore.setState({ pendingPrompt: null, draftingQuery: false }),
 );

@@ -36,6 +36,12 @@ const fileSchema = z.object({
 
 const connectionsFile = () => join(stateDir(), "connections.json");
 
+/** The bundled sample database's file; `sample-database.ts` seeds it. */
+export const sampleDatabaseFile = () => join(stateDir(), "sample.sqlite");
+
+export const isSampleDatabaseUrl = (url: string) =>
+	sameConnection(url, `sqlite://${sampleDatabaseFile()}`);
+
 const SECRET = "••••";
 
 /** Replaces the password and any auth token or password query parameter with `••••`. */

@@ -18,6 +18,9 @@ interface CellPosition {
 	columnId: string;
 }
 
+/** The cell being edited; `initialText` is the key typed on the closed cell that opened it. */
+export type EditingCell = CellPosition & { initialText?: string };
+
 /** A rectangle of cells between the cell a selection started at and the one it reaches. */
 export type CellRange = { anchor: CellPosition; focus: CellPosition };
 
@@ -37,10 +40,13 @@ declare module "@tanstack/react-table" {
 		/** Why the rows cannot be edited; undefined when they can. */
 		editReason?: string;
 		focusedCell?: CellPosition | null;
-		editingCell?: CellPosition | null;
+		/** The one cell in the Tab order: the focused cell, else the first data cell. */
+		tabStopCell?: CellPosition | null;
+		editingCell?: EditingCell | null;
 		selection?: CellRange | null;
 
-		onCellEditingStart?: (rowIndex: number, columnId: string) => void;
+		/** `initialText` is the key typed on the closed cell; Enter, F2 and a double click send none. */
+		onCellEditingStart?: (rowIndex: number, columnId: string, initialText?: string) => void;
 		/** Moves focus from the cell; false when it is already at the grid's edge. */
 		onCellNavigate?: (
 			rowIndex: number,
@@ -48,6 +54,8 @@ declare module "@tanstack/react-table" {
 			direction: NavigationDirection,
 		) => boolean;
 		onRowDetailsOpen?: (rowIndex: number) => void;
+		/** Opens the filter popup on a new row for the column; absent when the engine cannot filter. */
+		onColumnFilter?: (columnId: string) => void;
 		onCellClick?: (rowIndex: number, columnId: string, event?: React.MouseEvent) => void;
 
 		getIsCellSelected?: (rowIndex: number, columnId: string) => boolean;

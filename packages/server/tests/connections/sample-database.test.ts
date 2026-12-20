@@ -6,6 +6,9 @@
  * - a seeded row points at a missing parent
  * - a second click reseeds, wiping the user's edits, or saves a second entry
  * - a second click renames the entry the user renamed
+ * - Reset keeps the user's edits, or serves them from the old file's WAL
+ * - Reset leaves the tab on a closed connection, or the old connection keeps answering
+ * - a renamed sample is no longer recognized as the sample
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -120,4 +123,69 @@ it("reopens the same file and entry, keeping the user's edits and name", async (
 		expect.objectContaining({ id: saved.id, name: "My shop" }),
 	]);
 	expect(await query("SELECT id FROM order_items WHERE order_id = 1")).toEqual([]);
+});
+
+/** Writes through the server, on the connection the tab holds, as the grid would. */
+const run = (connectionId: string, sql: string) =>
+	request("POST", "/sqlite/query?db=main", { connectionId, body: { query: sql } });
+
+const customerNames = async (connectionId: string) => {
+	const { body } = await request("GET", "/sqlite/tables?db=main", { connectionId });
+	const customers = body.data.find((t: { tableName: string }) => t.tableName === "customers");
+	const names = await query("SELECT name FROM customers ORDER BY id");
+
+	return { rowCount: customers?.rowCount, names: names.map((r) => r.name) };
+};
+
+it("resets the sample to its seeded rows and opens it on a new connection", async () => {
+	const opened = await openSample();
+	const before = opened.body.data.active.connectionId;
+	const seeded = await customerNames(before);
+
+	expect(seeded.names).toHaveLength(8);
+	expect(await run(before, "DELETE FROM customers WHERE id IN (1, 2, 3)")).toMatchObject({
+		status: 200,
+	});
+	expect(await run(before, "UPDATE customers SET name = 'Edited' WHERE id = 4")).toMatchObject(
+		{
+			status: 200,
+		},
+	);
+	expect((await customerNames(before)).names).toHaveLength(5);
+
+	const reset = await request("POST", "/connections/sample/reset", { connectionId: before });
+
+	expect(reset.status).toBe(200);
+	const after = reset.body.data.active.connectionId;
+	expect(after).not.toBe(before);
+	expect(reset.body.data.connections).toEqual([
+		expect.objectContaining({ id: opened.body.data.connections[0].id, isSample: true }),
+	]);
+	expect(await customerNames(after)).toEqual(seeded);
+	expect(await query("SELECT count(*) AS n FROM orders")).toEqual([
+		expect.objectContaining({ n: 14 }),
+	]);
+	expect(
+		(await request("GET", "/sqlite/tables?db=main", { connectionId: before })).status,
+	).toBe(409);
+});
+
+it("still recognizes a renamed sample, and marks other connections as not the sample", async () => {
+	const opened = await openSample();
+	const [saved] = opened.body.data.connections;
+	await request("PATCH", `/connections/${saved.id}`, { body: { name: "My shop" } });
+
+	const other = join(dir, "other.sqlite");
+	createClient({ url: `file:${other}` }).close();
+	await request("POST", "/connections", { body: { url: `sqlite://${other}` } });
+	const { body } = await request("GET", "/connections");
+
+	expect(
+		body.data.connections
+			.map((c: { name: string; isSample: boolean }) => [c.name, c.isSample])
+			.sort(),
+	).toEqual([
+		["My shop", true],
+		["other.sqlite", false],
+	]);
 });

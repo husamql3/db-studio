@@ -1,16 +1,15 @@
 import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
-import { FilterPopup } from "@/components/filter-popup";
 import type { ActiveCellEditor, TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
 import type { TableRef } from "@/utils/table-id";
-import { useGridUrl } from "../../hooks/use-grid-url";
 import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 import { AddRecordMenu } from "./add-record-menu";
 import { ClearBtn } from "./clear-btn";
 import { ColumnPreferencesMenu } from "./column-preferences-menu";
 import { DeleteBtn } from "./delete-btn";
+import { GridFilterPopup } from "./grid-filter-popup";
 import { LiveModeToggle } from "./live-mode-toggle";
 import { RefetchBtn } from "./refetch-btn";
 import { ReviewBtn } from "./review-btn";
@@ -32,8 +31,6 @@ export const TableHeader = ({
 	const { tableCols } = useTableCols({ tableName, schemaName });
 	const { editReason, deleteReason } = useTableCapabilities(tableCols);
 
-	const { filters, applyFilters } = useGridUrl();
-
 	return (
 		<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center justify-between bg-background sticky top-0 left-0 right-0 z-0">
 			<div className="flex items-center ">
@@ -43,17 +40,18 @@ export const TableHeader = ({
 				/>
 				{canLiveMode && <LiveModeToggle />}
 				{engine?.filterSort !== false && (
-					<FilterPopup
+					<GridFilterPopup
 						tableName={tableName}
 						schemaName={schemaName}
-						filters={filters}
-						onApply={applyFilters}
 					/>
 				)}
-				<ColumnPreferencesMenu
-					tableName={tableName}
-					schemaName={schemaName}
-				/>
+				{/* The document view shows whole documents, with no grid columns to hide or reorder. */}
+				{engine?.dataModel !== "document" && (
+					<ColumnPreferencesMenu
+						tableName={tableName}
+						schemaName={schemaName}
+					/>
+				)}
 				<AddRecordMenu />
 				<SaveBtn
 					activeEditor={activeEditor}

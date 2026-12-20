@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
@@ -22,6 +22,12 @@ import { TableErrorState } from "./table-error-state";
 import { TableGrid } from "./table-grid";
 import { TableLoadingState } from "./table-loading-state";
 import { UnsavedRowGuardDialog } from "./unsaved-row-guard-dialog";
+
+/**
+ * The sidebar's row counts run a COUNT per table, so Live mode refreshes them on this cadence
+ * rather than on every one-second poll.
+ */
+const LIVE_COUNTS_REFRESH_MS = 10_000;
 
 export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	const engine = useDatabaseEngine();
@@ -60,15 +66,19 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 	// The screen remounts this per table, so an open row never carries over to the next one.
 	useEffect(() => () => useRowDetailsStore.getState().closeRowDetails(), []);
 
+	const countsRefreshedAtRef = useRef(0);
+
 	useLiveTable({
 		keyColumns: editScope.keyColumns,
 		tableDataRows,
 		refetchTableData: () => {
-			// Each Live poll also refreshes the sidebar row counts.
-			void queryClient.refetchQueries(
-				{ queryKey: tableKeys.list(selectedDatabase), exact: true },
-				{ cancelRefetch: false },
-			);
+			if (Date.now() - countsRefreshedAtRef.current >= LIVE_COUNTS_REFRESH_MS) {
+				countsRefreshedAtRef.current = Date.now();
+				void queryClient.refetchQueries(
+					{ queryKey: tableKeys.list(selectedDatabase), exact: true },
+					{ cancelRefetch: false },
+				);
+			}
 
 			return refetchTableData();
 		},
@@ -107,7 +117,23 @@ export const TableTabContainer = ({ tableName, schemaName }: TableRef) => {
 					}}
 				/>
 			) : !tableData?.data.length ? (
-				<TableEmptyState tableName={tableName} />
+				// An empty page keeps its column headers, as the query runner does; a document collection
+				// can have no fields to show, so it keeps the bare empty state.
+				engine?.dataModel !== "document" && tableCols?.length ? (
+					<TableGrid
+						table={table}
+						tableName={tableName}
+						schemaName={schemaName}
+						pageKey={pageKey}
+					>
+						{/* Sticky, so it stays centred while wide headers scroll sideways. */}
+						<div className="sticky left-0 flex w-full h-[calc(100%-2.25rem)]">
+							<TableEmptyState tableName={tableName} />
+						</div>
+					</TableGrid>
+				) : (
+					<TableEmptyState tableName={tableName} />
+				)
 			) : engine?.dataModel === "document" ? (
 				<TableDocumentView
 					tableName={tableName}

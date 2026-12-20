@@ -1,3 +1,4 @@
+import { Button } from "@db-studio/ui/button";
 import { Toaster } from "@db-studio/ui/sonner";
 import { Spinner } from "@db-studio/ui/spinner";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
@@ -17,7 +18,11 @@ import { NuqsAdapter } from "nuqs/adapters/react";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { CommandPalette } from "@/components/command-palette/command-palette";
-import { useConnectionChangeWatcher, useConnections } from "@/features/connections";
+import {
+	ServerUnreachable,
+	useConnectionChangeWatcher,
+	useConnections,
+} from "@/features/connections";
 import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
@@ -43,7 +48,7 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	const { isInitialized, error } = useInitializeDatabase();
+	const { isInitialized, error, retry } = useInitializeDatabase();
 
 	useEffect(() => {
 		if (error) {
@@ -63,12 +68,21 @@ const ConnectedApp = () => {
 				<p className="text-muted-foreground text-sm max-w-sm">
 					{error.message || "An unexpected error occurred"}
 				</p>
-				<Link
-					to="/connect"
-					className="text-sm underline underline-offset-4"
-				>
-					Choose another connection
-				</Link>
+				<div className="flex items-center gap-2 pt-1">
+					<Button
+						type="button"
+						variant="outline"
+						onClick={retry}
+					>
+						Retry
+					</Button>
+					<Button
+						variant="outline"
+						asChild
+					>
+						<Link to="/connect">Choose another connection</Link>
+					</Button>
+				</div>
 			</div>
 		);
 	}
@@ -82,7 +96,7 @@ export const Route = createRootRoute({
 		const { resolvedTheme } = useTheme();
 		const pathname = useLocation({ select: (location) => location.pathname });
 		const active = useActiveConnection();
-		const { isLoading, error } = useConnections();
+		const { isLoading, isServerUnreachable, isReconnecting, reconnect } = useConnections();
 		useConnectionChangeWatcher();
 
 		// From the rendered matches, not the URL: while the Connect page's code loads, the URL is
@@ -119,13 +133,13 @@ export const Route = createRootRoute({
 
 		const content = isConnectPage ? (
 			<Outlet />
+		) : isServerUnreachable ? (
+			<ServerUnreachable
+				isReconnecting={isReconnecting}
+				onRetry={() => void reconnect()}
+			/>
 		) : isLoading ? (
 			<FullPageSpinner />
-		) : error ? (
-			<div className="flex flex-col items-center justify-center h-screen gap-3 text-center">
-				<p className="text-destructive font-medium">Cannot reach the DB Studio server</p>
-				<p className="text-muted-foreground text-sm max-w-sm">{error.message}</p>
-			</div>
 		) : !active ? (
 			<Navigate to="/connect" />
 		) : (

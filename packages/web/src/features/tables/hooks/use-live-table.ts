@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { useIsRecordFormOpen } from "@/features/records";
 import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
@@ -9,6 +10,9 @@ import { useUpdateCellStore } from "../stores/update-cell.store";
 import { diffTableRows } from "../utils/table-diff";
 
 const LIVE_POLL_INTERVAL_MS = 1000;
+
+/** Consecutive failed polls after which Live mode stops instead of polling a dead database. */
+export const LIVE_MAX_CONSECUTIVE_FAILURES = 3;
 
 interface UseLiveTableProps {
 	/** The columns that identify a row, so a changed row is told from a new one. */
@@ -29,7 +33,7 @@ export const useLiveTable = ({
 
 	const isLive = useLiveModeStore((state) => state.isLive);
 
-	const { pauseLive, setStatus, triggerPulse, setHighlights, reset } =
+	const { pauseLive, stopLiveDisconnected, setStatus, triggerPulse, setHighlights, reset } =
 		useLiveModeStore.getState();
 
 	const { selectedDatabase } = useDatabaseStore();
@@ -43,6 +47,7 @@ export const useLiveTable = ({
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
 	const pollInFlightRef = useRef(false);
+	const failedPollsRef = useRef(0);
 
 	useEffect(() => {
 		if (isLive && isEditing) {
@@ -63,6 +68,22 @@ export const useLiveTable = ({
 		prevRowsRef.current = tableDataRows;
 	}, [tableDataRows, isLive, keyColumns, triggerPulse, setHighlights]);
 
+	const onPollFailed = useCallback(() => {
+		failedPollsRef.current += 1;
+
+		if (failedPollsRef.current < LIVE_MAX_CONSECUTIVE_FAILURES) {
+			setStatus("disconnected");
+
+			return;
+		}
+
+		stopLiveDisconnected();
+		toast.warning("Live mode stopped", {
+			id: "live-mode-disconnected",
+			description: "The database is not responding. Click Live to resume.",
+		});
+	}, [setStatus, stopLiveDisconnected]);
+
 	const executePoll = useCallback(async () => {
 		if (document.hidden) return;
 
@@ -79,22 +100,29 @@ export const useLiveTable = ({
 		pollInFlightRef.current = true;
 
 		try {
-			const res = await refetchRef.current();
+			const res = await refetchRef.current().catch(() => ({ isError: true }));
 			const liveState = useLiveModeStore.getState();
 
 			if (liveState.generation !== currentGeneration) return;
 
-			setStatus(res.isError ? "disconnected" : "healthy");
+			if (res.isError) {
+				onPollFailed();
+			} else {
+				failedPollsRef.current = 0;
+				setStatus("healthy");
+			}
 		} finally {
 			pollInFlightRef.current = false;
 		}
-	}, [isEditing, pauseLive, setStatus]);
+	}, [isEditing, pauseLive, onPollFailed, setStatus]);
 
 	useEffect(() => {
 		if (!isLive || !canLiveMode) {
 			return;
 		}
 
+		// Turning Live on (again) gives the database a fresh set of attempts.
+		failedPollsRef.current = 0;
 		executePoll();
 
 		const intervalId = setInterval(() => {

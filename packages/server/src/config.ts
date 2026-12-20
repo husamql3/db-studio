@@ -72,15 +72,15 @@ const webDist = (): string => {
 };
 
 /**
- * The database URL to open at startup, and where it came from for the startup message. The
- * `.env` file wins over the shell: `npx db-studio` in a project folder opens that project's
- * database even when the shell still exports another project's `DATABASE_URL`.
+ * The database URL to open at startup, and where it came from for the startup message. A flag
+ * wins, then the shell, then the env files, so `DATABASE_URL=… npx db-studio` opens that
+ * database even in a project whose `.env` names another. `dotenv.sources` names the file each
+ * value came from.
  */
 export const startupDatabaseUrl = (
-	flags: Pick<CliFlags, "databaseUrl" | "varName">,
+	flags: Pick<CliFlags, "databaseUrl" | "varName" | "env">,
 	env: Env,
-	dotenv: Env,
-	envFile: string,
+	dotenv: { values: Env; sources: Env },
 ): { url: string; source: string } | null => {
 	if (flags.databaseUrl === false) return null;
 
@@ -88,9 +88,12 @@ export const startupDatabaseUrl = (
 
 	const name = flags.varName;
 
-	if (dotenv[name]) return { url: dotenv[name], source: `${name} in ${envFile}` };
-
 	if (env[name]) return { url: env[name], source: `${name} in the environment` };
+
+	const url = dotenv.values[name];
+	const file = flags.env || path.relative(process.cwd(), dotenv.sources[name] ?? ".env");
+
+	if (url) return { url, source: `${name} in ${file}` };
 
 	return null;
 };
@@ -106,8 +109,7 @@ export type TelemetryOptions = {
 
 /**
  * Everything the server reads from its flags and environment, parsed once at startup. A flag
- * wins over the environment, which wins over the `.env` file (the database URL excepted, see
- * `startupDatabaseUrl`).
+ * wins over the environment, which wins over the `.env` and `.env.local` files.
  */
 export const resolveConfig = (
 	flags: Pick<CliFlags, "host" | "port">,
@@ -116,10 +118,11 @@ export const resolveConfig = (
 ) => {
 	const merged = { ...dotenv, ...env };
 	const host = flags.host ?? merged.HOST ?? "127.0.0.1";
-	const port = Number.parseInt(flags.port ?? merged.PORT ?? String(DEFAULTS.PORT), 10);
+	const chosenPort = flags.port ?? merged.PORT;
+	const port = Number.parseInt(chosenPort ?? String(DEFAULTS.PORT), 10);
 
 	if (!Number.isInteger(port) || port < 0 || port > 65_535) {
-		throw new Error(`Invalid port: ${flags.port ?? merged.PORT}`);
+		throw new Error(`Invalid port: ${chosenPort}`);
 	}
 
 	const telemetry: TelemetryOptions = {
@@ -132,6 +135,8 @@ export const resolveConfig = (
 	return {
 		host,
 		port,
+		/** A flag or PORT named the port, so a taken one fails startup instead of moving on. */
+		portChosen: chosenPort !== undefined,
 		/**
 		 * Every request needs it as the HTTP Basic password. Off loopback, anyone who reaches the
 		 * port could use the API, so `main` generates one when none is set.
@@ -144,8 +149,8 @@ export const resolveConfig = (
 		webDist: webDist(),
 		proxyUrl: proxyOrigin(merged.DB_STUDIO_PROXY_URL ?? DEFAULT_PROXY_URL),
 		telemetry,
-		/** Where the CLI says it listens and opens the browser. */
-		serverUrl:
-			merged.DB_STUDIO_SERVER_URL ?? merged.PORTLESS_URL ?? `http://localhost:${port}`,
+		/** Where the CLI says it listens and opens the browser, given the port it listens on. */
+		serverUrl: (listening: number) =>
+			merged.DB_STUDIO_SERVER_URL ?? merged.PORTLESS_URL ?? `http://localhost:${listening}`,
 	};
 };

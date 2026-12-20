@@ -117,6 +117,11 @@ describe("parseBulkData", () => {
 			expect(() => parseBulkData("", [])).toThrow();
 		});
 
+		// Trimming the input took the last row's trailing tab, so its empty last cell was missing.
+		it("keeps an empty last cell of spreadsheet text as NULL", () => {
+			expect(parseBulkData("id\tnote\n1\t\n", [])).toEqual([{ id: 1, note: null }]);
+		});
+
 		it("should handle whitespace", () => {
 			const input = "  name , age  \n  John , 30  ";
 			const result = parseBulkData(input, []);

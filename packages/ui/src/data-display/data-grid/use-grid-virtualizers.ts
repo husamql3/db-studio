@@ -7,6 +7,9 @@ import type { RefObject } from "react";
 // every render and scroll.
 const ROW_HEIGHT = 33;
 
+/** The sticky header row's height, `h-9`. */
+const HEADER_HEIGHT = 36;
+
 export const useRowVirtualizer = (
 	count: number,
 	scrollRef: RefObject<HTMLDivElement | null>,
@@ -16,6 +19,8 @@ export const useRowVirtualizer = (
 		estimateSize: () => ROW_HEIGHT,
 		getScrollElement: () => scrollRef.current,
 		overscan: 5,
+		// Rows scrolled in from below clear the sticky header's offset.
+		scrollPaddingEnd: HEADER_HEIGHT,
 	});
 
 /**

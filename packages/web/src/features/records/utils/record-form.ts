@@ -4,16 +4,26 @@ import { cellText, parseCellText, readCellValue } from "@/utils/cell-codec";
 /** A record form's fields by column name, each holding the text its input edits. */
 export type RecordFormValues = Record<string, string>;
 
-/** A record as the grid's text; NULL shows as an empty field. */
+/**
+ * A record as the grid's text; NULL shows as an empty field. A JSON value shows as JSON, so a
+ * JSON string keeps its quotes and reads back as the same string.
+ */
 export const toFormValues = (
 	row: Record<string, unknown> | undefined,
 	tableCols: ColumnInfoSchemaType[] | undefined,
 ): RecordFormValues =>
 	Object.fromEntries(
-		(tableCols ?? []).map((col) => [
-			col.columnName,
-			cellText(readCellValue(row?.[col.columnName], col)),
-		]),
+		(tableCols ?? []).map((col) => {
+			const value = readCellValue(row?.[col.columnName], col);
+			const isJson = col.dataType === "json" || col.dataType === "array";
+
+			return [
+				col.columnName,
+				isJson && value !== null && value !== undefined
+					? JSON.stringify(value)
+					: cellText(value),
+			];
+		}),
 	);
 
 /**

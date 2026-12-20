@@ -2,6 +2,7 @@ import { Separator } from "@db-studio/ui/separator";
 import { useState } from "react";
 import { useQueriesStore } from "../stores/queries.store";
 import { QueryFolder, QueryGroupHeader } from "./query-folder";
+import { QueryHistoryList } from "./query-history-list";
 import { SavedQueryItem } from "./saved-query-item";
 
 export const SavedQueriesList = ({ search }: { search: string }) => {
@@ -92,6 +93,10 @@ export const SavedQueriesList = ({ search }: { search: string }) => {
 					))}
 				</>
 			)}
+
+			<Separator className="bg-sidebar-border" />
+
+			<QueryHistoryList />
 		</div>
 	);
 };

@@ -25,24 +25,131 @@ export const CHANGELOG_GROUPS = [
 /** Newest first; the first entry is the version the release workflow publishes (see changelog.test.ts). */
 export const changelog: ChangelogItem[] = [
 	{
-		version: "2.4.0",
-		date: "2026-12-17",
-		title: "First queries and easier connections",
+		version: "2.5.0",
+		date: "2026-12-20",
+		title: "Save the cell you are editing",
 		features: [
-			{ text: "Run an example query in an empty database without replacing your draft" },
-			{ text: "Run only the selected text in the Query Runner" },
+			{
+				text: "Run an example query in an empty database without replacing your draft",
+				usernames: ["husamql3"],
+			},
 		],
 		improvements: [
-			{ text: "Open the first table with rows when you connect" },
-			{ text: "Find the sample database at the top of Connect and in the CLI" },
-			{ text: "Enable SSL and retry a pasted URL when your database requires encryption" },
-			{ text: "See elapsed time on slow connections and what to check after a timeout" },
+			{
+				text: "A database opens on its first table with rows when you have no last-used table",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "See elapsed time while a slow database connects",
+				usernames: ["husamql3"],
+			},
 		],
 		bugsFixed: [
-			{ text: "Cmd/Ctrl+S saves the cell you are editing along with your other changes" },
-			{ text: "Retry a failed table list or open the Query Runner from the same screen" },
 			{
-				text: "The CLI checks URL syntax with --status and explains how to fix a missing protocol",
+				text: "Cmd/Ctrl+S saves the cell you are editing along with your other changes",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "--status checks the URL syntax, and a URL without a protocol gets a hint on how to fix it",
+				usernames: ["husamql3"],
+			},
+		],
+	},
+	{
+		version: "2.4.0",
+		date: "2026-12-19",
+		title: "A quieter menu bar on Linux",
+		improvements: [
+			{
+				text: "The desktop app on Linux hides its menu bar until you press Alt",
+				usernames: ["TurkishTM"],
+			},
+		],
+	},
+	{
+		version: "2.3.0",
+		date: "2026-12-10",
+		title: "Smoother first run, a stronger query runner and routines",
+		features: [
+			{
+				text: "Browse and run stored procedures and functions on PostgreSQL, MySQL, SQL Server and Oracle",
+				usernames: ["justmahmoud31"],
+			},
+			{
+				text: "Open a seeded sample SQLite database in one click, with a short guide and a reset button",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Connect with structured fields, engine templates, TLS options and a file picker, or paste a .env or Prisma URL",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The query runner autocompletes your schema, runs the highlighted selection, exports CSV or JSON and keeps a query history",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Run AI code blocks straight in the query runner while the chat stays open beside it",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Cmd+K searches every table and switches connections and databases",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "New table filters: is null, is not null, contains and does not contain, plus filtering by a column or a cell's value",
+				usernames: ["husamql3"],
+			},
+		],
+		improvements: [
+			{
+				text: "The first table opens right after you connect",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Table filters stay visible and easy to recover",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Staged cell edits are clearer and harder to lose",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Read-only connections and tables without a primary key block edits up front",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Keyboard navigation in the grid, Cmd/Ctrl+B to toggle the sidebar and Cmd/Ctrl+J to focus AI",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Type or paste ISO dates in date pickers",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The CLI reads .env.local and opens your browser automatically",
+				usernames: ["husamql3"],
+			},
+		],
+		bugsFixed: [
+			{
+				text: "Failed connections explain why they failed",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "An unreachable DATABASE_URL at startup opens the connect page instead of exiting",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The app recovers after the server or database goes down",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The desktop app keeps your settings between restarts",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "SQL mistakes in the query runner show as query errors instead of server errors",
+				usernames: ["husamql3"],
 			},
 		],
 	},

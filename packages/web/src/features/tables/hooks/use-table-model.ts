@@ -3,6 +3,7 @@ import { type ColumnDef, getCoreRowModel, useReactTable } from "@tanstack/react-
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	CellRange,
+	EditingCell,
 	NavigationDirection,
 	TableRecord,
 } from "@/features/tables/table.types";
@@ -10,6 +11,7 @@ import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import type { TableRef } from "@/utils/table-id";
 import { TableCell } from "../components/table-cell";
 import { selectorColumn } from "../components/table-selector";
+import { openGridFilter } from "../stores/grid-filter.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { toColumnDef } from "../utils/column-def";
 import { rowKey } from "../utils/row-identity";
@@ -17,6 +19,13 @@ import { useColumnPreferences } from "./use-column-preferences";
 import { useEditScope } from "./use-edit-scope";
 import { useGridUrl } from "./use-grid-url";
 import { useTableCapabilities } from "./use-table-capabilities";
+
+/**
+ * Where focus stays when a table opens: a text field, or an open dialog, menu or popover. Not
+ * any `role="dialog"`: the sidebar is an always-open sheet.
+ */
+const FOCUS_KEEPERS =
+	"input, textarea, select, [contenteditable='true'], [data-slot='dialog-content'], [role='alertdialog'], [role='menu'], [role='listbox'], [data-radix-popper-content-wrapper]";
 
 export const useTableModel = ({
 	tableName,
@@ -29,7 +38,9 @@ export const useTableModel = ({
 }) => {
 	const [sorted] = useGridUrl().sorts;
 	const { editReason } = useTableCapabilities(tableCols);
-	const cellDefault = useDatabaseEngine()?.cellDefault ?? false;
+	const engine = useDatabaseEngine();
+	const cellDefault = engine?.cellDefault ?? false;
+	const onColumnFilter = engine?.filterSort === false ? undefined : openGridFilter;
 	const editScope = useEditScope({ tableName, schemaName }, tableCols);
 
 	const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({});
@@ -40,10 +51,7 @@ export const useTableModel = ({
 		columnId: string;
 	} | null>(null);
 
-	const [editingCell, setEditingCell] = useState<{
-		rowIndex: number;
-		columnId: string;
-	} | null>(null);
+	const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
 
 	const [selection, setSelection] = useState<CellRange | null>(null);
 	const isDragging = useRef(false);
@@ -90,8 +98,8 @@ export const useTableModel = ({
 	}, []);
 
 	const handleCellEditingStart = useCallback(
-		(rowIndex: number, columnId: string) => {
-			if (!editReason) setEditingCell({ rowIndex, columnId });
+		(rowIndex: number, columnId: string, initialText?: string) => {
+			if (!editReason) setEditingCell({ rowIndex, columnId, initialText });
 		},
 		[editReason],
 	);
@@ -102,6 +110,32 @@ export const useTableModel = ({
 	);
 
 	const rowCount = tableDataRows.length;
+	const firstColumnId = columnIds[0];
+
+	// The one cell Tab reaches: the focused cell, else the first data cell.
+	const tabStopCell = useMemo(
+		() =>
+			focusedCell ??
+			(rowCount > 0 && firstColumnId ? { rowIndex: 0, columnId: firstColumnId } : null),
+		[focusedCell, rowCount, firstColumnId],
+	);
+
+	// Opening a table puts the keyboard on its first cell once its rows load, unless the user is
+	// typing or working in an overlay.
+	const autoFocusedScope = useRef<string | null>(null);
+
+	useEffect(() => {
+		if (rowCount === 0 || !firstColumnId || autoFocusedScope.current === editScope.id) return;
+		autoFocusedScope.current = editScope.id;
+
+		const active = document.activeElement;
+
+		// A closing overlay, like the command palette that opened this table, holds focus only
+		// until it unmounts.
+		if (!active?.closest(FOCUS_KEEPERS) || active.closest("[data-state='closed']")) {
+			setFocusedCell({ rowIndex: 0, columnId: firstColumnId });
+		}
+	}, [editScope.id, rowCount, firstColumnId]);
 
 	const handleCellNavigate = useCallback(
 		(rowIndex: number, columnId: string, direction: NavigationDirection) => {
@@ -208,6 +242,7 @@ export const useTableModel = ({
 			editScope,
 			editReason,
 			focusedCell,
+			tabStopCell,
 			editingCell,
 			selection,
 			onCellClick: handleCellClick,
@@ -217,12 +252,14 @@ export const useTableModel = ({
 			onCellEditingStop: handleCellEditingStop,
 			onCellNavigate: handleCellNavigate,
 			onRowDetailsOpen: openRowDetails,
+			onColumnFilter,
 			getIsCellSelected,
 		}),
 		[
 			editScope,
 			editReason,
 			focusedCell,
+			tabStopCell,
 			editingCell,
 			selection,
 			handleCellClick,
@@ -232,6 +269,7 @@ export const useTableModel = ({
 			handleCellEditingStop,
 			handleCellNavigate,
 			openRowDetails,
+			onColumnFilter,
 			getIsCellSelected,
 		],
 	);

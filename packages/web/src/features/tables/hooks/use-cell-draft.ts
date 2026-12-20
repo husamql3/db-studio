@@ -16,6 +16,7 @@ export const useCellDraft = ({
 	column,
 	isEditing,
 	toText = cellText,
+	typedStart,
 }: {
 	cell: Cell<TableRecord, unknown>;
 	table: Table<TableRecord>;
@@ -23,6 +24,11 @@ export const useCellDraft = ({
 	isEditing: boolean;
 	/** The text an edit of `value` starts from. */
 	toText?: (value: unknown) => string;
+	/**
+	 * The text an edit opened by typing `key` on the closed cell starts from, replacing the value;
+	 * `undefined` keeps the value. Enter, F2 and a double click type no key.
+	 */
+	typedStart?: (key: string) => string | undefined;
 }) => {
 	const { setUpdate, clearUpdate, getShownValue } = useUpdateCellStore.getState();
 	const meta = table.options.meta;
@@ -45,10 +51,12 @@ export const useCellDraft = ({
 	const [opened, setOpened] = useState(0);
 	const ended = useRef(0);
 
-	// Follow the grid's editing state; each edit starts from the text of the value the cell shows.
+	// Follow the grid's editing state; each edit starts from the text of the value the cell shows,
+	// or from the key typed to open it.
 	if (isEditing !== open) {
 		if (isEditing) {
-			setText(start);
+			const key = meta?.editingCell?.initialText;
+			setText((key !== undefined && typedStart?.(key)) || start);
 			setOpening(start);
 			setOpened(opened + 1);
 		}

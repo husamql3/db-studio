@@ -10,7 +10,7 @@ export const useAssistantStatus = () => {
 		rateLimit,
 		remaining,
 		isLoadingRateLimit,
-		errorRateLimit,
+		quotaUnavailable,
 	} = useAiQuota();
 
 	if (hasPersonalKey) {
@@ -20,9 +20,9 @@ export const useAssistantStatus = () => {
 		};
 	}
 
-	if (isLoadingRateLimit || errorRateLimit) {
-		return { color: "bg-zinc-500", label: "AI status unavailable" };
-	}
+	if (quotaUnavailable) return { color: "bg-zinc-500", label: "AI service unavailable" };
+
+	if (isLoadingRateLimit) return { color: "bg-zinc-500", label: "AI Assistant" };
 
 	return {
 		color:
