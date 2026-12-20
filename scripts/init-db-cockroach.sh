@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
 DB_NAME="${DB_NAME:-dbstudio}"
 DB_PORT="${DB_PORT:-26257}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
@@ -11,20 +9,10 @@ DB_IMAGE="${DB_IMAGE:-cockroachdb/cockroach:latest-v25.2}"
 
 DATABASE_URL="${DATABASE_URL:-cockroachdb://root@${DB_HOST}:${DB_PORT}/${DB_NAME}}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-cockroach] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-cockroach] creating cockroach container ${DB_CONTAINER}..."
-  docker run -d \
-    --name "${DB_CONTAINER}" \
-    -p "${DB_PORT}:26257" \
-    "${DB_IMAGE}" start-single-node --insecure >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" -p "${DB_PORT}:26257" "${DB_IMAGE}" start-single-node --insecure
 
 cockroach_sql() {
   docker exec -i "${DB_CONTAINER}" ./cockroach sql --insecure --host=127.0.0.1:26257 "$@"
@@ -79,15 +67,6 @@ SET
   owner_id = EXCLUDED.owner_id;
 SQL
 
-if [[ -f "${ROOT_DIR}/.env" ]]; then
-  if grep -q '^DATABASE_URL=' "${ROOT_DIR}/.env"; then
-    sed -i.bak "s#^DATABASE_URL=.*#DATABASE_URL=${DATABASE_URL}#g" "${ROOT_DIR}/.env"
-    rm -f "${ROOT_DIR}/.env.bak"
-  else
-    echo "DATABASE_URL=${DATABASE_URL}" >> "${ROOT_DIR}/.env"
-  fi
-else
-  echo "DATABASE_URL=${DATABASE_URL}" > "${ROOT_DIR}/.env"
-fi
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-cockroach] done. DATABASE_URL=${DATABASE_URL}"

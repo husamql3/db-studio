@@ -6,13 +6,11 @@ import {
 	DropdownMenuTrigger,
 } from "@db-studio/ui/dropdown-menu";
 import { Plus } from "lucide-react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { openAddRecord } from "@/features/records";
-import { useOverlayStore } from "@/stores/overlay.store";
+import { openAddRecord, openBulkInsert } from "@/features/records";
+import { useTableCapabilities } from "../../hooks/use-table-capabilities";
 
 export const AddRecordMenu = () => {
-	const { openOverlay } = useOverlayStore();
-	const readOnly = useIsReadOnlyConnection();
+	const { insertReason } = useTableCapabilities();
 
 	return (
 		<DropdownMenu>
@@ -23,8 +21,8 @@ export const AddRecordMenu = () => {
 					variant="default"
 					className="border-l-0 border-r border-border"
 					aria-label="Add records to the table"
-					disabled={readOnly}
-					title={readOnly ? READ_ONLY_REASON : undefined}
+					disabled={Boolean(insertReason)}
+					title={insertReason}
 				>
 					<Plus />
 					Add Record
@@ -35,13 +33,13 @@ export const AddRecordMenu = () => {
 				className="w-48"
 			>
 				<DropdownMenuItem onClick={() => openAddRecord()}>Add Record</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-csv")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("csv")}>
 					Add data from CSV
 				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-excel")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("excel")}>
 					Add data from Excel
 				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => openOverlay("records.bulk-insert-json")}>
+				<DropdownMenuItem onClick={() => openBulkInsert("json")}>
 					Add data from JSON
 				</DropdownMenuItem>
 			</DropdownMenuContent>

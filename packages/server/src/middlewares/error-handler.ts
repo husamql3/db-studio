@@ -1,17 +1,12 @@
-import type { DatabaseTypeSchema } from "@db-studio/shared/types";
-import type { ApiError } from "@db-studio/shared/types/api-response.types.js";
+import type { ApiError, DatabaseTypeSchema } from "@db-studio/shared/types";
 import { NotFoundError, ParseError, ValidationError } from "elysia";
 import { ZodError } from "zod";
 import { ADAPTERS } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
 import { captureServerError } from "@/observability.js";
 import { findRequestConnection } from "@/open-connections.js";
-import {
-	currentRequestContext,
-	currentRequestId,
-	errorFields,
-	writeOperationalLog,
-} from "@/operational-log.js";
+import { errorFields, writeOperationalLog } from "@/operational-log.js";
+import { currentRequestContext, currentRequestId } from "@/request-context.js";
 import { sanitizeErrorMessage } from "@/sanitize-error.js";
 
 const toApiError = (
@@ -47,7 +42,6 @@ const toApiError = (
 		};
 	}
 
-	// The engine whose driver threw: the one the path names, else the one the request reached.
 	const engine = dbType ?? findRequestConnection()?.dbType;
 
 	if (engine) {
@@ -58,9 +52,7 @@ const toApiError = (
 
 	return {
 		status: 500,
-		body: {
-			error: e instanceof Error ? sanitizeErrorMessage(e.message) : "Internal server error",
-		},
+		body: { error: e instanceof Error ? e.message : "Internal server error" },
 	};
 };
 
@@ -77,7 +69,12 @@ export function handleError(e: unknown, request: Request): Response {
 	});
 	captureServerError(e, { operation, status, dbType });
 
-	return Response.json({ ...body, requestId: currentRequestId() } satisfies ApiError, {
-		status,
-	});
+	return Response.json(
+		{
+			...body,
+			error: sanitizeErrorMessage(body.error),
+			requestId: currentRequestId(),
+		} satisfies ApiError,
+		{ status },
+	);
 }

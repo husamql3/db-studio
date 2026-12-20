@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { alterColumn, renameColumn, type ApiError, apiErrorMessage } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export type ColumnChange = {
 	columnName: string;
@@ -37,22 +38,12 @@ export const planColumnChanges = (
 			: [];
 	});
 
-export const useEditTable = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useEditTable = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: editTableMutation, isPending: isEditingTable } = useMutation<
-		number,
-		ApiError,
-		ColumnChange[]
-	>({
-		mutationFn: async (changes) => {
+	const { mutateAsync: editTableMutation, isPending: isEditingTable } = useMutation({
+		mutationFn: async (changes: ColumnChange[]) => {
 			for (const { columnName, alter, newColumnName } of changes) {
 				if (alter) {
 					await alterColumn({
@@ -90,7 +81,11 @@ export const useEditTable = ({
 				success: (count) => `Updated ${count} ${count === 1 ? "column" : "columns"}`,
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to update table"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		editTable,

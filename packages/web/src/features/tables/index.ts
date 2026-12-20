@@ -1,8 +1,8 @@
-export { useDeleteTable } from "./hooks/use-delete-table";
+export { TableActionDialogs } from "./components/table-action-dialogs";
 
-export { useExportFile } from "./hooks/use-export-file";
+export { NO_TABLE_HINT, type TableAction, useTableActions } from "./hooks/use-table-actions";
 
-export { useRenameTable } from "./hooks/use-rename-table";
+export { useTableCapabilities } from "./hooks/use-table-capabilities";
 
 export { TableScreen } from "./screens/table-screen";
 

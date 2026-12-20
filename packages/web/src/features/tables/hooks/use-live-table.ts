@@ -1,10 +1,9 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import type { TableRecord } from "@/features/tables/table.type";
+import { useIsRecordFormOpen } from "@/features/records";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
@@ -16,58 +15,39 @@ const LIVE_POLL_INTERVAL_MS = 1000;
 export const LIVE_MAX_CONSECUTIVE_FAILURES = 3;
 
 interface UseLiveTableProps {
-	tableName: string;
-	tableCols?: ColumnInfoSchemaType[];
+	/** The columns that identify a row, so a changed row is told from a new one. */
+	keyColumns: string[];
 	tableDataRows: TableRecord[];
+	/** React Query's refetch: a failed fetch resolves with isError instead of rejecting. */
 	refetchTableData: () => Promise<{ isError: boolean }>;
-	isEditingCell?: boolean;
+	isEditingCell: boolean;
 }
 
 export const useLiveTable = ({
-	tableName,
-	tableCols,
+	keyColumns,
 	tableDataRows,
 	refetchTableData,
-	isEditingCell = false,
+	isEditingCell,
 }: UseLiveTableProps) => {
 	const canLiveMode = useDatabaseEngine()?.liveMode ?? false;
 
-	const {
-		isLive,
-		pauseLive,
-		stopLiveDisconnected,
-		setStatus,
-		triggerPulse,
-		setHighlights,
-		reset,
-	} = useLiveModeStore();
+	const isLive = useLiveModeStore((state) => state.isLive);
+
+	const { pauseLive, stopLiveDisconnected, setStatus, triggerPulse, setHighlights, reset } =
+		useLiveModeStore.getState();
 
 	const { selectedDatabase } = useDatabaseStore();
-	const { updates } = useUpdateCellStore();
-	const { openOverlays } = useOverlayStore();
-	const { isDirty: isRowDetailsDirty } = useRowDetailsStore();
+	const hasDrafts = useUpdateCellStore((state) => state.updates.size > 0);
+	const isRowDetailsDirty = useRowDetailsStore((state) => state.isDirty);
+	const isRecordFormOpen = useIsRecordFormOpen();
 
-	const hasCellUpdates = updates.size > 0;
-	const hasOpenRecordOverlay = openOverlays.some((id) => id.startsWith("records."));
-	const hasDirtyRowDetails = isRowDetailsDirty && openOverlays.includes("tables.row-details");
-
-	const isEditing =
-		isEditingCell || hasCellUpdates || hasOpenRecordOverlay || hasDirtyRowDetails;
-
-	const pkCols = useMemo(
-		() => tableCols?.filter((c) => c.isPrimaryKey).map((c) => c.columnName) ?? [],
-		[tableCols],
-	);
+	const isEditing = isEditingCell || hasDrafts || isRecordFormOpen || isRowDetailsDirty;
 
 	const prevRowsRef = useRef<TableRecord[] | null>(null);
 	const refetchRef = useRef(refetchTableData);
 	refetchRef.current = refetchTableData;
 	const pollInFlightRef = useRef(false);
 	const failedPollsRef = useRef(0);
-	const tableNameRef = useRef(tableName);
-	tableNameRef.current = tableName;
-	const selectedDatabaseRef = useRef(selectedDatabase);
-	selectedDatabaseRef.current = selectedDatabase;
 
 	useEffect(() => {
 		if (isLive && isEditing) {
@@ -77,7 +57,7 @@ export const useLiveTable = ({
 
 	useEffect(() => {
 		if (isLive && prevRowsRef.current !== null) {
-			const diff = diffTableRows(prevRowsRef.current, tableDataRows, pkCols);
+			const diff = diffTableRows(prevRowsRef.current, tableDataRows, keyColumns);
 
 			if (diff.hasVisibleChanges) {
 				triggerPulse();
@@ -86,7 +66,7 @@ export const useLiveTable = ({
 		}
 
 		prevRowsRef.current = tableDataRows;
-	}, [tableDataRows, isLive, pkCols, triggerPulse, setHighlights]);
+	}, [tableDataRows, isLive, keyColumns, triggerPulse, setHighlights]);
 
 	const onPollFailed = useCallback(() => {
 		failedPollsRef.current += 1;
@@ -105,9 +85,7 @@ export const useLiveTable = ({
 	}, [setStatus, stopLiveDisconnected]);
 
 	const executePoll = useCallback(async () => {
-		if (typeof document !== "undefined" && document.hidden) {
-			return;
-		}
+		if (document.hidden) return;
 
 		if (isEditing) {
 			pauseLive();
@@ -117,23 +95,15 @@ export const useLiveTable = ({
 
 		if (pollInFlightRef.current) return;
 
+		// Leaving Live mode, the table or the database bumps the generation.
 		const currentGeneration = useLiveModeStore.getState().generation;
-		const currentTable = tableNameRef.current;
-		const currentDatabase = selectedDatabaseRef.current;
 		pollInFlightRef.current = true;
 
 		try {
-			const res = await refetchRef.current();
+			const res = await refetchRef.current().catch(() => ({ isError: true }));
 			const liveState = useLiveModeStore.getState();
 
-			if (
-				liveState.generation !== currentGeneration ||
-				!liveState.isLive ||
-				tableNameRef.current !== currentTable ||
-				selectedDatabaseRef.current !== currentDatabase
-			) {
-				return;
-			}
+			if (liveState.generation !== currentGeneration) return;
 
 			if (res.isError) {
 				onPollFailed();
@@ -141,19 +111,6 @@ export const useLiveTable = ({
 				failedPollsRef.current = 0;
 				setStatus("healthy");
 			}
-		} catch {
-			const liveState = useLiveModeStore.getState();
-
-			if (
-				liveState.generation !== currentGeneration ||
-				!liveState.isLive ||
-				tableNameRef.current !== currentTable ||
-				selectedDatabaseRef.current !== currentDatabase
-			) {
-				return;
-			}
-
-			onPollFailed();
 		} finally {
 			pollInFlightRef.current = false;
 		}
@@ -181,9 +138,7 @@ export const useLiveTable = ({
 		if (!isLive || !canLiveMode) return;
 
 		const handleVisibilityChange = () => {
-			if (!document.hidden && isLive) {
-				executePoll();
-			}
+			if (!document.hidden) executePoll();
 		};
 
 		document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -197,5 +152,5 @@ export const useLiveTable = ({
 		return () => {
 			reset();
 		};
-	}, [tableName, selectedDatabase, reset]);
+	}, [selectedDatabase, reset]);
 };

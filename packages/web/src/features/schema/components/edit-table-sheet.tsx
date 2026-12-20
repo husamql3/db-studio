@@ -1,35 +1,29 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { Alert } from "@db-studio/ui/alert";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@db-studio/ui/alert-dialog";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { cn } from "@db-studio/ui/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, KeyRound, Link2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { z } from "zod";
+import { DiscardChangesDialog } from "@/components/discard-changes-dialog";
 import { SheetSidebar } from "@/components/sheet-sidebar";
 import { useTableCols } from "@/hooks/use-table-cols";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { tableId, type TableRef } from "@/utils/table-id";
 import { type ColumnChange, planColumnChanges, useEditTable } from "../hooks/use-edit-table";
 import { useSchemaEditStore } from "../stores/schema-edit.store";
+import { columnNameSchema } from "../utils/column-field";
 import { ColumnTypeField } from "./column-fields/column-type-field";
+import { ColumnKeyIcon } from "./column-key-icon";
 
 const editTableFormSchema = z.object({
 	fields: z
 		.array(
 			z.object({
-				columnName: z.string().trim().min(1, "Column name is required"),
+				columnName: columnNameSchema,
 				columnType: z.string(),
 			}),
 		)
@@ -66,20 +60,14 @@ export const EditTableSheet = () => {
 	// Remount per table so one table's form values never render against another's columns.
 	return (
 		<EditTableSheetContent
-			key={editingTable ? `${editingTable.schemaName}.${editingTable.tableName}` : ""}
+			key={editingTable ? tableId(editingTable) : ""}
 			tableName={editingTable?.tableName ?? ""}
 			schemaName={editingTable?.schemaName}
 		/>
 	);
 };
 
-const EditTableSheetContent = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+const EditTableSheetContent = ({ tableName, schemaName }: TableRef) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 	const { editTable, isEditingTable } = useEditTable({ tableName, schemaName });
@@ -130,12 +118,9 @@ const EditTableSheetContent = ({
 
 		if (planned.length === 0) return;
 
-		try {
-			await editTable(planned);
+		if (await editTable(planned)) {
 			reset(values);
 			closeSheet();
-		} catch {
-			// useEditTable already reported the failure through toast.promise.
 		}
 	};
 
@@ -212,25 +197,12 @@ const EditTableSheetContent = ({
 				)}
 			</SheetSidebar>
 
-			<AlertDialog
+			<DiscardChangesDialog
 				open={isOverlayOpen("schema.edit-table-discard-changes")}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) closeOverlay("schema.edit-table-discard-changes");
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This table has unsaved column changes. Discard them and close?
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDiscard}>Discard changes</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				description="This table has unsaved column changes. Discard them and close?"
+				onDiscard={confirmDiscard}
+				onKeepEditing={() => closeOverlay("schema.edit-table-discard-changes")}
+			/>
 		</>
 	);
 };
@@ -273,19 +245,7 @@ const ColumnRow = ({
 		<div className={cn("grid grid-cols-3 gap-4 px-5 py-3", change && "bg-primary/5")}>
 			<div className="col-span-1 flex min-w-0 flex-col gap-1.5">
 				<span className="flex items-center gap-1.5">
-					{col.isPrimaryKey ? (
-						<KeyRound
-							aria-label="Primary key"
-							className="size-3.5 shrink-0 text-amber-500"
-						/>
-					) : col.isForeignKey ? (
-						<Link2
-							aria-label={`References ${col.referencedTable}.${col.referencedColumn}`}
-							className="size-3.5 shrink-0 text-sky-500"
-						/>
-					) : (
-						<span className="size-3.5 shrink-0" />
-					)}
+					<ColumnKeyIcon column={col} />
 					<span className="truncate font-mono text-sm font-medium">{col.columnName}</span>
 				</span>
 				<div className="flex min-w-0 flex-wrap items-center gap-1 pl-5">

@@ -3,40 +3,31 @@
 process.env.TZ = "Europe/Istanbul";
 
 import type { StandardizedDataType } from "@db-studio/shared/types";
-import type { Cell, Table } from "@tanstack/react-table";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { ActiveCellEditor, TableRecord } from "@/features/tables/table.types";
+import { editScope, GridCell } from "../../../../tests/cell";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableDateCell } from "./table-cell-variant";
 
 const onCellEditingStop = vi.fn();
 
-const renderDateCell = (row: TableRecord, dataTypeLabel: StandardizedDataType) => {
-	const cell = {
-		id: "1_day",
-		getValue: () => row.day,
-		row: { id: "1", original: row },
-		column: { id: "day", columnDef: { meta: { dataTypeLabel } } },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: { onCellEditingStop } } } as Table<TableRecord>;
-
+const renderDateCell = (
+	row: TableRecord,
+	dataTypeLabel: StandardizedDataType,
+	activeEditor?: ActiveCellEditor,
+) =>
 	render(
-		<TableDateCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
-			columnId="day"
-			isEditing
-			isFocused
-			isSelected={false}
+		<GridCell
+			column={column("day", { dataType: "date", dataTypeLabel, isNullable: false })}
+			row={row}
+			onCellEditingStop={onCellEditingStop}
+			activeEditor={activeEditor}
 		/>,
 	);
-};
 
 const staged = (row: TableRecord) =>
-	useUpdateCellStore.getState().getUpdate(row, "day")?.newValue;
+	useUpdateCellStore.getState().getUpdate(row, "day", editScope)?.newValue;
 
 describe("TableDateCell", () => {
 	beforeEach(() => {
@@ -76,7 +67,7 @@ describe("TableDateCell", () => {
 
 	it("keeps the staged value and moves to the next cell on Tab", () => {
 		const row = { id: 1, day: "2026-11-01" };
-		useUpdateCellStore.getState().setUpdate(row, "day", "2026-11-05", row.day);
+		useUpdateCellStore.getState().setUpdate(row, "day", "2026-11-05", row.day, editScope);
 		renderDateCell(row, "date");
 
 		fireEvent.keyDown(screen.getByRole("button", { name: /November 5th, 2026/ }), {
@@ -134,6 +125,22 @@ describe("TableDateCell", () => {
 		fireEvent.click(screen.getByRole("button", { name: /November 5th, 2026/ }));
 		fireEvent.keyDown(screen.getByRole("button", { name: /November 5th, 2026/ }), {
 			key: "Enter",
+		});
+
+		expect(staged(row)).toBe("2026-11-05 09:30:00");
+		expect(onCellEditingStop).toHaveBeenCalledOnce();
+	});
+
+	// Cmd/Ctrl+S saves through the open editor, which staged the value the picker opened on over
+	// the picked one, and the draft equal to the stored value was dropped.
+	it("keeps a picked timestamp when the open editor is saved", () => {
+		const row = { id: 1, day: "2026-11-01 09:30:00" };
+		const activeEditor: ActiveCellEditor = { current: null };
+		renderDateCell(row, "timestamp", activeEditor);
+
+		fireEvent.click(screen.getByRole("button", { name: /November 5th, 2026/ }));
+		act(() => {
+			expect(activeEditor.current?.()).toBe(true);
 		});
 
 		expect(staged(row)).toBe("2026-11-05 09:30:00");

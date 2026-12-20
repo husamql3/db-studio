@@ -1,11 +1,11 @@
 import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { TooltipProvider } from "@db-studio/ui/tooltip";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { column } from "../../../../tests/column";
 import { AddRecordField } from "./add-record-field";
-
-vi.mock("nuqs", () => ({ useQueryState: () => [null, vi.fn()] }));
 
 const avatar = (overrides: Partial<ColumnInfoSchemaType> = {}) =>
 	column("avatar", { dataTypeLabel: "bytea", ...overrides });
@@ -20,20 +20,21 @@ const Harness = ({
 	const methods = useForm({ defaultValues });
 
 	return (
-		<FormProvider {...methods}>
-			<AddRecordField
-				{...col}
-				hideLabel
-			/>
-			<output aria-label="form value">{methods.watch(col.columnName)}</output>
-		</FormProvider>
+		<NuqsTestingAdapter>
+			<FormProvider {...methods}>
+				<AddRecordField
+					{...col}
+					hideLabel
+				/>
+				<output aria-label="form value">{methods.watch(col.columnName)}</output>
+			</FormProvider>
+		</NuqsTestingAdapter>
 	);
 };
 
 describe("AddRecordField — binary columns", () => {
-	it("never drives the file picker from a stored value", () => {
-		// Assigning a non-empty value to <input type="file"> throws InvalidStateError,
-		// so a populated bytea column must leave the picker uncontrolled.
+	// A file picker's value is a File, which the JSON body sends as `{}`, overwriting the bytes.
+	it("edits stored bytes as text", () => {
 		render(
 			<Harness
 				col={avatar()}
@@ -41,13 +42,12 @@ describe("AddRecordField — binary columns", () => {
 			/>,
 		);
 
-		const picker = within(screen.getByRole("group", { name: "avatar" })).getByLabelText(
-			"avatar",
-		) as HTMLInputElement;
+		const input = screen.getByRole<HTMLInputElement>("textbox", { name: "avatar" });
+		expect(input.value).toBe("\\x89504e47");
 
-		expect(picker.type).toBe("file");
-		expect(picker.getAttribute("value")).toBeNull();
-		expect(picker.value).toBe("");
+		fireEvent.change(input, { target: { value: "\\x00ff" } });
+
+		expect(screen.getByRole("status", { name: "form value" }).textContent).toBe("\\x00ff");
 	});
 });
 
@@ -86,5 +86,33 @@ describe("AddRecordField — DATE columns", () => {
 		);
 
 		expect(screen.getByRole("button", { name: "10/11/2026" })).toBeTruthy();
+	});
+});
+
+describe("AddRecordField — UUID columns", () => {
+	const id = column("id", { dataTypeLabel: "uuid" });
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	// Plain HTTP on a LAN address is not a secure origin, so crypto.randomUUID is missing there.
+	it("generates a UUID where crypto.randomUUID is missing", () => {
+		const { getRandomValues } = crypto;
+		vi.stubGlobal("crypto", { getRandomValues: getRandomValues.bind(crypto) });
+		render(
+			<TooltipProvider>
+				<Harness
+					col={id}
+					defaultValues={{ id: "" }}
+				/>
+			</TooltipProvider>,
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Generate UUID" }));
+
+		expect(screen.getByRole("status", { name: "form value" }).textContent).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+		);
 	});
 });

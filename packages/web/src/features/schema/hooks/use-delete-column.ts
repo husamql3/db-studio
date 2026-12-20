@@ -8,21 +8,17 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-type DeleteColumnParams = Omit<DeleteColumnParamsSchemaType, "db" | "schemaName"> & {
-	schemaName: string | undefined;
-};
+type DeleteColumnParams = TableRef &
+	Pick<DeleteColumnParamsSchemaType, "columnName" | "cascade">;
 
 export const useDeleteColumn = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: deleteColumnAsync, isPending: isDeletingColumn } = useMutation<
-		string,
-		ApiError,
-		DeleteColumnParams
-	>({
-		mutationFn: async (params) => {
+	const { mutateAsync: deleteColumnAsync, isPending: isDeletingColumn } = useMutation({
+		mutationFn: async (params: DeleteColumnParams) => {
 			const res = await deleteColumnRequest({ ...params, db: selectedDatabase ?? "" });
 
 			return res.data.data;
@@ -33,11 +29,17 @@ export const useDeleteColumn = () => {
 	});
 
 	const deleteColumn = (params: DeleteColumnParams) =>
-		toast.promise(deleteColumnAsync(params), {
-			loading: "Deleting column...",
-			success: (message) => message || "Column deleted successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to delete column"),
-		});
+		toast
+			.promise(deleteColumnAsync(params), {
+				loading: "Deleting column...",
+				success: (message) => message || "Column deleted successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete column"),
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		deleteColumn,

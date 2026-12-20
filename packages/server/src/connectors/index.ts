@@ -2,6 +2,7 @@ import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { clickhouseConnector } from "./clickhouse.js";
 import { duckdbConnector } from "./duckdb.js";
+import { STARTUP_TIMEOUT_MS } from "./limits.js";
 import { mongodbConnector } from "./mongodb.js";
 import { mssqlConnector } from "./mssql.js";
 import { mysqlConnector } from "./mysql.js";
@@ -32,8 +33,6 @@ export const CONNECTORS = {
 };
 
 export type ConnectorFor<T extends DatabaseTypeSchema> = ReturnType<(typeof CONNECTORS)[T]>;
-
-export const STARTUP_TIMEOUT_MS = 10_000;
 
 /** Pings `connector`, failing when the database does not answer within the startup timeout. */
 export const checkConnection = async (connector: Connector): Promise<void> => {

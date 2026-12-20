@@ -43,7 +43,7 @@ await sql(`INSERT INTO ${CHILD} VALUES (10, 1)`);
 
 const update = await call("PATCH", "/records", {
 	tableName: PARENT,
-	primaryKey: "id",
+	primaryKeys: ["id"],
 	updates: [
 		{ rowData: { id: 1 }, columnName: "name", value: "changed" },
 		{ rowData: { id: 999 }, columnName: "name", value: "ghost" },

@@ -15,12 +15,13 @@
  * SQLite and DuckDB run on temporary files on every test run. The server engines
  * (PostgreSQL, MySQL, SQL Server, Oracle) run the same checks in e2e/live-poll-ordering.ts.
  */
-import type { SortType } from "@db-studio/shared/types";
+import type { SortType, TableDataQuerySchemaType } from "@db-studio/shared/types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { IDbAdapter } from "@/adapters/adapter.interface.js";
 import { DuckDbAdapter } from "@/adapters/duckdb/duckdb.adapter.js";
 import { SqliteAdapter } from "@/adapters/sqlite/sqlite.adapter.js";
 import { openEngine } from "../engine.js";
+import { pageOf } from "../page.js";
 
 const TABLE = "live_poll_items";
 const INSERT_ORDER = [3, 1, 5, 2, 4];
@@ -53,9 +54,8 @@ for (const engine of engines) {
 		const { adapter } = engine;
 		const ids = (rows: Record<string, unknown>[]) => rows.map((row) => Number(row.id));
 
-		const page = (
-			params: Omit<Parameters<IDbAdapter["getTableData"]>[0], "tableName" | "db">,
-		) => adapter.getTableData({ tableName: TABLE, db: "", ...params });
+		const page = (params: Partial<TableDataQuerySchemaType>) =>
+			adapter.getTableData(pageOf({ tableName: TABLE, db: "", ...params }));
 
 		let opened: Awaited<ReturnType<typeof openEngine>>;
 
@@ -167,13 +167,15 @@ describe("sqlite sorted table without a key", () => {
 		let cursor: string | undefined;
 
 		for (let i = 0; i < 3; i++) {
-			const { data, meta } = await adapter.getTableData({
-				tableName: "keyless_items",
-				db: "",
-				sort: bySharedGroup,
-				limit: 2,
-				cursor,
-			});
+			const { data, meta } = await adapter.getTableData(
+				pageOf({
+					tableName: "keyless_items",
+					db: "",
+					sort: bySharedGroup,
+					limit: 2,
+					cursor,
+				}),
+			);
 
 			seen.push(...data.map((row) => Number(row.id)));
 			cursor = meta.nextCursor ?? undefined;

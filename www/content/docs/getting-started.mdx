@@ -1,41 +1,16 @@
 ---
 title: Getting Started
 description: "Run db-studio with npx, connect it through DATABASE_URL in your .env or .env.local file or --database-url, and use the CLI options for ports, env files, and package scripts."
+lastmod: "2026-12-20"
 ---
+
+import { DEFAULTS } from "@db-studio/shared/constants";
 
 ## Quick Start
 
 No installation needed! Just run this command:
 
-<CodeBlockTabs defaultValue="npx">
-<CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="npx">npx</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="pnpm">pnpm</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="yarn">yarn</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="bun">bun</CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
-
-  <CodeBlockTab value="npx">
-    ```bash
-    npx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="pnpm">
-    ```bash
-    pnpm dlx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="yarn">
-    ```bash
-    yarn dlx db-studio
-    ```
-  </CodeBlockTab>
-  <CodeBlockTab value="bun">
-    ```bash
-    bunx db-studio
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+<InstallTabs />
 
 
 This runs the latest version of db-studio using your current folder as the project location.
@@ -49,6 +24,8 @@ db-studio looks for your database connection in this order:
 3. If neither is there, searches parent folders and stops at the first one that has either file
 4. Reads `DATABASE_URL` from those files; when both exist, `.env.local` overrides `.env`
 5. If there is still no URL, the app opens on the Connect page, where you paste one
+
+After connecting, db-studio opens the table you last used, or else the first one with rows. If the database has no tables, choose **Run example query** to see a result without creating one.
 
 ### Saved connections
 
@@ -77,8 +54,8 @@ npx db-studio
 
 db-studio will:
 1. Find and read your `.env` and `.env.local` files
-2. Start a server on port `3333`
-3. Open `http://localhost:3333` in your browser
+2. Start a server on port <code>{DEFAULTS.PORT}</code>
+3. Open <code>{`http://localhost:${DEFAULTS.PORT}`}</code> in your browser
 
 The browser opens only when db-studio runs in a terminal. In CI, or when its output is piped
 (scripts, the desktop app), it just prints the address. Pass `--no-open` to never open it, or
@@ -91,13 +68,16 @@ You can customize how db-studio runs with these options:
 | Option | What It Does | Example |
 |--------|--------------|---------|
 | `-e, --env <path>` | Use only this env file instead of `.env` and `.env.local` | `npx db-studio --env .env.staging` |
+| `--no-env` | Do not read a `.env` or `.env.local` file | `npx db-studio --no-env` |
 | `-n, --var-name <name>` | Use a different variable name instead of `DATABASE_URL` | `npx db-studio --var-name MY_DB_URL` |
-| `-p, --port <number>` | Change the server port (default is 3333) | `npx db-studio --port 4000` |
+| `-p, --port <number>` | Change the server port (default is {DEFAULTS.PORT}) | `npx db-studio --port 4000` |
+| `--host <address>` | Listen on another address (default is 127.0.0.1); off loopback, db-studio asks for a password | `npx db-studio --host 0.0.0.0` |
 | `-d, --database-url <url>` | Provide connection string directly without `.env` file | `npx db-studio -d "postgresql://user:pass@localhost:5432/mydb"` |
+| `--no-database-url` | Start without a database, even when one is configured | `npx db-studio --no-database-url` |
+| `--sample` | Open the sample database instead of a configured one | `npx db-studio --sample` |
 | `--open` | Open the browser even when output is piped (opens by default in a terminal) | `npx db-studio --open` |
 | `--no-open` | Do not open the browser | `npx db-studio --no-open` |
-| `--sample` | Open the sample database instead of a configured one | `npx db-studio --sample` |
-| `-s, --status` | Only check if connection works (doesn't open the UI) | `npx db-studio --status` |
+| `-s, --status` | Check the configured URL syntax without connecting | `npx db-studio --status` |
 | `-v, --version` | Show the installed version | `npx db-studio --version` |
 | `-h, --help` | Show all available options | `npx db-studio --help` |
 
@@ -116,7 +96,7 @@ npx db-studio --database-url "postgresql://user:pass@host:5432/prod"
 # Use custom variable name with specific env file
 npx db-studio --env .env.staging --var-name STAGING_DB_URL
 
-# Just check if your connection works
+# Check the configured URL syntax without connecting
 npx db-studio --status
 ```
 

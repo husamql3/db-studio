@@ -5,9 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleError } from "@/middlewares/error-handler.js";
 import { chatRoutes } from "@/routes/chat/chat.routes.js";
 
-// Stands in for the database read; the prompt built from it is what these tests check.
-vi.mock("@/routes/chat/table-details-schema.js", () => ({
-	getDetailedSchema: () => Promise.resolve({ dbType: "pg", tables: [], relationships: [] }),
+// Stands in for the request's connection: a database without tables. The prompt built from it
+// is what these tests check.
+vi.mock("@/adapters/adapter.registry.js", () => ({
+	requestAdapter: () => ({
+		connection: { dbType: "pg" },
+		adapter: { getTablesList: async () => [], getTableColumns: async () => [] },
+	}),
 }));
 
 // includeSchema stays false: these tests cover what reaches the proxy, not the database.
@@ -21,7 +25,7 @@ const requestBody = {
 describe("Chat routes", () => {
 	const app = new Elysia({ prefix: "/api/pg" })
 		.onError(({ error, request }) => handleError(error, request))
-		.use(chatRoutes);
+		.use(chatRoutes("https://proxy.test"));
 
 	beforeEach(() => {
 		vi.stubGlobal(
@@ -50,7 +54,8 @@ describe("Chat routes", () => {
 		);
 
 		expect(response.status).toBe(200);
-		const [, init] = vi.mocked(fetch).mock.calls[0];
+		const [url, init] = vi.mocked(fetch).mock.calls[0];
+		expect(String(url)).toBe("https://proxy.test/chat");
 		expect(new Headers(init?.headers).get("x-byok-gemini")).toBe("personal-secret");
 		expect(String(init?.body)).not.toContain("personal-secret");
 	});
@@ -75,46 +80,43 @@ describe("Chat routes", () => {
 		expect(JSON.parse(String(init?.body)).model).toBe(openai?.models[0].id);
 	});
 
-	// The CLI loads .env after the server modules are imported, so a proxy URL read at import
-	// time ignored DB_STUDIO_PROXY_URL from .env.
-	it("sends chat to the DB_STUDIO_PROXY_URL set after the routes loaded", async () => {
-		vi.stubEnv("DB_STUDIO_PROXY_URL", "http://127.0.0.1:4998");
+	const getLimit = () =>
+		app.handle(new Request(new URL("/api/pg/chat/limit", "http://localhost")));
 
-		try {
-			await app.handle(
-				new Request(new URL("/api/pg/chat", "http://localhost"), {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(requestBody),
-				}),
-			);
-		} finally {
-			vi.unstubAllEnvs();
-		}
+	it("answers the proxy's quota in a data envelope", async () => {
+		const quota = { limit: LIMIT, used: 3, remaining: LIMIT - 3 };
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json(quota));
 
-		expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toBe("http://127.0.0.1:4998/chat");
-	});
-
-	// An unreachable proxy was answered as `used === limit`, so the web app told users who had
-	// sent nothing that their hosted quota was exhausted.
-	it.each([
-		["is unreachable", () => Promise.reject(new Error("proxy unavailable"))],
-		["answers 503", () => Promise.resolve(new Response("{}", { status: 503 }))],
-	])("marks the quota unavailable, not used up, when the proxy %s", async (_, proxy) => {
-		vi.mocked(fetch).mockImplementationOnce(proxy);
-
-		const response = await app.handle(
-			new Request(new URL("/api/pg/chat/limit", "http://localhost")),
-		);
+		const response = await getLimit();
 
 		// 200, not 5xx: an offline proxy is expected and must not reach Sentry as a server error.
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({
-			limit: LIMIT,
-			used: 0,
-			remaining: 0,
-			unavailable: true,
-		});
+		expect(await response.json()).toEqual({ data: quota });
+	});
+
+	// A failed limit check answered 200 with a made-up quota of zero messages left, so the
+	// assistant reported an exhausted quota instead of an unavailable one; a body that was not a
+	// quota went to the browser as is.
+	it.each([
+		["is unreachable", () => Promise.reject(new Error("proxy unavailable"))],
+		[
+			"fails",
+			() =>
+				Promise.resolve(
+					Response.json({ error: "Message limit unavailable" }, { status: 503 }),
+				),
+		],
+		[
+			"answers something that is not a quota",
+			() => Promise.resolve(Response.json({ status: "ok" })),
+		],
+	])("answers 503 when the proxy %s", async (_, proxy) => {
+		vi.mocked(fetch).mockImplementationOnce(proxy);
+
+		const response = await getLimit();
+
+		expect(response.status).toBe(503);
+		expect(await response.json()).toMatchObject({ error: "Message limit unavailable" });
 	});
 
 	// The proxy's rate limiter answered 429 in plain text, and reading it as JSON turned the

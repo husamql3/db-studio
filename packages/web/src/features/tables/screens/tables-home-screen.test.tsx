@@ -17,30 +17,21 @@ import {
 } from "@tanstack/react-router";
 import { act, render, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useLastTableStore } from "../stores/last-table.store";
 import { TableScreen } from "./table-screen";
 import { TablesHomeScreen } from "./tables-home-screen";
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-const connection = vi.hoisted(() => ({ id: "c1" }));
-
-vi.mock("@/features/connections", () => ({
-	READ_ONLY_REASON: "Read-only connection",
-	useIsReadOnlyConnection: () => false,
-	useConnections: () => ({ connections: [], active: { id: connection.id, readOnly: false } }),
-}));
-
 const rows = { data: [], meta: { total: 0, hasNextPage: false, hasPreviousPage: false } };
 
 beforeEach(() => {
-	connection.id = "c1";
+	connectTo("sqlite", false, "c1");
 	useLastTableStore.setState({ lastTables: {} });
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "sqlite" });
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
 
 	fakeServer({
 		"GET /tables": { data: { data: [{ tableName: "accounts" }, { tableName: "orders" }] } },
@@ -78,7 +69,12 @@ const renderApp = (path: string) => {
 		component: function Table() {
 			const { table } = useParams({ strict: false });
 
-			return <TableScreen tableName={table ?? ""} />;
+			return (
+				<TableScreen
+					tableName={table ?? ""}
+					schemaName={undefined}
+				/>
+			);
 		},
 	});
 
@@ -111,7 +107,7 @@ it("opens the first table when the remembered one is gone", async () => {
 
 it("does not carry the remembered table over to another connection", async () => {
 	useLastTableStore.setState({ lastTables: { "c1:shop": "orders" } });
-	connection.id = "c2";
+	connectTo("sqlite", false, "c2");
 
 	const router = renderApp("/");
 

@@ -11,15 +11,13 @@ import { act, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import { useTablesList } from "@/hooks/use-tables-list";
-import { rootApi } from "@/shared/api/client";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { renderAtPath } from "../../../../tests/router";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { TableTabContainer } from "./table-tab-container";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
 
 vi.mock("./header/table-header", () => ({ TableHeader: () => null }));
 
@@ -39,7 +37,8 @@ afterEach(() => {
 it("refreshes the sidebar counts every 10 seconds in Live mode, not on every poll", async () => {
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
 	vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
-	useDatabaseStore.setState({ selectedDatabase: "app", dbType: "pg" });
+	connectTo("pg");
+	useDatabaseStore.setState({ selectedDatabase: "app" });
 
 	const sent = fakeServer({
 		"GET /tables": { data: { data: [{ tableName: "audit_log", rowCount: 1 }] } },
@@ -56,8 +55,6 @@ it("refreshes the sidebar counts every 10 seconds in Live mode, not on every pol
 		},
 	});
 
-	fakeServer({ "GET /connections": { data: { data: { connections: [] } } } }, rootApi);
-
 	renderAtPath(
 		<QueryClientProvider
 			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -65,7 +62,10 @@ it("refreshes the sidebar counts every 10 seconds in Live mode, not on every pol
 			<NuqsTestingAdapter>
 				<TooltipProvider>
 					<SidebarCounts />
-					<TableTabContainer tableName="audit_log" />
+					<TableTabContainer
+						tableName="audit_log"
+						schemaName={undefined}
+					/>
 				</TooltipProvider>
 			</NuqsTestingAdapter>
 		</QueryClientProvider>,

@@ -1,6 +1,8 @@
 import type { ClickHouseClient } from "@clickhouse/client";
+import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
+import { REQUEST_TIMEOUT_MS } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 /** `clickhouse://` speaks HTTP and `clickhouses://` HTTPS; one client per database. */
@@ -9,11 +11,11 @@ export const clickhouseConnector = (url: ConnectionUrl, readOnly: boolean) => {
 		const { ClickHouseLogLevel, createClient } = await loadDriver("clickhouse");
 
 		return createClient({
-			url: `${url.scheme === "clickhouses" ? "https" : "http"}://${url.host}:${url.port}`,
+			url: `${url.scheme === DATABASE_ENGINES.clickhouse.protocols.clickhouse.tls.scheme ? "https" : "http"}://${url.host}:${url.port}`,
 			username: url.user || "default",
 			password: url.password,
 			database,
-			request_timeout: 30_000,
+			request_timeout: REQUEST_TIMEOUT_MS,
 			clickhouse_settings: {
 				output_format_json_quote_64bit_integers: 1,
 				output_format_json_quote_decimals: 1,
@@ -29,7 +31,6 @@ export const clickhouseConnector = (url: ConnectionUrl, readOnly: boolean) => {
 	const client = (database = "") => clients.get(database || url.database || "default");
 
 	return {
-		/** The client for `database`, or for the URL's own database (`default` without one). */
 		client,
 		ping: async () => {
 			await (await client()).query({ query: "SELECT 1" });

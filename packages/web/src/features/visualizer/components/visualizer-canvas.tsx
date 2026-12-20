@@ -23,15 +23,21 @@ import {
 	type VisualizerTableNode,
 	VisualizerTableNodeView,
 } from "@/features/visualizer/components/visualizer-table-node";
-import { VisualizerToolbar } from "@/features/visualizer/components/visualizer-toolbar";
 import {
+	type SchemaFilter,
+	VisualizerToolbar,
+} from "@/features/visualizer/components/visualizer-toolbar";
+import {
+	columnHandle,
 	type GraphEdge,
 	type GraphTable,
 	layoutGraph,
 	neighbourhood,
 	tableWidth,
-} from "@/features/visualizer/lib/schema-graph";
+} from "@/features/visualizer/utils/schema-graph";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTheme } from "@/hooks/use-theme";
+import { tableLink } from "@/lib/sections";
 import { CONSTANTS } from "@/utils/constants";
 
 const nodeTypes = { table: VisualizerTableNodeView };
@@ -39,7 +45,11 @@ const nodeTypes = { table: VisualizerTableNodeView };
 // Keeps the outermost tables clear of the controls and minimap after a fit.
 const FIT_PADDING = 0.16;
 
-type CanvasProps = { tables: GraphTable[]; edges: GraphEdge[]; schemas: string[] };
+type CanvasProps = {
+	tables: GraphTable[];
+	edges: GraphEdge[];
+	schemaFilter: SchemaFilter | undefined;
+};
 
 const layoutNodes = (tables: GraphTable[], edges: GraphEdge[]): VisualizerTableNode[] => {
 	const sized = tables.map((table) => ({
@@ -55,7 +65,13 @@ const layoutNodes = (tables: GraphTable[], edges: GraphEdge[]): VisualizerTableN
 		type: "table",
 		position: positions.get(table.id) ?? { x: 0, y: 0 },
 		width: sized[i].width,
-		data: { table, active: false, dimmed: false, highlightedColumns: new Set() },
+		data: {
+			table,
+			schemaPrefix: undefined,
+			active: false,
+			dimmed: false,
+			highlightedColumns: new Set(),
+		},
 	}));
 };
 
@@ -64,9 +80,9 @@ const layoutNodes = (tables: GraphTable[], edges: GraphEdge[]): VisualizerTableN
 const toFlowEdge = (edge: GraphEdge, highlighted: boolean, dimmed: boolean): Edge => ({
 	id: edge.id,
 	source: edge.target,
-	sourceHandle: `${edge.targetColumn}-r`,
+	sourceHandle: columnHandle(edge.targetColumn, "right"),
 	target: edge.source,
-	targetHandle: `${edge.sourceColumn}-l`,
+	targetHandle: columnHandle(edge.sourceColumn, "left"),
 	type: "smoothstep",
 	animated: highlighted,
 	zIndex: highlighted ? 1 : 0,
@@ -83,13 +99,14 @@ const handledElsewhere = (event: KeyboardEvent) =>
 	(event.target instanceof Element &&
 		event.target.closest("a, button, [role=option], [role=menuitem]") !== null);
 
-const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
+const Canvas = ({ tables, edges, schemaFilter }: CanvasProps) => {
 	const { isDark } = useTheme();
 	const navigate = useNavigate();
 	const { fitView } = useReactFlow();
 	const measured = useNodesInitialized();
-	const [focused, setFocused] = useQueryState(CONSTANTS.ACTIVE_TABLE, { defaultValue: "" });
+	const [focused, setFocused] = useQueryState("table", { defaultValue: "" });
 	const [hovered, setHovered] = useState<string | null>(null);
+	const { schemaPrefix } = useSchemaChoice(tables, CONSTANTS.ALL_SCHEMAS);
 
 	const initial = useMemo(() => layoutNodes(tables, edges), [tables, edges]);
 	const [nodes, setNodes, onNodesChange] = useNodesState(initial);
@@ -99,42 +116,28 @@ const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 		fitted.current = false;
 	}, [initial, setNodes]);
 
-	// Pan to a table picked in the URL, but not to one clicked on the canvas:
-	// the click is already where the user is looking.
-	const focusedFromCanvas = useRef(false);
 	const focusedTable = tables.find((table) => table.id === focused);
 	const focusedVisible = focusedTable !== undefined;
+
+	// Fit each new layout once: to the table the URL names, else to every table. A click on
+	// the canvas then selects without moving the view, since the user is already looking there.
 	useEffect(() => {
-		if (!measured) return;
-
-		if (focusedVisible && !focusedFromCanvas.current) {
-			void fitView({ nodes: [{ id: focused }], duration: 400, maxZoom: 1.1 });
-		} else if (!fitted.current) {
-			void fitView({ padding: FIT_PADDING });
-		}
-
+		if (!measured || fitted.current) return;
 		fitted.current = true;
-		focusedFromCanvas.current = false;
+		void fitView(
+			focusedVisible
+				? { nodes: [{ id: focused }], duration: 400, maxZoom: 1.1 }
+				: { padding: FIT_PADDING },
+		);
 	}, [focused, focusedVisible, measured, fitView]);
-
-	const focusFromCanvas = (id: string) => {
-		if (id === focused) return;
-		focusedFromCanvas.current = true;
-		void setFocused(id || null);
-	};
 
 	// Pans even when the picked table is already focused, since the user may have panned away.
 	const jumpTo = (id: string) => {
-		focusFromCanvas(id);
+		void setFocused(id);
 		void fitView({ nodes: [{ id }], duration: 400, maxZoom: 1.1 });
 	};
 
-	const openTable = (table: GraphTable) =>
-		void navigate({
-			to: "/table/$table",
-			params: { table: table.tableName },
-			search: { [CONSTANTS.TABLE_SCHEMA]: table.schemaName },
-		});
+	const openTable = (table: GraphTable) => void navigate(tableLink(table));
 
 	useHotkeys(
 		"enter",
@@ -146,7 +149,7 @@ const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 	useHotkeys(
 		"escape",
 		(event) => {
-			if (!handledElsewhere(event)) focusFromCanvas("");
+			if (!handledElsewhere(event)) void setFocused(null);
 		},
 		{ enabled: Boolean(focused) },
 	);
@@ -158,6 +161,7 @@ const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 		...node,
 		data: {
 			...node.data,
+			schemaPrefix: schemaPrefix(node.data.table.schemaName),
 			active: node.id === focused,
 			dimmed: near !== null && !near.tables.has(node.id),
 			highlightedColumns: near?.columns ?? new Set<string>(),
@@ -174,7 +178,7 @@ const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 		<div className="flex h-full flex-col">
 			<VisualizerToolbar
 				tables={tables}
-				schemas={schemas}
+				schemaFilter={schemaFilter}
 				onPick={jumpTo}
 			/>
 			<div className="relative min-h-0 flex-1">
@@ -185,9 +189,9 @@ const Canvas = ({ tables, edges, schemas }: CanvasProps) => {
 					onNodesChange={onNodesChange}
 					onNodeMouseEnter={(_, node) => setHovered(node.id)}
 					onNodeMouseLeave={() => setHovered(null)}
-					onNodeClick={(_, node) => focusFromCanvas(node.id === focused ? "" : node.id)}
+					onNodeClick={(_, node) => void setFocused(node.id === focused ? null : node.id)}
 					onNodeDoubleClick={(_, node) => openTable(node.data.table)}
-					onPaneClick={() => focusFromCanvas("")}
+					onPaneClick={() => void setFocused(null)}
 					nodesConnectable={false}
 					colorMode={isDark ? "dark" : "light"}
 					minZoom={0.1}

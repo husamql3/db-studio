@@ -1,6 +1,5 @@
 import type {
 	BaseResponse,
-	ConnectionSummarySchemaType,
 	ConnectionsStateSchemaType,
 	ConnectUrlSchemaType,
 	DiscoveredConnectionSchemaType,
@@ -34,13 +33,15 @@ export const connectSavedConnection = (id: string) =>
 	);
 
 export const updateConnection = (id: string, data: UpdateConnectionSchemaType) =>
-	rootApi.patch<BaseResponse<ConnectionSummarySchemaType>>(
+	rootApi.patch<BaseResponse<ConnectionsStateSchemaType>>(
 		`/connections/${encodeURIComponent(id)}`,
 		data,
 	);
 
 export const deleteConnection = (id: string) =>
-	rootApi.delete<BaseResponse<string>>(`/connections/${encodeURIComponent(id)}`);
+	rootApi.delete<BaseResponse<ConnectionsStateSchemaType>>(
+		`/connections/${encodeURIComponent(id)}`,
+	);
 
 /** Tries the database URL from `.env` or the shell that did not open at startup again. */
 export const retryStartupConnection = () =>

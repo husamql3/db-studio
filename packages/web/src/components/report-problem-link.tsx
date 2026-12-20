@@ -1,6 +1,6 @@
 import { Button } from "@db-studio/ui/button";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import type { ApiError } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
 
 const BUG_REPORT_URL = "https://github.com/husamql3/db-studio/issues/new";
 
@@ -10,7 +10,7 @@ const BUG_REPORT_URL = "https://github.com/husamql3/db-studio/issues/new";
  * server log and error report carry the same ID), never the error text, which can quote rows.
  */
 export const ReportProblemLink = ({ error }: { error: ApiError }) => {
-	const { dbType } = useDatabaseStore();
+	const dbType = useActiveConnection()?.dbType;
 	const { status, requestId } = error;
 
 	if (!status || status < 500 || status === 503) return null;

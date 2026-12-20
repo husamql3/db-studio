@@ -4,21 +4,15 @@ import { toast } from "sonner";
 import { posthogAnalytics } from "@/lib/posthog";
 import { type ApiError, apiErrorMessage, exportTable } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
+import { downloadBlob } from "@/utils/download-blob";
+import type { TableRef } from "@/utils/table-id";
 
-type ExportFileParams = {
-	tableName: string;
-	schemaName: string | undefined;
-	format: FormatType;
-};
+type ExportFileParams = TableRef & { format: FormatType };
 
 export const useExportFile = () => {
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation<
-		void,
-		ApiError,
-		ExportFileParams
-	>({
+	const { mutateAsync: exportFileMutation, isPending: isExportingFile } = useMutation({
 		mutationFn: async ({ tableName, schemaName, format }: ExportFileParams) => {
 			const response = await exportTable({
 				tableName,
@@ -27,26 +21,22 @@ export const useExportFile = () => {
 				db: selectedDatabase,
 			});
 
-			const filename = `${tableName}_export.${format}`;
 			const contentTypeHeader = response.headers["content-type"];
+
+			// The server names the file: `attachment; filename="…"; filename*=UTF-8''<encoded>`.
+			const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(
+				String(response.headers["content-disposition"]),
+			)?.[1];
 
 			const contentType =
 				typeof contentTypeHeader === "string" ? contentTypeHeader : "application/octet-stream";
 
-			const blob = new Blob([response.data], {
-				type: contentType,
-			});
+			downloadBlob(
+				new Blob([response.data], { type: contentType }),
+				encodedName ? decodeURIComponent(encodedName) : "",
+			);
 
-			const url = window.URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			link.href = url;
-			link.download = filename;
-			document.body.appendChild(link);
-			link.click();
-			document.body.removeChild(link);
-			window.URL.revokeObjectURL(url);
-
-			if (dbType) posthogAnalytics.capture("record_exported", { db_type: dbType, format });
+			posthogAnalytics.capture("record_exported", { format });
 		},
 	});
 

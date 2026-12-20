@@ -18,16 +18,6 @@ describe("sanitizeErrorMessage", () => {
 		).toBe("connect ECONNREFUSED the configured database");
 	});
 
-	it("redacts MariaDB, TiDB and CockroachDB connection URLs", () => {
-		expect(
-			sanitizeErrorMessage(
-				"failed: mariadb://root:secret@h:3307/a, tidb://root:secret@h/b, cockroachdb://root:secret@h/c",
-			),
-		).toBe(
-			"failed: the configured database, the configured database, the configured database",
-		);
-	});
-
 	it("keeps closing parens and commas of the supported-types message", () => {
 		expect(
 			sanitizeErrorMessage(
@@ -75,15 +65,20 @@ describe("sanitizeErrorMessage", () => {
 		);
 	});
 
-	it("keeps non-database URLs", () => {
-		expect(sanitizeErrorMessage("see https://dbstudio.sh/docs")).toBe(
-			"see https://dbstudio.sh/docs",
+	// Only authToken was redacted, so a password or token parameter reached the terminal and logs.
+	it("redacts every credential parameter the saved-connection mask hides", () => {
+		expect(
+			sanitizeErrorMessage(
+				"GET https://gateway.example/v1?password=hunter2&%54OKEN=abc&tls=1 failed",
+			),
+		).toBe(
+			"GET https://gateway.example/v1?password=[redacted]&%54OKEN=[redacted]&tls=1 failed",
 		);
 	});
 
-	it("leaves text without a URL untouched", () => {
-		expect(sanitizeErrorMessage("Database startup check timed out")).toBe(
-			"Database startup check timed out",
+	it("keeps non-database URLs", () => {
+		expect(sanitizeErrorMessage("see https://dbstudio.sh/docs")).toBe(
+			"see https://dbstudio.sh/docs",
 		);
 	});
 });

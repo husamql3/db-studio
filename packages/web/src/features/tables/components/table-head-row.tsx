@@ -1,4 +1,5 @@
 import { Button } from "@db-studio/ui/button";
+import { DataGridColumnResizer } from "@db-studio/ui/data-grid";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -27,16 +28,14 @@ import {
 	Trash2,
 	X,
 } from "lucide-react";
-import { useQueryState } from "nuqs";
-import { useCallback, useRef, useState } from "react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { DropColumnDialog } from "@/features/schema";
-import type { TableRecord } from "@/features/tables/table.type";
+import { useRef } from "react";
+import { useSchemaLockReason } from "@/features/connections";
+import { openDropColumn } from "@/features/schema";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { CONSTANTS } from "@/utils/constants";
+import { useGridUrl } from "../hooks/use-grid-url";
 import { openGridFilter } from "../stores/grid-filter.store";
-import { TableColumnResizer } from "./table-col-resizer";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableHeadRowProps {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
@@ -44,7 +43,6 @@ interface TableHeadRowProps {
 	virtualPaddingLeft: number | undefined;
 	virtualPaddingRight: number | undefined;
 	table: Table<TableRecord>;
-	tableName: string;
 }
 
 export const TableHeadRow = ({
@@ -53,40 +51,19 @@ export const TableHeadRow = ({
 	virtualPaddingLeft,
 	virtualPaddingRight,
 	table,
-	tableName,
 }: TableHeadRowProps) => {
 	const engine = useDatabaseEngine();
-	const readOnly = useIsReadOnlyConnection();
+	const schemaLock = useSchemaLockReason();
 
-	const [columnToDelete, setColumnToDelete] = useState<string | null>(null);
+	const { setSort } = useGridUrl();
 	// The column whose filter opens once its header menu has closed.
 	const filterColumn = useRef<string | null>(null);
-	const schemaName = useTableSchemaName();
-
-	const [, setSort] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.SORT);
-	const [, setOrder] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.ORDER);
-	const [, setCursor] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.CURSOR);
-	const [, setDirection] = useQueryState(CONSTANTS.TABLE_STATE_KEYS.DIRECTION);
 
 	const virtualColumns = columnVirtualizer.getVirtualItems();
 	const isAnyColumnResizing = table.getState().columnSizingInfo.isResizingColumn;
 
-	const createSortHandler = useCallback(
-		(columnId: string) => (direction: SortDirection | null) => {
-			if (direction === null) {
-				setSort(null);
-				setOrder(null);
-			} else {
-				// The table's sort state is derived from these query params.
-				setSort(columnId);
-				setOrder(direction === "desc" ? "desc" : "asc");
-			}
-
-			setCursor(null);
-			setDirection(null);
-		},
-		[setSort, setOrder, setCursor, setDirection],
-	);
+	const createSortHandler = (columnId: string) => (order: SortDirection | null) =>
+		void setSort(order && { column: columnId, order });
 
 	return (
 		<>
@@ -98,14 +75,13 @@ export const TableHeadRow = ({
 				)}
 			>
 				{virtualPaddingLeft ? (
-					//fake empty column to the left for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingLeft }} />
 				) : null}
 				{virtualColumns.map((virtualColumn) => {
 					const header = headerGroup.headers[virtualColumn.index];
-					const isPrimaryKey = header.column.columnDef.meta?.isPrimaryKey;
-					const isForeignKey = header.column.columnDef.meta?.isForeignKey;
-					const dataTypeLabel = header.column.columnDef.meta?.dataTypeLabel;
+
+					const { isPrimaryKey, isForeignKey, dataTypeLabel } =
+						header.column.columnDef.meta?.column ?? {};
 
 					return (
 						<th
@@ -113,7 +89,7 @@ export const TableHeadRow = ({
 							className="h-full flex z-100! relative"
 							style={{
 								display: "flex",
-								width: virtualColumn.index === 0 ? "64px" : header.getSize(),
+								width: header.getSize(),
 							}}
 						>
 							<div
@@ -125,7 +101,7 @@ export const TableHeadRow = ({
 									),
 								}}
 							>
-								{virtualColumn.index === 0 ? (
+								{header.column.id === SELECT_COLUMN_ID ? (
 									flexRender(header.column.columnDef.header, header.getContext())
 								) : (
 									<>
@@ -234,9 +210,9 @@ export const TableHeadRow = ({
 												)}
 												<DropdownMenuItem
 													variant="destructive"
-													disabled={engine?.schemaMutation === false || readOnly}
-													title={readOnly ? READ_ONLY_REASON : undefined}
-													onClick={() => setColumnToDelete(header.column.id)}
+													disabled={Boolean(schemaLock)}
+													title={schemaLock}
+													onClick={() => openDropColumn(header.column.id)}
 												>
 													<Trash2 />
 													Delete column
@@ -245,7 +221,7 @@ export const TableHeadRow = ({
 										</DropdownMenu>
 
 										{header.column.getCanResize() && (
-											<TableColumnResizer
+											<DataGridColumnResizer
 												header={header}
 												table={table}
 												label={header.column.id}
@@ -258,20 +234,9 @@ export const TableHeadRow = ({
 					);
 				})}
 				{virtualPaddingRight ? (
-					//fake empty column to the right for virtualization scroll padding
 					<th style={{ display: "flex", width: virtualPaddingRight }} />
 				) : null}
 			</tr>
-
-			<DropColumnDialog
-				tableName={tableName}
-				schemaName={schemaName}
-				columnName={columnToDelete ?? ""}
-				open={columnToDelete !== null}
-				onOpenChange={(open) => {
-					if (!open) setColumnToDelete(null);
-				}}
-			/>
 		</>
 	);
 };

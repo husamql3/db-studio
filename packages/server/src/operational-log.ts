@@ -1,35 +1,9 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { REQUEST_ID_PATTERN } from "@db-studio/shared/constants";
-import type { DatabaseTypeSchema } from "@db-studio/shared/types";
 import { HTTPException } from "@/http-exception.js";
-
-type RequestContext = {
-	requestId: string;
-	operation: string;
-	dbType?: DatabaseTypeSchema;
-	/** `X-Connection-Id`, or the latest connection when the request arrived without one. */
-	connectionId?: string;
-};
+import { currentRequestContext } from "@/request-context.js";
 
 /** Identifies this server process, so logs written outside a request still correlate. */
 const INSTANCE_ID = randomUUID();
-const requestContext = new AsyncLocalStorage<RequestContext>();
-
-/** A caller-supplied ID is kept only when it is a plain token, so it stays safe to log. */
-export const resolveRequestId = (incoming: string | undefined): string =>
-	incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : randomUUID();
-
-export const runWithRequestContext = <T>(context: RequestContext, callback: () => T): T =>
-	requestContext.run(context, callback);
-
-export const currentRequestContext = (): RequestContext | undefined =>
-	requestContext.getStore();
-
-export const currentRequestId = (): string | undefined => requestContext.getStore()?.requestId;
-
-export const currentConnectionId = (): string | undefined =>
-	requestContext.getStore()?.connectionId;
 
 const safeErrorType = (error: unknown): string => {
 	const name =
@@ -45,23 +19,26 @@ const safeErrorType = (error: unknown): string => {
 const SAFE_CODE = /^[A-Z0-9_-]{2,32}$/;
 
 /**
- * node-postgres raises its connection failures as a bare `Error` with no code,
- * so they are told apart by their fixed message. Order matters: the connect
- * timeout message also starts with "Connection terminated".
+ * node-postgres raises its connection failures as a bare `Error` with no code, so they are told
+ * apart by their fixed message. Order matters: the connect timeout message also starts with
+ * "Connection terminated".
  */
-const CODELESS_FAILURES: Array<[RegExp, string]> = [
+const PG_CODELESS_FAILURES: Array<[RegExp, string]> = [
 	[/^timeout exceeded when trying to connect$/, "POOL_ACQUIRE_TIMEOUT"],
 	[/^(timeout expired|Connection terminated due to connection timeout)$/, "CONNECT_TIMEOUT"],
 	[/^Connection terminated/, "CONNECTION_TERMINATED"],
 	[/^Client has encountered a connection error/, "CONNECTION_BROKEN"],
 ];
 
+export const pgConnectionFailureCode = (message: string): string | undefined =>
+	PG_CODELESS_FAILURES.find(([pattern]) => pattern.test(message))?.[1];
+
 /**
  * The driver's own error code, which is what separates one failure from another
  * once the message is dropped. Drivers disagree on where it lives: `number` on
  * SQL Server (whose `code` is always EREQUEST), a numeric `code` on MongoDB,
- * `ORA-00942` on Oracle, the reply prefix on Redis, and `cause.code` under a
- * fetch-based driver's "fetch failed".
+ * `ORA-00942` on Oracle, the reply prefix on Redis, a fixed message on node-postgres's
+ * connection failures, and `cause.code` under a fetch-based driver's "fetch failed".
  */
 const safeErrorCode = (error: unknown): string | undefined => {
 	if (!(error instanceof Error)) return undefined;
@@ -82,16 +59,15 @@ const safeErrorCode = (error: unknown): string | undefined => {
 
 	if (error.name === "ReplyError") return error.message.match(/^[A-Z]{3,32}(?= |$)/)?.[0];
 
-	return (
-		CODELESS_FAILURES.find(([pattern]) => pattern.test(error.message))?.[1] ??
-		safeErrorCode(cause)
-	);
+	return pgConnectionFailureCode(error.message) ?? safeErrorCode(cause);
 };
 
-/** The error an HTTPException wraps is the one worth diagnosing. */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- thrown values and Error.cause are unknown by definition
-export const diagnosticErrorFor = (error: unknown): unknown =>
-	error instanceof HTTPException && error.cause ? error.cause : error;
+/** The error an HTTPException wraps is the one worth diagnosing; `undefined` when it is no Error. */
+export const diagnosticErrorFor = (error: unknown): Error | undefined => {
+	const diagnosed = error instanceof HTTPException && error.cause ? error.cause : error;
+
+	return diagnosed instanceof Error ? diagnosed : undefined;
+};
 
 export const errorFields = (error: unknown): { error_type: string; error_code?: string } => {
 	const diagnosticError = diagnosticErrorFor(error);
@@ -111,7 +87,7 @@ export const writeOperationalLog = (
 	event: string,
 	fields: Record<string, string | number | undefined> = {},
 ): void => {
-	const context = requestContext.getStore();
+	const context = currentRequestContext();
 	process.stderr.write(
 		`${JSON.stringify({
 			timestamp: new Date().toISOString(),

@@ -54,18 +54,21 @@ Check [Running db studio with Docker](https://dbstudio.sh/docs/docker) to learn 
 
 **Flags:**
 
-| Flag                       | Description                                   | Example                                          |
-| -------------------------- | --------------------------------------------- | ------------------------------------------------ |
-| `-e, --env <path>`         | Use only this env file                    | `npx db-studio --env .env.staging`                 |
-| `-n, --var-name <name>`    | Read a different environment variable         | `npx db-studio --var-name MY_DB_URL`             |
-| `-p, --port <number>`      | Change the server port (default: 3333)        | `npx db-studio --port 4000`                      |
-| `-d, --database-url <url>` | Pass the connection string directly           | `npx db-studio -d "postgresql://localhost/mydb"` |
-| `--open`                   | Open the browser even when output is piped | `npx db-studio --open`                           |
-| `--no-open`                | Do not open the browser         | `npx db-studio --no-open`                        |
-| `--sample`                 | Open the sample database instead of a configured one | `npx db-studio --sample` |
-| `-s, --status`             | Check the connection only, without the UI     | `npx db-studio --status`                         |
-| `-v, --version`            | Show the installed version                    | `npx db-studio --version`                        |
-| `-h, --help`               | Show all options                              | `npx db-studio --help`                           |
+| Flag                       | Description                                              | Example                                          |
+| -------------------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| `-e, --env <path>`         | Use only this env file                                   | `npx db-studio --env .env.staging`               |
+| `--no-env`                 | Do not read a `.env` or `.env.local` file                | `npx db-studio --no-env`                         |
+| `-n, --var-name <name>`    | Read a different environment variable                    | `npx db-studio --var-name MY_DB_URL`             |
+| `-p, --port <number>`      | Change the server port (default: 3333)                   | `npx db-studio --port 4000`                      |
+| `--host <address>`         | Listen on another address (default: 127.0.0.1)           | `npx db-studio --host 0.0.0.0`                   |
+| `-d, --database-url <url>` | Pass the connection string directly                      | `npx db-studio -d "postgresql://localhost/mydb"` |
+| `--no-database-url`        | Start on the Connect page, even when a URL is configured | `npx db-studio --no-database-url`                |
+| `--sample`                 | Open the sample database instead of a configured one     | `npx db-studio --sample`                         |
+| `--open`                   | Open the browser even when output is piped               | `npx db-studio --open`                           |
+| `--no-open`                | Do not open the browser                                  | `npx db-studio --no-open`                        |
+| `-s, --status`             | Check the configured URL syntax without connecting       | `npx db-studio --status`                         |
+| `-v, --version`            | Show the installed version                               | `npx db-studio --version`                        |
+| `-h, --help`               | Show all options                                         | `npx db-studio --help`                           |
 
 Full documentation: [dbstudio.sh](https://dbstudio.sh)
 
@@ -80,7 +83,7 @@ Full documentation: [dbstudio.sh](https://dbstudio.sh)
 
 ### Table Browser
 
-- 📋 Spreadsheet-like grid with inline cell editing
+- 📋 Edit cells inline and press Cmd/Ctrl+S to save the active cell and all staged edits
 - 🔎 Filter, sort, and paginate rows
 - 🔴 Live mode refreshes the grid and highlights changed rows and cells
 - 🧾 Row details sheet with keyboard navigation between rows

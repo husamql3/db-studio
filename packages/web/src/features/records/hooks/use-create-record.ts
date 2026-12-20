@@ -9,23 +9,14 @@ import {
 } from "@/shared/api";
 import { invalidateTableRows } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const useCreateRecord = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useCreateRecord = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
-	const { selectedDatabase, dbType } = useDatabaseStore();
+	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation<
-		string,
-		ApiError,
-		RecordValues
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createRecordMutation, isPending: isCreatingRecord } = useMutation({
+		mutationFn: async (data: RecordValues) => {
 			const res = await createRecordRequest({
 				tableName,
 				schemaName,
@@ -38,23 +29,22 @@ export const useCreateRecord = ({
 		onSuccess: async () => {
 			await invalidateTableRows(queryClient, tableName);
 
-			if (dbType) posthogAnalytics.capture("record_created", { db_type: dbType });
+			posthogAnalytics.capture("record_created");
 		},
 	});
 
-	const createRecord = async (
-		data: RecordValues,
-		options: {
-			onSuccess?: () => void;
-			onError?: (error: ApiError) => void;
-		},
-	) => {
-		return toast.promise(createRecordMutation(data, options), {
-			loading: "Creating record...",
-			success: (message) => message || "Record created successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to create record"),
-		});
-	};
+	const createRecord = (data: RecordValues) =>
+		toast
+			.promise(createRecordMutation(data), {
+				loading: "Creating record...",
+				success: (message) => message || "Record created successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to create record"),
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		createRecord,

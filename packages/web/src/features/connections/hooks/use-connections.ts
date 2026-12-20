@@ -6,48 +6,52 @@ import type {
 } from "@db-studio/shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { createElement, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useActiveConnection, useDatabaseEngine } from "@/hooks/use-database-engine";
+import { posthogAnalytics } from "@/lib/posthog";
 import {
 	connectDiscoveredConnection,
 	connectSampleDatabase,
 	connectSavedConnection,
 	connectUrl,
 	dismissStartupFailure,
-	getConnectionId,
+	getActiveConnection,
 	getConnections,
 	getDiscoveredConnections,
 	resetSampleDatabase,
 	retryStartupConnection,
-	setConnectionId,
+	setActiveConnection,
 	type ApiError,
 	apiErrorMessage,
 } from "@/shared/api";
-import { connectionKeys } from "@/shared/query/keys";
+import { connectionKeys, isOpenConnectionQuery } from "@/shared/query/keys";
 import { resetConnectionState } from "@/stores/connection-reset";
+import { ConnectionProgress } from "../components/connection-progress";
 
-/** Whether this tab took the connection the server first named; once per page load. */
-let hasAdoptedConnection = false;
+const adopt = (state: ConnectionsStateSchemaType) => {
+	setActiveConnection(state.active);
+
+	if (state.active) posthogAnalytics.capture("db_connected");
+};
 
 /** How often the app asks again while the DB Studio server cannot be reached. */
 export const SERVER_RECONNECT_INTERVAL_MS = 3_000;
 
 /**
- * The saved connections and the one this tab has open. Refetched on focus to notice that the
- * server restarted and closed it, and every few seconds while the server cannot be reached.
+ * The saved connections and the one the server names for this tab. Refetched on focus to notice
+ * that the server restarted and closed it, and every few seconds while the server cannot be reached.
  */
-export const useConnections = () => {
-	const { data, isLoading, isFetching, error, errorUpdateCount, refetch } = useQuery({
+const useConnectionsQuery = () =>
+	useQuery({
 		queryKey: connectionKeys.state(),
 		queryFn: async () => {
 			const state = (await getConnections()).data.data;
 
 			// The first answer names this tab's connection, or the latest for a new tab. Adopted
-			// here, before the app renders and sends database requests.
-			if (!hasAdoptedConnection) {
-				hasAdoptedConnection = true;
-				setConnectionId(state.active?.connectionId ?? null);
-			}
+			// here, before the app renders and sends database requests; later changes go through
+			// useConnectionChangeWatcher, which tells the user.
+			if (getActiveConnection() === undefined) adopt(state);
 
 			return state;
 		},
@@ -57,9 +61,17 @@ export const useConnections = () => {
 		staleTime: 0,
 	});
 
+/** The saved connections and the saved entry of this tab's connection, when it has one. */
+export const useConnections = () => {
+	const { data, isLoading, isFetching, error, errorUpdateCount, refetch } =
+		useConnectionsQuery();
+
+	const active = useActiveConnection();
+	const connections = data?.connections ?? [];
+
 	return {
-		connections: data?.connections ?? [],
-		active: data?.active ?? null,
+		connections,
+		activeEntry: connections.find((connection) => connection.id === active?.id),
 		startupFailure: data?.startupFailure ?? null,
 		isLoading,
 		// A refetch of a query that never loaded drops its error until it settles, so a failed load
@@ -81,33 +93,39 @@ export const useDiscoveredConnections = () => {
 	return { discovered: data ?? [] };
 };
 
-export const READ_ONLY_REASON = "This connection is read-only";
-
-/** Whether this tab's connection is a read-only session, so the app offers no writes. */
-export const useIsReadOnlyConnection = () => useConnections().active?.readOnly ?? false;
-
 /** Whether this tab has the bundled sample database open, under whatever name the user gave it. */
-export const useIsSampleConnection = () => {
-	const { connections, active } = useConnections();
+export const useIsSampleConnection = () => useConnections().activeEntry?.isSample ?? false;
 
-	return connections.some((c) => c.isSample && c.id === active?.id);
+/** Why this tab's connection offers no writes, if it is a read-only session. */
+export const useReadOnlyReason = () =>
+	useActiveConnection()?.readOnly ? "This connection is read-only" : undefined;
+
+/** Why this tab's connection cannot create, change or drop tables and columns, if it cannot. */
+export const useSchemaLockReason = () => {
+	const readOnly = useReadOnlyReason();
+	const engine = useDatabaseEngine();
+
+	return (
+		readOnly ??
+		(engine?.schemaMutation === false
+			? "Not available: this database's tables have a fixed schema"
+			: undefined)
+	);
 };
 
 /**
  * Drops everything cached for the previous database, including unsaved edits and open sheets, and
  * starts over at `/`. Query tabs stay.
  */
-const useResetToConnection = () => {
+const useSwitchConnection = () => {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 
 	return async (state: ConnectionsStateSchemaType) => {
-		setConnectionId(state.active?.connectionId ?? null);
 		// A focus refetch still in flight would answer for the previous connection after this.
 		await queryClient.cancelQueries({ queryKey: connectionKeys.state() });
-		queryClient.removeQueries({
-			predicate: (query) => query.queryKey[0] !== connectionKeys.state()[0],
-		});
+		adopt(state);
+		queryClient.removeQueries({ predicate: isOpenConnectionQuery });
 		queryClient.setQueryData(connectionKeys.state(), state);
 		resetConnectionState();
 		void navigate({ to: "/", search: {} });
@@ -115,51 +133,55 @@ const useResetToConnection = () => {
 };
 
 export const useConnect = () => {
-	const resetTo = useResetToConnection();
+	const switchTo = useSwitchConnection();
 	const queryClient = useQueryClient();
-	const { active } = useConnections();
+	const active = useActiveConnection();
 
 	// The pasted URL's test in flight, so Cancel can stop waiting for it.
 	const urlTest = useRef<AbortController | null>(null);
 
-	const urlMutation = useMutation<
-		ConnectionsStateSchemaType,
-		ApiError,
-		{ data: ConnectUrlSchemaType; signal: AbortSignal }
-	>({
-		mutationFn: async ({ data, signal }) => (await connectUrl(data, signal)).data.data,
-		onSuccess: resetTo,
+	const urlMutation = useMutation({
+		mutationFn: async ({
+			data,
+			signal,
+		}: {
+			data: ConnectUrlSchemaType;
+			signal: AbortSignal;
+		}) => (await connectUrl(data, signal)).data.data,
+		onSuccess: switchTo,
 	});
 
 	// Leaving the form (another connection opened) stops the wait, so a late answer cannot switch.
 	useEffect(() => () => urlTest.current?.abort(), []);
 
-	const savedMutation = useMutation<
-		ConnectionsStateSchemaType,
-		ApiError,
-		ConnectionSummarySchemaType
-	>({
-		mutationFn: async ({ id }) => (await connectSavedConnection(id)).data.data,
-		onSuccess: resetTo,
+	const savedMutation = useMutation({
+		mutationFn: async ({ id }: ConnectionSummarySchemaType) =>
+			(await connectSavedConnection(id)).data.data,
+		onSuccess: switchTo,
 	});
 
-	const discoveredMutation = useMutation<ConnectionsStateSchemaType, ApiError, string>({
-		mutationFn: async (id) => (await connectDiscoveredConnection(id)).data.data,
-		onSuccess: resetTo,
+	const discoveredMutation = useMutation({
+		mutationFn: async (id: string) => (await connectDiscoveredConnection(id)).data.data,
+		onSuccess: switchTo,
 	});
 
-	const sampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const sampleMutation = useMutation({
 		mutationFn: async () => (await connectSampleDatabase()).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 	});
 
-	const resetSampleMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const resetSampleMutation = useMutation({
 		mutationFn: async () => (await resetSampleDatabase()).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 		// The server closes the sample before reseeding, so a failed reset can leave this tab on a
 		// closed connection; refetching lets the connection watcher notice.
 		onError: () => void queryClient.invalidateQueries({ queryKey: connectionKeys.state() }),
 	});
+
+	const connectError = (error: ApiError) =>
+		active
+			? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
+			: apiErrorMessage(error, "Failed to connect");
 
 	/** A pasted URL: the test runs behind a loading toast; a failure also shows under the field. */
 	const connectPastedUrl = (data: ConnectUrlSchemaType) => {
@@ -167,14 +189,10 @@ export const useConnect = () => {
 		urlTest.current = test;
 
 		return toast.promise(urlMutation.mutateAsync({ data, signal: test.signal }), {
-			loading: "Connecting…",
+			loading: createElement(ConnectionProgress, { label: "Connecting…" }),
 			success: "Connected",
 			error: (error: ApiError) =>
-				test.signal.aborted
-					? "Connection cancelled"
-					: active
-						? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-						: apiErrorMessage(error, "Failed to connect"),
+				test.signal.aborted ? "Connection cancelled" : connectError(error),
 		});
 	};
 
@@ -190,12 +208,11 @@ export const useConnect = () => {
 	/** One click on a saved connection: the test runs behind a loading toast. */
 	const connectSaved = (connection: ConnectionSummarySchemaType) =>
 		toast.promise(savedMutation.mutateAsync(connection), {
-			loading: `Connecting to ${connection.name}…`,
+			loading: createElement(ConnectionProgress, {
+				label: `Connecting to ${connection.name}…`,
+			}),
 			success: `Connected to ${connection.name}`,
-			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+			error: connectError,
 		});
 
 	/** One click on a URL found in a `.env` file or a database file in the project. */
@@ -204,12 +221,9 @@ export const useConnect = () => {
 		label,
 	}: Extract<DiscoveredConnectionSchemaType, { kind: "url" }>) =>
 		toast.promise(discoveredMutation.mutateAsync(id), {
-			loading: `Connecting to ${label}…`,
+			loading: createElement(ConnectionProgress, { label: `Connecting to ${label}…` }),
 			success: `Connected to ${label}`,
-			error: (error: ApiError) =>
-				active
-					? `${apiErrorMessage(error, "Failed to connect")}. Still on the previous connection.`
-					: apiErrorMessage(error, "Failed to connect"),
+			error: connectError,
 		});
 
 	/** The bundled SQLite shop, seeded on first use, so there is something to explore. */
@@ -251,23 +265,23 @@ export const useConnect = () => {
 export const useStartupFailure = () => {
 	const { startupFailure } = useConnections();
 	const queryClient = useQueryClient();
-	const resetTo = useResetToConnection();
+	const switchTo = useSwitchConnection();
 
-	const retryMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const retryMutation = useMutation({
 		mutationFn: async () => (await retryStartupConnection()).data.data,
-		onSuccess: resetTo,
+		onSuccess: switchTo,
 		// The server keeps the new reason, which replaces the one shown.
 		onError: () => void queryClient.invalidateQueries({ queryKey: connectionKeys.state() }),
 	});
 
-	const dismissMutation = useMutation<ConnectionsStateSchemaType, ApiError>({
+	const dismissMutation = useMutation({
 		mutationFn: async () => (await dismissStartupFailure()).data.data,
 		onSuccess: (state) => queryClient.setQueryData(connectionKeys.state(), state),
 	});
 
 	const retry = () =>
 		toast.promise(retryMutation.mutateAsync(), {
-			loading: "Connecting…",
+			loading: createElement(ConnectionProgress, { label: "Connecting…" }),
 			success: "Connected",
 			error: (error: ApiError) => apiErrorMessage(error, "Failed to connect"),
 		});
@@ -286,33 +300,34 @@ export const useStartupFailure = () => {
  * after a close: the Connect page) and says why.
  */
 export const useConnectionChangeWatcher = () => {
-	const { active, connections, startupFailure, isLoading } = useConnections();
-	const resetTo = useResetToConnection();
+	const { data, isLoading } = useConnectionsQuery();
+	const switchTo = useSwitchConnection();
 	const seen = useRef<string | null | undefined>(undefined);
-	const connectionId = active?.connectionId ?? null;
+	const connectionId = data?.active?.connectionId ?? null;
 
 	useEffect(() => {
 		// Nothing loaded yet is not a connection: the first answer must not read as a switch.
-		if (isLoading) return;
+		if (isLoading || !data) return;
 		const previous = seen.current;
 		seen.current = connectionId;
 
 		if (
 			previous === undefined ||
 			previous === connectionId ||
-			connectionId === getConnectionId()
+			connectionId === (getActiveConnection()?.connectionId ?? null)
 		) {
 			return;
 		}
 
-		void resetTo({ connections, active, startupFailure });
-		const name = connections.find((c) => c.id === active?.id)?.name;
+		const { active, connections } = data;
+		const entry = connections.find((connection) => connection.id === active?.id);
+		void switchTo(data);
 		toast.info(
-			name
-				? `Connection changed to ${name}`
+			entry
+				? `Connection changed to ${entry.name}`
 				: active
 					? "The connection changed"
 					: "The connection was closed",
 		);
-	}, [isLoading, connectionId, connections, active, startupFailure, resetTo]);
+	}, [isLoading, connectionId, data, switchTo]);
 };

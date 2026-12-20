@@ -1,10 +1,10 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { create } from "zustand";
-import type { EditScope } from "@/features/tables/table.type";
+import type { EditScope, TableRecord } from "@/features/tables/table.types";
 import { onConnectionReset } from "@/stores/connection-reset";
-import { getRowIdentity, stableStringify } from "../utils/table-diff";
-
-/** A pending value meaning "set this cell to its column default"; compared by identity. */
-export const CELL_DEFAULT = Object.freeze({ default: true });
+import { readCellValue, sameCellValue } from "@/utils/cell-codec";
+import { stableStringify } from "@/utils/stable-stringify";
+import { rowKey } from "../utils/row-identity";
 
 export type CellUpdate = {
 	scope: string;
@@ -34,16 +34,16 @@ type UpdateCellStore = {
 		columnName: string,
 		newValue: unknown,
 		originalValue: unknown,
-		scope?: EditScope,
+		scope: EditScope,
 	) => void;
 	/** Stages several edits (a paste) as one undo step. */
-	setUpdates: (edits: StagedEdit[], scope?: EditScope) => void;
+	setUpdates: (edits: StagedEdit[], scope: EditScope) => void;
 	/** Without a scope, drops every draft (a connection switch). */
 	clearUpdates: (scopeId?: string) => void;
 	clearUpdate: (
 		rowData: Record<string, unknown>,
 		columnName: string,
-		scope?: EditScope,
+		scope: EditScope,
 	) => void;
 	/** Drops exactly these drafts; a cell edited again since then keeps its newer draft. */
 	removeUpdates: (updates: CellUpdate[]) => void;
@@ -51,21 +51,24 @@ type UpdateCellStore = {
 	getUpdate: (
 		rowData: Record<string, unknown>,
 		columnName: string,
-		scope?: EditScope,
+		scope: EditScope,
 	) => CellUpdate | null;
+	/** The value a cell shows: its draft, else its stored value. */
+	getShownValue: (
+		rowData: TableRecord,
+		column: ColumnInfoSchemaType,
+		scope: EditScope,
+	) => CellUpdate["newValue"];
 	getUpdateCount: (scopeId: string) => number;
 	/** Reverts the scope's latest edit, revert or clear; returns how many cells changed. */
 	undo: (scopeId: string) => number;
 };
 
-const GLOBAL_SCOPE: EditScope = { id: "global", keyColumns: [] };
-
 const getCellKey = (
 	rowData: Record<string, unknown>,
 	columnName: string,
-	scope = GLOBAL_SCOPE,
-): string =>
-	stableStringify([scope.id, getRowIdentity(rowData, scope.keyColumns), columnName]);
+	scope: EditScope,
+): string => stableStringify([scope.id, rowKey(rowData, scope.keyColumns), columnName]);
 
 const toChange = (
 	{ rowData, columnName, newValue, originalValue }: StagedEdit,
@@ -73,7 +76,7 @@ const toChange = (
 ): Change => [
 	getCellKey(rowData, columnName, scope),
 	// An edit back to the original value drops the draft.
-	newValue === originalValue
+	sameCellValue(newValue, originalValue)
 		? undefined
 		: { scope: scope.id, rowData, columnName, newValue, originalValue },
 ];
@@ -103,14 +106,14 @@ export const useUpdateCellStore = create<UpdateCellStore>()((set, get) => ({
 	updates: new Map(),
 	history: [],
 
-	setUpdate: (rowData, columnName, newValue, originalValue, scope = GLOBAL_SCOPE) =>
+	setUpdate: (rowData, columnName, newValue, originalValue, scope) =>
 		set((state) =>
 			commit(state, scope.id, [
 				toChange({ rowData, columnName, newValue, originalValue }, scope),
 			]),
 		),
 
-	setUpdates: (edits, scope = GLOBAL_SCOPE) =>
+	setUpdates: (edits, scope) =>
 		set((state) =>
 			commit(
 				state,
@@ -132,7 +135,7 @@ export const useUpdateCellStore = create<UpdateCellStore>()((set, get) => ({
 					),
 		),
 
-	clearUpdate: (rowData, columnName, scope = GLOBAL_SCOPE) =>
+	clearUpdate: (rowData, columnName, scope) =>
 		set((state) =>
 			commit(state, scope.id, [[getCellKey(rowData, columnName, scope), undefined]]),
 		),
@@ -169,13 +172,20 @@ export const useUpdateCellStore = create<UpdateCellStore>()((set, get) => ({
 	getUpdates: (scopeId) =>
 		Array.from(get().updates.values()).filter((update) => update.scope === scopeId),
 
-	// Every visible cell asks on every render; skip building its key while nothing is pending.
+	// Every visible cell asks on every render and store change; skip building its key while
+	// nothing is pending.
 	getUpdate: (rowData, columnName, scope) => {
 		const { updates } = get();
 
 		if (updates.size === 0) return null;
 
 		return updates.get(getCellKey(rowData, columnName, scope)) ?? null;
+	},
+
+	getShownValue: (rowData, column, scope) => {
+		const draft = get().getUpdate(rowData, column.columnName, scope);
+
+		return draft ? draft.newValue : readCellValue(rowData[column.columnName], column);
 	},
 
 	getUpdateCount: (scopeId) => get().getUpdates(scopeId).length,

@@ -2,6 +2,7 @@ import {
 	DATABASE_ENGINES,
 	dbTypeFromProtocol,
 	pastedConnectionUrl,
+	pastedUrlDbType,
 } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
@@ -23,11 +24,12 @@ import { ConnectFieldsForm } from "./connect-fields-form";
 export const ConnectUrlForm = ({
 	prefill,
 }: {
-	/** Opens on Fields with this engine and these fields, the password left to type. */
-	prefill?: { engineId: string; fields: Partial<ConnectionFields> };
+	/** Opens on Fields with this scheme and these fields, the password left to type. */
+	prefill?: { scheme: string; fields: Partial<ConnectionFields> };
 }) => {
 	const [mode, setMode] = useState<"url" | "fields">(prefill ? "fields" : "url");
 	const [url, setUrl] = useState("");
+	const [scheme, setScheme] = useState(prefill?.scheme ?? FORM_ENGINES[0].scheme);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
 	/** The URL last tried, which Retry with SSL tries again with SSL on. */
@@ -36,22 +38,13 @@ export const ConnectUrlForm = ({
 	const { connectUrl, cancelConnectUrl, isConnectingUrl, urlError, clearUrlError } =
 		useConnect();
 
-	const engine = dbTypeFromProtocol(
-		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
-	);
-
-	// Only the URL mode knows its engine before submit; the fields form picks its own.
-	const noReadOnly = mode === "url" && engine && !DATABASE_ENGINES[engine].readOnly;
+	const urlEngine = pastedUrlDbType(url);
+	const engine = mode === "url" ? urlEngine : dbTypeFromProtocol(scheme);
+	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
 
 	const connect = (target: string) => {
-		const targetEngine = dbTypeFromProtocol(
-			pastedConnectionUrl(target).split("://")[0]?.toLowerCase() ?? "",
-		);
-
-		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
 		setAttempted(target);
-
-		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
+		void connectUrl({ url: target, readOnly: readOnly && !noReadOnly });
 	};
 
 	const tlsRetryUrl = urlError
@@ -103,9 +96,9 @@ export const ConnectUrlForm = ({
 								aria-describedby="connect-url-hint"
 								className="h-full rounded-r-none pr-36 font-mono focus-visible:ring-inset"
 							/>
-							{engine && (
+							{urlEngine && (
 								<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] uppercase text-muted-foreground">
-									{DATABASE_ENGINES[engine].label}
+									{DATABASE_ENGINES[urlEngine].label}
 								</span>
 							)}
 						</div>
@@ -139,11 +132,13 @@ export const ConnectUrlForm = ({
 
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
+					scheme={scheme}
+					onSchemeChange={setScheme}
 					onConnect={connect}
 					onCancel={cancelConnectUrl}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
-					initial={prefill}
+					initial={prefill?.fields}
 				/>
 			</div>
 
@@ -197,7 +192,7 @@ export const ConnectUrlForm = ({
 					<span className="mr-1 text-xs text-muted-foreground">Formats</span>
 					{FORM_ENGINES.map((e) => (
 						<Button
-							key={e.id}
+							key={e.scheme}
 							type="button"
 							variant="outline"
 							size="xs"

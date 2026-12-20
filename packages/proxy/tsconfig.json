@@ -10,14 +10,7 @@
     ],
     "types": [
       "./worker-configuration.d.ts"
-    ],
-    "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
-    "paths": {
-      "@db-studio/shared/*": [
-        "../shared/src/*"
-      ]
-    }
+    ]
   },
   "include": [
     "src/**/*.ts"

@@ -8,19 +8,17 @@
  * - "Filter by this value" filters another column or row than the one right-clicked, or keeps a
  *   stale filter on that column next to the new one.
  */
-import type { ConnectionsStateSchemaType, FilterType } from "@db-studio/shared/types";
+import type { FilterType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { GridFilterPopup } from "./header/grid-filter-popup";
 import { TableContainer } from "./table-container";
@@ -38,17 +36,24 @@ const rows = [
 
 vi.mock("@/hooks/use-table-cols", () => ({ useTableCols: () => ({ tableCols }) }));
 
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
 const Grid = () => {
-	const { table } = useTableModel({ tableName: "people", tableCols, tableDataRows: rows });
+	const { table } = useTableModel({
+		tableName: "people",
+		schemaName: undefined,
+		tableCols,
+		tableDataRows: rows,
+	});
 
 	return (
 		<>
-			<GridFilterPopup tableName="people" />
+			<GridFilterPopup
+				tableName="people"
+				schemaName={undefined}
+			/>
 			<TableContainer
 				table={table}
 				tableName="people"
+				schemaName={undefined}
 				pageKey="people"
 			/>
 		</>
@@ -59,23 +64,7 @@ const Grid = () => {
 const renderGrid = (filters: FilterType[] = []) => {
 	const applied: FilterType[][] = [];
 
-	const state: ConnectionsStateSchemaType = {
-		connections: [],
-		active: { id: null, dbType: "pg", connectionId: "tab", readOnly: false },
-		startupFailure: null,
-	};
-
-	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
-		({
-			config,
-			data: { data: state },
-			headers: {},
-			status: 200,
-			statusText: "OK",
-		}) satisfies AxiosResponse;
-
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	queryClient.setQueryData(connectionKeys.state(), state);
 
 	render(
 		<NuqsTestingAdapter
@@ -113,7 +102,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "app", dbType: "pg" });
+	connectTo("pg");
+	useDatabaseStore.setState({ selectedDatabase: "app" });
 	useOverlayStore.getState().closeAllOverlays();
 });
 

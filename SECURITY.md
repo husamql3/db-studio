@@ -47,7 +47,7 @@ behalf. Reports we especially want:
 - SQL, NoSQL or command injection through table names, filters, sort keys or record values
 - path traversal through file-based engines (SQLite, DuckDB) or exports
 - bypass of rate limits or leaked keys in the Cloudflare proxy (`packages/proxy`)
-- issues in the marketing and docs site (`www`), including the `/admin` page
+- issues in the marketing and docs site (`www`)
 
 Out of scope:
 

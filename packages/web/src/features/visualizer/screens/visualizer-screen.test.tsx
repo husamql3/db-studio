@@ -8,6 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SchemaGraphTable } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import { connectTo } from "../../../../tests/connection";
 import { VisualizerScreen } from "./visualizer-screen";
 
 /*
@@ -22,7 +23,8 @@ import { VisualizerScreen } from "./visualizer-screen";
 
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@tanstack/react-router")>()),
 	useNavigate: () => navigate,
 	Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
 }));
@@ -110,7 +112,10 @@ beforeAll(() => {
 	vi.stubGlobal(
 		"ResizeObserver",
 		class implements ResizeObserver {
-			constructor(private readonly callback: ResizeObserverCallback) {}
+			private readonly callback: ResizeObserverCallback;
+			constructor(callback: ResizeObserverCallback) {
+				this.callback = callback;
+			}
 			observe(target: Element) {
 				const contentRect = { width: 100, height: 100 };
 				// SAFETY: React Flow reads only the entry's target and size.
@@ -124,7 +129,8 @@ beforeAll(() => {
 
 describe("VisualizerScreen", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+		connectTo("pg");
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
 		navigate.mockClear();
 	});
 

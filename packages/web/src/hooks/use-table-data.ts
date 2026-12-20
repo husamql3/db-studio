@@ -1,44 +1,42 @@
-import type { FilterType } from "@db-studio/shared/types";
+import type {
+	FilterType,
+	SortDirection,
+	SortType,
+	TableDataResultSchemaType,
+} from "@db-studio/shared/types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getTableData } from "@/shared/api";
+import { getTableData, type TableDataParams } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const DEFAULT_PAGE_LIMIT = "50";
-
-export type TablePageParams = {
-	tableName: string;
-	schemaName: string | undefined;
+export type TablePageParams = TableRef & {
 	cursor: string | null;
 	direction: string | null;
 	limit: string | null;
-	/** A column name, or a JSON array of `SortType` when `order` is null. */
-	sort: string | null;
-	order: string | null;
+	/** In priority order; none keeps the table's own order. */
+	sorts: SortType[];
 	filters: FilterType[];
 };
 
-export const useTableData = (params: TablePageParams) => {
+/** A page the server lists from a cursor it returned: "asc" reads on from it, "desc" back. */
+export type PageCursor = { cursor: string; direction: SortDirection };
+
+/** The pages after and before the one `meta` describes; null at either end. */
+export const adjacentPages = (meta: TableDataResultSchemaType["meta"] | undefined) => ({
+	next: meta?.nextCursor ? { cursor: meta.nextCursor, direction: "asc" as const } : null,
+	prev: meta?.prevCursor ? { cursor: meta.prevCursor, direction: "desc" as const } : null,
+});
+
+export const useTableData = ({ sorts, filters, ...rest }: TablePageParams) => {
 	const { selectedDatabase } = useDatabaseStore();
 
-	const page = {
-		...params,
-		filters: params.filters.length > 0 ? JSON.stringify(params.filters) : undefined,
+	const page: TableDataParams = {
+		...rest,
 		db: selectedDatabase,
+		sort: sorts.length > 0 ? JSON.stringify(sorts) : undefined,
+		filters: filters.length > 0 ? JSON.stringify(filters) : undefined,
 	};
-
-	const fetchPage = (target: typeof page) =>
-		getTableData({
-			tableName: target.tableName,
-			schemaName: target.schemaName,
-			limit: target.limit || DEFAULT_PAGE_LIMIT,
-			db: target.db ?? undefined,
-			cursor: target.cursor,
-			direction: target.direction,
-			sort: target.sort ?? undefined,
-			order: target.order,
-			filters: target.filters,
-		});
 
 	const {
 		data: tableData,
@@ -48,9 +46,9 @@ export const useTableData = (params: TablePageParams) => {
 		error: errorTableData,
 	} = useQuery({
 		queryKey: tableKeys.data(page),
-		queryFn: () => fetchPage(page),
+		queryFn: () => getTableData(page),
 		select: (res) => res.data.data,
-		enabled: !!page.tableName,
+		enabled: selectedDatabase !== null,
 	});
 
 	const queryClient = useQueryClient();
@@ -59,11 +57,11 @@ export const useTableData = (params: TablePageParams) => {
 	 * Loads a neighbouring page into the cache, e.g. while the pointer is on its button, so the
 	 * page shows without waiting on the database once it is clicked.
 	 */
-	const prefetchPage = (pageCursor: string, pageDirection: "asc" | "desc") => {
-		const target = { ...page, cursor: pageCursor, direction: pageDirection };
+	const prefetchPage = (neighbour: PageCursor) => {
+		const target = { ...page, ...neighbour };
 		void queryClient.prefetchQuery({
 			queryKey: tableKeys.data(target),
-			queryFn: () => fetchPage(target),
+			queryFn: () => getTableData(target),
 		});
 	};
 

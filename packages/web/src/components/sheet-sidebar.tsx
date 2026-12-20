@@ -11,11 +11,8 @@ import type { ComponentProps, ReactNode } from "react";
 export const SheetSidebar = ({
 	title,
 	description,
-	side = "right",
 	children,
 	size = "sm:max-w-2xl!",
-	headerClassName = "p-0 border-b border-border p-3",
-	titleClassName = "text-lg font-semibold",
 	contentClassName = "px-5 py-6 space-y-6",
 	open,
 	onOpenChange,
@@ -27,11 +24,8 @@ export const SheetSidebar = ({
 }: {
 	title?: string;
 	description?: string;
-	side?: "right" | "left";
 	children: ReactNode;
 	size?: string;
-	headerClassName?: string;
-	titleClassName?: string;
 	contentClassName?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -49,15 +43,15 @@ export const SheetSidebar = ({
 			modal={modal}
 		>
 			<SheetContent
-				side={side}
+				side="right"
 				className={size}
 				showCloseButton={closeButton}
 				showOverlay={modal}
 				onFocusOutside={onFocusOutside}
 				onPointerDownOutside={onPointerDownOutside}
 			>
-				<SheetHeader className={headerClassName}>
-					<SheetTitle className={cn(titleClassName, "flex justify-between items-center")}>
+				<SheetHeader className="border-b border-border p-3">
+					<SheetTitle className="flex items-center justify-between text-lg font-semibold">
 						{title}
 						{cta}
 					</SheetTitle>

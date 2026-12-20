@@ -18,6 +18,7 @@ import {
 	assert,
 	assertEqual,
 	checks,
+	dataOf,
 	inProcessApp,
 	type Json,
 	normalize,
@@ -118,9 +119,6 @@ const seedRows = Array.from({ length: ROW_COUNT }, (_, i) => {
 		meta: JSON.stringify({ rank: n }),
 	};
 });
-
-const dataOf = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> =>
-	schema.parse(z.object({ data: z.unknown() }).parse(body).data);
 
 const pageOf = (body: unknown): TableDataResultSchemaType =>
 	dataOf(tableDataResultSchema, body);
@@ -496,7 +494,7 @@ const buildScenario = (dbType: DatabaseTypeSchema, overrides: EngineOverrides): 
 			path: records,
 			body: (ctx) => ({
 				tableName: TABLE,
-				primaryKey: "id",
+				primaryKeys: ["id"],
 				updates: [{ rowData: row07(ctx), columnName: "amount", value: 999 }],
 			}),
 			expect: canMutateRows ? undefined : 400,
@@ -723,7 +721,7 @@ const buildScenario = (dbType: DatabaseTypeSchema, overrides: EngineOverrides): 
 			path: records,
 			body: () => ({
 				tableName: PAIRS,
-				primaryKey: "tenant",
+				primaryKeys: ["tenant"],
 				updates: [{ rowData: PAIR_ROWS[1], columnName: "name", value: "every-tenant-row" }],
 			}),
 			expect: 400,

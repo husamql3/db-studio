@@ -1,34 +1,28 @@
-import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
 import { ScrollArea } from "@db-studio/ui/scroll-area";
 import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesWithColumns } from "@/hooks/use-tables-with-columns";
+import { CONSTANTS } from "@/utils/constants";
+import { copyText } from "@/utils/copy-text";
 import { tableId } from "@/utils/table-id";
-
-const copyName = async (name: string) => {
-	try {
-		await navigator.clipboard.writeText(name);
-	} catch {
-		return;
-	}
-
-	toast.success(`Copied ${name}`);
-};
 
 /** Tables with their columns, for the query runner: expand a table, click a column to copy it. */
 export const SidebarContentSchemaTree = () => {
 	const [search, setSearch] = useState("");
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 	const { tables = [], isLoading, error } = useTablesWithColumns();
-	const showSchemaName = new Set(tables.map((table) => table.schemaName)).size > 1;
+	const { schemaPrefix } = useSchemaChoice(tables, CONSTANTS.ALL_SCHEMAS);
+
+	const needle = search.trim();
 
 	const visible = tables.filter((table) =>
-		table.tableName.toLowerCase().includes(search.trim().toLowerCase()),
+		table.tableName.toLowerCase().includes(needle.toLowerCase()),
 	);
 
 	const toggle = (id: string) =>
@@ -43,20 +37,14 @@ export const SidebarContentSchemaTree = () => {
 	return (
 		<>
 			<div className="px-3 pb-3 pt-2">
-				<div className="relative">
-					<Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input
-						variant="outline"
-						placeholder="Search tables"
-						value={search}
-						onChange={(event) => setSearch(event.target.value)}
-						className="h-8 rounded-sm pl-8"
-					/>
-				</div>
+				<SidebarSearchInput
+					placeholder="Search tables"
+					value={search}
+					onChange={(event) => setSearch(event.target.value)}
+				/>
 			</div>
 
-			{/* Radix wraps the list in a `display: table` div that widens to the longest name. */}
-			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full [&_[data-slot=scroll-area-viewport]>div]:block!">
+			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full">
 				{isLoading ? (
 					<div className="flex h-32 items-center justify-center">
 						<Spinner size="size-6" />
@@ -67,7 +55,7 @@ export const SidebarContentSchemaTree = () => {
 					</p>
 				) : visible.length === 0 ? (
 					<p className="px-4 py-6 text-center text-sm text-muted-foreground">
-						{search ? "No tables found matching" : "No tables available"}
+						{needle ? `No tables match “${needle}”` : "No tables available"}
 					</p>
 				) : (
 					<ul>
@@ -91,8 +79,10 @@ export const SidebarContentSchemaTree = () => {
 												)}
 											/>
 											<span className="truncate">
-												{showSchemaName && table.schemaName && (
-													<span className="text-muted-foreground/60">{table.schemaName}.</span>
+												{schemaPrefix(table.schemaName) && (
+													<span className="text-muted-foreground/60">
+														{schemaPrefix(table.schemaName)}
+													</span>
 												)}
 												{table.tableName}
 											</span>
@@ -111,7 +101,9 @@ export const SidebarContentSchemaTree = () => {
 													<button
 														type="button"
 														title={`Copy ${column.columnName}`}
-														onClick={() => copyName(column.columnName)}
+														onClick={() =>
+															copyText(column.columnName, `Copied ${column.columnName}`)
+														}
 														className="flex w-full items-center gap-2 py-1 pl-9 pr-2 text-left text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus:outline-none focus-visible:bg-sidebar-accent"
 													>
 														<span className="flex-1 truncate">{column.columnName}</span>

@@ -10,12 +10,12 @@ type Runner = keyof typeof COMMANDS;
 const ICON =
 	"col-start-1 row-start-1 size-3.5 transition-[opacity,transform,filter] duration-200 ease-out";
 
-export function InstallCommand({ className }: { className?: string }) {
+export function InstallCommand() {
 	const [runner, setRunner] = useState<Runner>("npx");
 	const [copied, copy] = useCopyButton(() => navigator.clipboard.writeText(COMMANDS[runner]));
 
 	return (
-		<div className={cn("w-full max-w-md rounded-sm border bg-white/[0.02]", className)}>
+		<div className="w-full max-w-md rounded-sm border bg-white/[0.02]">
 			<div
 				role="group"
 				aria-label="Package runner"

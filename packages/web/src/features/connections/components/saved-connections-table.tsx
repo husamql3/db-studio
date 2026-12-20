@@ -3,6 +3,7 @@ import { Kbd } from "@db-studio/ui/kbd";
 import { cn } from "@db-studio/ui/utils";
 import { Lock, Search } from "lucide-react";
 import { useRef, useState } from "react";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { formatLastUsed } from "../utils/format-last-used";
@@ -84,7 +85,8 @@ const SavedConnectionRow = ({
 
 /** The saved connections as a grid, most recently used first. `/` focuses the filter. */
 export const SavedConnectionsTable = () => {
-	const { connections, active } = useConnections();
+	const active = useActiveConnection();
+	const { connections } = useConnections();
 	const filterRef = useRef<HTMLInputElement>(null);
 	const [query, setQuery] = useState("");
 	useFocusOnSlash(filterRef);
@@ -147,7 +149,7 @@ export const SavedConnectionsTable = () => {
 			))}
 			{visible.length === 0 && (
 				<p className="px-3 py-6 text-center text-xs text-muted-foreground">
-					No saved connection matches "{query}".
+					No saved connection matches “{query.trim()}”.
 				</p>
 			)}
 		</div>

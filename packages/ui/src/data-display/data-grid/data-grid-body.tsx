@@ -1,7 +1,8 @@
 import type { Row, Table } from "@tanstack/react-table";
-import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+import type { Virtualizer } from "@tanstack/react-virtual";
 import type { ReactNode, RefObject } from "react";
 import { DataGridBodyRow } from "./data-grid-body-row";
+import { useRowVirtualizer } from "./use-grid-virtualizers";
 
 interface DataGridBodyProps<TRow> {
 	columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>;
@@ -22,16 +23,7 @@ export const DataGridBody = <TRow,>({
 }: DataGridBodyProps<TRow>) => {
 	const { rows } = table.getRowModel();
 
-	const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
-		count: rows.length,
-		estimateSize: () => 33,
-		getScrollElement: () => tableContainerRef.current,
-		measureElement:
-			typeof window !== "undefined" && navigator.userAgent.indexOf("Firefox") === -1
-				? (element) => element?.getBoundingClientRect().height
-				: undefined,
-		overscan: 5,
-	});
+	const rowVirtualizer = useRowVirtualizer(rows.length, tableContainerRef);
 
 	const virtualRows = rowVirtualizer.getVirtualItems();
 
@@ -52,7 +44,6 @@ export const DataGridBody = <TRow,>({
 						key={row.id}
 						renderCellAccessory={renderCellAccessory}
 						row={row}
-						rowVirtualizer={rowVirtualizer}
 						virtualPaddingLeft={virtualPaddingLeft}
 						virtualPaddingRight={virtualPaddingRight}
 						virtualRow={virtualRow}

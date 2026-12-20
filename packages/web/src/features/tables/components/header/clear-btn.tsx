@@ -1,11 +1,12 @@
 import { Button } from "@db-studio/ui/button";
 import { useCallback } from "react";
-import { useUpdateCell } from "../../hooks/use-update-cell";
+import type { TableRef } from "@/utils/table-id";
+import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
 
-export const ClearBtn = ({ tableName }: { tableName: string }) => {
+export const ClearBtn = (table: TableRef) => {
 	const { getUpdateCount, clearUpdates } = useUpdateCellStore();
-	const { isUpdatingCell, editScope } = useUpdateCell(tableName);
+	const { isSaving, editScope } = useUpdateRecords(table);
 
 	const handleClearUpdates = useCallback(() => {
 		clearUpdates(editScope.id);
@@ -23,7 +24,7 @@ export const ClearBtn = ({ tableName }: { tableName: string }) => {
 			className="border-l-0 border-r border-border"
 			onClick={handleClearUpdates}
 			aria-label="Clear changes to the table"
-			disabled={isUpdatingCell}
+			disabled={isSaving}
 		>
 			Clear Changes
 		</Button>

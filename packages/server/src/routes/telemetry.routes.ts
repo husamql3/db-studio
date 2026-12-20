@@ -1,5 +1,6 @@
+import { HEADERS } from "@db-studio/shared/constants";
+import { telemetryPreferenceSchema } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
-import { z } from "zod";
 import {
 	captureInstallationActive,
 	getTelemetryConfig,
@@ -7,11 +8,9 @@ import {
 	setTelemetryEnabled,
 } from "@/observability.js";
 
-const preferenceSchema = z.object({ enabled: z.boolean() }).strict();
-
 export const telemetryRoutes = new Elysia({ prefix: "/telemetry" })
 	.get("/config", ({ headers }) => {
-		if (headers["x-db-studio-gpc"] === "1" || headers["sec-gpc"] === "1") {
+		if (headers[HEADERS.GPC] === "1" || headers["sec-gpc"] === "1") {
 			setTelemetryEnabled(false);
 		}
 
@@ -26,6 +25,6 @@ export const telemetryRoutes = new Elysia({ prefix: "/telemetry" })
 
 			return { data: getTelemetryConfig() };
 		},
-		{ body: preferenceSchema },
+		{ body: telemetryPreferenceSchema },
 	)
 	.post("/reset", () => ({ data: { installationId: resetTelemetryId() } }));

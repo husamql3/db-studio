@@ -13,50 +13,16 @@ import { cn } from "@db-studio/ui/utils";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { downloadBlob } from "@/utils/download-blob";
+import {
+	bytesFromBase64Url,
+	bytesFromHex,
+	encodeBytesValue,
+	encodeTextValue,
+	hexFromBytes,
+} from "../utils/redis-value-codec";
 
-export type RedisValueMode = "text" | "json" | "hex" | "base64";
-
-export const bytesFromBase64Url = (base64: string): Uint8Array => {
-	const normalized = base64.replaceAll("-", "+").replaceAll("_", "/");
-	const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-
-	return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
-};
-
-export const base64UrlFromBytes = (bytes: Uint8Array): string => {
-	let binary = "";
-
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-
-	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-};
-
-export const encodeTextValue = (value: string): EncodedRedisValueSchemaType => ({
-	base64: base64UrlFromBytes(new TextEncoder().encode(value)),
-	utf8: value,
-});
-
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-
-/** Encodes raw bytes, keeping `utf8` whenever the bytes are clean UTF-8 text. */
-export const encodeBytesValue = (bytes: Uint8Array): EncodedRedisValueSchemaType => {
-	try {
-		return { base64: base64UrlFromBytes(bytes), utf8: utf8Decoder.decode(bytes) };
-	} catch {
-		return { base64: base64UrlFromBytes(bytes) };
-	}
-};
-
-const hexFromBytes = (bytes: Uint8Array): string =>
-	Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-
-const bytesFromHex = (hex: string): Uint8Array | null => {
-	const clean = hex.replaceAll(/\s/g, "");
-
-	if (clean.length % 2 !== 0 || !/^[\da-f]*$/i.test(clean)) return null;
-
-	return Uint8Array.from(clean.match(/.{2}/g)?.map((pair) => Number.parseInt(pair, 16)) ?? []);
-};
+type RedisValueMode = "text" | "json" | "hex" | "base64";
 
 const isJson = (value?: string): boolean => {
 	if (!value) return false;
@@ -100,16 +66,6 @@ export const RedisValue = ({
 				: effectiveMode === "json" && value.utf8
 					? JSON.stringify(JSON.parse(value.utf8), null, 2)
 					: (value.utf8 ?? "Binary value");
-
-	const download = () => {
-		const blob = new Blob([new Uint8Array(bytes).buffer as ArrayBuffer]);
-		const url = URL.createObjectURL(blob);
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = "redis-value.bin";
-		anchor.click();
-		URL.revokeObjectURL(url);
-	};
 
 	if (compact) {
 		return (
@@ -162,7 +118,7 @@ export const RedisValue = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						onClick={onDownload ?? download}
+						onClick={onDownload ?? (() => downloadBlob(new Blob([bytes]), "redis-value.bin"))}
 						aria-label="Download original bytes"
 					>
 						<Download />

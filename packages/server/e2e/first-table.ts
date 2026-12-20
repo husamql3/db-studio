@@ -16,7 +16,7 @@
  * Nothing outside a temporary directory is touched. Screenshots and summary.json go to
  * e2e/artifacts/first-table/; summary.json is identical across runs.
  */
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@libsql/client";
@@ -48,13 +48,9 @@ await seed("shop.sqlite", [
 // A real SQLite file with no tables left in it.
 await seed("empty.sqlite", ["CREATE TABLE scratch (id INTEGER)", "DROP TABLE scratch"]);
 
-await writeFile(join(dir, "empty.env"), "");
-
 const { child: server, base: BASE } = await startCli({
-	args: ["-e", "empty.env"],
-	cwd: dir,
-	env: { DATABASE_URL: undefined, DB_STUDIO_CONFIG_DIR: join(dir, "config") },
-	readyPath: "/api/connections",
+	args: ["--no-database-url"],
+	env: { DB_STUDIO_CONFIG_DIR: join(dir, "config") },
 });
 
 const browser = await launchBrowser();

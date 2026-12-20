@@ -31,13 +31,14 @@ const merge = (files: [path: string, values: Record<string, string>][]): LoadedE
 };
 
 /**
- * The named `env` file must exist. Without one, `.env` and `.env.local` are read from the
- * nearest directory, walking up from `cwd`, that has either.
+ * The variables of the env file `env` names, which must exist. Without a name, `.env` and
+ * `.env.local` of the nearest directory, walking up from `cwd`, that has either; none for
+ * `false` (`--no-env`).
  */
 export const loadEnv = async (
-	env?: string,
+	env: string | false | undefined,
 	cwd = process.cwd(),
-): Promise<LoadedEnv | null> => {
+): Promise<LoadedEnv> => {
 	if (env) {
 		const path = resolve(cwd, env);
 		const values = await readEnvFile(path);
@@ -46,6 +47,8 @@ export const loadEnv = async (
 
 		return merge([[path, values]]);
 	}
+
+	if (env === false) return merge([]);
 
 	for (let dir = resolve(cwd); ; dir = dirname(dir)) {
 		const files: [string, Record<string, string>][] = [];
@@ -57,8 +60,6 @@ export const loadEnv = async (
 			if (values) files.push([path, values]);
 		}
 
-		if (files.length > 0) return merge(files);
-
-		if (dirname(dir) === dir) return null;
+		if (files.length > 0 || dirname(dir) === dir) return merge(files);
 	}
 };

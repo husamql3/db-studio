@@ -13,10 +13,10 @@ import { Textarea } from "@db-studio/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { Clock, Link, RefreshCw } from "lucide-react";
 import { Controller, type ControllerRenderProps, useFormContext } from "react-hook-form";
-import type { AddRecordFormData } from "@/shared/api";
-import { cellVariant } from "@/utils/cell-variant";
 import { hasTimeOfDay, parseDateValue, toDateValue } from "@/utils/date-values";
+import { randomUuid } from "@/utils/random-uuid";
 import { openRecordReference } from "../stores/record-reference.store";
+import type { RecordFormValues } from "../utils/record-form";
 
 export const AddRecordField = ({
 	columnName,
@@ -31,7 +31,7 @@ export const AddRecordField = ({
 	referencedColumn,
 	hideLabel = false,
 }: ColumnInfoSchemaType & { hideLabel?: boolean }) => {
-	const { control } = useFormContext<AddRecordFormData>();
+	const { control } = useFormContext<RecordFormValues>();
 
 	const openReference = () => {
 		if (referencedTable && referencedColumn) {
@@ -44,7 +44,7 @@ export const AddRecordField = ({
 		}
 	};
 
-	const renderInputField = (field: ControllerRenderProps<AddRecordFormData, string>) => {
+	const renderInputField = (field: ControllerRenderProps<RecordFormValues, string>) => {
 		const safeField = {
 			...field,
 			value: field.value ?? "",
@@ -100,11 +100,9 @@ export const AddRecordField = ({
 			);
 		}
 
-		// Editors follow the grid's cell variant; the label only picks the inputs specific to one
-		// type.
-		const variant = cellVariant({ enumValues, dataType });
-
-		if (enumValues && variant === "enum") {
+		// Inputs follow the column's kind, like the grid's editors; the label only picks the inputs
+		// specific to one type.
+		if (dataType === "enum" && enumValues) {
 			return (
 				<Select
 					value={field.value}
@@ -130,7 +128,7 @@ export const AddRecordField = ({
 			);
 		}
 
-		if (variant === "number") {
+		if (dataType === "number") {
 			return (
 				<Input
 					id={columnName}
@@ -142,7 +140,7 @@ export const AddRecordField = ({
 			);
 		}
 
-		if (variant === "boolean") {
+		if (dataType === "boolean") {
 			return (
 				<Select
 					value={field.value}
@@ -174,7 +172,7 @@ export const AddRecordField = ({
 			);
 		}
 
-		if (variant === "json") {
+		if (dataType === "json") {
 			return (
 				<Textarea
 					id={columnName}
@@ -186,7 +184,7 @@ export const AddRecordField = ({
 			);
 		}
 
-		if (variant === "date") {
+		if (dataType === "date") {
 			const showTime = hasTimeOfDay(dataTypeLabel);
 
 			const nowDefaults = showTime
@@ -261,10 +259,7 @@ export const AddRecordField = ({
 								aria-label="Generate UUID"
 								className="inline-flex w-9 items-center justify-center rounded-e-sm border border-input bg-background text-muted-foreground/80 text-sm outline-none transition-[color,box-shadow] hover:text-accent-foreground focus:z-10 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
 								type="button"
-								onClick={() => {
-									const generatedUUID = crypto.randomUUID();
-									field.onChange(generatedUUID);
-								}}
+								onClick={() => field.onChange(randomUuid())}
 							>
 								<RefreshCw
 									aria-hidden="true"
@@ -279,7 +274,7 @@ export const AddRecordField = ({
 			);
 		}
 
-		if (dataTypeLabel === "array") {
+		if (dataType === "array") {
 			return (
 				<Textarea
 					id={columnName}
@@ -300,34 +295,6 @@ export const AddRecordField = ({
 					placeholder={columnDefault ?? "1 day"}
 					{...safeField}
 				/>
-			);
-		}
-
-		if (dataTypeLabel === "bytea") {
-			// A file input cannot be controlled: assigning a non-empty value throws
-			// InvalidStateError in the browser. Show any stored bytes read-only and
-			// leave the picker uncontrolled so it only ever carries a replacement.
-			const { value: storedValue, ...fileField } = safeField;
-			const storedText = typeof storedValue === "string" ? storedValue : "";
-
-			return (
-				<div className="flex flex-col gap-2">
-					{storedText && (
-						<div
-							role="group"
-							aria-label={`${columnName} stored value`}
-							className="truncate rounded-md border border-input bg-muted/40 px-3 py-2 font-mono text-xs"
-						>
-							{storedText}
-						</div>
-					)}
-					<Input
-						id={columnName}
-						aria-label={controlName}
-						type="file"
-						{...fileField}
-					/>
-				</div>
 			);
 		}
 
@@ -390,13 +357,28 @@ export const AddRecordField = ({
 			key={columnName}
 			control={control}
 			name={columnName}
-			render={({ field }) =>
-				hideLabel ? (
+			render={({ field, fieldState }) => {
+				// Set on save, when the text is no value of the column.
+				const input = (
+					<>
+						{renderInputField(field)}
+						{fieldState.error && (
+							<p
+								role="alert"
+								className="mt-1 text-xs text-destructive"
+							>
+								{fieldState.error.message}
+							</p>
+						)}
+					</>
+				);
+
+				return hideLabel ? (
 					<div
 						role="group"
 						aria-label={columnName}
 					>
-						{renderInputField(field)}
+						{input}
 					</div>
 				) : (
 					<div className="grid grid-cols-3 gap-4">
@@ -404,10 +386,10 @@ export const AddRecordField = ({
 							<Label htmlFor={columnName}>{columnName}</Label>
 							<span className="text-xs text-muted-foreground">{dataTypeLabel}</span>
 						</div>
-						<div className="col-span-2 w-full">{renderInputField(field)}</div>
+						<div className="col-span-2 w-full">{input}</div>
 					</div>
-				)
-			}
+				);
+			}}
 		/>
 	);
 };

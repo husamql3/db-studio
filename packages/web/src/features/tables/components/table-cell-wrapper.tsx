@@ -9,9 +9,10 @@ import {
 	useEffect,
 	useRef,
 } from "react";
-import type { NavigationDirection, TableRecord } from "@/features/tables/table.type";
+import type { NavigationDirection, TableRecord } from "@/features/tables/table.types";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
+import { cellKey } from "../utils/table-diff";
 
 const NAVIGATION_KEYS: Partial<Record<string, NavigationDirection>> = {
 	ArrowUp: "up",
@@ -23,8 +24,8 @@ const NAVIGATION_KEYS: Partial<Record<string, NavigationDirection>> = {
 	Tab: "right",
 };
 
-interface TableCellWrapperProps<TData> extends ComponentProps<"div"> {
-	cell: Cell<TData, unknown>;
+interface TableCellWrapperProps extends ComponentProps<"div"> {
+	cell: Cell<TableRecord, unknown>;
 	table: Table<TableRecord>;
 	rowIndex: number;
 	columnId: string;
@@ -40,7 +41,7 @@ interface TableCellWrapperProps<TData> extends ComponentProps<"div"> {
 	editorOpen?: boolean;
 }
 
-export function TableCellWrapper<TData>({
+export function TableCellWrapper({
 	table,
 	cell,
 	rowIndex,
@@ -55,9 +56,7 @@ export function TableCellWrapper<TData>({
 	onClick: onClickProp,
 	onKeyDown: onKeyDownProp,
 	...props
-}: TableCellWrapperProps<TData>) {
-	const { getUpdate } = useUpdateCellStore();
-
+}: TableCellWrapperProps) {
 	const meta = table.options.meta;
 
 	const elementRef = useRef<HTMLDivElement | null>(null);
@@ -86,8 +85,9 @@ export function TableCellWrapper<TData>({
 		[meta, rowIndex, columnId],
 	);
 
-	const rowData = cell.row.original as Record<string, unknown>;
-	const hasUpdate = !!getUpdate(rowData, columnId, table.options.meta?.editScope);
+	const hasUpdate = useUpdateCellStore(
+		(state) => !!meta && !!state.getUpdate(cell.row.original, columnId, meta.editScope),
+	);
 
 	const onClick = useCallback(
 		(event: MouseEvent<HTMLDivElement>) => {
@@ -132,7 +132,7 @@ export function TableCellWrapper<TData>({
 		(event: MouseEvent) => {
 			if (!isEditing) {
 				event.preventDefault();
-				meta?.onCellDoubleClick?.(rowIndex, columnId);
+				meta?.onCellEditingStart?.(rowIndex, columnId);
 			}
 		},
 		[meta, rowIndex, columnId, isEditing],
@@ -209,8 +209,9 @@ export function TableCellWrapper<TData>({
 		[onKeyDownProp, isFocused, isEditing, editorOpen, meta, rowIndex, columnId],
 	);
 
-	const { highlightedCellKeys } = useLiveModeStore();
-	const isCellHighlighted = highlightedCellKeys.has(`${cell.row.id}:${columnId}`);
+	const isCellHighlighted = useLiveModeStore((state) =>
+		state.highlightedCellKeys.has(cellKey(cell.row.id, columnId)),
+	);
 
 	return (
 		<div

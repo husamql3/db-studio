@@ -21,6 +21,7 @@ import { HTTPException } from "@/http-exception.js";
 import { captureServerEvent } from "@/observability.js";
 import {
 	assertCanOpenReadOnly,
+	closeClients,
 	closeConnection,
 	createConnection,
 	getOpenConnection,
@@ -31,6 +32,7 @@ import {
 } from "@/open-connections.js";
 import { errorFields, writeOperationalLog } from "@/operational-log.js";
 import { sanitizeErrorMessage } from "@/sanitize-error.js";
+import { serialized } from "@/serialized.js";
 
 /**
  * Registering connections and switching their mode, one at a time: an open that read the old mode
@@ -38,14 +40,7 @@ import { sanitizeErrorMessage } from "@/sanitize-error.js";
  * own clients first, outside the queue, so a URL that hangs until its timeout holds up no other
  * open; the connections other browser tabs work with are never touched.
  */
-let opening: Promise<unknown> = Promise.resolve();
-
-export const queued = <T>(run: () => Promise<T>): Promise<T> => {
-	const result = opening.then(run);
-	opening = result.catch(() => {});
-
-	return result;
-};
+export const queued = serialized();
 
 /**
  * What went wrong, never blank: Node's `AggregateError` for `localhost` (one refusal per
@@ -155,7 +150,7 @@ const tested = async (
 	try {
 		await checkConnection(candidate.connector);
 	} catch (error) {
-		await candidate.connector.close().catch(() => {});
+		await closeClients(candidate);
 		captureServerEvent({
 			event: "connect_failed",
 			properties: { db_type: candidate.parsed.dbType, ...errorFields(error) },
@@ -198,7 +193,7 @@ export const connect = async (
 	const id = await queued(async () => {
 		// The saved mode changed while it was tested, and the switch closed that mode's connections.
 		if ((await opensReadOnly(url, requested)) !== readOnly) {
-			if (candidate) await candidate.connector.close().catch(() => {});
+			if (candidate) await closeClients(candidate);
 
 			return undefined;
 		}
@@ -206,7 +201,7 @@ export const connect = async (
 		const openId = reuseOpen(url, readOnly);
 
 		// Another open of the same URL registered first.
-		if (openId && candidate) await candidate.connector.close().catch(() => {});
+		if (openId && candidate) await closeClients(candidate);
 
 		const id = openId ?? (candidate && register(candidate));
 
@@ -317,15 +312,6 @@ export const getConnectionsState = async (
 	};
 };
 
-const summarize = (saved: SavedConnection) => {
-	const summary = toSummary(saved);
-
-	if (!summary)
-		throw new HTTPException(500, { message: "Saved connection has an unknown engine" });
-
-	return summary;
-};
-
 /**
  * Rename, recolor or switch read-only. A connection open in the old mode closes, in every tab: its
  * pools were opened read-write or read-only, so the tab reconnects to change mode.
@@ -333,8 +319,6 @@ const summarize = (saved: SavedConnection) => {
 export const updateConnection = (id: string, change: UpdateConnectionSchemaType) =>
 	queued(async () => {
 		const found = await findSavedConnection(id);
-		// Refuses a saved URL of an unknown engine before anything is changed.
-		summarize(found);
 
 		if (change.readOnly) assertCanOpenReadOnly(parseConnectionUrl(found.url));
 
@@ -345,6 +329,4 @@ export const updateConnection = (id: string, change: UpdateConnectionSchemaType)
 				await closeConnection(connectionId);
 			}
 		}
-
-		return summarize(updated);
 	});

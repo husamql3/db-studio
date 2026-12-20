@@ -14,11 +14,12 @@ import { act, screen } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rootApi } from "@/shared/api";
+import { askAssistant, useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { renderAtPath } from "../../../../tests/router";
-import { askAssistant, useAssistantRequestStore } from "../stores/assistant-request.store";
 import { ChatSidebar } from "./chat-sidebar";
 
 const sendMessage = vi.fn();
@@ -38,7 +39,9 @@ vi.mock("@/hooks/use-tables-list", () => ({
 
 const renderAssistant = () =>
 	renderAtPath(
-		<QueryClientProvider client={new QueryClient()}>
+		<QueryClientProvider
+			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+		>
 			<NuqsTestingAdapter>
 				<TooltipProvider>
 					<ChatSidebar />
@@ -49,7 +52,8 @@ const renderAssistant = () =>
 	);
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "main", dbType: "sqlite" });
+	useDatabaseStore.setState({ selectedDatabase: "main" });
+	connectTo("sqlite");
 });
 
 afterEach(() => {
@@ -74,11 +78,14 @@ describe("hosted quota", () => {
 	});
 
 	it("sends nothing once the proxy reports the quota used up", async () => {
-		fakeServer({ "GET /chat/limit": { data: { limit: 3, used: 3, remaining: 0 } } }, rootApi);
+		fakeServer(
+			{ "GET /chat/limit": { data: { data: { limit: 3, used: 3, remaining: 0 } } } },
+			rootApi,
+		);
 		renderAssistant();
 
 		await act(async () => {
-			useOverlayStore.getState().openOverlay("chat.assistant");
+			useOverlayStore.getState().openOverlay("ai-assistant.chat");
 		});
 		expect(await screen.findByText(/hosted AI limit is exhausted/)).toBeInTheDocument();
 
@@ -93,16 +100,16 @@ describe("hosted quota", () => {
 	it("keeps Stop usable while a reply streams, even once the quota turns out unavailable", async () => {
 		chat.isLoading = true;
 		fakeServer(
-			{ "GET /chat/limit": { data: { limit: 3, used: 0, remaining: 0, unavailable: true } } },
+			{ "GET /chat/limit": { status: 503, data: { error: "Message limit unavailable" } } },
 			rootApi,
 		);
 		renderAssistant();
 
 		await act(async () => {
-			useOverlayStore.getState().openOverlay("chat.assistant");
+			useOverlayStore.getState().openOverlay("ai-assistant.chat");
 		});
 
 		expect(await screen.findByText(/AI service is currently unreachable/)).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+		expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
 	});
 });

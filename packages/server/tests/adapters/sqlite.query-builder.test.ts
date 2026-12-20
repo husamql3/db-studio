@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildFilterConditions, createBinds, whereSql } from "@/adapters/sql-filters.js";
 import {
 	hasMultipleStatements,
+	indexKeyParts,
 	isTransactionControl,
 	sqliteFilters,
 } from "@/adapters/sqlite/sqlite.query-builder.js";
@@ -145,13 +146,6 @@ describe("sqlite filters", () => {
 			4,
 		]);
 	});
-
-	it("ignores an unknown operator", async () => {
-		const unknown = "unknown" as FilterType["operator"];
-		expect(await matching([{ columnName: "age", operator: unknown, value: "1" }])).toEqual([
-			1, 2, 3, 4,
-		]);
-	});
 });
 
 // Failure modes for detecting a second statement in a query-runner input:
@@ -229,5 +223,33 @@ describe("sqlite.query-builder — isTransactionControl", () => {
 		"UPDATE endpoints SET x = 1",
 	])("allows %j", (sql) => {
 		expect(isTransactionControl(sql)).toBe(false);
+	});
+});
+
+// The index list names an expression key by its text in CREATE INDEX. A `,` or `)` inside a
+// comment, a string or a quoted name must not split or end the key list, or every later key
+// shifts onto the wrong position.
+describe("sqlite.query-builder — indexKeyParts", () => {
+	it("splits the key list at its top-level commas", () => {
+		expect(indexKeyParts('CREATE INDEX i ON "t(1)" (b DESC, lower(a), "c, d")')).toEqual([
+			"b DESC",
+			"lower(a)",
+			'"c, d"',
+		]);
+	});
+
+	it("ignores commas and parentheses in comments and strings", () => {
+		expect(indexKeyParts("CREATE INDEX i ON t (a /* comma, ) here */, abs(b))")).toEqual([
+			"a /* comma, ) here */",
+			"abs(b)",
+		]);
+		expect(indexKeyParts("CREATE INDEX i ON t (a -- comma, ) here\n, abs(b))")).toEqual([
+			"a -- comma, ) here",
+			"abs(b)",
+		]);
+		expect(indexKeyParts("CREATE INDEX i ON t (a, instr('it''s /* , ) --', b))")).toEqual([
+			"a",
+			"instr('it''s /* , ) --', b)",
+		]);
 	});
 });

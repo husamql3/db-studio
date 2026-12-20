@@ -8,16 +8,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { fakeServer } from "../../../tests/api";
+import { connectTo } from "../../../tests/connection";
 import { renderAtPath } from "../../../tests/router";
-import { SidebarListTables } from "./sidebar-list-tables";
-
-vi.mock("@/features/connections", () => ({
-	READ_ONLY_REASON: "",
-	useIsReadOnlyConnection: () => false,
-}));
+import { SidebarContentTablesList } from "./sidebar-content-tables-list";
 
 it("offers Retry when the database stops answering, and lists the tables once it is back", async () => {
 	let databaseIsUp = false;
@@ -29,13 +25,14 @@ it("offers Retry when the database stops answering, and lists the tables once it
 				: { status: 503, data: { error: "The database did not respond" } },
 	});
 
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+	connectTo("pg");
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
 	renderAtPath(
 		<QueryClientProvider
 			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
 		>
 			<NuqsTestingAdapter>
-				<SidebarListTables />
+				<SidebarContentTablesList />
 			</NuqsTestingAdapter>
 		</QueryClientProvider>,
 	);

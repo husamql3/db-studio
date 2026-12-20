@@ -8,7 +8,7 @@
  */
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,18 +16,12 @@ import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
+import { renderAtPath } from "../../../../tests/router";
 import { TableScreen } from "./table-screen";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
 
 vi.mock("@/lib/logger", () => ({
 	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
-
-vi.mock("@/features/connections", () => ({
-	READ_ONLY_REASON: "Read-only connection",
-	useIsReadOnlyConnection: () => false,
-	useConnections: () => ({ connections: [], active: { id: "c1", readOnly: false } }),
 }));
 
 const ORDERS = [
@@ -36,7 +30,8 @@ const ORDERS = [
 ];
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "mongodb" });
+	connectTo("mongodb");
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
 	useOverlayStore.setState({ openOverlays: [] });
 
 	fakeServer({
@@ -70,14 +65,18 @@ beforeEach(() => {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
-	render(
+	renderAtPath(
 		<NuqsTestingAdapter>
 			<QueryClientProvider client={queryClient}>
 				<TooltipProvider>
-					<TableScreen tableName="orders" />
+					<TableScreen
+						tableName="orders"
+						schemaName={undefined}
+					/>
 				</TooltipProvider>
 			</QueryClientProvider>
 		</NuqsTestingAdapter>,
+		"/table/orders",
 	);
 });
 

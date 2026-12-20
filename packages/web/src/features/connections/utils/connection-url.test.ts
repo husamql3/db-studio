@@ -5,7 +5,6 @@ import {
 	type ConnectionFields,
 	EMPTY_FIELDS,
 	FORM_ENGINES,
-	type FormEngineId,
 } from "./connection-url";
 
 /*
@@ -17,10 +16,16 @@ import {
  * - An engine's scheme is one the server does not accept.
  */
 
-const engine = (id: FormEngineId) => FORM_ENGINES.find((e) => e.id === id) ?? FORM_ENGINES[0];
+const engine = (scheme: string) => {
+	const found = FORM_ENGINES.find((e) => e.scheme === scheme);
 
-const build = (id: FormEngineId, fields: Partial<ConnectionFields>) =>
-	buildConnectionUrl(engine(id), { ...EMPTY_FIELDS, ...fields });
+	if (!found) throw new Error(`The form offers no ${scheme}://`);
+
+	return found;
+};
+
+const build = (scheme: string, fields: Partial<ConnectionFields>) =>
+	buildConnectionUrl(engine(scheme), { ...EMPTY_FIELDS, ...fields });
 
 describe("buildConnectionUrl", () => {
 	it("keeps special characters inside the credentials and database", () => {
@@ -45,7 +50,7 @@ describe("buildConnectionUrl", () => {
 	it.each([
 		["postgres", "postgres://u@h/db?sslmode=require"],
 		["mysql", "mysql://u@h/db?sslmode=require"],
-		["mssql", "sqlserver://u@h/db?encrypt=true"],
+		["sqlserver", "sqlserver://u@h/db?encrypt=true"],
 		["mongodb", "mongodb://u@h/db?tls=true"],
 		["redis", "rediss://u@h/db"],
 		["clickhouse", "clickhouses://u@h/db"],
@@ -86,7 +91,7 @@ describe("buildConnectionUrl", () => {
 		expect(build("d1", { host: "acct", database: "db-id" })).toBe("d1://acct/db-id");
 	});
 
-	it.each(FORM_ENGINES.map((e) => [e.id, e] as const))(
+	it.each(FORM_ENGINES.map((e) => [e.scheme, e] as const))(
 		"builds %s URLs and templates with schemes the server accepts",
 		(_id, e) => {
 			const urls = [

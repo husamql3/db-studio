@@ -1,8 +1,8 @@
 import { Separator } from "@db-studio/ui/separator";
 import type { ReactNode } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
+import { AiSettingsSection } from "@/features/ai-assistant";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { AiSettingsSection } from "./ai-settings-section";
 import { EditorSettingsSection } from "./editor-settings-section";
 
 const SettingsGroup = ({

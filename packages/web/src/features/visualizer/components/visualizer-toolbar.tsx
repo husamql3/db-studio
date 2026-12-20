@@ -8,10 +8,9 @@ import {
 } from "@db-studio/ui/select";
 import { cn } from "@db-studio/ui/utils";
 import { Search } from "lucide-react";
-import { useQueryState } from "nuqs";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { VisualizerLegend } from "@/features/visualizer/components/visualizer-legend";
-import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
+import type { GraphTable } from "@/features/visualizer/utils/schema-graph";
 import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
 import { CONSTANTS } from "@/utils/constants";
 
@@ -128,15 +127,17 @@ const TableSearch = ({
 	);
 };
 
-const SchemaSelect = ({ schemas }: { schemas: string[] }) => {
-	const [schema, setSchema] = useQueryState(CONSTANTS.ACTIVE_SCHEMA, {
-		defaultValue: CONSTANTS.ALL_SCHEMAS,
-	});
+export type SchemaFilter = {
+	schemas: string[];
+	schema: string;
+	setSchema: (schema: string) => void;
+};
 
+const SchemaSelect = ({ schemas, schema, setSchema }: SchemaFilter) => {
 	return (
 		<Select
 			value={schema}
-			onValueChange={(value) => void setSchema(value)}
+			onValueChange={setSchema}
 		>
 			<SelectTrigger
 				aria-label="Schema"
@@ -163,11 +164,11 @@ const SchemaSelect = ({ schemas }: { schemas: string[] }) => {
 /** The visualizer's top bar: table search, the schema filter (only with several schemas), legend. */
 export const VisualizerToolbar = ({
 	tables,
-	schemas,
+	schemaFilter,
 	onPick,
 }: {
 	tables: GraphTable[];
-	schemas: string[];
+	schemaFilter: SchemaFilter | undefined;
 	onPick: (id: string) => void;
 }) => (
 	<header className="flex h-8 w-full shrink-0 items-center justify-between border-b border-border bg-background">
@@ -176,7 +177,7 @@ export const VisualizerToolbar = ({
 				tables={tables}
 				onPick={onPick}
 			/>
-			{schemas.length > 1 && <SchemaSelect schemas={schemas} />}
+			{schemaFilter && <SchemaSelect {...schemaFilter} />}
 		</div>
 		<VisualizerLegend />
 	</header>

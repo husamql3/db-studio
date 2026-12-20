@@ -10,6 +10,7 @@ const saved = (id: string, name: string, maskedUrl: string): ConnectionSummarySc
 	readOnly: false,
 	lastUsedAt: 1,
 	dbType: maskedUrl.startsWith("sqlite") ? "sqlite" : "pg",
+	isSample: false,
 });
 
 describe("duplicateNameHints", () => {

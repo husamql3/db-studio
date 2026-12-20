@@ -1,75 +1,13 @@
-import type { OnChangeFn, Row, RowSelectionState } from "@tanstack/react-table";
 import JsonView from "@uiw/react-json-view";
 import { ChevronDown } from "lucide-react";
 import type { CSSProperties } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { TableFooter } from "@/features/tables/components/table-footer";
-import type { TableRecord } from "@/features/tables/table.type";
 import { useTheme } from "@/hooks/use-theme";
 import { usePersonalPreferencesStore } from "@/stores/personal-preferences.store";
-import { formatCellValue } from "@/utils/format-cell-value";
-import { TableHeader } from "./header/table-header";
-
-/**
- * Colors from Monaco's built-in `vs-dark` / `vs` JSON token rules, which the db-studio Monaco
- * themes inherit, so documents read like the JSON editors. Backgrounds stay transparent, as in
- * those themes, and inherit the app surface.
- */
-const monacoJsonTheme = (colors: {
-	foreground: string;
-	key: string;
-	string: string;
-	number: string;
-	keyword: string;
-	delimiter: string;
-	indentGuide: string;
-}): CSSProperties & Record<`--w-rjv-${string}`, string> => ({
-	// Monaco's default font stacks for macOS, Windows and Linux.
-	"--w-rjv-font-family": `Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace`,
-	"--w-rjv-background-color": "transparent",
-	"--w-rjv-color": colors.foreground,
-	"--w-rjv-key-string": colors.key,
-	"--w-rjv-key-number": "var(--muted-foreground)",
-	"--w-rjv-quotes-color": colors.key,
-	"--w-rjv-quotes-string-color": colors.string,
-	"--w-rjv-type-string-color": colors.string,
-	"--w-rjv-type-url-color": colors.string,
-	"--w-rjv-type-int-color": colors.number,
-	"--w-rjv-type-float-color": colors.number,
-	"--w-rjv-type-bigint-color": colors.number,
-	"--w-rjv-type-nan-color": colors.number,
-	"--w-rjv-type-date-color": colors.number,
-	"--w-rjv-type-boolean-color": colors.keyword,
-	"--w-rjv-type-null-color": colors.keyword,
-	"--w-rjv-type-undefined-color": colors.keyword,
-	"--w-rjv-curlybraces-color": colors.delimiter,
-	"--w-rjv-brackets-color": colors.delimiter,
-	"--w-rjv-colon-color": colors.delimiter,
-	"--w-rjv-ellipsis-color": "var(--muted-foreground)",
-	"--w-rjv-info-color": "var(--muted-foreground)",
-	"--w-rjv-copied-color": "var(--muted-foreground)",
-	"--w-rjv-line-color": colors.indentGuide,
-});
-
-const MONACO_JSON_DARK = monacoJsonTheme({
-	foreground: "#D4D4D4",
-	key: "#9CDCFE",
-	string: "#CE9178",
-	number: "#B5CEA8",
-	keyword: "#CE9178",
-	delimiter: "#DCDCDC",
-	indentGuide: "#404040",
-});
-
-const MONACO_JSON_LIGHT = monacoJsonTheme({
-	foreground: "#000000",
-	key: "#A31515",
-	string: "#0451A5",
-	number: "#098658",
-	keyword: "#0451A5",
-	delimiter: "#000000",
-	indentGuide: "#D3D3D3",
-});
+import { cellText } from "@/utils/cell-codec";
+import { JSON_VIEW_DARK, JSON_VIEW_LIGHT } from "@/utils/json-view-theme";
+import type { TableRef } from "@/utils/table-id";
 
 const INHERIT_TEXT: CSSProperties = { fontSize: "inherit", lineHeight: "inherit" };
 
@@ -133,7 +71,7 @@ const DocumentCard = ({
 				</span>
 				<CopyButton
 					// The copy button hides empty values; copy null and "" as the header shows them.
-					value={doc._id === null || doc._id === "" ? idLabel : formatCellValue(doc._id)}
+					value={doc._id === null || doc._id === "" ? idLabel : cellText(doc._id)}
 					className="static shrink-0 translate-y-0"
 				/>
 			</div>
@@ -159,15 +97,9 @@ const DocumentCard = ({
 
 export const TableDocumentView = ({
 	tableName,
+	schemaName,
 	rows,
-	selectedRows,
-	setRowSelection,
-}: {
-	tableName: string;
-	rows: Record<string, unknown>[];
-	selectedRows: Row<TableRecord>[];
-	setRowSelection: OnChangeFn<RowSelectionState>;
-}) => {
+}: TableRef & { rows: Record<string, unknown>[] }) => {
 	const { isDark } = useTheme();
 	const { editor } = usePersonalPreferencesStore();
 	// Monaco indents by tab size in characters; its monospace fonts advance about 0.6em.
@@ -175,17 +107,12 @@ export const TableDocumentView = ({
 
 	return (
 		<div className="flex-1 w-full flex flex-col overflow-hidden pb-9">
-			<TableHeader
-				selectedRows={selectedRows}
-				setRowSelection={setRowSelection}
-				tableName={tableName}
-			/>
 			<div className="flex-1 overflow-auto bg-background p-3">
 				<ul
 					aria-label={`${tableName} documents`}
 					className="flex flex-col gap-2"
 					style={{
-						...(isDark ? MONACO_JSON_DARK : MONACO_JSON_LIGHT),
+						...(isDark ? JSON_VIEW_DARK : JSON_VIEW_LIGHT),
 						fontFamily: "var(--w-rjv-font-family)",
 						fontSize: editor.fontSize,
 						lineHeight: 1.5,
@@ -204,6 +131,7 @@ export const TableDocumentView = ({
 			</div>
 			<TableFooter
 				tableName={tableName}
+				schemaName={schemaName}
 				variant="document"
 			/>
 		</div>

@@ -1,3 +1,4 @@
+import { DEFAULT_FOREIGN_KEY_ACTION } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import {
 	Command,
@@ -13,13 +14,21 @@ import { cn } from "@db-studio/ui/utils";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
+import { tableId } from "@/utils/table-id";
 
 export const ReferencedTableField = ({ index }: { index: number }) => {
 	const [open, setOpen] = useState<boolean>(false);
 	const { tablesList, isLoadingTablesList } = useTablesList();
 	const { control } = useFormContext<AddTableFormData>();
+	const defaultSchema = useDatabaseEngine()?.defaultSchema;
+
+	// CREATE TABLE names the referenced table bare, which reaches only the default schema.
+	const reachable = tablesList?.filter(
+		({ schemaName }) => !schemaName || schemaName === defaultSchema,
+	);
 
 	return (
 		<Controller
@@ -29,7 +38,6 @@ export const ReferencedTableField = ({ index }: { index: number }) => {
 				<div className="flex flex-col gap-2">
 					<Label htmlFor="referencedTable">Select a table to reference to</Label>
 					<Popover
-						modal={true}
 						onOpenChange={setOpen}
 						open={open}
 					>
@@ -68,14 +76,14 @@ export const ReferencedTableField = ({ index }: { index: number }) => {
 								<CommandList>
 									<CommandEmpty>No table found.</CommandEmpty>
 									<CommandGroup>
-										{tablesList?.map((table) => (
+										{reachable?.map((table) => (
 											<CommandItem
-												key={table.tableName}
+												key={tableId(table)}
 												onSelect={() => {
 													// A new table's columns differ, so the picked column resets.
 													field.onChange({
-														onUpdate: field.value?.onUpdate ?? "NO ACTION",
-														onDelete: field.value?.onDelete ?? "NO ACTION",
+														onUpdate: field.value?.onUpdate ?? DEFAULT_FOREIGN_KEY_ACTION,
+														onDelete: field.value?.onDelete ?? DEFAULT_FOREIGN_KEY_ACTION,
 														referencedTable: table.tableName,
 														referencedColumn: "",
 													});

@@ -8,6 +8,7 @@ import {
 } from "@db-studio/ui/dropdown-menu";
 import { Link } from "@tanstack/react-router";
 import { Check, ExternalLink, Lock, Settings2 } from "lucide-react";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useConnect, useConnections } from "../hooks/use-connections";
 import { useDatabaseConnectionInfo } from "../hooks/use-database-connection-info";
 import { duplicateNameHints, openConnectionInNewTab } from "../utils/connection-hints";
@@ -18,18 +19,18 @@ const RECENT_COUNT = 5;
 
 /**
  * The open connection's name in the sidebar footer. It opens a menu with the connection's
- * details, the five most recent connections to switch to or open in a new tab, and a link to the
+ * details, the most recent connections to switch to or open in a new tab, and a link to the
  * Connect page. Connections that share a name show where each one points.
  */
 export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) => {
-	const { connections, active } = useConnections();
+	const active = useActiveConnection();
+	const { connections, activeEntry } = useConnections();
 	const { connectSaved } = useConnect();
 	const { connectionInfo } = useDatabaseConnectionInfo();
-	const current = connections.find((c) => c.id === active?.id);
 	const hints = duplicateNameHints(connections);
 
 	const name =
-		current?.name ?? (active ? DATABASE_ENGINES[active.dbType].label : "Not connected");
+		activeEntry?.name ?? (active ? DATABASE_ENGINES[active.dbType].label : "Not connected");
 
 	return (
 		<DropdownMenu>
@@ -39,7 +40,7 @@ export const ConnectionMenu = ({ databasesCount }: { databasesCount: number }) =
 					title={active ? DATABASE_ENGINES[active.dbType].label : undefined}
 					className="flex min-w-0 max-w-[55%] items-center gap-2 rounded-sm px-2 py-1.5 transition-colors hover:bg-muted/60 aria-expanded:bg-muted/60"
 				>
-					<ConnectionColorDot color={current?.color ?? null} />
+					<ConnectionColorDot color={activeEntry?.color ?? null} />
 					<span className="truncate text-xs font-medium">{name}</span>
 					{active?.readOnly && (
 						<Lock

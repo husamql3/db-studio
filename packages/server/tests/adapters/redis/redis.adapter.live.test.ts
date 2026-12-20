@@ -4,57 +4,60 @@
  * Failure modes it covers:
  * - a grid insert of each type stores the wrong structure, drops its TTL, or overwrites a key
  *   that already exists; a bulk insert miscounts or overwrites on conflict;
- * - a grid update of a collection merges instead of replacing, or a key edit loses the value;
+ * - a grid update of a collection merges instead of replacing, a key edit loses the value,
+ *   a refused update deletes the key, or an update matched on another column than the key
+ *   applies, or a fractional TTL fails the update after its value was replaced;
  * - grid rows of a type come back in the wrong shape (hash object, list array, zset pairs,
- *   stream summary), a cursor for one type-table is accepted by another, or paging a
- *   type-table skips or repeats keys;
- * - table counts are not refreshed after a grid insert;
+ *   stream summary), infinite scores read as 0, a cursor for one type-table is accepted by
+ *   another, or paging a type-table skips or repeats keys;
+ * - a type-table's total counts other types' keys, or counts are not refreshed after a write,
+ *   a runner command's too;
  * - the key browser loses binary key names, field names or values, overwrites on create,
  *   applies a write over a newer value, pages a large hash with repeats or gaps, turns
  *   infinite scores into invalid JSON, or reads streams in the wrong order;
  * - a large string downloads in wrong-sized or mis-ordered chunks;
  * - query runner replies get the wrong columns (RESP3 member/score pairs misread as values),
- *   or a reply error throws instead of a row;
+ *   a reply error answers as a row, input of several lines runs, or a SELECT moves the
+ *   adapter's shared client to another database;
  * - the database list or connection info disagrees with the server.
  *
- * It uses logical database 13 of the Redis at REDIS_TEST_URL (default redis://127.0.0.1:6379,
- * the `bun run init-db:redis` container) and flushes that database before each test. When no
- * Redis answers there, the suite is skipped.
+ * It flushes the logical database REDIS_TEST_URL names (such as redis://127.0.0.1:6379/13 for the
+ * `bun run init-db:redis` container; database 0 when it names none) before each test, so that
+ * database must hold nothing else, and no other run may use it at the same time. Without
+ * REDIS_TEST_URL it is skipped.
  */
-import type { AddRecordSchemaType } from "@db-studio/shared/types";
+import type { AddRecordSchemaType, KeyActionSchemaType } from "@db-studio/shared/types";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { REDIS_TABLES, RedisAdapter } from "@/adapters/redis/redis.adapter.js";
+import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
+import { createServer } from "@/app.js";
 import {
 	closeAllConnections,
 	createConnection,
 	registerConnection,
 } from "@/open-connections.js";
+import { pageOf } from "../../page.js";
 
-const REDIS_URL = process.env.REDIS_TEST_URL ?? "redis://127.0.0.1:6379";
-const DB = "13";
+const REDIS_URL = process.env.REDIS_TEST_URL;
+const DB = new URL(REDIS_URL ?? "redis://localhost").pathname.slice(1) || "0";
 
-const raw = new Redis(`${REDIS_URL}/${DB}`, {
-	lazyConnect: true,
-	maxRetriesPerRequest: 0,
-	retryStrategy: () => null,
-});
-
-raw.on("error", () => {});
-
-const available = await raw.connect().then(
-	() => true,
-	() => false,
-);
+let raw: Redis;
 
 const b64 = (value: string | Buffer) => Buffer.from(value).toString("base64url");
 const encoded = (value: string) => ({ base64: b64(value), utf8: value });
 
-describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
+describe.skipIf(!REDIS_URL)("RedisAdapter against a real Redis", () => {
 	let adapter: RedisAdapter;
 
-	beforeAll(() => {
-		registerConnection("redis-live-test", createConnection(REDIS_URL));
+	beforeAll(async () => {
+		// Fails at once when the server does not answer, instead of retrying until the hook times out.
+		raw = new Redis(REDIS_URL ?? "", {
+			lazyConnect: true,
+			maxRetriesPerRequest: 0,
+			retryStrategy: () => null,
+		});
+		await raw.connect();
+		registerConnection("redis-live-test", createConnection(REDIS_URL ?? ""));
 	});
 
 	afterAll(async () => {
@@ -63,15 +66,16 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 		await closeAllConnections();
 	});
 
+	// Through the adapter, so the type counts it caches are dropped too.
 	beforeEach(async () => {
-		await raw.flushdb();
 		adapter = new RedisAdapter();
+		await adapter.executeQuery({ db: DB, query: "FLUSHDB" });
 	});
 
 	describe("grid records", () => {
 		it("stores each type's value, with its TTL", async () => {
 			const add = (tableName: string, data: AddRecordSchemaType["data"]) =>
-				adapter.addRecord({ db: DB, params: { tableName, data } });
+				adapter.addRecord({ db: DB, tableName, data });
 
 			await add("strings", { key: "s", value: "bar", ttl: 60 });
 			await add("hashes", { key: "h", value: { name: "alice", age: 30 } });
@@ -108,7 +112,8 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await expect(
 				adapter.addRecord({
 					db: DB,
-					params: { tableName: "strings", data: { key: "taken", value: "new" } },
+					tableName: "strings",
+					data: { key: "taken", value: "new" },
 				}),
 			).rejects.toMatchObject({ status: 409 });
 			expect(await raw.get("taken")).toBe("original");
@@ -137,21 +142,38 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			const result = await adapter.updateRecords({
 				db: DB,
-				params: {
-					tableName: "lists",
-					primaryKey: "key",
-					updates: [
-						{
-							rowData: { key: "q", value: ["x", "y", "z"] },
-							columnName: "value",
-							value: ["a", "b"],
-						},
-					],
-				},
+				tableName: "lists",
+				primaryKeys: ["key"],
+				updates: [
+					{
+						rowData: { key: "q", value: ["x", "y", "z"] },
+						columnName: "value",
+						value: ["a", "b"],
+					},
+				],
 			});
 
 			expect(result.updatedCount).toBe(1);
 			expect(await raw.lrange("q", 0, -1)).toEqual(["a", "b"]);
+		});
+
+		// 0.0005 s was PEXPIRE 0.5, which Redis refused inside MULTI after the value was replaced,
+		// so the key lost its expiry and the request failed.
+		it("sets a fractional TTL in whole milliseconds along with the value", async () => {
+			await raw.set("s", "old", "EX", 100);
+
+			await adapter.updateRecords({
+				db: DB,
+				tableName: "strings",
+				primaryKeys: ["key"],
+				updates: [
+					{ rowData: { key: "s", value: "old", ttl: 100 }, columnName: "value", value: "new" },
+					{ rowData: { key: "s", value: "old", ttl: 100 }, columnName: "ttl", value: 50.0005 },
+				],
+			});
+
+			expect(await raw.get("s")).toBe("new");
+			expect(await raw.pttl("s")).toBeGreaterThan(45_000);
 		});
 
 		it("renames the key when the key column is edited, keeping the value", async () => {
@@ -159,11 +181,9 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 
 			await adapter.updateRecords({
 				db: DB,
-				params: {
-					tableName: "strings",
-					primaryKey: "key",
-					updates: [{ rowData: { key: "old", value: "v" }, columnName: "key", value: "new" }],
-				},
+				tableName: "strings",
+				primaryKeys: ["key"],
+				updates: [{ rowData: { key: "old", value: "v" }, columnName: "key", value: "new" }],
 			});
 
 			expect(await raw.exists("old")).toBe(0);
@@ -179,7 +199,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			await raw.xadd("x", "1700001000-0", "k", "w");
 
 			const rows = async (tableName: string) =>
-				(await adapter.getTableData({ db: DB, tableName, limit: 50 })).data;
+				(await adapter.getTableData(pageOf({ db: DB, tableName, limit: 50 }))).data;
 
 			const [strings] = await rows("strings");
 			expect(strings).toMatchObject({ key: "s", value: "value-s" });
@@ -212,12 +232,14 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			let cursor: string | undefined;
 
 			for (let page = 0; page < 100; page++) {
-				const { data, meta } = await adapter.getTableData({
-					db: DB,
-					tableName: "strings",
-					limit: 50,
-					cursor,
-				});
+				const { data, meta } = await adapter.getTableData(
+					pageOf({
+						db: DB,
+						tableName: "strings",
+						limit: 50,
+						cursor,
+					}),
+				);
 
 				seen.push(...data.map((row) => String(row.key)));
 				expect(Boolean(meta.nextCursor)).toBe(meta.hasNextPage);
@@ -236,8 +258,110 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			).toString("base64url");
 
 			await expect(
-				adapter.getTableData({ db: DB, tableName: "strings", cursor: wrongCursor }),
+				adapter.getTableData(
+					pageOf({ db: DB, tableName: "strings", cursor: wrongCursor, limit: 50 }),
+				),
 			).rejects.toMatchObject({ status: 400 });
+		});
+
+		it("totals a type-table page by its own keys only", async () => {
+			await raw.set("s1", "1");
+			await raw.set("s2", "2");
+			await raw.hset("h1", "f", "v");
+
+			const { meta } = await adapter.getTableData(
+				pageOf({ db: DB, tableName: "strings", limit: 50 }),
+			);
+
+			expect(meta.total).toBe(2);
+		});
+
+		it("keeps the key when its update is refused", async () => {
+			await raw.hset("h", "name", "alice");
+
+			await expect(
+				adapter.updateRecords({
+					db: DB,
+					tableName: "hashes",
+					primaryKeys: ["key"],
+					updates: [
+						{
+							rowData: { key: "h", value: { name: "alice" } },
+							columnName: "value",
+							value: "not a JSON object",
+						},
+					],
+				}),
+			).rejects.toMatchObject({ status: 400 });
+			expect(await raw.hgetall("h")).toEqual({ name: "alice" });
+		});
+
+		// Each value was deleted as a key name, so a row keyed on `value` deleted the key it named.
+		it("deletes by the key column only, refusing a delete keyed on another column", async () => {
+			await raw.mset("session:1", "x", "s", "session:1");
+
+			const remove = (columnName: string, value: string) =>
+				adapter.deleteRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: [{ columnName, value }],
+				});
+
+			await expect(remove("value", "session:1")).rejects.toMatchObject({ status: 400 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", "session:1"]);
+
+			expect(await remove("key", "s")).toMatchObject({ deletedCount: 1 });
+			expect(await raw.mget("session:1", "s")).toEqual(["x", null]);
+		});
+
+		it("refuses an update matched on another column than the key", async () => {
+			await raw.set("s", "a");
+
+			await expect(
+				adapter.updateRecords({
+					db: DB,
+					tableName: "strings",
+					primaryKeys: ["value"],
+					updates: [{ rowData: { key: "s", value: "a" }, columnName: "value", value: "b" }],
+				}),
+			).rejects.toMatchObject({ status: 400 });
+			expect(await raw.get("s")).toBe("a");
+		});
+
+		it("reads infinite sorted-set scores and writes them back unchanged", async () => {
+			await raw.zadd("z", "+inf", "top", "-inf", "bottom", 1, "one");
+
+			const [row] = (
+				await adapter.getTableData(pageOf({ db: DB, tableName: "zsets", limit: 50 }))
+			).data;
+
+			expect(row?.value).toEqual([
+				{ member: "bottom", score: "-inf" },
+				{ member: "one", score: 1 },
+				{ member: "top", score: "inf" },
+			]);
+
+			await adapter.updateRecords({
+				db: DB,
+				tableName: "zsets",
+				primaryKeys: ["key"],
+				updates: [
+					{
+						rowData: { key: "z", value: row?.value },
+						columnName: "value",
+						value: row?.value,
+					},
+				],
+			});
+
+			expect(await raw.zrange("z", "0", "-1", "WITHSCORES")).toEqual([
+				"bottom",
+				"-inf",
+				"one",
+				"1",
+				"top",
+				"inf",
+			]);
 		});
 
 		it("lists the six type-tables and recounts after a grid insert", async () => {
@@ -251,13 +375,19 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 				);
 
 			expect((await adapter.getTablesList(DB)).map((table) => table.tableName)).toEqual([
-				...REDIS_TABLES,
+				"strings",
+				"hashes",
+				"lists",
+				"sets",
+				"zsets",
+				"streams",
 			]);
 			expect(await counts()).toMatchObject({ strings: 1, hashes: 1, zsets: 1, lists: 0 });
 
 			await adapter.addRecord({
 				db: DB,
-				params: { tableName: "strings", data: { key: "s2", value: "2" } },
+				tableName: "strings",
+				data: { key: "s2", value: "2" },
 			});
 			expect((await counts()).strings).toBe(2);
 		});
@@ -283,29 +413,58 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(await raw.pttl("greeting")).toBeGreaterThan(55_000);
 		});
 
-		it("refuses a write made against a value that changed since it was read", async () => {
-			await raw.set("greeting", "hello");
+		describe("through the route", () => {
+			const { app } = createServer();
 
-			const { revision } = await adapter.getKeyDetails({
-				db: DB,
-				key: b64("greeting"),
-				limit: 100,
-				full: false,
-				direction: "forward",
-			});
+			const revisionOf = async (key: string) =>
+				(
+					await adapter.getKeyDetails({
+						db: DB,
+						key: b64(key),
+						limit: 100,
+						full: false,
+						direction: "forward",
+					})
+				).revision;
 
-			await raw.set("greeting", "changed elsewhere");
+			const act = (key: string, body: KeyActionSchemaType) =>
+				app.handle(
+					new Request(`http://localhost/api/redis/keys/${b64(key)}/actions?db=${DB}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify(body),
+					}),
+				);
 
-			await expect(
-				adapter.applyKeyAction({
-					db: DB,
-					key: b64("greeting"),
+			// The web offers "Overwrite" only for a 412; a 409 there would offer it for any conflict.
+			it("answers 412 for a write made against a value that changed since it was read", async () => {
+				await raw.set("greeting", "hello");
+				const revision = await revisionOf("greeting");
+				await raw.set("greeting", "changed elsewhere");
+
+				const res = await act("greeting", {
 					expectedRevision: revision,
 					force: false,
 					operation: { action: "setString", value: encoded("hi") },
-				}),
-			).rejects.toMatchObject({ status: 409 });
-			expect(await raw.get("greeting")).toBe("changed elsewhere");
+				});
+
+				expect(res.status).toBe(412);
+				expect(await raw.get("greeting")).toBe("changed elsewhere");
+			});
+
+			it("answers 409, not 412, for a rename onto a key that exists", async () => {
+				await raw.set("a", "first");
+				await raw.set("b", "second");
+
+				const res = await act("a", {
+					expectedRevision: await revisionOf("a"),
+					force: false,
+					operation: { action: "rename", newKey: encoded("b") },
+				});
+
+				expect(res.status).toBe(409);
+				expect(await raw.mget("a", "b")).toEqual(["first", "second"]);
+			});
 		});
 
 		it("lists binary key names intact, with type and TTL", async () => {
@@ -480,7 +639,7 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			const tags = await details("tags");
 
 			if (tags.value?.kind !== "set") throw new Error("tags is not a set");
-			expect(tags.value.members.map((member) => member.utf8).sort()).toEqual([
+			expect(tags.value.entries.map((member) => member.utf8).sort()).toEqual([
 				"blue",
 				"green",
 			]);
@@ -586,13 +745,46 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			expect(JSON.stringify(JSON.parse(String(result.rows[0]?.result)))).toContain('"get"');
 		});
 
-		it("answers a Redis reply error as an error row", async () => {
+		it("answers a Redis reply error as a 400 with the reply", async () => {
 			await raw.set("plain", "x");
 
-			const result = await run("LRANGE plain 0 -1");
+			const error = await run("LRANGE plain 0 -1").catch((e: unknown) => e);
 
-			expect(result.columns).toEqual(["error"]);
-			expect(result.error).toContain("WRONGTYPE");
+			expect(adapter.classifyError(error)).toMatchObject({
+				status: 400,
+				message: expect.stringContaining("WRONGTYPE"),
+			});
+		});
+
+		it("refuses several commands, one per line, and runs none of them", async () => {
+			await raw.mset("a", "1", "b", "2", "DEL", "3");
+
+			await expect(run("DEL a\nDEL b")).rejects.toMatchObject({ status: 400 });
+			expect(await raw.exists("a", "b", "DEL")).toBe(3);
+		});
+
+		it("recounts the type-tables after a command", async () => {
+			expect(
+				(await adapter.getTablesList(DB)).find((t) => t.tableName === "strings"),
+			).toMatchObject({
+				rowCount: 0,
+			});
+
+			await run("SET fresh 1");
+
+			expect(
+				(await adapter.getTablesList(DB)).find((t) => t.tableName === "strings"),
+			).toMatchObject({
+				rowCount: 1,
+			});
+		});
+
+		it("stays on the requested database after a SELECT command", async () => {
+			await raw.set("here", "1");
+
+			await run(`SELECT ${DB === "0" ? 1 : 0}`);
+
+			expect((await run("EXISTS here")).rows).toEqual([{ value: 1 }]);
 		});
 	});
 
@@ -605,12 +797,17 @@ describe.skipIf(!available)("RedisAdapter against a real Redis", () => {
 			const list = await adapter.getDatabasesList();
 
 			expect(list).toHaveLength(Number(configured));
-			expect(list[13]).toEqual({ name: "13", size: "2 keys", owner: "n/a", encoding: "n/a" });
+			expect(list[Number(DB)]).toEqual({
+				name: DB,
+				size: "2 keys",
+				owner: "n/a",
+				encoding: "n/a",
+			});
 		});
 
 		it("reports the server's address, version and connection counts", async () => {
 			const server = await raw.info("server");
-			const { hostname, port } = new URL(REDIS_URL);
+			const { hostname, port } = new URL(REDIS_URL ?? "");
 
 			const info = await adapter.getDatabaseConnectionInfo();
 

@@ -5,11 +5,11 @@ export { SampleDatabaseGuide } from "./components/sample-database-guide";
 export { ServerUnreachable } from "./components/server-unreachable";
 
 export {
-	READ_ONLY_REASON,
 	useConnect,
 	useConnectionChangeWatcher,
 	useConnections,
-	useIsReadOnlyConnection,
+	useReadOnlyReason,
+	useSchemaLockReason,
 } from "./hooks/use-connections";
 
 export { ConnectScreen } from "./screens/connect-screen";

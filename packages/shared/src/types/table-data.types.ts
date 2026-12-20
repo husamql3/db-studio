@@ -1,9 +1,30 @@
 import { z } from "zod";
 import { tableQuerySchema } from "./database.types.js";
 
+export const FILTER_OPERATORS = [
+	"=",
+	"!=",
+	">",
+	">=",
+	"<",
+	"<=",
+	"is",
+	"is not",
+	"is null",
+	"is not null",
+	"contains",
+	"not contains",
+	"like",
+	"not like",
+	"ilike",
+	"not ilike",
+] as const;
+
+export type FilterOperator = (typeof FILTER_OPERATORS)[number];
+
 export const filterSchema = z.object({
-	columnName: z.string(),
-	operator: z.string(),
+	columnName: z.string().min(1),
+	operator: z.enum(FILTER_OPERATORS),
 	value: z.string(),
 });
 
@@ -14,13 +35,13 @@ export const sortDirections = ["asc", "desc"] as const;
 export type SortDirection = (typeof sortDirections)[number];
 
 export const sortSchema = z.object({
-	columnName: z.string(),
+	columnName: z.string().min(1),
 	direction: z.enum(sortDirections),
 });
 
 export type SortType = z.infer<typeof sortSchema>;
 
-export const tableDataMetaSchema = z.object({
+const tableDataMetaSchema = z.object({
 	limit: z.number(),
 	total: z.number(),
 	/** True when total is the database's statistics estimate instead of an exact count. */
@@ -40,7 +61,7 @@ export type TableDataResultSchemaType = z.infer<typeof tableDataResultSchema>;
 
 export const tableDataQuerySchema = tableQuerySchema
 	.extend({
-		cursor: z.string().optional(), // Base64 encoded cursor for pagination
+		cursor: z.string().optional(),
 		limit: z.coerce.number().int().min(1).default(50),
 		direction: z.enum(sortDirections).optional().default(sortDirections[0]),
 		/** A JSON array of sorts, or one column name sorted in `order`. */
@@ -64,13 +85,15 @@ export const tableDataQuerySchema = tableQuerySchema
 		filters: z
 			.string()
 			.optional()
-			.transform((val) => {
+			.transform((val, ctx) => {
 				if (!val) return [];
 
 				try {
 					return JSON.parse(val);
 				} catch {
-					return [];
+					ctx.addIssue({ code: "custom", message: "filters must be a JSON array" });
+
+					return z.NEVER;
 				}
 			})
 			.pipe(z.array(filterSchema)),
@@ -85,3 +108,5 @@ export const tableDataQuerySchema = tableQuerySchema
 					: []
 				: sort,
 	}));
+
+export type TableDataQuerySchemaType = z.infer<typeof tableDataQuerySchema>;

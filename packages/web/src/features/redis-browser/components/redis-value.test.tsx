@@ -1,20 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
-	base64UrlFromBytes,
 	bytesFromBase64Url,
 	encodeBytesValue,
 	encodeTextValue,
-	RedisValue,
-	RedisValueInput,
-} from "./redis-value";
+} from "../utils/redis-value-codec";
+import { RedisValue, RedisValueInput } from "./redis-value";
 
 describe("Redis binary values", () => {
-	it("round-trips arbitrary bytes through base64url", () => {
-		const bytes = Uint8Array.from([0, 255, 16, 128, 65]);
-		expect(bytesFromBase64Url(base64UrlFromBytes(bytes))).toEqual(bytes);
-	});
-
 	it("defaults binary data to an exact hex representation", () => {
 		render(<RedisValue value={{ base64: "_wBB" }} />);
 		expect(screen.getByText("ff0041")).toBeInTheDocument();
@@ -31,10 +24,7 @@ describe("Redis binary values", () => {
 		rerender(<RedisValue value={encodeTextValue("plain text now")} />);
 
 		expect(screen.getByText("plain text now")).toBeInTheDocument();
-		expect(screen.getByRole("radio", { name: "View value as text" })).toHaveAttribute(
-			"data-state",
-			"on",
-		);
+		expect(screen.getByRole("radio", { name: "View value as text" })).toBeChecked();
 	});
 
 	it("emits encoded text changes without losing unicode", () => {
@@ -50,20 +40,11 @@ describe("Redis binary values", () => {
 		expect(encoded.utf8).toBe("مرحبا 🥑");
 		expect(new TextDecoder().decode(bytesFromBase64Url(encoded.base64))).toBe("مرحبا 🥑");
 	});
-
-	it("keeps utf8 alongside bytes so encoding switches stay in sync", () => {
-		expect(encodeBytesValue(new TextEncoder().encode("task"))).toEqual({
-			base64: "dGFzaw",
-			utf8: "task",
-		});
-		// 0xFF is not valid UTF-8: no utf8 representation.
-		expect(encodeBytesValue(Uint8Array.from([255, 0]))).toEqual({ base64: "_wA" });
-	});
 });
 
 describe("RedisValueInput invalid drafts", () => {
 	/** Binary value (no utf8) mounts the input in hex mode. */
-	const binary = { base64: base64UrlFromBytes(Uint8Array.from([255, 0, 65])) };
+	const binary = encodeBytesValue(Uint8Array.from([255, 0, 65]));
 
 	it("commits null for unparseable hex instead of keeping the stale value", () => {
 		const onChange = vi.fn();
@@ -114,9 +95,7 @@ describe("RedisValueInput invalid drafts", () => {
 		);
 
 		fireEvent.change(input, { target: { value: "ff00" } });
-		expect(onChange).toHaveBeenLastCalledWith({
-			base64: base64UrlFromBytes(Uint8Array.from([255, 0])),
-		});
+		expect(onChange).toHaveBeenLastCalledWith({ base64: "_wA" });
 		rerender(
 			<RedisValueInput
 				value={onChange.mock.lastCall?.[0]}

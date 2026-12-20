@@ -1,8 +1,25 @@
+import type { KeyDetailsQuerySchemaType } from "@db-studio/shared/types";
+import type { Query } from "@tanstack/react-query";
+import type { TableDataParams } from "../api/tables";
+
 export const connectionKeys = {
 	state: () => ["connections"] as const,
 	/** Not app-wide: dropped on a connection switch, so the Connect page asks again. */
 	discovered: () => ["discoveredConnections"] as const,
 };
+
+export const chatKeys = {
+	rateLimit: () => ["rate-limit"] as const,
+};
+
+/** The queries that answer for the app; every other one answers for the open connection. */
+const APP_WIDE_QUERIES: readonly unknown[] = [
+	connectionKeys.state()[0],
+	chatKeys.rateLimit()[0],
+];
+
+export const isOpenConnectionQuery = ({ queryKey }: Query) =>
+	!APP_WIDE_QUERIES.includes(queryKey[0]);
 
 export const databaseKeys = {
 	list: () => ["databasesList"] as const,
@@ -15,49 +32,14 @@ export const tableKeys = {
 	list: (db?: string | null) => ["tablesList", db] as const,
 	// Under the list key, so invalidating the tables list refreshes the visualizer too.
 	graph: (db?: string | null) => ["tablesList", db, "graph"] as const,
-	allColumns: () => ["tableColumns"] as const,
 	columnsByTable: (tableName: string) => ["tableColumns", tableName] as const,
-	columns: (tableName?: string, db?: string | null, schemaName?: string) =>
+	columns: (tableName: string, db?: string | null, schemaName?: string) =>
 		["tableColumns", tableName, db, schemaName] as const,
-	allData: () => ["tableData"] as const,
 	dataByTable: (tableName: string) => ["tableData", tableName] as const,
-	data: ({
-		tableName,
-		cursor,
-		limit,
-		direction,
-		sort,
-		order,
-		filters,
-		db,
-		schemaName,
-	}: {
-		tableName: string;
-		schemaName?: string;
-		cursor?: string | null;
-		limit?: string | null;
-		direction?: string | null;
-		sort?: string | null;
-		order?: string | null;
-		filters?: string | null;
-		db?: string | null;
-	}) =>
-		[
-			"tableData",
-			tableName,
-			cursor,
-			limit,
-			direction,
-			sort,
-			order,
-			filters,
-			db,
-			schemaName,
-		] as const,
+	data: (params: TableDataParams) => ["tableData", params.tableName, params] as const,
 };
 
 export const indexKeys = {
-	all: () => ["table-indexes"] as const,
 	byTable: (tableName: string) => ["table-indexes", tableName] as const,
 	table: (tableName: string, db?: string | null, schemaName?: string) =>
 		["table-indexes", tableName, db, schemaName] as const,
@@ -68,7 +50,6 @@ export const serverLogKeys = {
 };
 
 export const routineKeys = {
-	all: ["routines"] as const,
 	database: (db?: string | null) => ["routines", db] as const,
 };
 
@@ -80,10 +61,6 @@ export const redisKeyBrowserKeys = {
 		db: string | null,
 		key: string | null,
 		full: boolean,
-		direction: "forward" | "backward",
+		direction: KeyDetailsQuerySchemaType["direction"],
 	) => ["redis-keys", "detail", db, key, full, direction] as const,
-};
-
-export const chatKeys = {
-	rateLimit: () => ["rate-limit"] as const,
 };

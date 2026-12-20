@@ -3,8 +3,8 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisKeyHeader } from "./redis-key-header";
-import { encodeTextValue } from "./redis-value";
 
 const makeDetail = (
 	overrides: Partial<KeyDetailsResultSchemaType> = {},
@@ -98,5 +98,51 @@ describe("Rename flow", () => {
 			action: "rename",
 			newKey: { base64: "_wE" },
 		});
+	});
+});
+
+describe("Edit drafts", () => {
+	it("starts from the newly selected key instead of the last key's drafts", () => {
+		const first = makeDetail();
+
+		const { rerender } = render(
+			<RedisKeyHeader
+				detail={first}
+				label="session:42"
+				loadedCount={null}
+				fetchedAt={Date.now()}
+				isFetching={false}
+				pending={false}
+				command={null}
+				act={vi.fn()}
+				onRefresh={vi.fn()}
+				onOpenRunner={vi.fn()}
+				onDelete={vi.fn()}
+			/>,
+			{ wrapper: TooltipProvider },
+		);
+
+		openEditPopover();
+		fireEvent.change(screen.getByDisplayValue("session:42"), { target: { value: "draft" } });
+		fireEvent.change(screen.getByLabelText("TTL in seconds"), { target: { value: "30" } });
+
+		rerender(
+			<RedisKeyHeader
+				detail={makeDetail({ key: encodeTextValue("session:43") })}
+				label="session:43"
+				loadedCount={null}
+				fetchedAt={Date.now()}
+				isFetching={false}
+				pending={false}
+				command={null}
+				act={vi.fn()}
+				onRefresh={vi.fn()}
+				onOpenRunner={vi.fn()}
+				onDelete={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByLabelText("TTL in seconds")).toHaveValue(null);
+		expect(screen.getByDisplayValue("session:43")).toBeInTheDocument();
 	});
 });

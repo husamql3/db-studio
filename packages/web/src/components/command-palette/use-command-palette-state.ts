@@ -1,0 +1,111 @@
+import { type KeyboardEvent, useCallback, useRef, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
+import { useOverlayStore } from "@/stores/overlay.store";
+
+export const useCommandPaletteState = () => {
+	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
+	const [mode, setMode] = useState<"all" | "tables">("all");
+	const [inputValue, setInputValue] = useState("");
+	const inputRef = useRef<HTMLInputElement>(null);
+
+	const open = isOverlayOpen("command-palette.dialog");
+
+	const handleOpenChange = useCallback(
+		(isOpen: boolean) => {
+			if (isOpen) {
+				openOverlay("command-palette.dialog");
+
+				return;
+			}
+
+			closeOverlay("command-palette.dialog");
+			setMode("all");
+			setInputValue("");
+		},
+		[openOverlay, closeOverlay],
+	);
+
+	const handleAction = useCallback(
+		(action: () => void) => {
+			// Go through handleOpenChange so mode/input reset on every close,
+			// including closes triggered here instead of by the dialog itself.
+			handleOpenChange(false);
+			action();
+		},
+		[handleOpenChange],
+	);
+
+	const switchToTablesMode = useCallback(() => {
+		setMode("tables");
+		setInputValue("");
+		inputRef.current?.focus();
+	}, []);
+
+	const switchToAllMode = useCallback(() => {
+		setMode("all");
+		setInputValue("");
+		inputRef.current?.focus();
+	}, []);
+
+	const handleInputChange = useCallback(
+		(value: string) => {
+			// Fast typing and pastes arrive as one value: keep what follows the ">".
+			if (mode === "all" && value.startsWith(">")) {
+				switchToTablesMode();
+				setInputValue(value.slice(1));
+
+				return;
+			}
+
+			if (
+				mode === "all" &&
+				(value.toLowerCase() === "table " || value.toLowerCase() === "tables ")
+			) {
+				switchToTablesMode();
+
+				return;
+			}
+
+			setInputValue(value);
+		},
+		[mode, switchToTablesMode],
+	);
+
+	// Escape is left to the dialog so it always closes the palette.
+	const handleKeyDown = useCallback(
+		(e: KeyboardEvent) => {
+			if (e.key === "Backspace" && inputValue === "" && mode === "tables") {
+				e.preventDefault();
+				switchToAllMode();
+			}
+		},
+		[inputValue, mode, switchToAllMode],
+	);
+
+	// Global toggle. Enabled on form tags and content-editables so the palette also opens while
+	// another editor is focused. Events from inside the Monaco surface are ignored so its
+	// Ctrl/Cmd+K chord prefix keeps working.
+	useHotkeys(
+		"ctrl+k, meta+k",
+		(event) => {
+			if (event.target instanceof Element && event.target.closest(".monaco-editor")) return;
+			event.preventDefault();
+			// Read live state so the toggle always runs through the reset path.
+			handleOpenChange(!useOverlayStore.getState().isOverlayOpen("command-palette.dialog"));
+		},
+		{ enableOnFormTags: true, enableOnContentEditable: true },
+	);
+
+	return {
+		open,
+		mode,
+		inputValue,
+		inputRef,
+		handleOpenChange,
+		handleAction,
+		handleInputChange,
+		handleKeyDown,
+		switchToAllMode,
+		switchToTablesMode,
+	};
+};

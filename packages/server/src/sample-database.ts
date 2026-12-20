@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { access, mkdir, rename, rm } from "node:fs/promises";
-import { createClient } from "@libsql/client";
+import { stateDir } from "@/config.js";
 import { connect, queued } from "@/connection.js";
-import { configDir, isSampleDatabaseUrl, sampleDatabaseFile } from "@/connections-store.js";
+import { isSampleDatabaseUrl, sampleDatabaseFile } from "@/connections-store.js";
+import { loadDriver } from "@/drivers.js";
 import { closeConnection, listOpenConnections } from "@/open-connections.js";
 
 /** The name the sample is saved under; the user can rename or remove it like any connection. */
@@ -101,9 +102,10 @@ const SEED = [
 ];
 
 const seed = async (file: string) => {
-	await mkdir(configDir(), { recursive: true, mode: 0o700 });
+	await mkdir(stateDir(), { recursive: true, mode: 0o700 });
 	// Seeded beside the target and renamed over it, so a failed seed never leaves half a database.
 	const temp = `${file}.${randomUUID()}.tmp`;
+	const { createClient } = await loadDriver("sqlite");
 	const client = createClient({ url: `file:${temp}` });
 
 	try {
@@ -120,8 +122,8 @@ const seed = async (file: string) => {
 let seeding: Promise<void> | undefined;
 
 /**
- * The sample SQLite file in the config directory (`DB_STUDIO_CONFIG_DIR` overrides it), seeded on
- * first use and reused after, edits included; {@link resetSampleDatabase} starts it over.
+ * The sample SQLite file in the state directory, seeded on first use and reused after, edits
+ * included; {@link resetSampleDatabase} starts it over.
  */
 export const sampleDatabaseUrl = async (): Promise<string> => {
 	const file = sampleDatabaseFile();

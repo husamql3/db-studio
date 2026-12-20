@@ -1,4 +1,4 @@
-import { DataTypes, StandardizedDataType } from "@db-studio/shared/types";
+import { StandardizedDataType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 import type { KeysetDialect } from "@/adapters/sql-pagination.js";
 
@@ -12,13 +12,12 @@ export const pgFilters: FilterDialect = {
 
 export const pgPlaceholder = (position: number) => `$${position}`;
 
-export const pgKeyset: KeysetDialect = { quote: quotePgIdent, nulls: "keyword" };
+export const pgKeyset: KeysetDialect = { nulls: "keyword" };
 
 /**
  * Postgres resolves a bare table name through search_path, but catalog queries
- * filter on a literal schema and would otherwise disagree with the data queries
- * — the reason a table outside "public" used to list yet 404 on its columns.
- * The helpers below mirror Postgres' own resolution.
+ * filter on a literal schema. The helpers below resolve the schema the way
+ * Postgres does, so catalog and data queries agree on the table.
  */
 
 /**
@@ -44,101 +43,11 @@ export const qualifiedTable = (tableName: string, schemaName?: string): string =
 		? `${quotePgIdent(schemaName)}.${quotePgIdent(tableName)}`
 		: quotePgIdent(tableName);
 
-export function mapPostgresToDataType(pgType: string): DataTypes {
-	const normalized = pgType?.toLowerCase().trim() || "";
-
-	// information_schema reports every array column as `ARRAY`
-	if (normalized === "array" || normalized.includes("[]")) return DataTypes.array;
-
-	if (
-		normalized === "date" ||
-		normalized === "timestamp" ||
-		normalized === "timestamp without time zone" ||
-		normalized.startsWith("timestamp(") ||
-		normalized === "timestamp with time zone" ||
-		normalized === "timestamptz" ||
-		normalized.startsWith("timestamp with time zone(")
-	) {
-		return DataTypes.date;
-	}
-
-	if (
-		normalized === "integer" ||
-		normalized === "int" ||
-		normalized === "int4" ||
-		normalized === "bigint" ||
-		normalized === "int8" ||
-		normalized === "smallint" ||
-		normalized === "int2" ||
-		normalized === "decimal" ||
-		normalized.startsWith("decimal(") ||
-		normalized === "numeric" ||
-		normalized.startsWith("numeric(") ||
-		normalized === "real" ||
-		normalized === "float4" ||
-		normalized === "double precision" ||
-		normalized === "float8" ||
-		normalized === "float" ||
-		normalized === "serial" ||
-		normalized === "serial4" ||
-		normalized === "bigserial" ||
-		normalized === "serial8" ||
-		normalized === "money"
-	) {
-		return DataTypes.number;
-	}
-
-	if (normalized === "boolean" || normalized === "bool") {
-		return DataTypes.boolean;
-	}
-
-	if (normalized === "json" || normalized === "jsonb") {
-		return DataTypes.json;
-	}
-
-	if (
-		normalized.startsWith("user-defined") ||
-		normalized === "enum" ||
-		normalized === "text" ||
-		normalized === "xml"
-	) {
-		return DataTypes.text;
-	}
-
-	if (
-		normalized === "character varying" ||
-		normalized.startsWith("varchar") ||
-		normalized.startsWith("character varying(") ||
-		normalized === "character" ||
-		normalized.startsWith("char") ||
-		normalized.startsWith("character(") ||
-		normalized === "bpchar" ||
-		normalized === "uuid" ||
-		normalized === "interval" ||
-		normalized.startsWith("interval") ||
-		normalized === "bytea" ||
-		normalized === "point" ||
-		normalized === "line" ||
-		normalized === "polygon" ||
-		normalized === "inet" ||
-		normalized === "cidr" ||
-		normalized === "macaddr" ||
-		normalized === "macaddr8"
-	) {
-		return DataTypes.text;
-	}
-
-	return DataTypes.text;
-}
-
-export function standardizeDataTypeLabel(
-	pgType: string | null | undefined,
-): StandardizedDataType {
-	if (!pgType) {
-		return StandardizedDataType.text;
-	}
-
+/** The label of an information_schema `data_type`, which names every array `ARRAY`. */
+export function standardizeDataTypeLabel(pgType: string): StandardizedDataType {
 	const normalized = pgType.toLowerCase().trim();
+
+	if (normalized === "array") return StandardizedDataType.array;
 
 	if (
 		normalized === "integer" ||
@@ -287,16 +196,6 @@ export function standardizeDataTypeLabel(
 
 	if (normalized === "polygon") {
 		return StandardizedDataType.polygon;
-	}
-
-	// todo: handle array types
-	if (normalized.startsWith("array") || normalized.includes("[]")) {
-		return StandardizedDataType.text;
-	}
-
-	// User-defined types (enums)
-	if (normalized.startsWith("user-defined") || normalized === "enum") {
-		return StandardizedDataType.enum;
 	}
 
 	return StandardizedDataType.text;

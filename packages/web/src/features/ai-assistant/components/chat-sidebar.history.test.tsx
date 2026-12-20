@@ -3,10 +3,11 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useAiSettingsStore } from "@/features/settings";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { connectTo } from "../../../../tests/connection";
 import { renderAtPath } from "../../../../tests/router";
+import { useAiSettingsStore } from "../stores/ai-settings.store";
 import { useChatHistoryStore } from "../stores/chat-history.store";
 import { ChatSidebar } from "./chat-sidebar";
 
@@ -83,9 +84,10 @@ const send = async (text: string) => {
 };
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "main", dbType: "pg" });
+	useDatabaseStore.setState({ selectedDatabase: "main" });
+	connectTo("pg");
 	useAiSettingsStore.setState({ includeSchemaInAiContext: true });
-	useOverlayStore.setState({ openOverlays: ["chat.assistant"] });
+	useOverlayStore.setState({ openOverlays: ["ai-assistant.chat"] });
 });
 
 afterEach(() => {

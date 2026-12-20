@@ -1,5 +1,5 @@
 import type { ExecuteQueryResult } from "@db-studio/shared/types";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText } from "@/utils/cell-codec";
 
 /** One RFC 4180 field: quoted, with quotes doubled, when it holds a comma, quote or line break. */
 const csvField = (text: string) =>
@@ -10,6 +10,6 @@ export const resultsToCsv = ({
 	columns,
 	rows,
 }: Pick<ExecuteQueryResult, "columns" | "rows">) =>
-	[columns, ...rows.map((row) => columns.map((column) => formatCellValue(row[column])))]
+	[columns, ...rows.map((row) => columns.map((column) => cellText(row[column])))]
 		.map((line) => line.map(csvField).join(","))
 		.join("\r\n");

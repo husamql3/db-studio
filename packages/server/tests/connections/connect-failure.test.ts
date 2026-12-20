@@ -25,7 +25,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connect, connectFailureMessage } from "@/connection.js";
-import { checkConnection, STARTUP_TIMEOUT_MS } from "@/connectors/index.js";
+import { checkConnection } from "@/connectors/index.js";
+import { STARTUP_TIMEOUT_MS } from "@/connectors/limits.js";
 import { closeAllConnections } from "@/open-connections.js";
 
 let dir: string;

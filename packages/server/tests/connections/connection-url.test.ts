@@ -10,15 +10,17 @@
  * 5. `~/` resolves against the working directory, opening `./~/app.db`.
  * 6. `sqlite://` with no path resolves to the working directory and passes the file check.
  * 7. `:memory:` or an absolute path is rewritten.
- * 8. A `#`, `?` or `/` typed in a password ends the credentials early: the URL is refused, or
+ * 8. A relative SQLite or DuckDB path is kept as given, so a saved connection opens another file
+ *    (or none) when the CLI starts from a different directory.
+ * 9. A `#`, `?` or `/` typed in a password ends the credentials early: the URL is refused, or
  *    (`ada:12#34@db`) it opens host `ada` on port 12.
- * 9. The driver gets the URL as typed, so pg or MongoDB still cuts the password at the `#`.
- * 10. A password already percent-encoded (`p%23ss`) is encoded again and sent as `p%2523ss`.
- * 11. A password holding both `@` and `#` is cut at its own `@`, opening the wrong host.
- * 12. A password holding `:` loses what follows its first `:`.
- * 13. An `@` in the query of a URL with credentials (`application_name=me@laptop`) is taken for
+ * 10. The driver gets the URL as typed, so pg or MongoDB still cuts the password at the `#`.
+ * 11. A password already percent-encoded (`p%23ss`) is encoded again and sent as `p%2523ss`.
+ * 12. A password holding both `@` and `#` is cut at its own `@`, opening the wrong host.
+ * 13. A password holding `:` loses what follows its first `:`.
+ * 14. An `@` in the query of a URL with credentials (`application_name=me@laptop`) is taken for
  *     the end of the credentials, moving the host.
- * 14. An `@` in a SQLite or DuckDB path is taken for credentials.
+ * 15. An `@` in a SQLite or DuckDB path is taken for credentials.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -89,6 +91,11 @@ describe("file engine paths", () => {
 		expect(parseConnectionUrl(normalize("duckdb://~/data/x.duckdb")).file).toBe(
 			join(homedir(), "data/x.duckdb"),
 		);
+	});
+
+	it("resolves a relative path against the working directory", () => {
+		expect(normalize("sqlite://./data/app.db")).toBe("sqlite:///work/app/data/app.db");
+		expect(normalize("duckdb://warehouse.duckdb")).toBe("duckdb:///work/app/warehouse.duckdb");
 	});
 
 	it("keeps :memory: and absolute paths", () => {

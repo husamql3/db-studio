@@ -1,6 +1,7 @@
 export type ChangelogEntry = {
 	text: string;
-	username?: string | string[];
+	/** GitHub usernames to credit. */
+	usernames?: string[];
 };
 
 export type ChangelogItem = {
@@ -14,7 +15,46 @@ export type ChangelogItem = {
 	bugsFixed?: ChangelogEntry[];
 };
 
+/** A release's sections, in the order the changelog page, its Markdown and the GitHub release notes print them. */
+export const CHANGELOG_GROUPS = [
+	{ key: "features", label: "Features", dot: "bg-emerald-400" },
+	{ key: "improvements", label: "Improvements", dot: "bg-brand-light" },
+	{ key: "bugsFixed", label: "Fixes", dot: "bg-amber-400" },
+] as const satisfies { key: keyof ChangelogItem; label: string; dot: string }[];
+
+/** Newest first; the first entry is the version the release workflow publishes (see changelog.test.ts). */
 export const changelog: ChangelogItem[] = [
+	{
+		version: "2.5.0",
+		date: "2026-12-20",
+		title: "Save the cell you are editing",
+		features: [
+			{
+				text: "Run an example query in an empty database without replacing your draft",
+				usernames: ["husamql3"],
+			},
+		],
+		improvements: [
+			{
+				text: "A database opens on its first table with rows when you have no last-used table",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "See elapsed time while a slow database connects",
+				usernames: ["husamql3"],
+			},
+		],
+		bugsFixed: [
+			{
+				text: "Cmd/Ctrl+S saves the cell you are editing along with your other changes",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "--status checks the URL syntax, and a URL without a protocol gets a hint on how to fix it",
+				usernames: ["husamql3"],
+			},
+		],
+	},
 	{
 		version: "2.4.0",
 		date: "2026-12-19",
@@ -22,7 +62,7 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "The desktop app on Linux hides its menu bar until you press Alt",
-				username: "TurkishTM",
+				usernames: ["TurkishTM"],
 			},
 		],
 	},
@@ -33,83 +73,83 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Browse and run stored procedures and functions on PostgreSQL, MySQL, SQL Server and Oracle",
-				username: "justmahmoud31",
+				usernames: ["justmahmoud31"],
 			},
 			{
 				text: "Open a seeded sample SQLite database in one click, with a short guide and a reset button",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Connect with structured fields, engine templates, TLS options and a file picker, or paste a .env or Prisma URL",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The query runner autocompletes your schema, runs the highlighted selection, exports CSV or JSON and keeps a query history",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Run AI code blocks straight in the query runner while the chat stays open beside it",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Cmd+K searches every table and switches connections and databases",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "New table filters: is null, is not null, contains and does not contain, plus filtering by a column or a cell's value",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "The first table opens right after you connect",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Table filters stay visible and easy to recover",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Staged cell edits are clearer and harder to lose",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Read-only connections and tables without a primary key block edits up front",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Keyboard navigation in the grid, Cmd/Ctrl+B to toggle the sidebar and Cmd/Ctrl+J to focus AI",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Type or paste ISO dates in date pickers",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The CLI reads .env.local and opens your browser automatically",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Failed connections explain why they failed",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "An unreachable DATABASE_URL at startup opens the connect page instead of exiting",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The app recovers after the server or database goes down",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The desktop app keeps your settings between restarts",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "SQL mistakes in the query runner show as query errors instead of server errors",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -120,7 +160,7 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "The Linux AppImage opens faster",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -131,29 +171,29 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "Browse MongoDB documents in individual cards with collapsible fields and editor colors",
-				username: ["a7medayman6", "husamql3"],
+				usernames: ["a7medayman6", "husamql3"],
 			},
 			{
 				text: "Updated the desktop app and CLI dependencies",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Writes refused by a read-only connection now show clear guidance",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Your home directory is removed from error reports, including encoded Windows paths",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "MongoDB databases with views now list their collections correctly",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Unreachable SQL Server connections now show a connection error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -164,33 +204,33 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Select a range of cells, copy it with headers, and paste cells from a spreadsheet",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Review unsaved cell edits, revert a single cell, and undo with Cmd/Ctrl+Z",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Set a cell to NULL, empty text or its column default as explicit choices",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Copy a row as JSON or as a SQL INSERT, and duplicate it from the row menu",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Mark a saved connection read-only so the database refuses any write",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Saving a value PostgreSQL cannot read as the column's type now shows a clear error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Opening a MySQL table that no longer exists now says so instead of a server error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -201,7 +241,7 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "The website and docs now use our new slogan: Every database. One studio",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -212,27 +252,27 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "db-studio is now a desktop app for macOS, Windows and Linux, sharing saved connections with the CLI",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "The website has a new design",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Menus, dialogs, tooltips and tabs open with smoother motion and consistent corners, and respect reduced motion",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The visualizer uses the full width without the tables sidebar",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "A query result too large to send now shows a clear error asking you to add a LIMIT",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -243,35 +283,35 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "A failed record or column edit no longer saves part of the change, and SQLite column edits keep UNIQUE, CHECK and other column rules",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Sorting a PostgreSQL table by several columns or by a column with empty values no longer skips rows",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Force deleting a row also removes rows that reach it through a second foreign key",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Unsaved grid edits stay with their own table, including rows whose keys look alike",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "CSV import handles multiline values and quoted empty rows",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "SQLite tables with comments in their definition open again",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Including the database schema in AI chat sends only table and column details, never row values",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Your own AI API key raises the request limit only for the provider it belongs to",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -282,13 +322,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Each browser tab keeps its own database connection, so opening another connection in a new tab no longer switches your other tabs",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "SQL Server logins without server-wide permissions can open their databases and list their tables again",
-				username: "ahmedmohamedneom",
+				usernames: ["ahmedmohamedneom"],
 			},
 		],
 	},
@@ -305,11 +345,11 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "Table filters and sorting no longer let crafted column names run SQL",
-				username: "SecFathy",
+				usernames: ["SecFathy"],
 			},
 			{
 				text: "Other websites can no longer make your browser send requests to db-studio",
-				username: "SecFathy",
+				usernames: ["SecFathy"],
 			},
 		],
 	},
@@ -320,7 +360,7 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "MySQL, MariaDB and SQL Server connections now accept usernames, passwords and database names with special characters such as @, ; or =",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -331,7 +371,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Run db-studio with Docker Compose; the image now reports its health",
-				username: "yousifsabah0",
+				usernames: ["yousifsabah0"],
 			},
 		],
 		improvements: [
@@ -356,13 +396,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Build and run db-studio in Docker, with saved connections kept between runs",
-				username: "yousifsabah0",
+				usernames: ["yousifsabah0"],
 			},
 		],
 		improvements: [
 			{
 				text: "Network access now requires ALLOWED_HOSTS alongside HOST; list the hostname or IP you use to connect",
-				username: "yousifsabah0",
+				usernames: ["yousifsabah0"],
 			},
 		],
 	},
@@ -373,15 +413,15 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "Saving a PostgreSQL row that breaks a foreign key, unique or NOT NULL rule now shows the database's reason instead of a server error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Opening a SQLite table that no longer exists now says the table does not exist instead of showing a server error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Running db-studio from a source checkout without a web build now explains how to build it instead of failing",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -392,21 +432,21 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Start db-studio without a database URL and connect from the new Connect page by pasting one; a URL that fails to connect leaves the current connection open",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Saved connections: every database you open is remembered, and you can filter, rename, color and delete them from the Connect page",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Switch connections from the sidebar footer, which now shows the current connection and database",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "db-studio now accepts requests only from this machine; set HOST to reach it from another machine or a container",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -417,7 +457,7 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "A slim navigation rail on the left replaces the top header: switch tabs, toggle the sidebar, change the theme, and open settings or the AI assistant from one place",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -428,43 +468,43 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Edit a table's column names and types from the sidebar's Edit table sheet; only changed columns are saved, and a failed edit stays in the form to fix and retry",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Faster startup and reloads: the query editor, AI assistant, spreadsheet export, and telemetry load only when first used, and the browser caches the app between visits",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Smoother scrolling and paging in the table grid: only visible rows render, cell editors mount on first edit, and the next page starts loading when you hover its button",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Large PostgreSQL, MySQL, and SQL Server tables list and open faster by using row estimates instead of full counts",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Polished the sidebar resizer, scrollbars, and column menu, which now reorders live while you drag",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed Escape on one grid cell discarding unsaved edits in other cells",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed PostgreSQL connections timing out on serverless databases waking from idle and on distant regions",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Opening a PostgreSQL table that no longer exists now shows a clear not-found error instead of a server error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed db-studio taking up to 30 seconds to exit after Ctrl+C",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -475,15 +515,15 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "View and manage indexes in a dedicated tab for PostgreSQL, MySQL, SQL Server, SQLite/libSQL, DuckDB, Oracle, and MongoDB",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Create indexes with ordered columns and a unique option, choose a PostgreSQL index method, or enter nested MongoDB field paths; drop indexes with confirmation while primary keys and constraint-backed indexes stay protected",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Inspect index columns, uniqueness, methods, and definitions, including expression and filtered indexes, plus MongoDB sparse and TTL badges",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -494,7 +534,7 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "Fixed the query editor losing focus and resetting to the placeholder on every keystroke, which made it impossible to type a query",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -505,17 +545,17 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "API errors now include a request ID, so a reported problem can be matched to its server log line and error report",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed the query editor throwing an error on the first keystroke because its background worker failed to load",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed the PostgreSQL table list failing to load on databases with many tables",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -526,63 +566,63 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Connect to Oracle with oracle:// URLs through the Thin driver, no Instant Client needed: browse, edit, and query your own tables with exact numeric keys",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Open DuckDB files to browse and edit records, manage schemas, run SQL, and use Live mode",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Browse, sort, filter, export, insert into, and query ClickHouse over HTTP or TLS; grid edits and deletes are disabled because ClickHouse sorting keys are not unique",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Open remote libSQL and Turso databases with libsql:// URLs and an authToken, alongside local SQLite files",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Connect to MariaDB, CockroachDB, and TiDB with mariadb://, cockroachdb://, and tidb:// URLs",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Tables with a composite primary key can be created on PostgreSQL and SQLite, and editing a row now matches on every key column",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The SQLite query runner now accepts one statement per request and returns a clear error for multi-statement and transaction-control SQL",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "The website's logo slider shows the newly supported databases",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed deletes on tables with a composite primary key removing every row that shared the first key column; these deletes are now refused until whole keys can be addressed",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed record updates sent with only part of a composite key rewriting every matching row",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed the app opening the first database instead of the connected one on PostgreSQL",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed CSV and JSON bulk inserts failing on boolean columns in SQLite",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed PostgreSQL tables without a primary key skipping or repeating rows when paging through sorted data",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed MariaDB JSON columns showing as plain text",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -593,27 +633,27 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Live mode now works on MySQL, SQL Server, and SQLite, not just PostgreSQL: the grid refreshes every second and highlights rows and cells that changed",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Removed the website's admin dashboard along with its sign-in, analytics API, and charting dependency",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed SQL Server tables without a sort returning rows in storage order instead of primary-key order, which let rows shift between refreshes",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed MySQL paging repeating or skipping rows when sorting by a column with duplicate values",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed number cells keeping their old value after the table refreshed, on every database; unsaved edits are still preserved",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -624,15 +664,15 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "Removed unit tests that could not catch real bugs, keeping the ones that pin down SQL building, error mapping, data parsing, and credential redaction",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Added the website's admin authentication tests to the project-wide test run; they had never been running",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Brought the roadmap up to date with shipped features, including the JSON cell editor, column preferences, bring-your-own AI keys, the command palette, and Live mode",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -643,39 +683,39 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Replaced the JSON cell's plain textarea with a code editor: line numbers, syntax highlighting, folding, and inline errors that block saving invalid JSON",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Row details now opens on a single click and the cell editor on a double click, with the sheet no longer dimming or blocking the grid behind it",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Updated production dependencies: @tanstack/ai (0.54→0.55), @tanstack/ai-client (0.31.1→0.32.1), @tanstack/ai-gemini (0.29.4→0.30), @tanstack/ai-react (0.24.1→0.27), @tanstack/react-router (1.170.35→1.170.38), @tanstack/react-start (1.168.52→1.168.56), dotenv (17.4.2→18)",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed saving an unedited JSON cell marking it as a pending change",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed the Save and Cancel buttons in the JSON cell editor doing nothing",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed Enter and Escape in the grid committing or discarding JSON cells other than the one being edited",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed a single click on a selected cell opening the cell editor and the row details sheet at the same time",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed the row details close button overlapping the row navigation arrows",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -686,63 +726,63 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added Live mode for PostgreSQL: the table refreshes every second and highlights inserted rows and changed cells, pausing automatically while you edit",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 			{
 				text: "Added an editable row details sheet with keyboard navigation between rows and a confirmation before unsaved edits are discarded",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 			{
 				text: "Added a command palette for jumping to tables, running actions, and opening the assistant",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 			{
 				text: "Added per-table column preferences so you can hide and reorder columns, saved across sessions",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 			{
 				text: "Added table renaming across PostgreSQL, MySQL, SQL Server, SQLite, and MongoDB",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Blurred the sticky table headers so rows stay legible as they scroll underneath",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 			{
 				text: "Enforced server coverage thresholds in CI",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed PostgreSQL tables outside the public schema listing in the sidebar but failing to open, export, or show their columns",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed edits to a record with a composite primary key updating every row that shared the first key column",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed renaming a PostgreSQL table applying to a same-named table in another schema",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed editing a Redis key's name writing to the old key instead of renaming it",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed MongoDB record updates failing mid-write when the immutable _id field was edited",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed binary columns crashing the record editor when they already held a value",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fixed Edit Table navigation not returning to the data view",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 	},
@@ -753,17 +793,17 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "Refreshed TanStack, Vite, and Vitest, and tightened the build, typecheck, and task graph setup",
-				username: ["marwan562", "husamql3"],
+				usernames: ["marwan562", "husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed CLI help and status listing only MySQL and PostgreSQL instead of all six supported databases",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 			{
 				text: "Stopped startup errors from leaking connection URLs containing commas or parentheses, such as MongoDB replica set URIs",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -774,13 +814,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added opt-out anonymous analytics covering feature usage, database engine, performance, and sanitized errors, with a toggle in Settings — queries, schemas, names, and values are never collected",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Replaced raw error console output with structured logs that record the operation and error type without leaking connection details",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -791,31 +831,31 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added Gemini, OpenAI, Anthropic, Grok, and OpenRouter to the AI assistant, with a model picker and bring-your-own-key support",
-				username: "Mahmoudgalalz",
+				usernames: ["Mahmoudgalalz"],
 			},
 			{
 				text: "Added Generate with AI, Optimize with AI, and Suggest fix actions to the query runner",
-				username: "Mahmoudgalalz",
+				usernames: ["Mahmoudgalalz"],
 			},
 			{
 				text: "Added a Settings panel for the AI provider, key, and schema sharing, plus editor tab size, font size, and word wrap",
-				username: "Mahmoudgalalz",
+				usernames: ["Mahmoudgalalz"],
 			},
 		],
 		improvements: [
 			{
 				text: "Gave personal API keys their own rate-limit bucket and blocked forwarding them over plain HTTP",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Kept the assistant working when a response stream fails or table metadata is only partly readable",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fixed non-Gemini providers defaulting to a Gemini model, dropped query runner prompts, and stale indentation in the JSON cell editor",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -826,31 +866,31 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added Light, Dark, and System theme options with theme-aware colors across the application",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 		improvements: [
 			{
 				text: "Made number, date, boolean, and enum table cell controls transparent for consistent styling across light and dark themes",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Removed the browser-native increment and decrement controls from numeric table cells",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Made the pre-commit hook resolve Bun across macOS, Linux, and Windows and added type checking",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 			{
 				text: "Expanded the contributor guide with environment setup, Portless development, database initialization, and testing workflows",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Allowed local development origins and preserved custom Portless ports when connecting the web app to the API",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 	},
@@ -861,7 +901,7 @@ export const changelog: ChangelogItem[] = [
 		bugsFixed: [
 			{
 				text: "Fixed column type dropdowns not scrolling with a mouse wheel or trackpad inside table, add-column, and edit-column overlays",
-				username: "marwan562",
+				usernames: ["marwan562"],
 			},
 		],
 	},
@@ -872,7 +912,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added Redis support with a dedicated key browser for strings, hashes, lists, sets, sorted sets, and streams, including a redis-cli style query runner",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -942,7 +982,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Fix the database connection error",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -953,7 +993,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Integrated PostHog analytics and Sentry error tracking for enhanced monitoring and error visibility",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -965,7 +1005,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Turn the current frontend package into a feature-first web app with extractable UI primitives, stable data/client boundaries, and a future desktop host path",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -977,7 +1017,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Refactored database operation layer with new adapter-based architecture for better multi-database support",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -989,7 +1029,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Improved spacing in the table tab layout with enhanced bottom padding for better visual definition and separation",
-				username: "MohmedAref31",
+				usernames: ["MohmedAref31"],
 			},
 		],
 	},
@@ -1000,7 +1040,7 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Add hover copy button for table cells",
-				username: "MohmedAref31",
+				usernames: ["MohmedAref31"],
 			},
 		],
 	},
@@ -1012,7 +1052,7 @@ export const changelog: ChangelogItem[] = [
 		improvements: [
 			{
 				text: "Reorganized MongoDB database access layer into modular components for improved maintainability and clarity of database operations",
-				username: "Youssef-joe",
+				usernames: ["Youssef-joe"],
 			},
 		],
 	},
@@ -1024,17 +1064,17 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "New drawer component for improved data visualization",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fix the rate limit logic in the chat sidebar",
-				username: "amrable",
+				usernames: ["amrable"],
 			},
 			{
 				text: "Hide the drawer if there is no data to display",
-				username: "Amirosagan",
+				usernames: ["Amirosagan"],
 			},
 		],
 	},
@@ -1045,13 +1085,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Revived chat sidebar and is now scoped to the selected database",
-				username: "amrable",
+				usernames: ["amrable"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fix custom server port configuration not working",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1062,13 +1102,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added schema dropdown to the table sidebar for better organization",
-				username: "Amirosagan",
+				usernames: ["Amirosagan"],
 			},
 		],
 		improvements: [
 			{
 				text: "Display database connection errors in frontend root route",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1079,27 +1119,27 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added Microsoft SQL Server (MSSQL) database support",
-				username: "Amirosagan",
+				usernames: ["Amirosagan"],
 			},
 			{
 				text: "Added MongoDB database support",
-				username: "Youssef-joe",
+				usernames: ["Youssef-joe"],
 			},
 		],
 		improvements: [
 			{
 				text: "Improved API base URL detection to dynamically adapt to runtime environment, with fallback support for default configurations",
-				username: "xaaksw",
+				usernames: ["xaaksw"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Enhanced GitHub Actions workflows with concurrency controls to prevent overlapping automated pull request creation jobs",
-				username: "xaaksw",
+				usernames: ["xaaksw"],
 			},
 			{
 				text: "Fixed table cell display to properly handle and render non-primitive object values",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1110,17 +1150,17 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added schema tab column management with support for adding, editing, renaming, and dropping columns directly from the table structure view",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Updated the table actions flow so the Edit table menu item opens the schema editor for the selected table",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Added a report a bug button to the header to create a new GitHub issue",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1131,13 +1171,13 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added MySQL database support alongside PostgreSQL",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Improved database connection error detection and messaging",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1148,43 +1188,43 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Add table menu with delete table feature (with support for foreign key constraints) and copy table schema feature, export table data feature (CSV, JSON, Excel)",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Add bulk insert records feature by CSV, JSON, or Excel files in the table tab",
-				username: "Youssef-joe",
+				usernames: ["Youssef-joe"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Improved database initialization and selection flow",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fix retriving the row count of the tables",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		improvements: [
 			{
 				text: "Improved error message for unsupported database types",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Added the init-db script to initialize the database for local development",
-				username: "Youssef-joe",
+				usernames: ["Youssef-joe"],
 			},
 			{
 				text: "Added confirmation dialog for delete record feature in the table tab",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Added tooltip for the primary key and foreign key columns in the table tab",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Added preset row count options to the table footer",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1195,22 +1235,22 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Add delete column feature in the table tab",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Add export table data to CSV or Excel files feature in the table tab",
-				username: "Zeyad-F16",
+				usernames: ["Zeyad-F16"],
 			},
 		],
 		bugsFixed: [],
 		improvements: [
 			{
 				text: "Used turbo to run and build the project",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Implemented shared package to share code between the packages",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1221,11 +1261,11 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Added AI chat assistant that helps users ask natural language questions about their data",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Uses the user's database schema as context for more accurate and relevant responses; limited to 5 messages per day",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 		bugsFixed: [],
@@ -1238,23 +1278,23 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "Allow users to add the database server link and switch between multiple databases on the same host",
-				username: "Amirosagan",
+				usernames: ["Amirosagan"],
 			},
 		],
 		improvements: [
 			{
 				text: "Improved date/time input handling and timestamp field UI for better accuracy",
-				username: "saraanbih",
+				usernames: ["saraanbih"],
 			},
 		],
 		bugsFixed: [
 			{
 				text: "Fix the bug where displaying the Add Table sheet was not working",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Fix the copy button in the landing page CodeBlockTabs component",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},
@@ -1265,15 +1305,15 @@ export const changelog: ChangelogItem[] = [
 		features: [
 			{
 				text: "New SQL query runner with Monaco editor featuring PostgreSQL syntax highlighting, autocomplete, and code snippets",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Query execution with results displayed in both table and JSON formats, including execution time and row count",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 			{
 				text: "Query management with save, favorite, and format features, plus keyboard shortcuts for quick access",
-				username: "husamql3",
+				usernames: ["husamql3"],
 			},
 		],
 	},

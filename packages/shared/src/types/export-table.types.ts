@@ -7,7 +7,7 @@ export type FormatType = (typeof FORMAT_TYPES)[number];
 
 export const exportTableSchema = tableQuerySchema.extend({
 	format: z.enum(FORMAT_TYPES, {
-		message: "Invalid format. Supported formats: csv, xlsx, json",
+		message: `Invalid format. Supported formats: ${FORMAT_TYPES.join(", ")}`,
 	}),
 });
 

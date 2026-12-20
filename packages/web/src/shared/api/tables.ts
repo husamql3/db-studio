@@ -1,5 +1,5 @@
 import type {
-	AddColumnSchemaType,
+	FieldDataType,
 	AlterColumnSchemaType,
 	BaseResponse,
 	ColumnInfoSchemaType,
@@ -15,67 +15,51 @@ import type {
 	TableInfoSchemaType,
 	TableSchemaResult,
 } from "@db-studio/shared/types";
+import type { TableRef } from "@/utils/table-id";
 import { api } from "./client";
 
-export type TableDataParams = {
-	tableName: string;
-	schemaName?: string;
-	db?: string;
-	limit?: string;
-	cursor?: string | null;
-	direction?: string | null;
+/** One grid page's request, and its cache key (`tableKeys.data`). */
+export type TableDataParams = TableRef & {
+	db: string | null;
+	cursor: string | null;
+	direction: string | null;
+	/** None reads the server's default page size. */
+	limit: string | null;
+	/** JSON arrays; none leaves the table's order and rows. */
 	sort?: string;
-	order?: string | null;
 	filters?: string;
 };
 
+/** JSON leaves out an undefined schema, which reads the same. */
+export type ListedTable = TableInfoSchemaType & TableRef;
+
 export const getTables = (db?: string | null) =>
-	api.get<BaseResponse<TableInfoSchemaType[]>>("/tables", {
-		params: { db: db ?? "" },
+	api.get<BaseResponse<ListedTable[]>>("/tables", {
+		params: { db },
 	});
 
-export type SchemaGraphTable = TableInfoSchemaType & { columns: ColumnInfoSchemaType[] };
+export type SchemaGraphTable = ListedTable & { columns: ColumnInfoSchemaType[] };
 
 export const getSchemaGraph = (db?: string | null) =>
 	api.get<BaseResponse<SchemaGraphTable[]>>("/tables/graph", {
-		params: { db: db ?? "" },
+		params: { db },
 	});
 
 export const getTableColumns = (tableName: string, db?: string | null, schemaName?: string) =>
 	api.get<BaseResponse<ColumnInfoSchemaType[]>>(
 		`/tables/${encodeURIComponent(tableName)}/columns`,
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
-export const getTableData = ({
-	tableName,
-	schemaName,
-	db,
-	limit,
-	cursor,
-	direction,
-	sort,
-	order,
-	filters,
-}: TableDataParams) =>
+// axios leaves out null and undefined params.
+export const getTableData = ({ tableName, ...params }: TableDataParams) =>
 	api.get<BaseResponse<TableDataResultSchemaType>>(
 		`/tables/${encodeURIComponent(tableName)}/data`,
-		{
-			params: {
-				db,
-				schemaName,
-				limit,
-				cursor: cursor ?? undefined,
-				direction: direction ?? undefined,
-				sort,
-				order: order ?? undefined,
-				filters,
-			},
-		},
+		{ params },
 	);
 
 export const createTable = (data: CreateTableSchemaType, db?: string | null) =>
-	api.post<BaseResponse<string>>("/tables", data, { params: { db: db ?? "" } });
+	api.post<BaseResponse<string>>("/tables", data, { params: { db } });
 
 export const deleteTable = ({
 	tableName,
@@ -89,7 +73,7 @@ export const deleteTable = ({
 	cascade?: boolean;
 }) =>
 	api.delete<BaseResponse<DeleteTableResult>>(`/tables/${encodeURIComponent(tableName)}`, {
-		params: { db: db ?? "", schemaName, cascade: cascade ? "true" : "false" },
+		params: { db, schemaName, cascade: cascade ? "true" : "false" },
 	});
 
 export const renameTable = ({
@@ -104,7 +88,7 @@ export const renameTable = ({
 	db?: string | null;
 }) =>
 	api.patch<BaseResponse<string>>(`/tables/${encodeURIComponent(tableName)}/rename`, data, {
-		params: { db: db ?? "", schemaName },
+		params: { db, schemaName },
 	});
 
 export const addColumn = ({
@@ -115,11 +99,11 @@ export const addColumn = ({
 }: {
 	tableName: string;
 	schemaName?: string;
-	data: AddColumnSchemaType;
+	data: FieldDataType;
 	db?: string | null;
 }) =>
 	api.post<BaseResponse<string>>(`/tables/${encodeURIComponent(tableName)}/columns`, data, {
-		params: { db: db ?? "", schemaName },
+		params: { db, schemaName },
 	});
 
 export const alterColumn = ({
@@ -138,7 +122,7 @@ export const alterColumn = ({
 	api.patch<BaseResponse<string>>(
 		`/tables/${encodeURIComponent(tableName)}/columns/${encodeURIComponent(columnName)}`,
 		data,
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const renameColumn = ({
@@ -157,7 +141,7 @@ export const renameColumn = ({
 	api.patch<BaseResponse<string>>(
 		`/tables/${encodeURIComponent(tableName)}/columns/${encodeURIComponent(columnName)}/rename`,
 		data,
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const deleteColumn = ({
@@ -169,13 +153,13 @@ export const deleteColumn = ({
 }: DeleteColumnParamsSchemaType & { db?: string | null }) =>
 	api.delete<BaseResponse<string>>(
 		`/tables/${encodeURIComponent(tableName)}/columns/${encodeURIComponent(columnName)}`,
-		{ params: { db: db ?? "", schemaName, cascade: cascade ? "true" : "false" } },
+		{ params: { db, schemaName, cascade: cascade ? "true" : "false" } },
 	);
 
 export const getTableIndexes = (tableName: string, db?: string | null, schemaName?: string) =>
 	api.get<BaseResponse<IndexInfoSchemaType[]>>(
 		`/tables/${encodeURIComponent(tableName)}/indexes`,
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const createIndex = ({
@@ -190,7 +174,7 @@ export const createIndex = ({
 	db?: string | null;
 }) =>
 	api.post<BaseResponse<string>>(`/tables/${encodeURIComponent(tableName)}/indexes`, data, {
-		params: { db: db ?? "", schemaName },
+		params: { db, schemaName },
 	});
 
 export const dropIndex = ({
@@ -206,12 +190,12 @@ export const dropIndex = ({
 }) =>
 	api.delete<BaseResponse<string>>(
 		`/tables/${encodeURIComponent(tableName)}/indexes/${encodeURIComponent(indexName)}`,
-		{ params: { db: db ?? "", schemaName } },
+		{ params: { db, schemaName } },
 	);
 
 export const getTableSchema = (tableName: string, db?: string | null, schemaName?: string) =>
 	api.get<BaseResponse<TableSchemaResult>>(`/tables/${encodeURIComponent(tableName)}/schema`, {
-		params: { db: db ?? "", schemaName },
+		params: { db, schemaName },
 	});
 
 export const exportTable = ({
@@ -226,6 +210,6 @@ export const exportTable = ({
 	db?: string | null;
 }) =>
 	api.get(`/tables/${encodeURIComponent(tableName)}/export`, {
-		params: { db: db ?? "", schemaName, format },
+		params: { db, schemaName, format },
 		responseType: "blob",
 	});

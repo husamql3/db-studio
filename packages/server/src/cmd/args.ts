@@ -1,27 +1,27 @@
 import { DEFAULTS, META } from "@db-studio/shared/constants";
 import { DATABASE_ENGINES } from "@db-studio/shared/types";
 import { program } from "commander";
+import type { CliFlags } from "@/config.js";
 
-type Args = {
-	env?: string;
-	port?: string;
-	databaseUrl?: string;
-	varName?: string;
-	open?: boolean;
+/** The engines db-studio opens, as the help and status output list them. */
+export const SUPPORTED_DATABASES = Object.values(DATABASE_ENGINES)
+	.map(({ label }) => label)
+	.join(", ");
+
+type Args = CliFlags & {
+	open: boolean;
 	sample?: boolean;
 	status?: boolean;
 	version?: boolean;
 };
 
-const HELP_FOOTER = `
+const helpFooter = () => `
 Supported databases:
-  ${Object.values(DATABASE_ENGINES)
-		.map(({ label }) => label)
-		.join(", ")}
+  ${SUPPORTED_DATABASES}
 
 Without a database URL, choose one on the Connect page in the browser,
 or start with --sample to explore a small shop database.
-Connections are saved to ~/.dbstudio/connections.json.
+Connections are saved to connections.json in DB_STUDIO_CONFIG_DIR, else ~/.dbstudio.
 
 Examples:
   db-studio
@@ -34,42 +34,6 @@ Examples:
   db-studio --status
 
 For more information, visit: ${META.SITE_DOCS_LINK}`;
-
-export const args = () => {
-	program
-		.name("db-studio")
-		.option("-e, --env <path>", "Path to a .env file (default: nearest .env and .env.local)")
-		.option("-p, --port <port>", `Port to run the server on (default: ${DEFAULTS.PORT})`)
-		.option("-d, --database-url <url>", "Database URL to use")
-		.option(
-			"-n, --var-name <name>",
-			`Custom environment variable name (default: ${DEFAULTS.VAR_NAME})`,
-		)
-		.option("--sample", "Open the sample database instead of a configured one")
-		.option("--open", "Open db-studio in the default browser (default in a terminal)")
-		.option("--no-open", "Do not open the browser (default in CI and when output is piped)")
-		.option("-s, --status", "Show whether a database URL is configured")
-		.helpOption("-h, --help", "Show help")
-		.option("-v, --version", "Show version")
-		.addHelpText("after", HELP_FOOTER)
-		.parse(process.argv);
-
-	const options = program.opts<Args>();
-	const hasOpen = process.argv.includes("--open");
-	const hasNoOpen = process.argv.includes("--no-open");
-
-	if (hasOpen && hasNoOpen) {
-		program.error("Do not combine --open and --no-open");
-	}
-
-	const open = resolveShouldOpen({
-		flag: hasOpen ? true : hasNoOpen ? false : undefined,
-		isTTY: process.stdout.isTTY,
-		ci: process.env.CI,
-	});
-
-	return { ...options, open };
-};
 
 /**
  * An explicit --open or --no-open wins. Otherwise open only in an interactive terminal outside
@@ -84,3 +48,34 @@ export const resolveShouldOpen = ({
 	isTTY: boolean | undefined;
 	ci: string | undefined;
 }) => flag ?? (Boolean(isTTY) && (!ci || ci === "false"));
+
+// The flag tables in README.md and www/content/docs/getting-started.mdx list these options.
+export const args = (): Args => {
+	const flags = program
+		.name("db-studio")
+		.option("-e, --env <path>", "Path to a .env file (default: nearest .env and .env.local)")
+		.option("--no-env", "Do not read a .env or .env.local file")
+		.option("-p, --port <port>", `Port to run the server on (default: ${DEFAULTS.PORT})`)
+		.option("--host <address>", "Address to listen on (default: 127.0.0.1)")
+		.option("-d, --database-url <url>", "Database URL to use")
+		.option("--no-database-url", "Start without a database, even when one is configured")
+		.option("-n, --var-name <name>", "Custom environment variable name", DEFAULTS.VAR_NAME)
+		.option("--sample", "Open the sample database instead of a configured one")
+		.option("--open", "Open db-studio in the default browser (default in a terminal)")
+		.option("--no-open", "Do not open the browser (default in CI and when output is piped)")
+		.option("-s, --status", "Check the configured URL syntax without connecting")
+		.helpOption("-h, --help", "Show help")
+		.option("-v, --version", "Show version")
+		.addHelpText("after", helpFooter)
+		.parse(process.argv)
+		.opts<Omit<Args, "open"> & { open?: boolean }>();
+
+	return {
+		...flags,
+		open: resolveShouldOpen({
+			flag: flags.open,
+			isTTY: process.stdout.isTTY,
+			ci: process.env.CI,
+		}),
+	};
+};

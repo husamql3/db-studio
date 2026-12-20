@@ -1,6 +1,6 @@
+import { REDIS_KEY_TYPES, redisKeyParam } from "@db-studio/shared/types";
 import { Badge } from "@db-studio/ui/badge";
 import { Button } from "@db-studio/ui/button";
-import { Input } from "@db-studio/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -11,69 +11,24 @@ import {
 import { Toggle } from "@db-studio/ui/toggle";
 import { cn } from "@db-studio/ui/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-	Braces,
-	Infinity as InfinityIcon,
-	KeyRound,
-	Plus,
-	RefreshCw,
-	Search,
-} from "lucide-react";
-import { useQueryState } from "nuqs";
+import { Braces, Infinity as InfinityIcon, KeyRound, Plus, RefreshCw } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SidebarRow } from "@/components/sidebar-row";
+import { SidebarSearchInput } from "@/components/sidebar-search-input";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { useRedisKeys } from "../hooks/use-redis-browser";
-import { RedisCreateKeySheet } from "./redis-create-key-sheet";
-import { bytesFromBase64Url } from "./redis-value";
-
-const KEY_TYPES = ["string", "hash", "list", "set", "zset", "stream"] as const;
-
-const TYPE_LABELS: Record<string, string> = {
-	string: "STR",
-	hash: "HASH",
-	list: "LIST",
-	set: "SET",
-	zset: "ZSET",
-	stream: "XSTR",
-};
-
-const formatTtl = (ttlMs: number): string => {
-	if (ttlMs === -1) return "∞";
-
-	if (ttlMs < 0) return "gone";
-
-	if (ttlMs < 1_000) return `${ttlMs}ms`;
-
-	if (ttlMs < 60_000) return `${Math.ceil(ttlMs / 1_000)}s`;
-
-	if (ttlMs < 3_600_000) return `${Math.ceil(ttlMs / 60_000)}m`;
-
-	return `${Math.ceil(ttlMs / 3_600_000)}h`;
-};
-
-const formatMemory = (bytes: number | null): string => {
-	if (bytes === null) return "—";
-
-	if (bytes < 1_024) return `${bytes} B`;
-
-	return `${(bytes / 1_024).toFixed(1)} KiB`;
-};
-
-const formatKey = (base64: string, utf8?: string): string => {
-	if (utf8 !== undefined) return utf8 || "(empty key)";
-
-	return `0x${Array.from(bytesFromBase64Url(base64), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("")}`;
-};
+import { SELECTED_KEY_PARAM, useRedisKeys } from "../hooks/use-redis-browser";
+import { formatBytes, formatTtl } from "../utils/redis-format";
+import { REDIS_KEY_TYPE_INFO } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
 export const RedisKeySidebar = () => {
 	const { openOverlay } = useOverlayStore();
-	const [selectedKey, setSelectedKey] = useQueryState("key");
+	const [selectedKey, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
 	const [search, setSearch] = useQueryState("search", { defaultValue: "" });
 	const [debouncedSearch, setDebouncedSearch] = useState(search);
-	const [type, setType] = useQueryState("type", { defaultValue: "" });
+	const [type, setType] = useQueryState("type", parseAsStringLiteral(REDIS_KEY_TYPES));
 	const [exact, setExact] = useQueryState("glob", { defaultValue: "false" });
 	const exactPattern = exact === "true";
 	const query = useRedisKeys({ search: debouncedSearch, type, exactPattern });
@@ -117,17 +72,12 @@ export const RedisKeySidebar = () => {
 			<div>
 				<div className="space-y-2 px-3 pb-3 pt-2">
 					<div className="flex items-center gap-2">
-						<div className="relative min-w-0 flex-1">
-							<Search className="absolute left-2 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-							<Input
-								variant="outline"
-								value={search}
-								onChange={(event) => setSearch(event.target.value)}
-								placeholder={exactPattern ? "Redis glob pattern" : "Find keys"}
-								aria-label="Find Redis keys"
-								className="h-8 rounded-sm pl-8"
-							/>
-						</div>
+						<SidebarSearchInput
+							value={search}
+							onChange={(event) => setSearch(event.target.value)}
+							placeholder={exactPattern ? "Redis glob pattern" : "Find keys"}
+							aria-label="Find Redis keys"
+						/>
 						<Button
 							variant="outline"
 							size="icon-lg"
@@ -156,8 +106,10 @@ export const RedisKeySidebar = () => {
 
 					<div className="flex items-center gap-2">
 						<Select
-							value={type || "all"}
-							onValueChange={(value) => setType(value === "all" ? "" : value)}
+							value={type ?? "all"}
+							onValueChange={(value) =>
+								setType(REDIS_KEY_TYPES.find((item) => item === value) ?? null)
+							}
 						>
 							<SelectTrigger
 								variant="outline"
@@ -168,7 +120,7 @@ export const RedisKeySidebar = () => {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All types</SelectItem>
-								{KEY_TYPES.map((item) => (
+								{REDIS_KEY_TYPES.map((item) => (
 									<SelectItem
 										key={item}
 										value={item}
@@ -226,44 +178,41 @@ export const RedisKeySidebar = () => {
 					>
 						{items.map((item) => {
 							const key = keys[item.index];
-							const keyParam = key.key.base64 || "-";
-							const label = formatKey(key.key.base64, key.key.utf8);
+							const keyParam = redisKeyParam(key.key.base64);
+							const label = redisKeyLabel(key.key);
 
 							return (
-								<Button
+								<SidebarRow
 									key={`${keyParam}-${item.index}`}
-									variant="ghost"
-									onClick={() => setSelectedKey(keyParam)}
-									className={cn(
-										"absolute left-0 top-0 h-auto w-full justify-start gap-2 rounded-none px-4 py-1.5 text-sm font-normal transition-colors",
-										selectedKey === keyParam
-											? "bg-sidebar-accent text-sidebar-accent-foreground font-medium before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary"
-											: "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-									)}
-									style={{ transform: `translateY(${item.start}px)` }}
-									title={label}
+									isActive={selectedKey === keyParam}
+									className="absolute left-0 top-0"
+									style={{ height: item.size, transform: `translateY(${item.start}px)` }}
 								>
-									<span className="min-w-0 flex-1 truncate text-left text-current">
-										{label}
-									</span>
-									<Badge
-										variant="outline"
-										className="h-4 w-10 shrink-0 justify-center rounded-sm px-1 text-[8px] font-normal text-muted-foreground"
+									<button
+										type="button"
+										onClick={() => setSelectedKey(keyParam)}
+										title={label}
 									>
-										{TYPE_LABELS[key.type] ?? "?"}
-									</Badge>
-									<span className="shrink-0 text-[9px] text-muted-foreground">
-										{formatMemory(key.memoryBytes)} ·{" "}
-										{key.ttlMs === -1 ? (
-											<InfinityIcon
-												className="inline size-3 align-[-2px]"
-												aria-label="No expiry"
-											/>
-										) : (
-											formatTtl(key.ttlMs)
-										)}
-									</span>
-								</Button>
+										<span className="min-w-0 flex-1 truncate">{label}</span>
+										<Badge
+											variant="outline"
+											className="h-4 w-10 shrink-0 justify-center rounded-sm px-1 text-[8px] font-normal text-muted-foreground"
+										>
+											{key.type === "unknown" ? "?" : REDIS_KEY_TYPE_INFO[key.type].badge}
+										</Badge>
+										<span className="shrink-0 text-[9px] text-muted-foreground">
+											{formatBytes(key.memoryBytes)} ·{" "}
+											{key.ttlMs === -1 ? (
+												<InfinityIcon
+													className="inline size-3 align-[-2px]"
+													aria-label="No expiry"
+												/>
+											) : (
+												formatTtl(key.ttlMs)
+											)}
+										</span>
+									</button>
+								</SidebarRow>
 							);
 						})}
 					</div>
@@ -274,7 +223,6 @@ export const RedisKeySidebar = () => {
 					</div>
 				)}
 			</div>
-			<RedisCreateKeySheet />
 		</div>
 	);
 };

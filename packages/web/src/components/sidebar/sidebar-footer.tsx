@@ -8,14 +8,22 @@ import {
 } from "@db-studio/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
-import { useNavigate } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { ConnectionMenu } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useDatabasesList } from "@/hooks/use-databases-list";
 import { homePath } from "@/lib/sections";
+import { type ApiError, apiErrorMessage } from "@/shared/api";
 import { useDatabaseStore } from "@/stores/database.store";
+
+declare module "@tanstack/react-router" {
+	interface HistoryState {
+		/** The database a switch from the sidebar footer moves to. */
+		database?: string;
+	}
+}
 
 /** One line: `● connection / database ⌄ ⟳`. The connection opens the switch menu. */
 export function SidebarFooter() {
@@ -24,18 +32,23 @@ export function SidebarFooter() {
 
 	const { selectedDatabase, setSelectedDatabase } = useDatabaseStore();
 	const engine = useDatabaseEngine();
-	const navigate = useNavigate();
+	const router = useRouter();
 	const busy = isLoadingDatabases || isRefetchingDatabases;
 
-	const handleDatabaseChange = (value: string) => {
-		setSelectedDatabase(value);
-		navigate({ to: homePath(engine), search: {} });
+	// The unsaved-row guard may block the move, and a blocked navigation's promise settles only
+	// when a later one commits. So the database changes only if the location that committed is
+	// this switch's.
+	const handleDatabaseChange = async (value: string) => {
+		await router.navigate({ to: homePath(engine), search: {}, state: { database: value } });
+
+		if (router.state.location.state.database === value) setSelectedDatabase(value);
 	};
 
-	const handleRefresh = async () => {
-		await refetchDatabases();
-		toast.success("Databases refreshed");
-	};
+	const handleRefresh = () =>
+		toast.promise(refetchDatabases({ throwOnError: true }), {
+			success: "Databases refreshed",
+			error: (error: ApiError) => apiErrorMessage(error, "Failed to refresh databases"),
+		});
 
 	return (
 		<div className="mt-auto flex h-11 items-center gap-0.5 border-t border-sidebar-border bg-sidebar px-2 text-sidebar-foreground">

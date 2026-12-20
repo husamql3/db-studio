@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as mainPathlessLayoutRouteImport } from './routes/(main)/_pathlessLayout'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
@@ -19,6 +20,11 @@ import { Route as mainPathlessLayoutRoadmapRouteImport } from './routes/(main)/_
 import { Route as mainPathlessLayoutChar123engineChar125GuiRouteImport } from './routes/(main)/_pathlessLayout/{$engine}-gui'
 import { Route as ApiSponsorsLogoIdRouteImport } from './routes/api/sponsors/logo.$id'
 
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -68,6 +74,7 @@ const ApiSponsorsLogoIdRoute = ApiSponsorsLogoIdRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/api/sponsors/logo/$id': typeof ApiSponsorsLogoIdRoute
 }
 export interface FileRoutesByTo {
+  '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
@@ -89,6 +97,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/(main)/_pathlessLayout': typeof mainPathlessLayoutRouteWithChildren
   '/api/search': typeof ApiSearchRoute
@@ -102,6 +111,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/llms.txt'
     | '/sitemap.xml'
     | '/api/search'
     | '/docs/$'
@@ -112,6 +122,7 @@ export interface FileRouteTypes {
     | '/api/sponsors/logo/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/llms.txt'
     | '/sitemap.xml'
     | '/api/search'
     | '/docs/$'
@@ -122,6 +133,7 @@ export interface FileRouteTypes {
     | '/api/sponsors/logo/$id'
   id:
     | '__root__'
+    | '/llms.txt'
     | '/sitemap.xml'
     | '/(main)/_pathlessLayout'
     | '/api/search'
@@ -134,6 +146,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   mainPathlessLayoutRoute: typeof mainPathlessLayoutRouteWithChildren
   ApiSearchRoute: typeof ApiSearchRoute
@@ -143,6 +156,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -228,6 +248,7 @@ const mainPathlessLayoutRouteWithChildren =
   mainPathlessLayoutRoute._addFileChildren(mainPathlessLayoutRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  LlmsDottxtRoute: LlmsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   mainPathlessLayoutRoute: mainPathlessLayoutRouteWithChildren,
   ApiSearchRoute: ApiSearchRoute,

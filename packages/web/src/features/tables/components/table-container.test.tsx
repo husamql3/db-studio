@@ -8,40 +8,38 @@
  * - arrowing past the rendered rows unmounts the focused cell and drops focus to the body;
  * - `/` on the auto-focused cell starts editing it instead of reaching the table search.
  */
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { type ReactNode, useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useFocusOnSlash } from "@/hooks/use-focus-on-slash";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys, tableKeys } from "@/shared/query/keys";
+import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { useTableModel } from "../hooks/use-table-model";
 import { TableContainer } from "./table-container";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
 
 const cols = [column("id", { dataType: "number", isPrimaryKey: true }), column("page")];
 const rows = Array.from({ length: 260 }, (_, i) => ({ id: i + 1, page: `/page/${i + 1}` }));
 
 const Grid = ({ tableDataRows }: { tableDataRows: TableRecord[] }) => {
-	const { table } = useTableModel({ tableName: "events", tableCols: cols, tableDataRows });
+	const { table } = useTableModel({
+		tableName: "events",
+		schemaName: undefined,
+		tableCols: cols,
+		tableDataRows,
+	});
 
 	return (
 		<TableContainer
 			table={table}
 			tableName="events"
+			schemaName={undefined}
 			pageKey="events"
 		/>
 	);
@@ -62,7 +60,8 @@ const SlashSearch = () => {
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "prod", dbType: "duckdb" });
+	connectTo("duckdb");
+	useDatabaseStore.setState({ selectedDatabase: "prod" });
 
 	// Seeded and never stale, so nothing reaches for a server.
 	const queryClient = new QueryClient({
@@ -71,24 +70,11 @@ beforeEach(() => {
 
 	queryClient.setQueryData(tableKeys.columns("events", "prod", undefined), cols);
 
-	const state: ConnectionsStateSchemaType = {
-		connections: [],
-		active: { id: null, dbType: "duckdb", connectionId: "tab", readOnly: false },
-		startupFailure: null,
-	};
-
-	queryClient.setQueryData(connectionKeys.state(), state);
-	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
-		({
-			config,
-			data: { data: state },
-			headers: {},
-			status: 200,
-			statusText: "OK",
-		}) satisfies AxiosResponse;
 	wrapper = ({ children }) => (
 		<QueryClientProvider client={queryClient}>
-			<TooltipProvider>{children}</TooltipProvider>
+			<NuqsTestingAdapter>
+				<TooltipProvider>{children}</TooltipProvider>
+			</NuqsTestingAdapter>
 		</QueryClientProvider>
 	);
 
@@ -101,10 +87,13 @@ beforeEach(() => {
 	// ...and scroll as a browser does, announcing it, which happy-dom does not.
 	vi.spyOn(Element.prototype, "scrollTo").mockImplementation(function (
 		this: Element,
-		options?: ScrollToOptions,
+		options?: ScrollToOptions | number,
 	) {
-		this.scrollTop = options?.top ?? this.scrollTop;
-		this.scrollLeft = options?.left ?? this.scrollLeft;
+		if (typeof options === "object") {
+			this.scrollTop = options.top ?? this.scrollTop;
+			this.scrollLeft = options.left ?? this.scrollLeft;
+		}
+
 		this.dispatchEvent(new Event("scroll"));
 	});
 });

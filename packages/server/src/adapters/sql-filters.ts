@@ -11,7 +11,11 @@ export interface FilterDialect {
 	 */
 	ilike: "keyword" | "nocase" | "upper" | "like";
 	/** The placeholder for a comparison value; Oracle converts it by the column's type. */
-	bindComparison?: (value: string, columnName: string) => string;
+	bindComparison?: (
+		value: string,
+		columnName: string,
+		bind: (value: unknown) => string,
+	) => string;
 	/**
 	 * How `contains` keeps LIKE's wildcards in its value literal. By default each is escaped
 	 * with `!` and an `ESCAPE '!'` clause; ClickHouse has no ESCAPE clause and always escapes
@@ -19,8 +23,6 @@ export interface FilterDialect {
 	 */
 	likeEscape?: "backslash" | "brackets";
 }
-
-const COMPARISONS = new Set(["=", "!=", ">", ">=", "<", "<="]);
 
 /** A `contains` value as a LIKE pattern that matches it anywhere, with its ESCAPE clause. */
 const containsPattern = (value: string, likeEscape: FilterDialect["likeEscape"]) => {
@@ -34,16 +36,17 @@ const containsPattern = (value: string, likeEscape: FilterDialect["likeEscape"])
 };
 
 /**
- * One condition per filter; unknown operators are skipped. Values go through `bind`.
- * `is null` / `is not null` take no value; `contains` / `not contains` match the value
- * anywhere in the column, ignoring case, with LIKE's wildcards in it taken literally.
+ * One condition per filter. Values go through `bind`. `is null` / `is not null` take no value;
+ * `contains` / `not contains` match the value anywhere in the column, ignoring case, with LIKE's
+ * wildcards in it taken literally.
  */
 export function buildFilterConditions(
 	filters: FilterType[],
-	bind: (value: string) => string,
+	bind: (value: unknown) => string,
 	dialect: FilterDialect,
 ): string[] {
-	const bindComparison = dialect.bindComparison ?? bind;
+	const bindComparison = (value: string, columnName: string) =>
+		dialect.bindComparison?.(value, columnName, bind) ?? bind(value);
 
 	const likeSql = (
 		operand: string,
@@ -53,55 +56,64 @@ export function buildFilterConditions(
 		escape = "",
 	) => {
 		const keyword = not ? "NOT LIKE" : "LIKE";
+		const placeholder = bind(pattern);
 
 		if (!ignoreCase || dialect.ilike === "like")
-			return `${operand} ${keyword} ${bind(pattern)}${escape}`;
+			return `${operand} ${keyword} ${placeholder}${escape}`;
 
 		switch (dialect.ilike) {
 			case "keyword":
-				return `${operand} ${not ? "NOT ILIKE" : "ILIKE"} ${bind(pattern)}${escape}`;
+				return `${operand} ${not ? "NOT ILIKE" : "ILIKE"} ${placeholder}${escape}`;
 			case "nocase":
-				return `${operand} ${keyword} ${bind(pattern)} COLLATE NOCASE${escape}`;
+				return `${operand} ${keyword} ${placeholder} COLLATE NOCASE${escape}`;
 			case "upper":
-				return `UPPER(${operand}) ${keyword} UPPER(${bind(pattern)})${escape}`;
+				return `UPPER(${operand}) ${keyword} UPPER(${placeholder})${escape}`;
 		}
 	};
 
-	return filters.flatMap(({ columnName, operator, value }) => {
+	return filters.map(({ columnName, operator, value }) => {
 		const col = dialect.quote(columnName);
 		const isNull = value.toLowerCase() === "null";
+		const operand = () => dialect.likeOperand?.(col, columnName) ?? col;
 
-		if (COMPARISONS.has(operator))
-			return [`${col} ${operator} ${bindComparison(value, columnName)}`];
+		switch (operator) {
+			case "=":
+			case "!=":
+			case ">":
+			case ">=":
+			case "<":
+			case "<=":
+				return `${col} ${operator} ${bindComparison(value, columnName)}`;
+			case "is null":
+				return `${col} IS NULL`;
+			case "is not null":
+				return `${col} IS NOT NULL`;
+			// `is` / `is not` with the value "null" predate `is null` / `is not null`; saved and
+			// shared filters still use them.
+			case "is":
+				return isNull ? `${col} IS NULL` : `${col} = ${bindComparison(value, columnName)}`;
+			case "is not":
+				return isNull
+					? `${col} IS NOT NULL`
+					: `${col} != ${bindComparison(value, columnName)}`;
+			case "contains":
+			case "not contains": {
+				const { pattern, escape } = containsPattern(value, dialect.likeEscape);
 
-		if (operator === "is null") return [`${col} IS NULL`];
+				return likeSql(operand(), operator === "not contains", true, pattern, escape);
+			}
 
-		if (operator === "is not null") return [`${col} IS NOT NULL`];
-
-		// `is` / `is not` with the value "null" predate `is null` / `is not null`; saved and
-		// shared filters still use them.
-		if (operator === "is")
-			return [isNull ? `${col} IS NULL` : `${col} = ${bindComparison(value, columnName)}`];
-
-		if (operator === "is not")
-			return [
-				isNull ? `${col} IS NOT NULL` : `${col} != ${bindComparison(value, columnName)}`,
-			];
-
-		const operand = dialect.likeOperand?.(col, columnName) ?? col;
-		const contains = /^(not )?contains$/.exec(operator);
-
-		if (contains) {
-			const { pattern, escape } = containsPattern(value, dialect.likeEscape);
-
-			return [likeSql(operand, Boolean(contains[1]), true, pattern, escape)];
+			case "like":
+			case "not like":
+			case "ilike":
+			case "not ilike":
+				return likeSql(
+					operand(),
+					operator.startsWith("not "),
+					operator.endsWith("ilike"),
+					value,
+				);
 		}
-
-		const like = /^(not )?(i)?like$/.exec(operator);
-
-		if (!like) return [];
-
-		return [likeSql(operand, Boolean(like[1]), Boolean(like[2]), value)];
 	});
 }
 

@@ -1,20 +1,27 @@
 import { cn } from "@db-studio/ui/utils";
-import { flexRender, type Row, type TableMeta, type TableState } from "@tanstack/react-table";
+import {
+	type Cell,
+	type ColumnSizingState,
+	flexRender,
+	type Row,
+	type TableMeta,
+} from "@tanstack/react-table";
 import type { VirtualItem } from "@tanstack/react-virtual";
 import { Maximize2 } from "lucide-react";
 import { memo } from "react";
-import { CopyButton } from "@/components/copy-button";
-import type { TableRecord } from "@/features/tables/table.type";
-import { formatCellValue } from "@/utils/format-cell-value";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useLiveModeStore } from "../stores/live-mode.store";
+import { SELECT_COLUMN_ID } from "./table-selector";
 
 interface TableBodyRowProps {
 	row: Row<TableRecord>;
-	/**
-	 * Not read here, but what the cells read through the table: selection, column sizes and
-	 * order, the focused and edited cell. New values re-render the row.
-	 */
-	tableState: TableState;
+	/** The row's cells in column order; new when the columns change. */
+	cells: Cell<TableRecord, unknown>[];
+	/** Not read here, but what the row selector shows. */
+	isSelected: boolean;
+	/** Not read here, but what each cell's width reads through its column. */
+	columnSizing: ColumnSizingState;
+	/** What the cells read through the table: the focused, edited and selected cells. */
 	tableMeta: TableMeta<TableRecord> | undefined;
 	virtualColumns: VirtualItem[];
 	virtualPaddingLeft: number | undefined;
@@ -24,12 +31,10 @@ interface TableBodyRowProps {
 	isMenuOpen: boolean;
 }
 
-/**
- * Memoized so a vertical scroll renders only the rows coming into view; before, every visible
- * row and cell re-rendered on each scroll frame.
- */
+/** Memoized so a vertical scroll renders only the rows coming into view. */
 export const TableBodyRow = memo(function TableBodyRow({
 	row,
+	cells,
 	tableMeta,
 	virtualColumns,
 	virtualPaddingLeft,
@@ -37,9 +42,7 @@ export const TableBodyRow = memo(function TableBodyRow({
 	virtualRow,
 	isMenuOpen,
 }: TableBodyRowProps) {
-	const visibleCells = row.getVisibleCells();
-	const { highlightedRowIds } = useLiveModeStore();
-	const isRowHighlighted = highlightedRowIds.has(row.id);
+	const isRowHighlighted = useLiveModeStore((state) => state.highlightedRowIds.has(row.id));
 
 	return (
 		<tr
@@ -52,27 +55,25 @@ export const TableBodyRow = memo(function TableBodyRow({
 					"bg-emerald-500/15 dark:bg-emerald-500/20 transition-colors duration-1000 ease-in-out",
 			)}
 			style={{
+				height: virtualRow.size,
 				transform: `translateY(${virtualRow.start}px)`, //this should always be a `style` as it changes on scroll
 			}}
 		>
 			{virtualPaddingLeft ? (
-				// fake empty column to the left for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingLeft }} />
 			) : null}
 			{virtualColumns.map((vc) => {
-				const cell = visibleCells[vc.index];
+				const cell = cells[vc.index];
 
 				return (
 					<td
 						key={cell.id}
-						data-column-id={vc.index === 0 ? undefined : cell.column.id}
-						className="group relative flex border-r border-border h-8"
-						style={{
-							width: vc.index === 0 ? "64px" : cell.column.getSize(),
-						}}
+						data-column-id={cell.column.id === SELECT_COLUMN_ID ? undefined : cell.column.id}
+						className="group relative flex self-stretch border-r border-border"
+						style={{ width: cell.column.getSize() }}
 					>
 						{flexRender(cell.column.columnDef.cell, cell.getContext())}
-						{vc.index === 0 ? (
+						{cell.column.id === SELECT_COLUMN_ID && (
 							<button
 								type="button"
 								// Space opens row details from the focused cell, so the button stays off the Tab order.
@@ -84,18 +85,11 @@ export const TableBodyRow = memo(function TableBodyRow({
 							>
 								<Maximize2 className="size-3.5!" />
 							</button>
-						) : (
-							// Shown on hover only; the keyboard copies the focused cell with Ctrl+C.
-							<CopyButton
-								value={formatCellValue(cell.getValue())}
-								tabIndex={-1}
-							/>
 						)}
 					</td>
 				);
 			})}
 			{virtualPaddingRight ? (
-				// fake empty column to the right for virtualization scroll padding
 				<td style={{ display: "flex", width: virtualPaddingRight }} />
 			) : null}
 		</tr>

@@ -1,81 +1,49 @@
 import { ScrollArea } from "@db-studio/ui/scroll-area";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@db-studio/ui/select";
-import { useQueryState } from "nuqs";
-import { useMemo } from "react";
+import { useState } from "react";
+import { SidebarSchemaSelect } from "@/components/sidebar-schema-select";
 import { SidebarListTables } from "@/components/sidebar/sidebar-list-tables";
 import { SidebarSearchTables } from "@/components/sidebar/sidebar-search-tables";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSchemaChoice } from "@/hooks/use-schema-choice";
 import { useTablesList } from "@/hooks/use-tables-list";
+import { useDatabaseStore } from "@/stores/database.store";
 import { CONSTANTS } from "@/utils/constants";
 
-const SidebarSchemaDropdown = () => {
-	const [selectedSchema, setSelectedSchema] = useQueryState(CONSTANTS.ACTIVE_SCHEMA, {
-		defaultValue: CONSTANTS.ALL_SCHEMAS,
-	});
+export const SidebarContentTablesList = () => {
+	const { selectedDatabase } = useDatabaseStore();
 
-	const engine = useDatabaseEngine();
-	const { tablesList = [] } = useTablesList();
-
-	const schemas = useMemo(
-		() =>
-			Array.from(
-				new Set(
-					tablesList.reduce<string[]>((acc, table) => {
-						if (table.schemaName) acc.push(table.schemaName);
-
-						return acc;
-					}, []),
-				),
-			).sort(),
-		[tablesList],
-	);
-
-	const showSchemaDropdown = (engine?.schemaSelector ?? false) && schemas.length > 1;
-
-	if (!showSchemaDropdown) return null;
-
-	return (
-		<div className="px-3 pt-3">
-			<Select
-				value={selectedSchema}
-				onValueChange={setSelectedSchema}
-			>
-				<SelectTrigger
-					variant="outline"
-					className="h-8! w-full justify-between rounded-sm"
-				>
-					<SelectValue placeholder="Select schema" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value={CONSTANTS.ALL_SCHEMAS}>All schemas</SelectItem>
-					{schemas.map((schema) => (
-						<SelectItem
-							key={schema}
-							value={schema}
-						>
-							{schema}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
-		</div>
-	);
+	return <TablesList key={selectedDatabase} />;
 };
 
-export const SidebarContentTablesList = () => {
+// The filters live here, not in the URL: table links replace the whole search.
+const TablesList = () => {
+	const [search, setSearch] = useState("");
+	const [selectedSchema, setSelectedSchema] = useState<string>(CONSTANTS.ALL_SCHEMAS);
+	const { tablesList = [] } = useTablesList();
+
+	const { schemas, showDropdown, schema, schemaPrefix, inSchema } = useSchemaChoice(
+		tablesList,
+		selectedSchema,
+	);
+
 	return (
 		<>
-			<SidebarSchemaDropdown />
-			<SidebarSearchTables />
-			{/* Radix wraps the list in a `display: table` div that widens to the longest name and pushes the row counts off-screen. */}
-			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full [&_[data-slot=scroll-area-viewport]>div]:block!">
-				<SidebarListTables />
+			{showDropdown && (
+				<SidebarSchemaSelect
+					schemas={schemas}
+					value={schema}
+					onChange={setSelectedSchema}
+				/>
+			)}
+			<SidebarSearchTables
+				search={search}
+				onSearchChange={setSearch}
+			/>
+			<ScrollArea className="flex-1 overflow-y-auto pb-3 block h-full w-full">
+				<SidebarListTables
+					search={search.trim()}
+					schemaPrefix={schemaPrefix}
+					inSchema={inSchema}
+				/>
 			</ScrollArea>
 		</>
 	);

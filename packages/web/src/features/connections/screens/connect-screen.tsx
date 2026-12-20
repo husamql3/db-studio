@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { ConnectUrlForm } from "../components/connect-url-form";
 import {
 	DiscoveredConnections,
@@ -36,9 +37,9 @@ const useOpenRequestedConnection = (openId: string | undefined) => {
 
 /** The first page without a connection, and where every connection is managed. */
 export const ConnectScreen = ({ openId }: { openId?: string }) => {
-	const { active, connections } = useConnections();
-	const activeName = connections.find((c) => c.id === active?.id)?.name;
-	const [prefill, setPrefill] = useState<{ engineId: string; port: number }>();
+	const active = useActiveConnection();
+	const { activeEntry, connections } = useConnections();
+	const [prefill, setPrefill] = useState<{ scheme: string; port: number }>();
 	useOpenRequestedConnection(openId);
 
 	return (
@@ -57,7 +58,7 @@ export const ConnectScreen = ({ openId }: { openId?: string }) => {
 						className="ml-auto flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
 					>
 						<ArrowLeft className="size-3.5" />
-						Back to {activeName ?? "the open connection"}
+						Back to {activeEntry?.name ?? "the open connection"}
 					</Link>
 				)}
 			</header>
@@ -76,10 +77,10 @@ export const ConnectScreen = ({ openId }: { openId?: string }) => {
 							{connections.length > 0 && <TrySampleDatabaseButton variant="ghost" />}
 						</div>
 						<ConnectUrlForm
-							key={prefill && `${prefill.engineId}:${prefill.port}`}
+							key={prefill && `${prefill.scheme}:${prefill.port}`}
 							prefill={
 								prefill && {
-									engineId: prefill.engineId,
+									scheme: prefill.scheme,
 									fields: { host: FOUND_SERVER_HOST, port: String(prefill.port) },
 								}
 							}
@@ -89,7 +90,7 @@ export const ConnectScreen = ({ openId }: { openId?: string }) => {
 						onPickServer={({ dbType, port }) => {
 							const engine = FORM_ENGINES.find((e) => dbTypeFromProtocol(e.scheme) === dbType);
 
-							if (engine) setPrefill({ engineId: engine.id, port });
+							if (engine) setPrefill({ scheme: engine.scheme, port });
 						}}
 					/>
 					<SavedConnectionsTable />

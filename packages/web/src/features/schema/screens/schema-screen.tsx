@@ -5,31 +5,30 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Link as LinkIcon } from "lucide-react";
 import { useMemo } from "react";
-import { CopyButton } from "@/components/copy-button";
+import { copyCellAccessory } from "@/components/copy-button";
 import { TableSubScreen } from "@/components/table-sub-screen";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { useSchemaLockReason } from "@/features/connections";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import type { TableRef } from "@/utils/table-id";
 import { AddColumnForm } from "../components/add-column-form";
+import { DropColumnDialog } from "../components/drop-column-dialog";
 import { EditColumnForm } from "../components/edit-column-form";
+import { RenameColumnDialog } from "../components/rename-column-dialog";
 import { SchemaRowActions } from "../components/schema-row-actions";
 import { TypeBadge } from "../components/type-badge";
 
-export const SchemaScreen = ({ tableName }: { tableName: string }) => {
+export const SchemaScreen = (table: TableRef) => {
 	const {
 		tableCols,
 		isLoadingTableCols,
 		isRefetchingTableCols,
 		errorTableCols,
 		refetchTableCols,
-	} = useTableCols({ tableName, schemaName: useTableSchemaName() });
+	} = useTableCols(table);
 
 	const { openOverlay } = useOverlayStore();
-	const canMutateSchema = useDatabaseEngine()?.schemaMutation !== false;
-	const readOnly = useIsReadOnlyConnection();
+	const schemaLock = useSchemaLockReason();
 
 	const columns = useMemo<ColumnDef<ColumnInfoSchemaType>[]>(
 		() => [
@@ -159,44 +158,39 @@ export const SchemaScreen = ({ tableName }: { tableName: string }) => {
 				header: "",
 				cell: ({ row }) => (
 					<div className="flex justify-center items-center">
-						<SchemaRowActions
-							col={row.original}
-							tableName={tableName}
-						/>
+						<SchemaRowActions col={row.original} />
 					</div>
 				),
 				size: 50,
 				enableResizing: false,
 			},
 		],
-		[tableName],
+		[],
 	);
 
 	return (
 		<TableSubScreen
-			tableName={tableName}
+			{...table}
 			subject="schema"
 			isLoading={isLoadingTableCols}
 			error={errorTableCols}
 			refetch={refetchTableCols}
 			isRefetching={isRefetchingTableCols}
-			action={
-				canMutateSchema
-					? {
-							label: "Add Column",
-							onClick: () => openOverlay("schema.add-column"),
-							disabledReason: readOnly ? READ_ONLY_REASON : undefined,
-						}
-					: undefined
-			}
+			action={{
+				label: "Add Column",
+				onClick: () => openOverlay("schema.add-column"),
+				disabledReason: schemaLock,
+			}}
 		>
 			<DataGrid
 				columns={columns}
 				data={tableCols ?? []}
-				renderCellAccessory={(value) => <CopyButton value={formatCellValue(value)} />}
+				renderCellAccessory={copyCellAccessory}
 			/>
-			<AddColumnForm tableName={tableName} />
-			<EditColumnForm tableName={tableName} />
+			<AddColumnForm {...table} />
+			<EditColumnForm {...table} />
+			<RenameColumnDialog {...table} />
+			<DropColumnDialog {...table} />
 		</TableSubScreen>
 	);
 };

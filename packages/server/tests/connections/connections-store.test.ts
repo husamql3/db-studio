@@ -6,22 +6,19 @@
  * 2. A rotated password creates a second entry instead of updating the first, which keeps the
  *    stale password and loses the user's name and color.
  * 3. Two databases on the same server collapse into one entry because identity ignores the path.
- * 4. A relative SQLite or DuckDB path is saved as given, so it opens another file (or none) when
- *    the CLI starts from a different directory.
- * 5. The file or its directory is readable by other users.
- * 6. A missing file throws instead of reading as an empty list.
- * 7. A default name is unreadable: not `host/database` for a server, not the file name for a file.
- * 8. Two connections recorded at the same moment overwrite each other, losing one.
- * 9. Renaming or deleting an unknown id silently succeeds.
- * 10. A password with an unencoded `@` is masked only up to that `@`, leaking the rest.
- * 11. A percent-encoded parameter name (`%61uthToken`) slips past the mask, though the driver
+ * 4. The file or its directory is readable by other users.
+ * 5. A missing file throws instead of reading as an empty list.
+ * 6. A default name is unreadable: not `host/database` for a server, not the file name for a file.
+ * 7. Two connections recorded at the same moment overwrite each other, losing one.
+ * 8. Renaming or deleting an unknown id silently succeeds.
+ * 9. A password with an unencoded `@` is masked only up to that `@`, leaking the rest.
+ * 10. A percent-encoded parameter name (`%61uthToken`) slips past the mask, though the driver
  *     decodes it and reads the token.
  */
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { normalizeConnectionUrl } from "@/connection-url.js";
 import {
 	defaultConnectionName,
 	deleteSavedConnection,
@@ -88,25 +85,6 @@ describe("maskConnectionUrl", () => {
 	});
 });
 
-describe("normalizeConnectionUrl", () => {
-	it("resolves a relative SQLite or DuckDB path against the working directory", () => {
-		expect(normalizeConnectionUrl("sqlite://./data/app.db", "/home/me/project")).toBe(
-			"sqlite:///home/me/project/data/app.db",
-		);
-		expect(normalizeConnectionUrl("duckdb://warehouse.duckdb", "/srv")).toBe(
-			"duckdb:///srv/warehouse.duckdb",
-		);
-	});
-
-	it("keeps absolute paths, in-memory SQLite and server URLs as they are", () => {
-		expect(normalizeConnectionUrl("sqlite:///abs/app.db", "/x")).toBe("sqlite:///abs/app.db");
-		expect(normalizeConnectionUrl("sqlite://:memory:", "/x")).toBe("sqlite://:memory:");
-		expect(normalizeConnectionUrl("  postgres://u:p@h/db  ", "/x")).toBe(
-			"postgres://u:p@h/db",
-		);
-	});
-});
-
 describe("defaultConnectionName", () => {
 	it("names a server connection host/database", () => {
 		expect(defaultConnectionName("postgres://u:p@db.example.com:5432/app")).toBe(
@@ -169,7 +147,7 @@ describe("saved connections file", () => {
 
 	it("writes the file readable by the owner only, inside an owner-only directory", async () => {
 		await recordConnection("postgres://u:p@h/db");
-		const configDir = process.env.DB_STUDIO_CONFIG_DIR as string;
+		const configDir = join(dir, ".dbstudio");
 		expect((await stat(join(configDir, "connections.json"))).mode & 0o777).toBe(0o600);
 		expect((await stat(configDir)).mode & 0o777).toBe(0o700);
 		expect(

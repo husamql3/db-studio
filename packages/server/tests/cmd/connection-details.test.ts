@@ -19,4 +19,11 @@ describe("database connection details", () => {
 	])("uses the %s alias default port for %s", (_type, url, destination) => {
 		expect(getDatabaseConnectionDetails(url)?.destination).toBe(destination);
 	});
+
+	it.each([
+		["Cloudflare D1", "d1://account-id/database-id", "Cloudflare D1"],
+		["libSQL", "libsql://app-org.turso.io", "app-org.turso.io"],
+	])("names a hosted %s database by its service or host", (_service, url, destination) => {
+		expect(getDatabaseConnectionDetails(url)?.destination).toBe(destination);
+	});
 });

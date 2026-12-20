@@ -4,7 +4,8 @@ import { rmSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { databaseName, requireDatabaseUrl, writeArtifact } from "./lib.js";
+import { currentDatabaseSchema } from "@db-studio/shared/types";
+import { appRequest, dataOf, requireDatabaseUrl, writeArtifact } from "./lib.js";
 
 // Regression for DB-STUDIO-SERVER-V: read-only writes answered 500 and went to Sentry.
 // Query-runner inserts, grid inserts/edits/deletes/force deletes/bulk inserts and table deletion
@@ -12,11 +13,6 @@ import { databaseName, requireDatabaseUrl, writeArtifact } from "./lib.js";
 // Runs against PostgreSQL, MySQL or DuckDB:
 //   DATABASE_URL=<url> bunx tsx e2e/read-only-writes.ts
 const { url: databaseUrl, dbType } = requireDatabaseUrl("pg", "mysql", "duckdb");
-
-const db =
-	dbType === "duckdb"
-		? path.parse(new URL(databaseUrl).pathname).name
-		: databaseName(databaseUrl);
 
 // Saving connections must not touch the user's ~/.dbstudio.
 const configDir = await mkdtemp(path.join(tmpdir(), "dbstudio-e2e-"));
@@ -35,17 +31,10 @@ let tableCreated = false;
 const evidence: Record<string, unknown> = {};
 
 const call = async (connectionId: string, method: string, route: string, body?: unknown) => {
-	const headers: Record<string, string> = { "X-Connection-Id": connectionId };
-
-	if (body) headers["Content-Type"] = "application/json";
-
-	const response = await app.handle(
-		new Request(new URL(`/api/${dbType}${route}`, "http://localhost"), {
-			method,
-			headers,
-			body: body ? JSON.stringify(body) : undefined,
-		}),
-	);
+	const response = await appRequest(app, method, `/api/${dbType}${route}`, {
+		body,
+		connectionId,
+	});
 
 	const { requestId: _requestId, ...json } = (await response.json()) as Record<
 		string,
@@ -60,6 +49,12 @@ const query = (connectionId: string, sql: string) =>
 
 const writable = await connect(databaseUrl);
 const [saved] = await listSavedConnections();
+
+const current = await appRequest(app, "GET", "/api/databases/current", {
+	connectionId: writable,
+});
+
+const { db } = dataOf(currentDatabaseSchema, await current.json());
 
 try {
 	const created = await query(
@@ -87,7 +82,7 @@ try {
 		`/records?${new URLSearchParams({ db })}`,
 		{
 			tableName: TABLE,
-			primaryKey: "id",
+			primaryKeys: ["id"],
 			updates: [{ rowData: { id: 1 }, columnName: "label", value: "changed" }],
 		},
 	);

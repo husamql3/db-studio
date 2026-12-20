@@ -1,5 +1,7 @@
-export { Chat } from "./components/chat";
+export { AiSettingsSection } from "./components/ai-settings-section";
 
-export { askAssistant, draftQueryWithAssistant } from "./stores/assistant-request.store";
+export { AssistantSidebar, preloadAssistant } from "./components/assistant-sidebar";
+
+export { useAssistantStatus } from "./hooks/use-assistant-status";
 
 export { ASSISTANT_SHORTCUT_LABEL } from "./utils/shortcut";

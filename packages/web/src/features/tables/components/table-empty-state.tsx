@@ -1,13 +1,12 @@
 import { Button } from "@db-studio/ui/button";
 import { Plus } from "lucide-react";
-import { useConnections } from "@/features/connections";
 import { openAddRecord } from "@/features/records";
-import { useTableFilters } from "../hooks/use-grid-page";
+import { useGridUrl } from "../hooks/use-grid-url";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
 
 export const TableEmptyState = ({ tableName }: { tableName: string }) => {
-	const { filters, applyFilters } = useTableFilters();
-	const { connections, active } = useConnections();
-	const isReadOnly = connections.find((c) => c.id === active?.id)?.readOnly ?? false;
+	const { filters, applyFilters } = useGridUrl();
+	const { insertReason } = useTableCapabilities();
 
 	if (filters.length > 0) {
 		return (
@@ -27,7 +26,7 @@ export const TableEmptyState = ({ tableName }: { tableName: string }) => {
 	return (
 		<div className="flex-1 flex flex-col items-center justify-center gap-3">
 			<div className="text-sm text-muted-foreground">No rows in "{tableName}"</div>
-			{!isReadOnly && (
+			{!insertReason && (
 				<Button
 					type="button"
 					variant="outline"

@@ -8,25 +8,20 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export const useRenameColumn = ({
 	tableName,
 	schemaName,
 	columnName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	columnName: string;
 }) => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: renameColumnMutation, isPending: isRenamingColumn } = useMutation<
-		string,
-		ApiError,
-		RenameColumnSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: renameColumnMutation, isPending: isRenamingColumn } = useMutation({
+		mutationFn: async (data: RenameColumnSchemaType) => {
 			const res = await renameColumnRequest({
 				tableName,
 				schemaName,
@@ -42,14 +37,18 @@ export const useRenameColumn = ({
 		},
 	});
 
-	const renameColumn = async (data: RenameColumnSchemaType) =>
+	const renameColumn = (data: RenameColumnSchemaType) =>
 		toast
 			.promise(renameColumnMutation(data), {
 				loading: "Renaming column...",
 				success: (message) => message || "Column renamed successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to rename column"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		renameColumn,

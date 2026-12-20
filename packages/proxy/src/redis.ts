@@ -13,7 +13,10 @@ const getRedis = (): Redis =>
 		token: env.UPSTASH_REDIS_REST_TOKEN,
 	}));
 
-export const getRedisStore = (prefix: string): RedisStore => {
+/** The limiter's store for `prefix`, or `undefined` when Upstash is not configured (no limits). */
+export const getRedisStore = (prefix: string): RedisStore | undefined => {
+	if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) return undefined;
+
 	let store = redisStores.get(prefix);
 
 	if (!store) {

@@ -94,12 +94,16 @@ const SecretInput = ({
  * percent-encoded) and connected through the same flow as a pasted URL.
  */
 export const ConnectFieldsForm = ({
+	scheme,
+	onSchemeChange,
 	onConnect,
 	onCancel,
 	isConnecting,
 	onEdit,
 	initial,
 }: {
+	scheme: string;
+	onSchemeChange: (scheme: string) => void;
 	onConnect: (url: string) => void;
 	/** Stops waiting for the test in flight. */
 	onCancel: () => void;
@@ -107,17 +111,12 @@ export const ConnectFieldsForm = ({
 	/** Called on every change, to clear a previous failure. */
 	onEdit: () => void;
 	/** Filled in from a server found on this machine; the password field takes focus. */
-	initial?: { engineId: string; fields: Partial<ConnectionFields> };
+	initial?: Partial<ConnectionFields>;
 }) => {
 	const id = useId();
-	const [engineId, setEngineId] = useState<string>(initial?.engineId ?? FORM_ENGINES[0].id);
-
-	const [fields, setFields] = useState<ConnectionFields>({
-		...EMPTY_FIELDS,
-		...initial?.fields,
-	});
-
-	const engine = FORM_ENGINES.find((e) => e.id === engineId) ?? FORM_ENGINES[0];
+	const [fields, setFields] = useState<ConnectionFields>({ ...EMPTY_FIELDS, ...initial });
+	const engine = FORM_ENGINES.find((e) => e.scheme === scheme) ?? FORM_ENGINES[0];
+	const exampleHost = /^[^:]+:\/\/([^/?]*)/.exec(engine.example)?.[1];
 
 	const set = (patch: Partial<ConnectionFields>) => {
 		setFields({ ...fields, ...patch });
@@ -153,9 +152,9 @@ export const ConnectFieldsForm = ({
 				className="col-span-2"
 			>
 				<Select
-					value={engine.id}
+					value={engine.scheme}
 					onValueChange={(value) => {
-						setEngineId(value);
+						onSchemeChange(value);
 						onEdit();
 					}}
 				>
@@ -169,8 +168,8 @@ export const ConnectFieldsForm = ({
 					<SelectContent>
 						{FORM_ENGINES.map((e) => (
 							<SelectItem
-								key={e.id}
-								value={e.id}
+								key={e.scheme}
+								value={e.scheme}
 							>
 								{e.label}
 							</SelectItem>
@@ -214,13 +213,13 @@ export const ConnectFieldsForm = ({
 						/>
 					</Field>
 					<Field
-						label={"databaseLabel" in engine ? engine.databaseLabel : "Database"}
+						label={engine.databaseLabel ?? "Database"}
 						htmlFor={`${id}-database`}
-						className={"tls" in engine ? "col-span-4" : "col-span-6"}
+						className={engine.tls ? "col-span-4" : "col-span-6"}
 					>
 						{text("database")}
 					</Field>
-					{"tls" in engine && (
+					{engine.tls && (
 						<div className="col-span-2 flex items-end">
 							<Label className="flex h-8 items-center gap-2">
 								<Switch
@@ -248,14 +247,14 @@ export const ConnectFieldsForm = ({
 				</Field>
 			)}
 
-			{engine.kind === "libsql" && (
+			{engine.kind === "hosted" && (
 				<>
 					<Field
 						label="Database host"
 						htmlFor={`${id}-host`}
 						className="col-span-4"
 					>
-						{text("host", "my-db-my-org.turso.io")}
+						{text("host", exampleHost)}
 					</Field>
 					<Field
 						label="Auth token"
@@ -271,7 +270,7 @@ export const ConnectFieldsForm = ({
 				</>
 			)}
 
-			{engine.kind === "d1" && (
+			{engine.kind === "service" && (
 				<>
 					<Field
 						label="Account ID"
