@@ -30,6 +30,7 @@ export const changelog: ChangelogItem[] = [
 		title: "First queries and easier connections",
 		features: [
 			{ text: "Run an example query in an empty database without replacing your draft" },
+			{ text: "Run only the selected text in the Query Runner" },
 		],
 		improvements: [
 			{ text: "Open the first table with rows when you connect" },
