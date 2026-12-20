@@ -75,9 +75,13 @@ const RedisKeyScreen = () => {
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
 
-	const [conflictOperation, setConflictOperation] = useState<
-		KeyActionSchemaType["operation"] | null
-	>(null);
+	// A conflict belongs to the key it happened on: Overwrite must never write to another key.
+	const [conflict, setConflict] = useState<{
+		key: string;
+		operation: KeyActionSchemaType["operation"];
+	} | null>(null);
+
+	const conflictOperation = conflict?.key === selectedKey ? conflict.operation : null;
 
 	const command = detail ? redisReadCommand(detail) : null;
 	const mergedDetail = useMemo(() => pages && mergePages(pages), [pages]);
@@ -95,14 +99,14 @@ const RedisKeyScreen = () => {
 		});
 
 		if (result === "conflict") {
-			setConflictOperation(operation);
+			setConflict({ key: selectedKey, operation });
 
 			return false;
 		}
 
 		if (!result) return false;
 
-		setConflictOperation(null);
+		setConflict(null);
 
 		if (result.deleted) setSelectedKey(null);
 		else if (redisKeyParam(result.key.base64) !== selectedKey)
@@ -199,7 +203,7 @@ const RedisKeyScreen = () => {
 						<Button
 							variant="outline"
 							onClick={() => {
-								setConflictOperation(null);
+								setConflict(null);
 								query.refetch();
 							}}
 						>

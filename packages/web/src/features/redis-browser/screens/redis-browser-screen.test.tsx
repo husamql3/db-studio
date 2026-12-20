@@ -3,6 +3,7 @@ import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useQueryState } from "nuqs";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
@@ -10,6 +11,7 @@ import { useOverlayStore } from "@/stores/overlay.store";
 import { useRunnerRequestStore } from "@/stores/runner-request.store";
 import { fakeServer, type SentRequest } from "../../../../tests/api";
 import { connectTo } from "../../../../tests/connection";
+import { SELECTED_KEY_PARAM } from "../hooks/use-redis-browser";
 import { encodeTextValue } from "../utils/redis-value-codec";
 import { RedisBrowserScreen } from "./redis-browser-screen";
 
@@ -185,6 +187,76 @@ describe("Rename key", () => {
 			expect(screen.getByRole("button", { name: "Rename key" })).toBeEnabled(),
 		);
 		expect(screen.queryByText("Revision conflict")).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Overwrite" })).not.toBeInTheDocument();
+	});
+});
+
+describe("Revision conflict", () => {
+	const stringKey = (name: string): KeyDetailsResultSchemaType => ({
+		key: encodeTextValue(name),
+		type: "string",
+		ttlMs: -1,
+		memoryBytes: 64,
+		length: 1,
+		revision: `rev-${name}`,
+		value: { kind: "string", value: encodeTextValue("x"), truncated: false },
+		nextCursor: null,
+		hasMore: false,
+	});
+
+	/** Selects another key, as the key navigator does. */
+	const SelectKey = ({ name }: { name: string }) => {
+		const [, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
+
+		return (
+			<button
+				type="button"
+				onClick={() => void setSelectedKey(encodeTextValue(name).base64)}
+			>
+				Select {name}
+			</button>
+		);
+	};
+
+	// Overwrite sent the pending change of the key that conflicted to the key selected next.
+	it("drops a conflict when another key is selected", async () => {
+		const a = stringKey("a");
+		const b = stringKey("b");
+
+		const sent = fakeServer({
+			[`GET /keys/${a.key.base64}`]: { data: { data: a } },
+			[`GET /keys/${b.key.base64}`]: { data: { data: b } },
+			[`POST /keys/${a.key.base64}/actions`]: {
+				status: 412,
+				data: { error: "The key changed since it was read" },
+			},
+		});
+
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<NuqsTestingAdapter
+					searchParams={{ key: a.key.base64 }}
+					hasMemory
+				>
+					<TooltipProvider>
+						<SelectKey name="b" />
+						<RedisBrowserScreen />
+					</TooltipProvider>
+				</NuqsTestingAdapter>
+			</QueryClientProvider>,
+		);
+
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole("button", { name: "Edit" }));
+		const name = screen.getByRole("textbox", { name: "Rename key" });
+		await user.clear(name);
+		await user.type(name, "c{Enter}");
+		await screen.findByRole("button", { name: "Overwrite" });
+
+		await user.click(screen.getByRole("button", { name: "Select b" }));
+		await waitFor(() => expect(sent.some(({ url }) => url.endsWith(b.key.base64))).toBe(true));
+		await screen.findByRole("button", { name: "Edit" });
+
 		expect(screen.queryByRole("button", { name: "Overwrite" })).not.toBeInTheDocument();
 	});
 });
