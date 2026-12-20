@@ -26,6 +26,16 @@ describe("POST /:dbType/query", () => {
 		expect(res.status).toBe(400);
 	});
 
+	// SQLite names a missing column of an INSERT in its own words, which answered 500.
+	it("answers 400 for a missing column of an INSERT", async () => {
+		const res = await sqlite.request("/sqlite/query?db=main", {
+			method: "POST",
+			body: { query: "INSERT INTO users (missing) VALUES (1)" },
+		});
+
+		expect(res.status).toBe(400);
+	});
+
 	it("runs a query with both", async () => {
 		const res = await sqlite.request("/sqlite/query?db=main", {
 			method: "POST",
