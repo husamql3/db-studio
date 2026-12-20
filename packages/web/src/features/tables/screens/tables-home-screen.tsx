@@ -36,13 +36,13 @@ export const TablesHomeScreen = () => {
 	return (
 		<main className="flex-1 flex flex-col items-center justify-center gap-4">
 			{errorTablesList ? (
-				<div
+				<p
 					role="alert"
-					className="max-w-md text-center text-sm"
+					title={errorTablesList.message}
+					className="max-w-md truncate text-sm text-muted-foreground"
 				>
-					<p className="font-medium">Connected, but couldn't load tables</p>
-					<p className="mt-1 text-muted-foreground wrap-anywhere">{errorTablesList.message}</p>
-				</div>
+					Couldn't load tables: {errorTablesList.message}
+				</p>
 			) : (
 				<p className="text-sm text-muted-foreground">No tables in this database</p>
 			)}
