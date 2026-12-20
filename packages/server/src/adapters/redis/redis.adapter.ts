@@ -86,11 +86,14 @@ const columnsOf = (type: RedisKeyType): ColumnInfoSchemaType[] => [
 	TTL_COLUMN,
 ];
 
-/** A grid `ttl` cell, in seconds, as a TTL in milliseconds; null for none. */
+/**
+ * A grid `ttl` cell, in seconds, as a TTL in whole milliseconds (PEXPIRE takes no fraction);
+ * null for none.
+ */
 const ttlMsOf = (ttl: unknown): number | null => {
 	const seconds = Number(ttl);
 
-	return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+	return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds * 1000) : null;
 };
 
 const keyOf = (key: unknown): string => {

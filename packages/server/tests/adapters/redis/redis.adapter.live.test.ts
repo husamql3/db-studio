@@ -6,7 +6,7 @@
  *   that already exists; a bulk insert miscounts or overwrites on conflict;
  * - a grid update of a collection merges instead of replacing, a key edit loses the value,
  *   a refused update deletes the key, or an update matched on another column than the key
- *   applies;
+ *   applies, or a fractional TTL fails the update after its value was replaced;
  * - grid rows of a type come back in the wrong shape (hash object, list array, zset pairs,
  *   stream summary), infinite scores read as 0, a cursor for one type-table is accepted by
  *   another, or paging a type-table skips or repeats keys;
@@ -155,6 +155,25 @@ describe.skipIf(!REDIS_URL)("RedisAdapter against a real Redis", () => {
 
 			expect(result.updatedCount).toBe(1);
 			expect(await raw.lrange("q", 0, -1)).toEqual(["a", "b"]);
+		});
+
+		// 0.0005 s was PEXPIRE 0.5, which Redis refused inside MULTI after the value was replaced,
+		// so the key lost its expiry and the request failed.
+		it("sets a fractional TTL in whole milliseconds along with the value", async () => {
+			await raw.set("s", "old", "EX", 100);
+
+			await adapter.updateRecords({
+				db: DB,
+				tableName: "strings",
+				primaryKeys: ["key"],
+				updates: [
+					{ rowData: { key: "s", value: "old", ttl: 100 }, columnName: "value", value: "new" },
+					{ rowData: { key: "s", value: "old", ttl: 100 }, columnName: "ttl", value: 50.0005 },
+				],
+			});
+
+			expect(await raw.get("s")).toBe("new");
+			expect(await raw.pttl("s")).toBeGreaterThan(45_000);
 		});
 
 		it("renames the key when the key column is edited, keeping the value", async () => {
