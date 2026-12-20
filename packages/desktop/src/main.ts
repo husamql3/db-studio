@@ -3,7 +3,7 @@ import { handleFileDialog } from "./file-dialog";
 import { createLogger } from "./log";
 import { startServer } from "./server";
 import { setupAutoUpdater } from "./updater";
-import { createWindow } from "./window";
+import { createWindow, installWindowRules } from "./window";
 
 // In dev Electron derives userData from package.json `name`; pin it to the packaged productName.
 app.setName("db-studio");
@@ -41,6 +41,7 @@ if (!app.requestSingleInstanceLock()) {
 				fail([`The server stopped unexpectedly (code ${code}).`, ...server.output].join("\n")),
 			);
 			url = server.url;
+			installWindowRules(url);
 			handleFileDialog(url);
 			openWindow();
 		} catch (error) {
