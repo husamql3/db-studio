@@ -107,7 +107,7 @@ bun run init-db:oracle  # Oracle
 bun run init-db:clickhouse # ClickHouse
 ```
 
-On macOS the scripts run their containers on OrbStack: they start it if it is stopped and use its `orbstack` Docker context without changing your global one. DuckDB needs no container.
+On macOS the scripts run their containers on OrbStack: they start it if it is stopped and use its `orbstack` Docker context without changing your global one. DuckDB and D1 need no container.
 
 A script starts its container if it exists and creates it otherwise. An existing container keeps the image and settings it was created with, so remove it (for example `docker rm -f db-studio-pg`) to apply a new `DB_IMAGE`.
 
@@ -184,6 +184,8 @@ bun run dev:desktop # Desktop app (builds the server, then launches Electron)
 ### Running Tests
 
 We use Vitest to run our test suite through Turborepo. Please avoid running bare `bun test`, as Vitest handles our path aliases and mocking setup.
+
+We verify changes with end-to-end runs against a real database rather than unit tests written after the code; see the [E2E scripts](packages/server/e2e/README.md). Add a unit test only as a regression test that fails before your fix, or for isolated logic as described under [Testing in AGENTS.md](AGENTS.md#testing).
 
 - Run all tests across the repository:
   ```bash
