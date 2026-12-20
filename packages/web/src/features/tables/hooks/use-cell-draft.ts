@@ -36,6 +36,9 @@ export const useCellDraft = ({
 	const start = toText(value);
 
 	const [text, setText] = useState(start);
+	// The text this edit opened with: a value staged during the edit (a picked date) changes
+	// `start`, and the untouched text must not then read as typed.
+	const [opening, setOpening] = useState(start);
 	const [open, setOpen] = useState(false);
 	// Edits opened so far, and the last one that ended: closing an editor blurs it, and that blur
 	// must not end the same edit again.
@@ -46,13 +49,14 @@ export const useCellDraft = ({
 	if (isEditing !== open) {
 		if (isEditing) {
 			setText(start);
+			setOpening(start);
 			setOpened(opened + 1);
 		}
 
 		setOpen(isEditing);
 	}
 
-	const typed = text === start ? undefined : parseCellText(text, column);
+	const typed = text === opening ? undefined : parseCellText(text, column);
 	const error = typed && "error" in typed ? typed.error : undefined;
 
 	const stage = (next: unknown) => {
