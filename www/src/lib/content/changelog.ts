@@ -27,10 +27,34 @@ export const changelog: ChangelogItem[] = [
 	{
 		version: "2.5.0",
 		date: "2026-12-20",
-		title: "Save the cell you are editing",
+		title: "Easier connections and a sample database",
 		features: [
 			{
 				text: "Run an example query in an empty database without replacing your draft",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Start with a sample database by running db-studio --sample",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The Connect page offers the databases it finds on this machine",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Retry a startup URL that failed from the Connect page",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Retry with SSL when a server refuses a plain connection",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Reopen the table you left off on when you come back to a connection",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Send a prefilled bug report when db-studio itself fails",
 				usernames: ["husamql3"],
 			},
 		],
@@ -43,6 +67,46 @@ export const changelog: ChangelogItem[] = [
 				text: "See elapsed time while a slow database connects",
 				usernames: ["husamql3"],
 			},
+			{
+				text: "A failed connection says what to check next, including startup timeouts, Redis and SQL Server errors",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Oracle privilege refusals and an unreadable PostgreSQL log are explained",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A slow connection test no longer blocks your other connections, and you can cancel it",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Large schemas load their columns without running out of connections",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Live mode recounts the sidebar's tables every 10 seconds instead of every second",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Retry when the sidebar cannot load the tables",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The grid redraws only the cells and rows that change",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The foreign key builder offers only the actions your database supports",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "--status names where the database URL came from",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Error messages never include passwords or tokens from your connection URL",
+				usernames: ["husamql3"],
+			},
 		],
 		bugsFixed: [
 			{
@@ -51,6 +115,110 @@ export const changelog: ChangelogItem[] = [
 			},
 			{
 				text: "--status checks the URL syntax, and a URL without a protocol gets a hint on how to fix it",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Passwords containing #, ? or / work as typed",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Servers with self-signed certificates connect with sslmode=require",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A port that is already taken is reported instead of the server exiting after Ready",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The project's .env DATABASE_URL takes precedence over the shell again",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Typing into a focused cell replaces its text instead of dropping the first key",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Cmd/Ctrl+S keeps a timestamp picked while its picker is open",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Copy, Ctrl+C, row details and the foreign-key preview show values exactly as the grid does",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A pasted spreadsheet row ending in an empty cell imports that cell as NULL",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The record form keeps a JSON string a string and edits bytea columns as text",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A column whose name has a dot works like any other column",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Updates and deletes match rows only on their key, including Redis keys and MongoDB _id",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Redis keeps the expiry of a fractional TTL, and Overwrite after a conflict writes only the conflicting key",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "MongoDB reports a failed bulk insert, adds documents whose _id is 0, and honours the connect timeout",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A mistake in your SQL, filter or sort answers with a clear error instead of a server error",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A PostgreSQL script in the query runner shows its last statement's result",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Foreign keys with several columns show correctly on PostgreSQL, MySQL and SQL Server",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Table definitions are correct on PostgreSQL, SQL Server and CockroachDB",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Oracle finds rows by RAW keys, names the record a bulk insert fails on, and force-deletes self-referencing tables",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "SQLite serial keys auto-increment",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The AI assistant can send while its quota loads, keeps Stop usable, and shows the quota only when it applies",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Generate UUID works on plain-HTTP network addresses",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The light theme gives native controls a light color scheme",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Deleting a referenced row from row details offers a force delete",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "The drop column and Redis delete dialogs stay open until the action succeeds",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Deleting a query folder keeps its favorites, and unfavoriting a query says so",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Sidebar searches and the schema dropdown survive opening a table or query",
 				usernames: ["husamql3"],
 			},
 		],
