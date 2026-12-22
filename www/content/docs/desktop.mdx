@@ -19,14 +19,14 @@ Older versions are on the [releases page](https://github.com/husamql3/db-studio/
 ## macOS
 
 1. Open the `.dmg` and drag **db-studio** into **Applications**.
-2. The app is not signed yet, so macOS says it "is damaged and can't be opened" or that Apple
-   "could not verify" it. Remove the download quarantine once:
+2. Open db-studio from Applications. It updates itself when a new version is out.
 
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/db-studio.app
-   ```
+Older versions were not signed, so macOS says they are "damaged and can't be opened". Remove
+the download quarantine once to open one:
 
-3. Open db-studio from Applications.
+```bash
+xattr -dr com.apple.quarantine /Applications/db-studio.app
+```
 
 Not sure which Mac you have? Apple menu → **About This Mac**: a chip named **Apple M…** needs
 `arm64`, an **Intel** processor needs `x64`.
