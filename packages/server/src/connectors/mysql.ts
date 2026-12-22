@@ -1,8 +1,7 @@
 import type { Pool } from "mysql2/promise";
 import type { ConnectionUrl } from "@/connection-url.js";
 import { loadDriver } from "@/drivers.js";
-import { writeOperationalLog } from "@/operational-log.js";
-import { CONNECT_TIMEOUT_MS } from "./connect-timeout.js";
+import { CONNECT_TIMEOUT_MS, POOL_IDLE_MS, POOL_MAX } from "./limits.js";
 import { openOnce } from "./open-once.js";
 
 // mysql2 cannot fall back to plaintext, so "preferred" keeps its default: no TLS.
@@ -47,22 +46,26 @@ export const mysqlConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			password: url.password,
 			database: database || url.database || undefined,
 			waitForConnections: true,
-			connectionLimit: 10,
-			idleTimeout: 30000,
+			connectionLimit: POOL_MAX,
+			idleTimeout: POOL_IDLE_MS,
 			connectTimeout: CONNECT_TIMEOUT_MS,
 			multipleStatements: false,
 			ssl: mysqlSsl(url),
 		});
 
-		// mysql2 queues commands per connection, so this runs before the connection's first
-		// query; a connection that cannot be made read-only is dropped instead of writing.
-		if (readOnly) {
-			pool.pool.on("connection", (connection) =>
+		// mysql2 queues commands per connection, so these run before the connection's first query.
+		pool.pool.on("connection", (connection) => {
+			// MySQL 8 serves table sizes from a cache refreshed once a day, so a table emptied this
+			// morning would still report its old size. MariaDB and TiDB keep no such cache and
+			// reject the variable, which is harmless.
+			connection.query("SET SESSION information_schema_stats_expiry = 0", () => {});
+
+			// A connection that cannot be made read-only is dropped instead of writing.
+			if (readOnly)
 				connection.query("SET SESSION TRANSACTION READ ONLY", (error) => {
 					if (error) connection.destroy();
-				}),
-			);
-		}
+				});
+		});
 
 		return pool;
 	});
@@ -74,12 +77,7 @@ export const mysqlConnector = (url: ConnectionUrl, readOnly: boolean) => {
 			await (await pools.get("")).query("SELECT 1");
 		},
 		close: async () => {
-			const closing = (await pools.drain()).map(async (pool) => {
-				await pool.end();
-				writeOperationalLog("info", "db_pool_closed", { db_type: "mysql" });
-			});
-
-			await Promise.all(closing);
+			await Promise.all((await pools.drain()).map((pool) => pool.end()));
 		},
 	};
 };

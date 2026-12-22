@@ -1,0 +1,86 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useDatabaseStore } from "@/stores/database.store";
+import { fakeServer, type SentRequest } from "../../../../tests/api";
+import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
+import type { CellUpdate } from "../stores/update-cell.store";
+import { useUpdateRecords } from "./use-update-records";
+
+const col = (columnName: string, isPrimaryKey = false) =>
+	column(columnName, { isPrimaryKey, isNullable: !isPrimaryKey });
+
+const cellUpdate: CellUpdate = {
+	scope: "members:0",
+	rowData: { tenant_id: 7, user_id: 42, name: "Ada" },
+	columnName: "name",
+	newValue: "Grace",
+	originalValue: "Ada",
+};
+
+/** Renders the hook against a server holding `cols`; resolves once the columns have loaded. */
+const renderUpdateCell = async (
+	cols: ColumnInfoSchemaType[],
+	save: { status?: number; data: unknown } = { data: { data: "ok" } },
+) => {
+	const sent = fakeServer({
+		"GET /tables/members/columns": { data: { data: cols } },
+		"PATCH /records": save,
+	});
+
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+	});
+
+	const wrapper = ({ children }: { children: ReactNode }) => (
+		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+	);
+
+	const { result } = renderHook(
+		() => useUpdateRecords({ tableName: "members", schemaName: undefined }),
+		{ wrapper },
+	);
+
+	await waitFor(() => expect(sent.length > 0 && queryClient.isFetching() === 0).toBe(true));
+
+	return { result, sent };
+};
+
+const saved = (sent: SentRequest[]) => sent.find((request) => request.method === "PATCH");
+
+describe("useUpdateRecords", () => {
+	beforeEach(() => {
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("pg");
+	});
+
+	it("falls back to an id column when the table has no primary key", async () => {
+		const { result, sent } = await renderUpdateCell([col("id"), col("name")]);
+
+		await result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]);
+
+		expect(saved(sent)?.body).toMatchObject({ primaryKeys: ["id"] });
+	});
+
+	it("sends no key columns when the schema offers nothing to address the record with", async () => {
+		const { result, sent } = await renderUpdateCell([col("name")]);
+
+		await result.current.saveRecords([cellUpdate]);
+
+		expect(saved(sent)?.body).toMatchObject({ primaryKeys: [] });
+	});
+
+	it("resolves false when the save fails, so the caller keeps the selection", async () => {
+		const { result } = await renderUpdateCell([col("id", true), col("name")], {
+			status: 503,
+			data: { error: "connection lost" },
+		});
+
+		await expect(
+			result.current.saveRecords([{ ...cellUpdate, rowData: { id: 1, name: "Ada" } }]),
+		).resolves.toBe(false);
+	});
+});

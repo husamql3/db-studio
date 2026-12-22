@@ -4,6 +4,7 @@ import {
 	DATABASE_ENGINES,
 	type DatabaseTypeSchema,
 	dbTypeFromProtocol,
+	encodeUrlCredentials,
 	pastedConnectionUrl,
 	type ProtocolTraits,
 } from "@db-studio/shared/types";
@@ -58,9 +59,18 @@ const decodeUrlPart = (value: string): string => {
 	}
 };
 
-/** Throws when the URL is malformed or names an unsupported engine. */
-export const parseConnectionUrl = (url: string): ConnectionUrl => {
-	if (!SCHEME.test(url)) throw new Error("The connection URL is not a valid URL");
+/**
+ * Throws when the URL is malformed or names an unsupported engine. A password typed with `#`, `?`
+ * or `/` is read as typed, and the driver gets it encoded (`encodeUrlCredentials`).
+ */
+export const parseConnectionUrl = (typedUrl: string): ConnectionUrl => {
+	if (!SCHEME.test(typedUrl)) {
+		throw new Error(
+			"The connection URL is not a valid URL. Start with a protocol such as postgres:// or use Fields in the browser.",
+		);
+	}
+
+	const url = encodeUrlCredentials(typedUrl);
 	const { scheme, rest, dbType, traits } = protocolOf(url);
 
 	if (!dbType || !traits) {
@@ -95,7 +105,9 @@ export const parseConnectionUrl = (url: string): ConnectionUrl => {
 	try {
 		parsed = new URL(driverScheme ? `${driverScheme}://${rest}` : url);
 	} catch {
-		throw new Error("The connection URL is not a valid URL");
+		throw new Error(
+			"The connection URL is not a valid URL. Check the host and port or use Fields in the browser.",
+		);
 	}
 
 	const defaultPort = "defaultPort" in traits ? traits.defaultPort : 0;

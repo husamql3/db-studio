@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 type FakeClient = { query: (sql: string) => Promise<void> };
 
 class FakePool extends EventEmitter {
-	static instances: FakePool[] = [];
+	static readonly instances: FakePool[] = [];
 	constructor(public config: { onConnect: (client: FakeClient) => Promise<void> }) {
 		super();
 		FakePool.instances.push(this);
@@ -17,19 +17,22 @@ vi.mock("pg", () => ({
 	default: { Pool: FakePool },
 }));
 
+import { connector, createConnection, registerConnection } from "@/open-connections.js";
+
+let opened = 0;
+
+// Each connection opens its own pool.
 const freshPool = async () => {
-	FakePool.instances = [];
-	vi.resetModules();
-
-	const { createConnection, registerConnection, connector } =
-		await import("@/open-connections.js");
-
-	registerConnection("test", createConnection("postgresql://test:test@localhost:5432/testdb"));
+	registerConnection(
+		`pg-${++opened}`,
+		createConnection("postgresql://test:test@localhost:5432/testdb"),
+	);
 	await connector("pg").pool();
-	const pool = FakePool.instances[0];
-	expect(pool).toBeDefined();
+	const pool = FakePool.instances.at(-1);
 
-	return pool as FakePool;
+	if (!pool) throw new Error("No pool was opened");
+
+	return pool;
 };
 
 describe("PostgreSQL pool search_path", () => {

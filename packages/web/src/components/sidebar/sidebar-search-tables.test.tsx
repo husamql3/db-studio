@@ -11,11 +11,11 @@ import {
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { SidebarListTables } from "./sidebar-list-tables";
-import { SidebarSearchTables } from "./sidebar-search-tables";
+import { connectTo } from "../../../tests/connection";
+import { SidebarContentTablesList } from "./sidebar-content-tables-list";
 
 /*
  * Failure modes:
@@ -25,12 +25,6 @@ import { SidebarSearchTables } from "./sidebar-search-tables";
  *   nothing in the search.
  */
 
-// Its query refetches over the network on mount; only the read-only flag matters here.
-vi.mock("@/features/connections", () => ({
-	READ_ONLY_REASON: "",
-	useIsReadOnlyConnection: () => false,
-}));
-
 const tables: TableInfoSchemaType[] = [
 	{ tableName: "daily_summaries", schemaName: "public", rowCount: 2 },
 	{ tableName: "contributions", schemaName: "public", rowCount: 3 },
@@ -38,7 +32,8 @@ const tables: TableInfoSchemaType[] = [
 ];
 
 const renderSidebar = () => {
-	useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "pg" });
+	connectTo("pg");
+	useDatabaseStore.setState({ selectedDatabase: "shop" });
 	const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
 	client.setQueryData(tableKeys.list("shop"), { data: { data: tables } });
 
@@ -49,8 +44,7 @@ const renderSidebar = () => {
 				<div className="monaco-editor">
 					<button type="button">SQL editor</button>
 				</div>
-				<SidebarSearchTables />
-				<SidebarListTables />
+				<SidebarContentTablesList />
 				<Outlet />
 			</NuqsTestingAdapter>
 		),

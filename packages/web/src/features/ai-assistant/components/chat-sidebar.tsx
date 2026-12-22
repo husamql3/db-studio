@@ -5,26 +5,20 @@ import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { Plus, Table2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { aiByok, HOSTED_AI_PROVIDER, useAiSettingsStore } from "@/features/settings";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTablesList } from "@/hooks/use-tables-list";
-import { chatUrl, getConnectionId, requestHeaders } from "@/shared/api";
+import { chatUrl, getActiveConnection, requestHeaders } from "@/shared/api";
+import { useAssistantRequestStore } from "@/stores/assistant-request.store";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { useActiveView } from "../hooks/use-active-view";
 import { useAiQuota } from "../hooks/use-ai-quota";
-import { useAssistantRequestStore } from "../stores/assistant-request.store";
+import { aiProviderOption, useAiSettingsStore } from "../stores/ai-settings.store";
 import { conversationKey, useChatHistoryStore } from "../stores/chat-history.store";
+import { aiByok } from "../utils/byok";
 import { starterSuggestions } from "../utils/starter-suggestions";
 import { Conversation, ConversationContent, ConversationScrollButton } from "./conversation";
-import { LoadingText } from "./loading-text";
-import {
-	Message,
-	MessageBranch,
-	MessageBranchContent,
-	MessageContent,
-	MessageResponse,
-} from "./message";
+import { Message, MessageContent, MessageResponse } from "./message";
 import {
 	PromptInput,
 	PromptInputBody,
@@ -32,30 +26,15 @@ import {
 	PromptInputSubmit,
 	PromptInputTextarea,
 } from "./prompt-input";
-import { Reasoning, ReasoningContent, ReasoningTrigger } from "./reasoning";
+import { Reasoning } from "./reasoning";
+import { Shimmer } from "./shimmer";
 import { Suggestion, Suggestions } from "./suggestion";
-
-interface ChatController {
-	clear: () => void;
-	isLoading: boolean;
-}
-
-interface ChatSidebarContentProps {
-	db: string;
-	historyKey: string;
-	onControllerReady: (controller: ChatController) => void;
-}
 
 // Keyed on `historyKey`, so each database gets its own chat client, seeded with the conversation
 // saved for it. `useChat` hands later `body` and `forwardedProps` values to the same client, so
 // settings and the open table change per message without restarting the conversation.
-const ChatSidebarContent = ({
-	db,
-	historyKey,
-	onControllerReady,
-}: ChatSidebarContentProps) => {
+const ChatSidebarContent = ({ db, historyKey }: { db: string; historyKey: string }) => {
 	const [text, setText] = useState("");
-	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const { openOverlay } = useOverlayStore();
 
 	const { pendingPrompt, consumePrompt, draftingQuery, stopDraftingQuery } =
@@ -87,14 +66,25 @@ const ChatSidebarContent = ({
 	const sharedView = includeSchemaInAiContext ? activeView : {};
 	const { activeTable, activeSchema } = sharedView;
 
-	const { messages, sendMessage, isLoading, clear, stop } = useChat({
-		connection: fetchServerSentEvents(chatUrl(), () => ({ headers: requestHeaders() })),
+	const providerLabel = aiProviderOption(provider)?.label;
+
+	// Not while the hosted quota is loading or unknown: only a quota the proxy reported.
+	const cannotSendReason =
+		canSend || !isByokReady
+			? undefined
+			: !usesHostedQuota
+				? `Add a ${providerLabel} API key to use this provider.`
+				: quotaExhausted
+					? `The hosted AI limit is exhausted. Add a personal ${providerLabel} key to continue.`
+					: undefined;
+
+	const { messages, sendMessage, isLoading, error, stop } = useChat({
+		connection: fetchServerSentEvents(chatUrl, () => ({ headers: requestHeaders() })),
 		body: { db, includeSchema: includeSchemaInAiContext, ...sharedView },
 		// Read once: the client takes initial messages only when it is created.
 		initialMessages: useChatHistoryStore.getState().conversations[historyKey],
 		byok: aiByok,
 		forwardedProps: { provider, model },
-		onError: (error) => setErrorMessage(error.message),
 		onFinish: () => {
 			// Only the hosted provider spends the shared quota. React Query's manual
 			// `refetch()` runs even while the query is disabled, so refetching
@@ -122,30 +112,11 @@ const ChatSidebarContent = ({
 		textareaRef.current?.focus();
 	}, [draftingQuery]);
 
-	useEffect(() => {
-		onControllerReady({
-			clear: () => {
-				clear();
-				setText("");
-				setErrorMessage(null);
-			},
-			isLoading,
-		});
-	}, [clear, isLoading, onControllerReady]);
+	const send = (message: string) => {
+		if (!message || isLoading || !canSend) return;
 
-	const handleSubmit = (message: string) => {
-		if (!message || isLoading) return;
-
-		setErrorMessage(null);
 		stopDraftingQuery();
-		sendMessage(message);
-		setText("");
-	};
-
-	const handleSuggestionClick = (suggestion: string) => {
-		setErrorMessage(null);
-		stopDraftingQuery();
-		sendMessage(suggestion);
+		void sendMessage(message);
 		setText("");
 	};
 
@@ -153,8 +124,6 @@ const ChatSidebarContent = ({
 		stop();
 		setText("");
 	};
-
-	const status = isLoading ? "streaming" : "ready";
 
 	return (
 		<div className="relative flex size-full flex-col divide-y overflow-hidden">
@@ -169,52 +138,43 @@ const ChatSidebarContent = ({
 						</div>
 					) : (
 						<>
-							{messages.map((message) => {
-								const thinkingParts = message.parts.filter((part) => part.type === "thinking");
+							{messages.map((message, index) => {
+								const thinking = message.parts
+									.flatMap((part) => (part.type === "thinking" ? [part.content] : []))
+									.join("\n");
 
-								const textContent = message.parts.reduce<string>(
-									(acc, part) => (part.type === "text" ? acc + (part.content ?? "") : acc),
-									"",
-								);
+								const answer = message.parts
+									.flatMap((part) => (part.type === "text" ? [part.content] : []))
+									.join("");
 
-								const hasThinking = thinkingParts.length > 0;
+								const isThinking =
+									isLoading &&
+									index === messages.length - 1 &&
+									message.parts.at(-1)?.type === "thinking";
 
 								return (
-									<MessageBranch
-										defaultBranch={0}
+									<Message
 										key={message.id}
+										from={message.role === "user" ? "user" : "assistant"}
 									>
-										<MessageBranchContent>
-											<Message from={message.role === "user" ? "user" : "assistant"}>
-												<div>
-													{hasThinking && message.role === "assistant" && (
-														<Reasoning duration={0}>
-															<ReasoningTrigger />
-															<ReasoningContent>
-																{thinkingParts.map((part) => part.content).join("\n")}
-															</ReasoningContent>
-														</Reasoning>
-													)}
-													<MessageContent>
-														<MessageResponse>{textContent}</MessageResponse>
-													</MessageContent>
-												</div>
-											</Message>
-										</MessageBranchContent>
-									</MessageBranch>
+										<div>
+											{thinking && message.role === "assistant" && (
+												<Reasoning isStreaming={isThinking}>{thinking}</Reasoning>
+											)}
+											<MessageContent>
+												<MessageResponse>{answer}</MessageResponse>
+											</MessageContent>
+										</div>
+									</Message>
 								);
 							})}
 
 							{isLoading && (
-								<MessageBranch defaultBranch={0}>
-									<MessageBranchContent>
-										<Message from="assistant">
-											<MessageContent>
-												<LoadingText>Thinking...</LoadingText>
-											</MessageContent>
-										</Message>
-									</MessageBranchContent>
-								</MessageBranch>
+								<Message from="assistant">
+									<MessageContent>
+										<Shimmer className="font-medium">Thinking...</Shimmer>
+									</MessageContent>
+								</Message>
 							)}
 						</>
 					)}
@@ -223,9 +183,9 @@ const ChatSidebarContent = ({
 			</Conversation>
 
 			<div className="grid shrink-0 gap-4 pt-3">
-				{errorMessage && (
+				{error && (
 					<div className="mx-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-						{errorMessage}
+						{error.message}
 					</div>
 				)}
 				{!canSend && quotaUnavailable && (
@@ -245,14 +205,9 @@ const ChatSidebarContent = ({
 						</Button>
 					</div>
 				)}
-				{/* Not while the hosted quota is loading or unknown: only a quota the proxy reported. */}
-				{!canSend && (provider !== HOSTED_AI_PROVIDER || quotaExhausted) && (
+				{cannotSendReason && (
 					<div className="mx-4 rounded-lg border p-3 text-sm">
-						<p className="text-muted-foreground">
-							{provider === HOSTED_AI_PROVIDER
-								? "The hosted AI limit is exhausted. Add a personal Gemini key to continue."
-								: `Add a ${provider} API key to use this provider.`}
-						</p>
+						<p className="text-muted-foreground">{cannotSendReason}</p>
 						<Button
 							type="button"
 							variant="outline"
@@ -269,9 +224,7 @@ const ChatSidebarContent = ({
 						{suggestions.map((suggestion) => (
 							<Suggestion
 								key={suggestion}
-								onClick={() => handleSuggestionClick(suggestion)}
-								suggestion={suggestion}
-								size="lg"
+								onClick={() => send(suggestion)}
 							>
 								{suggestion}
 							</Suggestion>
@@ -289,7 +242,7 @@ const ChatSidebarContent = ({
 							</span>
 						</p>
 					)}
-					<PromptInput onSubmit={handleSubmit}>
+					<PromptInput onSubmit={() => send(text)}>
 						<PromptInputBody>
 							<PromptInputTextarea
 								ref={textareaRef}
@@ -306,9 +259,10 @@ const ChatSidebarContent = ({
 						<PromptInputFooter>
 							<PromptInputSubmit
 								className="h-8!"
-								status={status}
-								onClick={isLoading ? handleStop : undefined}
-								disabled={!canSend}
+								isStreaming={isLoading}
+								onStop={handleStop}
+								// While a reply streams this is Stop, which must work even if the quota just ran out.
+								disabled={!isLoading && !canSend}
 							/>
 						</PromptInputFooter>
 					</PromptInput>
@@ -321,19 +275,21 @@ const ChatSidebarContent = ({
 export const ChatSidebar = () => {
 	const { isOverlayOpen, closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
-	const historyKey = selectedDatabase && conversationKey(getConnectionId(), selectedDatabase);
-	const { rateLimit, hasPersonalKey, quotaUnavailable } = useAiQuota();
-	const { stopDraftingQuery } = useAssistantRequestStore();
 
-	const [controller, setController] = useState<ChatController | null>(null);
-	const controllerSetterRef = useRef((next: ChatController) => setController(next));
+	const historyKey =
+		selectedDatabase &&
+		conversationKey(getActiveConnection()?.connectionId ?? null, selectedDatabase);
+
+	const { rateLimit, quotaUnavailable } = useAiQuota();
+	const { stopDraftingQuery } = useAssistantRequestStore();
+	const [chatNumber, setChatNumber] = useState(0);
 
 	return (
 		<SheetSidebar
 			title="AI Assistant"
 			cta={
 				<div className="flex items-center gap-2">
-					{rateLimit && !hasPersonalKey && !quotaUnavailable && (
+					{rateLimit && !quotaUnavailable && (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span className="text-xs px-2 py-1 cursor-default text-muted-foreground">
@@ -346,13 +302,17 @@ export const ChatSidebar = () => {
 						</Tooltip>
 					)}
 
-					{selectedDatabase && controller && (
+					{selectedDatabase && (
 						<Button
 							type="button"
 							variant="outline"
 							size="lg"
-							onClick={controller.clear}
-							disabled={controller.isLoading}
+							onClick={() => {
+								// A new chat starts empty: drop the saved conversation the remount would restore.
+								if (historyKey)
+									useChatHistoryStore.getState().saveConversation(historyKey, []);
+								setChatNumber((count) => count + 1);
+							}}
 						>
 							<Plus className="size-4 mr-1" />
 							New Chat
@@ -377,22 +337,21 @@ export const ChatSidebar = () => {
 			modal={false}
 			onFocusOutside={(event) => event.preventDefault()}
 			onPointerDownOutside={(event) => event.preventDefault()}
-			open={isOverlayOpen("chat.assistant")}
+			open={isOverlayOpen("ai-assistant.chat")}
 			size="max-w-2xl!"
 			contentClassName="p-0 flex flex-col h-[calc(100vh-4rem)] flex-1"
 			onOpenChange={(open) => {
 				if (!open) {
-					closeOverlay("chat.assistant");
+					closeOverlay("ai-assistant.chat");
 					stopDraftingQuery();
 				}
 			}}
 		>
 			{historyKey && selectedDatabase ? (
 				<ChatSidebarContent
-					key={historyKey}
+					key={`${chatNumber}:${historyKey}`}
 					historyKey={historyKey}
 					db={selectedDatabase}
-					onControllerReady={controllerSetterRef.current}
 				/>
 			) : (
 				<div className="flex items-center justify-center h-full text-muted-foreground p-8">

@@ -22,7 +22,8 @@ body:
       label: Product Surface
       description: Where should this feature or improvement apply?
       options:
-        # - Web App
+        - Web App
+        - Desktop App
         - CLI
         - Documentation
         - Project Setup / Developer Experience
@@ -89,11 +90,8 @@ body:
       description: Should this apply to a specific database or broadly across the product?
       options:
         - All supported databases
-        - PostgreSQL only
-        - MySQL only
-        - SQLite only
-        - SQL Server only
-        - Other / mixed support
+        - Specific databases (name them below)
+        - A database db-studio does not support yet (name it below)
         - Not database-specific
     validations:
       required: true

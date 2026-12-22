@@ -6,26 +6,18 @@
  * - a cell opens for editing on a read-only connection, and the save fails in the database;
  * - the guard over-reaches and a keyed table on a writable connection can no longer be edited;
  * - Add Record stays available on a read-only connection.
+ * - a link that names the sorted column but no order sorts the rows without marking the header.
  */
-import type { ConnectionsStateSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
-import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { rootApi } from "@/shared/api/client";
-import { connectionKeys } from "@/shared/query/keys";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
+import { connectTo } from "../../../../tests/connection";
 import { AddRecordMenu } from "../components/header/add-record-menu";
 import { useTableModel } from "./use-table-model";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock(import("nuqs"), async (importOriginal) => ({
-	...(await importOriginal()),
-	useQueryState: () => [null, vi.fn()],
-}));
 
 let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
 
@@ -37,43 +29,33 @@ const doubleClickOpensEditor = (tableCols: ReturnType<typeof column>[], columnId
 	const rows = [Object.fromEntries(tableCols.map((col) => [col.columnName, "x"]))];
 
 	const { result } = renderHook(
-		() => useTableModel({ tableName: "t", tableCols, tableDataRows: rows }),
+		() =>
+			useTableModel({ tableName: "t", schemaName: undefined, tableCols, tableDataRows: rows }),
 		{ wrapper },
 	);
 
-	act(() => result.current.table.options.meta?.onCellDoubleClick?.(0, columnId));
+	act(() => result.current.table.options.meta?.onCellEditingStart?.(0, columnId));
 
 	return {
 		opened: result.current.isEditingCell,
-		reason: result.current.table.options.meta?.rowMutationReason,
+		reason: result.current.table.options.meta?.editReason,
 	};
 };
 
-/** One open DuckDB connection, cached and served the way the server answers `GET /connections`. */
+/** One open DuckDB connection. */
 const openConnection = (readOnly: boolean) => {
-	const state: ConnectionsStateSchemaType = {
-		connections: [],
-		active: { id: null, dbType: "duckdb", connectionId: "tab", readOnly },
-	};
-
-	rootApi.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
-		({
-			config,
-			data: { data: state },
-			headers: {},
-			status: 200,
-			statusText: "OK",
-		}) satisfies AxiosResponse;
+	connectTo("duckdb", readOnly);
 
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	queryClient.setQueryData(connectionKeys.state(), state);
 	wrapper = ({ children }) => (
-		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		<NuqsTestingAdapter>
+			<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		</NuqsTestingAdapter>
 	);
 };
 
 beforeEach(() => {
-	useDatabaseStore.setState({ selectedDatabase: "prod", dbType: "duckdb" });
+	useDatabaseStore.setState({ selectedDatabase: "prod" });
 	openConnection(false);
 });
 
@@ -114,5 +96,56 @@ describe("AddRecordMenu", () => {
 		render(<AddRecordMenu />, { wrapper });
 
 		expect(screen.getByRole("button", { name: "Add records to the table" })).toBeEnabled();
+	});
+});
+
+describe("row selector column", () => {
+	it("stays apart from a table column named select", () => {
+		const { result } = renderHook(
+			() =>
+				useTableModel({
+					tableName: "t",
+					schemaName: undefined,
+					tableCols: [column("select"), column("note")],
+					tableDataRows: [{ select: "a", note: "b" }],
+				}),
+			{ wrapper },
+		);
+
+		act(() => result.current.table.setColumnSizing({ select: 300 }));
+
+		const [selector, select] = result.current.table.getVisibleLeafColumns();
+		const cells = result.current.table.getRowModel().rows[0].getVisibleCells();
+
+		// The row renders its cells keyed by these ids.
+		expect(new Set(cells.map((cell) => cell.id)).size).toBe(3);
+		expect(select.getSize()).toBe(300);
+		// The width the row and header draw it at, which the column virtualizer adds up.
+		expect(selector.getSize()).toBe(64);
+	});
+});
+
+describe("sorted column", () => {
+	it("is marked ascending for a link that names no order, as the server sorts it", () => {
+		const queryClient = new QueryClient();
+
+		const { result } = renderHook(
+			() =>
+				useTableModel({
+					tableName: "t",
+					schemaName: undefined,
+					tableCols: keyed,
+					tableDataRows: [],
+				}),
+			{
+				wrapper: ({ children }) => (
+					<NuqsTestingAdapter searchParams={{ sort: "name" }}>
+						<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+					</NuqsTestingAdapter>
+				),
+			},
+		);
+
+		expect(result.current.table.getColumn("name")?.getIsSorted()).toBe("asc");
 	});
 });

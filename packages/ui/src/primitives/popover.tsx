@@ -1,15 +1,18 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import type * as React from "react";
-import { useDialogContext } from "../dialog-context";
+import { useContext } from "react";
+import { DialogContext } from "../dialog-context";
 import { cn } from "../utils";
 
 function Popover({ modal, ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-	const inDialog = useDialogContext();
+	// A modal dialog's scroll lock swallows wheel events outside it, and the popover renders in a
+	// portal outside it. Only a modal popover, with its own lock, scrolls there.
+	const inDialog = useContext(DialogContext);
 
 	return (
 		<PopoverPrimitive.Root
 			data-slot="popover"
-			modal={modal ?? (inDialog ? true : undefined)}
+			modal={modal ?? inDialog}
 			{...props}
 		/>
 	);
@@ -55,42 +58,4 @@ function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitiv
 	);
 }
 
-function _PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="popover-header"
-			className={cn("flex flex-col gap-1 text-xs", className)}
-			{...props}
-		/>
-	);
-}
-
-function _PopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-	return (
-		<div
-			data-slot="popover-title"
-			className={cn("text-sm font-medium", className)}
-			{...props}
-		/>
-	);
-}
-
-function _PopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
-	return (
-		<p
-			data-slot="popover-description"
-			className={cn("text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	_PopoverDescription as PopoverDescription,
-	_PopoverHeader as PopoverHeader,
-	_PopoverTitle as PopoverTitle,
-	Popover,
-	PopoverAnchor,
-	PopoverContent,
-	PopoverTrigger,
-};
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger };

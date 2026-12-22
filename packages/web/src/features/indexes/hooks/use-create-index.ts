@@ -8,25 +8,14 @@ import {
 } from "@/shared/api";
 import { indexKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 
-export const useCreateIndex = ({
-	tableName,
-	schemaName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
-}) => {
+export const useCreateIndex = ({ tableName, schemaName }: TableRef) => {
 	const queryClient = useQueryClient();
-	const { closeOverlay } = useOverlayStore();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: createIndexMutation, isPending: isCreatingIndex } = useMutation<
-		string,
-		ApiError,
-		CreateIndexSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: createIndexMutation, isPending: isCreatingIndex } = useMutation({
+		mutationFn: async (data: CreateIndexSchemaType) => {
 			const res = await createIndexRequest({
 				tableName,
 				schemaName,
@@ -37,20 +26,22 @@ export const useCreateIndex = ({
 			return res.data.data;
 		},
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({
-				queryKey: indexKeys.byTable(tableName),
-				exact: false,
-			});
-			closeOverlay("indexes.create-index");
+			await queryClient.invalidateQueries({ queryKey: indexKeys.byTable(tableName) });
 		},
 	});
 
-	const createIndex = async (data: CreateIndexSchemaType) =>
-		toast.promise(createIndexMutation(data), {
-			loading: "Creating index...",
-			success: (message) => message || "Index created successfully",
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to create index"),
-		});
+	const createIndex = (data: CreateIndexSchemaType) =>
+		toast
+			.promise(createIndexMutation(data), {
+				loading: "Creating index...",
+				success: (message) => message || "Index created successfully",
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to create index"),
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		createIndex,

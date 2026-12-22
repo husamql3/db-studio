@@ -192,7 +192,7 @@ await probe(
 	() =>
 		request("PATCH", "/records", {
 			tableName: MUTATION_TABLE,
-			primaryKey: "key",
+			primaryKeys: ["key"],
 			updates: [
 				{
 					rowData: { key: "999", value: "missing" },

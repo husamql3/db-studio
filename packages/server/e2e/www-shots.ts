@@ -8,14 +8,15 @@
  * Writes e2e/artifacts/www/<label>/<shot>.png.
  */
 import { mkdir } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import path from "node:path";
+import { ARTIFACTS_DIR, launchBrowser } from "./lib.js";
 
 const BASE = process.env.WWW_BASE ?? "http://127.0.0.1:3100";
 const [label, ...only] = process.argv.slice(2);
 
 if (!label) throw new Error("Usage: www-shots.ts <label> [shot ...]");
 
-const outDir = new URL(`./artifacts/www/${label}/`, import.meta.url);
+const outDir = path.join(ARTIFACTS_DIR, "www", label);
 
 await mkdir(outDir, { recursive: true });
 
@@ -31,10 +32,7 @@ const shots = [
 	{ name: "not-found", path: "/nope", viewport: DESKTOP, fullPage: false },
 ].filter((s) => only.length === 0 || only.includes(s.name));
 
-const browser = await chromium.launch({
-	channel: process.env.PERF_BROWSER_CHANNEL ?? "chrome",
-	headless: true,
-});
+const browser = await launchBrowser();
 
 for (const shot of shots) {
 	const context = await browser.newContext({
@@ -53,7 +51,7 @@ for (const shot of shots) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForLoadState("networkidle");
 	await page.screenshot({
-		path: new URL(`${shot.name}.png`, outDir).pathname,
+		path: path.join(outDir, `${shot.name}.png`),
 		fullPage: shot.fullPage,
 	});
 	console.log(`${label}/${shot.name}.png`);

@@ -1,12 +1,10 @@
 import { create } from "zustand";
 import { onConnectionReset } from "@/stores/connection-reset";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 
-type RecordReference = {
-	/** The referenced table the picker lists. */
-	tableName: string;
-	/** The referenced table's schema; undefined where it is listed without one. */
-	schemaName: string | undefined;
+/** The referenced table the picker lists, and where the picked value goes. */
+type RecordReference = TableRef & {
 	/** The add-record field the picked value goes into. */
 	columnName: string;
 	referencedColumn: string;

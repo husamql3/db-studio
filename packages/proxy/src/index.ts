@@ -3,8 +3,10 @@ import {
 	AI_PROVIDER_OPTIONS,
 	type AiModel,
 	type AiProvider,
-	BYOK_HEADERS,
+	type ApiError,
+	HOSTED_AI_PROVIDER,
 	proxyChatRequestSchema,
+	type RateLimitResponse,
 } from "@db-studio/shared/types";
 import { chat, EventType, type ModelMessage, toServerSentEventsResponse } from "@tanstack/ai";
 import { createAnthropicChat } from "@tanstack/ai-anthropic";
@@ -15,8 +17,7 @@ import { createOpenRouterText } from "@tanstack/ai-openrouter";
 import { getByokKey } from "@tanstack/ai/byok/server";
 import { env } from "cloudflare:workers";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
-import { createProxyLimiter, keyGenerator } from "./limit";
+import { keyGenerator, proxyLimiter } from "./limit";
 import { errorType, type ProxyEnv, requestId, writeLog } from "./log";
 import { getRedisStore, RATE_LIMIT_PREFIX } from "./redis";
 
@@ -24,20 +25,9 @@ const app = new Hono<ProxyEnv>();
 
 app.use("/*", requestId);
 
-app.use(
-	"/*",
-	cors({
-		origin: "*",
-		allowMethods: ["POST", "GET", "OPTIONS"],
-		allowHeaders: ["Content-Type", "x-request-id", ...BYOK_HEADERS],
-		exposeHeaders: ["x-request-id"],
-	}),
-);
-
-app.use("/chat", createProxyLimiter());
+app.use("/chat", proxyLimiter);
 
 app.post("/chat", async (c) => {
-	// Declared out here so a failure log can say which provider and model it was for.
 	let provider: AiProvider | undefined;
 	let model: string | undefined;
 	let byok = false;
@@ -47,7 +37,9 @@ app.post("/chat", async (c) => {
 
 		if (!parsed.success) {
 			return c.json(
-				{ error: `Invalid request: ${parsed.error.issues[0]?.message ?? "malformed body"}` },
+				{
+					error: `Invalid request: ${parsed.error.issues[0]?.message ?? "malformed body"}`,
+				} satisfies ApiError,
 				400,
 			);
 		}
@@ -61,15 +53,23 @@ app.post("/chat", async (c) => {
 		const providerOption = AI_PROVIDER_OPTIONS.find((option) => option.id === provider);
 
 		if (!providerOption?.models.some((option) => option.id === model)) {
-			return c.json({ error: "Unsupported AI provider or model" }, 400);
+			return c.json({ error: "Unsupported AI provider or model" } satisfies ApiError, 400);
 		}
 
 		const byokKey = getByokKey(c.req.raw, provider);
 		byok = Boolean(byokKey);
-		const apiKey = byokKey ?? (provider === "gemini" ? env.GEMINI_API_KEY : null);
+
+		const hostedKey: Record<typeof HOSTED_AI_PROVIDER, string> = {
+			gemini: env.GEMINI_API_KEY,
+		};
+
+		const apiKey = byokKey ?? (provider === HOSTED_AI_PROVIDER ? hostedKey[provider] : null);
 
 		if (!apiKey) {
-			return c.json({ error: `An API key is required for ${providerOption.label}` }, 401);
+			return c.json(
+				{ error: `An API key is required for ${providerOption.label}` } satisfies ApiError,
+				401,
+			);
 		}
 
 		const adapter = (() => {
@@ -129,26 +129,38 @@ app.post("/chat", async (c) => {
 			error_type: errorType(error),
 		});
 
-		return c.json({ error: "AI request failed", requestId: c.get("requestId") }, 500);
+		return c.json(
+			{ error: "AI request failed", requestId: c.get("requestId") } satisfies ApiError,
+			500,
+		);
 	}
 });
 
 /** GET /chat/limit reports how many hosted-key messages the caller has left today. */
 app.get("/chat/limit", async (c) => {
 	try {
-		if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
-			return c.json({ limit: LIMIT, used: 0, remaining: LIMIT });
+		const store = getRedisStore(RATE_LIMIT_PREFIX);
+
+		if (!store) {
+			return c.json({ limit: LIMIT, used: 0, remaining: LIMIT } satisfies RateLimitResponse);
 		}
 
-		const hits = await getRedisStore(RATE_LIMIT_PREFIX).get(keyGenerator(c));
+		const hits = await store.get(keyGenerator(c));
 		// The store reads a key the limiter has not created yet as NaN hits.
 		const used = hits?.totalHits || 0;
 
-		return c.json({ limit: LIMIT, used, remaining: Math.max(0, LIMIT - used) });
+		return c.json({
+			limit: LIMIT,
+			used,
+			remaining: Math.max(0, LIMIT - used),
+		} satisfies RateLimitResponse);
 	} catch (error) {
 		writeLog(c, "error", "chat_limit_failed", { error_type: errorType(error) });
 
-		return c.json({ error: "Message limit unavailable", requestId: c.get("requestId") }, 503);
+		return c.json(
+			{ error: "Message limit unavailable", requestId: c.get("requestId") } satisfies ApiError,
+			503,
+		);
 	}
 });
 

@@ -114,16 +114,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function _SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="sheet-footer"
-			className={cn("gap-2 p-6 mt-auto flex flex-col", className)}
-			{...props}
-		/>
-	);
-}
-
 function SheetTitle({
 	className,
 	...props
@@ -151,7 +141,6 @@ function SheetDescription({
 }
 
 export {
-	_SheetFooter as SheetFooter,
 	Sheet,
 	SheetClose,
 	SheetContent,

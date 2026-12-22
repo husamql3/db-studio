@@ -6,16 +6,15 @@
     },
     {
       "path": "./tsconfig.node.json"
+    },
+    {
+      "path": "./tsconfig.test.json"
     }
   ],
   "compilerOptions": {
-    "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "@db-studio/shared/*": [
-        "../shared/src/*"
       ]
     }
   }

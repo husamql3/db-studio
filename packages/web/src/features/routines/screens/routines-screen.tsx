@@ -1,14 +1,14 @@
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
 import { cn } from "@db-studio/ui/utils";
-import { useSearch } from "@tanstack/react-router";
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
-import { RunnerScreen } from "@/features/query-runner";
+import { QueryRunner } from "@/features/query-runner";
 import { useDatabaseStore } from "@/stores/database.store";
-import { RoutineTypeIcon } from "../components/routine-type-icon";
+import { copyText } from "@/utils/copy-text";
 import { useRoutines } from "../hooks/use-routines";
+import { type RoutineSearch, routineId, routineSearch } from "../utils/routine-search";
+import { ROUTINE_TYPES } from "../utils/routine-types";
 
 const ScreenMessage = ({
 	className,
@@ -17,37 +17,21 @@ const ScreenMessage = ({
 	className?: string;
 	children: ReactNode;
 }) => (
-	<div
+	<main
 		className={cn(
 			"flex flex-1 items-center justify-center text-sm text-muted-foreground",
 			className,
 		)}
 	>
 		{children}
-	</div>
+	</main>
 );
 
-export const RoutinesScreen = () => {
+export const RoutinesScreen = ({ selected }: { selected: RoutineSearch }) => {
 	const { selectedDatabase } = useDatabaseStore();
-
-	const {
-		routine: name,
-		schema,
-		signature,
-		type,
-	} = useSearch({
-		from: "/_pathlessLayout/routines",
-	});
-
 	const { routines, isLoadingRoutines, errorRoutines } = useRoutines();
-
-	const routine = routines?.find(
-		(item) =>
-			item.routineName === name &&
-			(item.schemaName ?? undefined) === schema &&
-			(item.signature ?? undefined) === signature &&
-			item.routineType === type,
-	);
+	const selectedId = routineId(selected);
+	const routine = routines?.find((item) => routineId(routineSearch(item)) === selectedId);
 
 	if (isLoadingRoutines) {
 		return (
@@ -65,20 +49,21 @@ export const RoutinesScreen = () => {
 		);
 	}
 
-	if (!name) return <ScreenMessage>Select a routine to open it</ScreenMessage>;
+	if (!selected.routine) return <ScreenMessage>Select a routine to open it</ScreenMessage>;
 
 	if (!routine) return <ScreenMessage>This routine no longer exists</ScreenMessage>;
 
 	// Without source (encrypted or wrapped routines) the runner still opens, to call the routine.
 	const { definition } = routine;
+	const TypeIcon = ROUTINE_TYPES[routine.routineType].icon;
 
 	return (
-		<div className="flex flex-1 flex-col overflow-hidden">
+		<main className="flex flex-1 flex-col overflow-hidden">
 			<header className="flex h-8 shrink-0 items-center border-b border-border bg-background text-sm">
 				<div className="flex min-w-0 flex-1 items-center gap-2 px-3">
-					<RoutineTypeIcon
-						routineType={routine.routineType}
-						className="size-3.5 text-muted-foreground"
+					<TypeIcon
+						aria-hidden="true"
+						className="size-3.5 shrink-0 text-muted-foreground"
 					/>
 					<h1 className="truncate font-medium">
 						{routine.schemaName && (
@@ -102,23 +87,19 @@ export const RoutinesScreen = () => {
 						variant="ghost"
 						className="border-r-0 border-l border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
 						aria-label="Copy the routine definition"
-						onClick={() => {
-							void navigator.clipboard.writeText(definition);
-							toast.success("Routine code copied");
-						}}
+						onClick={() => copyText(definition, "Routine code copied")}
 					>
 						Copy definition <Copy />
 					</Button>
 				)}
 			</header>
-			<RunnerScreen
-				key={`${selectedDatabase}\u0000${routine.schemaName ?? ""}\u0000${routine.routineName}\u0000${routine.signature ?? ""}\u0000${routine.routineType}`}
+			<QueryRunner
+				key={`${selectedDatabase}:${selectedId}`}
 				initialQuery={
 					definition ??
 					`-- The database does not expose the source of ${routine.routineName}.\n-- Call it here.\n`
 				}
-				embedded
 			/>
-		</div>
+		</main>
 	);
 };

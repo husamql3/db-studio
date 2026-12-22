@@ -2,6 +2,8 @@ import { cpSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { sentryEsbuildPlugin } from "@sentry/esbuild-plugin";
 import { defineConfig } from "tsup";
+// A relative import: the config loader leaves workspace packages to Node, which cannot run their TypeScript.
+import { SENTRY_UPLOAD, sentryRelease } from "../shared/src/constants/defaults.js";
 import packageJson from "./package.json" with { type: "json" };
 
 const shouldUploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
@@ -24,18 +26,14 @@ export default defineConfig({
 	esbuildPlugins: shouldUploadSourceMaps
 		? [
 				sentryEsbuildPlugin({
+					...SENTRY_UPLOAD,
 					authToken: process.env.SENTRY_AUTH_TOKEN,
-					org: "husamql3",
 					project: "db-studio-server",
-					url: "https://de.sentry.io",
-					release: { name: `db-studio@${packageJson.version}` },
-					sourcemaps: { filesToDeleteAfterUpload: "dist/**/*.map" },
-					silent: true,
+					release: { name: sentryRelease(packageJson.version) },
 				}),
 			]
 		: [],
 	onSuccess: async () => {
-		// Copy web/dist assets to dist/web-dist
 		const webDistPath = resolve(process.cwd(), "../web/dist");
 		const outputWebDistPath = resolve(process.cwd(), "dist/web-dist");
 

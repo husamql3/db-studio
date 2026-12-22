@@ -1,90 +1,85 @@
-import type { ExecuteQueryResult } from "@db-studio/shared/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
+import { giveElementsAViewport } from "../../../../tests/viewport";
+import { useExecuteQuery } from "../hooks/use-execute-query";
 import { QueryResultContainer } from "./query-result-container";
 
 /*
  * Failure modes:
- * - A result that carries rows and a `message` (MongoDB `count`, Redis string replies) shows
- *   only the message and hides the rows.
- * - A SQL read that matched nothing hides its column headers behind a bare "OK".
- * - A read that ran and matched nothing still asks the user to run the query.
- * - A Redis command error, which arrives with status 200 in `results.error`, is not shown as
- *   an error.
+ * - A result column whose name has a dot (`SELECT 1 AS "a.b"`) is read as a nested path and
+ *   shows nothing.
  * - Export CSV downloads something other than the rows on screen, in another column order, or
  *   under a name without the .csv extension.
  * - Copy JSON copies a single line, the columns, or nothing at all.
  * - Export and copy are offered for a result with no rows.
  */
 
-const result = (overrides: Partial<ExecuteQueryResult>): ExecuteQueryResult => ({
-	columns: [],
-	rows: [],
-	rowCount: 0,
-	duration: 1,
-	...overrides,
-});
+const Runner = () => {
+	const execution = useExecuteQuery();
 
-const renderResults = (results: ExecuteQueryResult | null, showAs = "table") =>
-	render(
-		<NuqsTestingAdapter searchParams={{ showAs }}>
+	return (
+		<>
+			<button
+				type="button"
+				onClick={() => execution.mutate("SELECT 1")}
+			>
+				Run
+			</button>
 			<QueryResultContainer
-				results={results}
-				isLoading={false}
-				error={null}
-				lastExecutedQuery="SELECT 1"
-				onClose={vi.fn()}
+				execution={execution}
+				view="table"
 			/>
-		</NuqsTestingAdapter>,
+		</>
+	);
+};
+
+/** Runs a query the fake server answers with `result`, and waits for the result to show. */
+const runWithResult = async (result: {
+	columns: string[];
+	rows: Record<string, unknown>[];
+}) => {
+	fakeServer({
+		"POST /query": {
+			data: { data: { rowCount: result.rows.length, duration: 1, ...result } },
+		},
+	});
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<Runner />
+		</QueryClientProvider>,
 	);
 
-describe("QueryResultContainer", () => {
-	it("shows the rows of a MongoDB count instead of its OK message", () => {
-		renderResults(
-			result({ columns: ["count"], rows: [{ count: 42 }], rowCount: 1, message: "OK" }),
-		);
+	await userEvent.click(screen.getByRole("button", { name: "Run" }));
+	await screen.findByRole("region", { name: "Query results" });
+};
 
-		expect(screen.getByText("count")).toBeInTheDocument();
-		expect(screen.queryByText("OK")).not.toBeInTheDocument();
+describe("query results", () => {
+	beforeEach(() => {
+		giveElementsAViewport();
+		connectTo("pg");
 	});
 
-	it("shows the column headers of a SQL read that matched nothing", () => {
-		renderResults(result({ columns: ["id", "name"], message: "OK" }));
+	it("shows the value of a column whose name has a dot", async () => {
+		await runWithResult({ columns: ["a.b"], rows: [{ "a.b": "dotted value" }] });
 
-		expect(screen.getByText("id")).toBeInTheDocument();
-		expect(screen.getByText("name")).toBeInTheDocument();
-		expect(screen.getByText("0 rows returned")).toBeInTheDocument();
-		expect(screen.queryByText("OK")).not.toBeInTheDocument();
-	});
-
-	it("says no rows came back for a read without columns or message", () => {
-		renderResults(result({}));
-
-		expect(screen.getByText("0 rows returned")).toBeInTheDocument();
-		expect(screen.queryByText("Run the query to see the results")).not.toBeInTheDocument();
-	});
-
-	it("asks to run the query only before anything ran", () => {
-		renderResults(null);
-
-		expect(screen.getByText("Run the query to see the results")).toBeInTheDocument();
-	});
-
-	it("shows a Redis command error with a fix suggestion", () => {
-		const message = "ERR unknown command 'NOPE'";
-		renderResults(result({ columns: ["error"], rows: [{ error: message }], error: message }));
-
-		expect(screen.getByText(`Error: ${message}`)).toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "Suggest fix" })).toBeInTheDocument();
+		expect(await screen.findByText("dotted value")).toBeInTheDocument();
 	});
 });
 
-describe("QueryResultContainer export", () => {
+describe("query results export", () => {
 	const rows = [
 		{ id: 1, name: "Amara, Okafor" },
 		{ id: 2, name: null },
 	];
+
+	beforeEach(() => {
+		giveElementsAViewport();
+		connectTo("pg");
+	});
 
 	afterEach(() => vi.restoreAllMocks());
 
@@ -103,8 +98,8 @@ describe("QueryResultContainer export", () => {
 			downloadName = this.download;
 		});
 
-		renderResults(result({ columns: ["name", "id"], rows, rowCount: 2 }));
-		fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+		await runWithResult({ columns: ["name", "id"], rows });
+		fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
 
 		expect(downloadName).toBe("query-results.csv");
 		expect(blob?.type).toContain("text/csv");
@@ -118,8 +113,8 @@ describe("QueryResultContainer export", () => {
 			value: { writeText },
 		});
 
-		renderResults(result({ columns: ["id", "name"], rows, rowCount: 2 }));
-		fireEvent.click(screen.getByRole("button", { name: "Copy JSON" }));
+		await runWithResult({ columns: ["id", "name"], rows });
+		fireEvent.click(await screen.findByRole("button", { name: "Copy JSON" }));
 
 		await waitFor(() =>
 			expect(writeText).toHaveBeenCalledWith(
@@ -128,9 +123,10 @@ describe("QueryResultContainer export", () => {
 		);
 	});
 
-	it("offers no export for a result without rows", () => {
-		renderResults(result({ columns: ["id"], message: "OK" }));
+	it("offers no export for a result without rows", async () => {
+		await runWithResult({ columns: ["id"], rows: [] });
 
+		expect(await screen.findByText("0 rows returned")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Copy JSON" })).not.toBeInTheDocument();
 	});

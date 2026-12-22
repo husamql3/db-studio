@@ -7,11 +7,7 @@
         "^build"
       ],
       "outputs": [
-        "dist/**",
-        ".vercel/**"
-      ],
-      "env": [
-        "NODE_ENV"
+        "dist/**"
       ],
       "passThroughEnv": [
         "SENTRY_AUTH_TOKEN"
@@ -25,9 +21,6 @@
       "outputs": [
         "dist/**"
       ],
-      "env": [
-        "NODE_ENV"
-      ],
       "passThroughEnv": [
         "SENTRY_AUTH_TOKEN"
       ]
@@ -40,14 +33,6 @@
         "dist-electron/**"
       ]
     },
-    "@db-studio/shared#build": {
-      "outputs": [],
-      "cache": true
-    },
-    "@db-studio/ui#build": {
-      "outputs": [],
-      "cache": true
-    },
     "dev": {
       "cache": false,
       "persistent": true
@@ -55,6 +40,9 @@
     "db-studio#dev": {
       "dependsOn": [
         "@db-studio/web#build"
+      ],
+      "passThroughEnv": [
+        "DB_STUDIO_PROXY_URL"
       ],
       "cache": false,
       "persistent": true
@@ -90,6 +78,13 @@
       "outputs": [
         "coverage/**"
       ],
+      "env": [
+        "PG_TEST_URL",
+        "MYSQL_TEST_URL",
+        "MSSQL_TEST_URL",
+        "MONGO_TEST_URL",
+        "REDIS_TEST_URL"
+      ],
       "cache": true
     },
     "deploy": {
@@ -106,16 +101,6 @@
       "cache": false,
       "outputs": []
     },
-    "package": {
-      "dependsOn": [
-        "build"
-      ],
-      "cache": false,
-      "outputs": []
-    },
-    "clean": {
-      "cache": false
-    },
     "start": {
       "dependsOn": [
         "build"
@@ -125,11 +110,8 @@
     }
   },
   "globalDependencies": [
-    "tsconfig.json",
     "package.json",
-    "turbo.json",
-    ".env",
-    ".env.local"
+    "turbo.json"
   ],
   "globalEnv": [
     "NODE_ENV",

@@ -1,4 +1,4 @@
-import type { FilterType, SortDirection, SortType } from "@db-studio/shared/types";
+import type { FilterType, SortType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
 import {
@@ -9,17 +9,24 @@ import {
 	TableHeader,
 	TableRow,
 } from "@db-studio/ui/table";
-import { flexRender, getCoreRowModel, type Row, useReactTable } from "@tanstack/react-table";
+import {
+	type ColumnDef,
+	flexRender,
+	getCoreRowModel,
+	type Row,
+	useReactTable,
+} from "@tanstack/react-table";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { FilterPopup } from "@/components/filter-popup";
-import { ReferencedTableSortPopup } from "@/components/referenced-table-sort-popup";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableData } from "@/hooks/use-table-data";
-import type { AddRecordFormData } from "@/shared/api";
+import { adjacentPages, type PageCursor, useTableData } from "@/hooks/use-table-data";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
+import { cellText, readCellValue } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
+import type { RecordFormValues } from "../utils/record-form";
+import { ReferencedTableSortPopup } from "./referenced-table-sort-popup";
 
 // The picker keeps its own page, sort and filters, so the grid behind it keeps the URL's.
 const PICKER_PAGE_LIMIT = "30";
@@ -29,19 +36,15 @@ export const ReferencedTable = ({
 	schemaName,
 	referencedColumn,
 	columnName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	referencedColumn: string;
 	columnName: string;
 }) => {
-	const { setValue } = useFormContext<AddRecordFormData>();
+	const { setValue } = useFormContext<RecordFormValues>();
 	const { closeOverlay } = useOverlayStore();
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
 
-	const [cursor, setCursor] = useState<{ cursor: string; direction: SortDirection } | null>(
-		null,
-	);
+	const [page, setPage] = useState<PageCursor | null>(null);
 
 	const [sorts, setSorts] = useState<SortType[]>([]);
 	const [filters, setFilters] = useState<FilterType[]>([]);
@@ -49,49 +52,46 @@ export const ReferencedTable = ({
 	const { tableData, isLoadingTableData } = useTableData({
 		tableName,
 		schemaName,
-		cursor: cursor?.cursor ?? null,
-		direction: cursor?.direction ?? null,
+		cursor: page?.cursor ?? null,
+		direction: page?.direction ?? null,
 		limit: PICKER_PAGE_LIMIT,
-		sort: sorts.length > 0 ? JSON.stringify(sorts) : null,
-		order: null,
+		sorts,
 		filters,
 	});
 
+	const { next, prev } = adjacentPages(tableData?.meta);
+
 	const handleNextPage = () => {
-		if (tableData?.meta?.nextCursor) {
-			setCursor({ cursor: tableData.meta.nextCursor, direction: "asc" });
-		}
+		if (next) setPage(next);
 	};
 
 	const handlePrevPage = () => {
-		if (tableData?.meta?.prevCursor) {
-			setCursor({ cursor: tableData.meta.prevCursor, direction: "desc" });
-		}
+		if (prev) setPage(prev);
 	};
 
 	const columns = useMemo(() => {
 		return (
-			tableCols?.map((item) => ({
+			tableCols?.map((item): ColumnDef<Record<string, unknown>> => ({
+				// Not accessorKey: a dot in a column's name is not a path.
 				id: item.columnName,
-				accessorKey: item.columnName,
+				// Read as the grid reads it, so a row shows and picks the grid's text.
+				accessorFn: (row) => readCellValue(row[item.columnName], item),
 				header: item.columnName,
-				cell: ({ row }: { row: Row<Record<string, unknown>> }) => (
-					<div className="font-medium max-w-[200px] truncate">
-						{formatCellValue(row.getValue(item.columnName))}
-					</div>
+				cell: ({ getValue }) => (
+					<div className="font-medium max-w-[200px] truncate">{cellText(getValue())}</div>
 				),
 			})) ?? []
 		);
 	}, [tableCols]);
 
 	const table = useReactTable({
-		columns: columns ?? [],
+		columns,
 		data: tableData?.data ?? [],
 		getCoreRowModel: getCoreRowModel(),
 	});
 
 	const handleSelectRow = (row: Row<Record<string, unknown>>) => {
-		setValue(columnName, row.original[referencedColumn] as string, { shouldDirty: true });
+		setValue(columnName, cellText(row.getValue(referencedColumn)), { shouldDirty: true });
 		closeOverlay("records.record-reference");
 	};
 
@@ -113,7 +113,7 @@ export const ReferencedTable = ({
 						filters={filters}
 						onApply={(next) => {
 							setFilters(next);
-							setCursor(null);
+							setPage(null);
 						}}
 						variant="sheet"
 					/>
@@ -123,7 +123,7 @@ export const ReferencedTable = ({
 						sorts={sorts}
 						onApply={(next) => {
 							setSorts(next);
-							setCursor(null);
+							setPage(null);
 						}}
 					/>
 				</div>

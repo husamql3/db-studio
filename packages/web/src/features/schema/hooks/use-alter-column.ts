@@ -8,39 +8,25 @@ import {
 } from "@/shared/api";
 import { invalidateTable } from "@/shared/query/invalidate-table";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useOverlayStore } from "@/stores/overlay.store";
-import { useSchemaEditStore } from "../stores/schema-edit.store";
-
-const normalizeAlterColumnPayload = (data: AlterColumnSchemaType): AlterColumnSchemaType => ({
-	...data,
-	defaultValue: data.defaultValue?.trim() ? data.defaultValue.trim() : null,
-});
+import type { TableRef } from "@/utils/table-id";
 
 export const useAlterColumn = ({
 	tableName,
 	schemaName,
 	columnName,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	columnName: string;
 }) => {
 	const queryClient = useQueryClient();
-	const { closeOverlay } = useOverlayStore();
-	const { setEditingColumn } = useSchemaEditStore();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const { mutateAsync: alterColumnMutation, isPending: isAlteringColumn } = useMutation<
-		string,
-		ApiError,
-		AlterColumnSchemaType
-	>({
-		mutationFn: async (data) => {
+	const { mutateAsync: alterColumnMutation, isPending: isAlteringColumn } = useMutation({
+		mutationFn: async (data: AlterColumnSchemaType) => {
 			const res = await alterColumnRequest({
 				tableName,
 				schemaName,
 				columnName,
-				data: normalizeAlterColumnPayload(data),
+				data,
 				db: selectedDatabase,
 			});
 
@@ -48,19 +34,21 @@ export const useAlterColumn = ({
 		},
 		onSuccess: async () => {
 			await invalidateTable(queryClient, tableName);
-			setEditingColumn(null);
-			closeOverlay("schema.edit-column");
 		},
 	});
 
-	const alterColumn = async (data: AlterColumnSchemaType) =>
+	const alterColumn = (data: AlterColumnSchemaType) =>
 		toast
 			.promise(alterColumnMutation(data), {
 				loading: "Updating column...",
 				success: (message) => message || "Column updated successfully",
 				error: (error: ApiError) => apiErrorMessage(error, "Failed to update column"),
 			})
-			.unwrap();
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		alterColumn,

@@ -9,7 +9,7 @@ export default defineConfig({
 	outDir: "dist-electron",
 	outExtension: () => ({ js: ".cjs" }),
 	platform: "node",
-	// Electron 45 ships Node 24.
+	// Electron 45 ships Node 24; scripts/stage-server.mjs targets the same Node for the server.
 	target: "node24",
 	external: ["electron"],
 	sourcemap: true,

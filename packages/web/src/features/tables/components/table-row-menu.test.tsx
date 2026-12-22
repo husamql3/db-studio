@@ -14,16 +14,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
 import { column } from "../../../../tests/column";
-import { useTableFilters } from "../hooks/use-grid-page";
+import { connectTo } from "../../../../tests/connection";
+import { useGridUrl } from "../hooks/use-grid-url";
 import { TableRowMenu } from "./table-row-menu";
-
-vi.mock("@/hooks/use-table-schema-name", () => ({ useTableSchemaName: () => undefined }));
-
-vi.mock("@/features/connections", () => ({ useIsReadOnlyConnection: () => false }));
 
 const cols = [
 	column("id", { dataType: "number", dataTypeLabel: "int", isPrimaryKey: true }),
@@ -37,7 +34,7 @@ const row = {
 	seen_at: "2026-03-01T11:30:00.000Z",
 };
 
-const AppliedFilters = () => <output>{JSON.stringify(useTableFilters().filters)}</output>;
+const AppliedFilters = () => <output>{JSON.stringify(useGridUrl().filters)}</output>;
 
 const filterBy = async (columnId: string) => {
 	const queryClient = new QueryClient({
@@ -53,6 +50,7 @@ const filterBy = async (columnId: string) => {
 			<NuqsTestingAdapter hasMemory>
 				<TableRowMenu
 					tableName="people"
+					schemaName={undefined}
 					row={row}
 					columnId={columnId}
 					onOpenChange={() => {}}
@@ -72,7 +70,8 @@ const filterBy = async (columnId: string) => {
 
 describe("Filter by this value", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "prod", dbType: "pg" });
+		connectTo("pg");
+		useDatabaseStore.setState({ selectedDatabase: "prod" });
 	});
 
 	it("filters a DATE cell on the day the grid shows", async () => {

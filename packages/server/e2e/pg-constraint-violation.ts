@@ -44,6 +44,7 @@ try {
 
 	// Updates and bulk inserts run in a transaction; its rollback must not hide the constraint error.
 	evidence.updateForeignKey = await send("PATCH", "", {
+		primaryKeys: ["id"],
 		updates: [{ rowData: { id: 1 }, columnName: "parent_id", value: 999 }],
 	});
 	evidence.bulkDuplicateKey = await send("POST", "/bulk", {

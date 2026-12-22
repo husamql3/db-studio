@@ -1,11 +1,12 @@
-import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useQueriesStore } from "@/features/saved-queries";
 import type { SchemaGraphTable } from "@/shared/api";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
-import { useQueriesStore } from "@/stores/queries.store";
+import { column } from "../../../tests/column";
+import { connectTo } from "../../../tests/connection";
 import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
 
 /*
@@ -20,17 +21,16 @@ import { SidebarContentQueriesList } from "./sidebar-content-queries-list";
  */
 
 // The saved-queries list needs the router; its own content is not under test here.
-vi.mock("./sidebar-search-queries-list", () => ({ SidebarSearchQueriesList: () => null }));
-
-vi.mock("./sidebar-list-queries", () => ({ SidebarListQueries: () => <p>Saved queries</p> }));
+vi.mock("@/features/saved-queries", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/features/saved-queries")>()),
+	SavedQueriesSidebar: () => <p>Saved queries</p>,
+}));
 
 const table = (tableName: string, columns: string[]): SchemaGraphTable => ({
 	tableName,
+	schemaName: undefined,
 	rowCount: 0,
-	columns: columns.map(
-		// SAFETY: the tree reads only a column's name and type label.
-		(columnName) => ({ columnName, dataTypeLabel: "text" }) as ColumnInfoSchemaType,
-	),
+	columns: columns.map((columnName) => column(columnName)),
 });
 
 const renderSidebar = () => {
@@ -50,7 +50,8 @@ const writeText = vi.fn(() => Promise.resolve());
 
 describe("SidebarContentQueriesList", () => {
 	beforeEach(() => {
-		useDatabaseStore.setState({ selectedDatabase: "shop", dbType: "sqlite" });
+		useDatabaseStore.setState({ selectedDatabase: "shop" });
+		connectTo("sqlite");
 		useQueriesStore.setState({ queries: [], folders: [] });
 		writeText.mockClear();
 		Object.defineProperty(navigator, "clipboard", {
@@ -91,7 +92,7 @@ describe("SidebarContentQueriesList", () => {
 	});
 
 	it("offers no Tables view on a key-value engine", () => {
-		useDatabaseStore.setState({ dbType: "redis" });
+		connectTo("redis");
 		renderSidebar();
 
 		expect(screen.getByText("Saved queries")).toBeInTheDocument();

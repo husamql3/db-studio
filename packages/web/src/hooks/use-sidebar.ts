@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { isMac } from "@/lib/platform";
 import {
 	type SidebarMode,
 	usePersonalPreferencesStore,
 } from "@/stores/personal-preferences.store";
+import { isMac } from "@/utils/platform";
 
 export const SIDEBAR_SHORTCUT = isMac ? "⌘B" : "Ctrl+B";
 

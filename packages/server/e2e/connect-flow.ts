@@ -25,10 +25,11 @@
  * scratch directory as `<tmp>`.
  */
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { HEADERS } from "@db-studio/shared/constants";
 import { createClient } from "@libsql/client";
 import type { Page } from "playwright-core";
 import { ARTIFACTS_DIR, launchBrowser, startCli, writeArtifact } from "./lib.js";
@@ -68,17 +69,14 @@ const notesIn = async (file: string) => {
 	return rows.map(({ id, body }) => ({ id: Number(id), body }));
 };
 
-await writeFile(join(dir, "empty.env"), "");
-
 const {
 	child: server,
 	base: BASE,
 	port: PORT,
 } = await startCli({
-	args: ["-e", "empty.env"],
+	args: ["--no-database-url"],
 	cwd: dir,
-	env: { DATABASE_URL: undefined, DB_STUDIO_CONFIG_DIR: configDir },
-	readyPath: "/api/connections",
+	env: { DB_STUDIO_CONFIG_DIR: configDir },
 });
 
 /** Status of a request whose Host header names another site, as a rebinding page would send. */
@@ -140,8 +138,11 @@ const shot = async (page: Page, name: string) => {
 
 /** Status of a database request from a tab that works with connection `id`. */
 const tablesStatusFrom = async (id: string) =>
-	(await fetch(`${BASE}/api/sqlite/tables?db=main`, { headers: { "X-Connection-Id": id } }))
-		.status;
+	(
+		await fetch(`${BASE}/api/sqlite/tables?db=main`, {
+			headers: { [HEADERS.CONNECTION_ID]: id },
+		})
+	).status;
 
 const browser = await launchBrowser();
 
@@ -216,6 +217,7 @@ try {
 	// Switch through the Connect page.
 	await footerConnection("shop.sqlite").click();
 	await page.getByRole("menuitem", { name: "All connections…" }).click();
+	await page.getByRole("button", { name: "Discard changes" }).click();
 	await urlField.fill(`sqlite://${join(dir, "blog.sqlite")}`);
 	await urlField.press("Enter");
 	await page.getByRole("link", { name: "posts" }).waitFor();

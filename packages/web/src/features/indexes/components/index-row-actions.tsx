@@ -2,14 +2,11 @@ import type { IndexInfoSchemaType } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { Lock, Trash2 } from "lucide-react";
-import { READ_ONLY_REASON, useIsReadOnlyConnection } from "@/features/connections";
-import { useOverlayStore } from "@/stores/overlay.store";
-import { useIndexDropStore } from "../stores/index-drop.store";
+import { useReadOnlyReason } from "@/features/connections";
+import { openDropIndex } from "../stores/index-drop.store";
 
 export const IndexRowActions = ({ index }: { index: IndexInfoSchemaType }) => {
-	const { openOverlay } = useOverlayStore();
-	const { setDroppingIndex } = useIndexDropStore();
-	const readOnly = useIsReadOnlyConnection();
+	const readOnly = useReadOnlyReason();
 
 	if (index.kind !== "index") {
 		return (
@@ -32,12 +29,9 @@ export const IndexRowActions = ({ index }: { index: IndexInfoSchemaType }) => {
 			size="icon-sm"
 			className="text-muted-foreground hover:text-destructive"
 			aria-label={`Drop index ${index.indexName}`}
-			disabled={readOnly}
-			title={readOnly ? READ_ONLY_REASON : undefined}
-			onClick={() => {
-				setDroppingIndex(index);
-				openOverlay("indexes.drop-index");
-			}}
+			disabled={Boolean(readOnly)}
+			title={readOnly}
+			onClick={() => openDropIndex(index)}
 		>
 			<Trash2 className="size-3.5" />
 		</Button>

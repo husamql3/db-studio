@@ -3,46 +3,59 @@ import { Kbd } from "@db-studio/ui/kbd";
 import type { OnChangeFn, RowSelectionState } from "@tanstack/react-table";
 import { useCallback } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
-import { isMac } from "@/lib/platform";
-import { useUpdateCell } from "../../hooks/use-update-cell";
+import { isMac } from "@/utils/platform";
+import type { TableRef } from "@/utils/table-id";
+import { useUpdateRecords } from "../../hooks/use-update-records";
 import { useUpdateCellStore } from "../../stores/update-cell.store";
+import type { ActiveCellEditor } from "../../table.types";
 
 export const SaveBtn = ({
+	activeEditor,
 	tableName,
+	schemaName,
 	setRowSelection,
 	disabledReason,
-}: {
-	tableName: string;
+}: TableRef & {
+	activeEditor?: ActiveCellEditor;
 	setRowSelection: OnChangeFn<RowSelectionState>;
 	disabledReason?: string;
 }) => {
-	const { getUpdates, getUpdateCount } = useUpdateCellStore();
-	const { updateCell, isUpdatingCell, editScope } = useUpdateCell(tableName);
+	const { getUpdates, getUpdateCount, removeUpdates } = useUpdateCellStore();
+	const { saveRecords, isSaving, editScope } = useUpdateRecords({ tableName, schemaName });
 
 	const handleSave = useCallback(async () => {
-		if (disabledReason) return;
+		if (disabledReason || isSaving || activeEditor?.current?.() === false) return;
 		const updates = getUpdates(editScope.id);
 
 		if (updates.length === 0) return;
 
-		try {
-			await updateCell(updates);
+		if (await saveRecords(updates)) {
+			removeUpdates(updates);
 			setRowSelection({});
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
 		}
-	}, [disabledReason, getUpdates, editScope.id, updateCell, setRowSelection]);
+	}, [
+		disabledReason,
+		isSaving,
+		activeEditor,
+		getUpdates,
+		editScope.id,
+		saveRecords,
+		removeUpdates,
+		setRowSelection,
+	]);
 
 	const updateCount = getUpdateCount(editScope.id);
 
-	// Cmd/Ctrl+S saves the staged edits instead of opening the browser's Save Page dialog.
+	// Capture before the embedded JSON editor handles its own save shortcut.
 	useHotkeys(
 		"mod+s",
 		() => void handleSave(),
 		{
-			enabled: updateCount > 0 && !isUpdatingCell && !disabledReason,
+			enabled: (updateCount > 0 || !!activeEditor) && !isSaving && !disabledReason,
 			preventDefault: true,
 			enableOnFormTags: true,
+			enableOnContentEditable: true,
+			eventListenerOptions: { capture: true },
 		},
 		[handleSave],
 	);
@@ -59,7 +72,7 @@ export const SaveBtn = ({
 			className="border-l-0 border-r border-border bg-green-700 text-white hover:bg-green-800"
 			onClick={handleSave}
 			aria-label="Save changes to the table"
-			disabled={isUpdatingCell || Boolean(disabledReason)}
+			disabled={isSaving || Boolean(disabledReason)}
 			title={disabledReason}
 		>
 			Save Changes

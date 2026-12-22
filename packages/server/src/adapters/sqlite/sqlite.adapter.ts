@@ -1,46 +1,57 @@
-import type {
-	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
-	BulkInsertResult,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteRecordParams,
-	DropIndexParamsSchemaType,
-	FieldDataType,
-	IndexInfoSchemaType,
-	RenameColumnParamsSchemaType,
-	UpdateRecordsSchemaType,
+import {
+	type BulkInsertResult,
+	type ColumnInfoSchemaType,
+	type ConnectionInfoSchemaType,
+	DATA_TYPE_OF_LABEL,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type FieldDataType,
+	type IndexInfoSchemaType,
+	isAutoIncrement,
+	isSerialType,
 } from "@db-studio/shared/types";
 import type { Value } from "@libsql/client";
-import type { GetTableDataParams } from "@/adapters/adapter.interface.js";
-import { type DriverErrorClass } from "@/adapters/base.adapter.js";
+import type {
+	AddColumnParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DropIndexParams,
+	RenameColumnParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
+import type { DriverErrorClass } from "@/adapters/base.adapter.js";
+import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type InlineConstraints,
-	bulkInserted,
 	type ReferencingKey,
 	ONE_STATEMENT_MESSAGE,
 	SqlAdapter,
 	safeNumber,
 	type TableEstimate,
+	TRANSACTION_STATEMENT_MESSAGE,
 } from "@/adapters/sql.adapter.js";
-import { D1TokenRefused } from "@/d1-client.js";
 import { HTTPException } from "@/http-exception.js";
 import { connector } from "@/open-connections.js";
-import type { SqliteClient, SqlParam, SqlResult, SqlStatement } from "@/sqlite-client.js";
+import { serialized } from "@/serialized.js";
+import {
+	SqliteAuthRefused,
+	type SqliteClient,
+	type SqlParam,
+	type SqlResult,
+	type SqlStatement,
+} from "@/sqlite-client.js";
 import {
 	hasMultipleStatements,
+	indexKeyParts,
 	isTransactionControl,
 	quoteSqliteIdent,
 	recreateTableWithColumn,
 	sqliteFilters,
 	sqliteKeyset,
-	mapSqliteToDataType,
 	standardizeSqliteDataTypeLabel,
 } from "./sqlite.query-builder.js";
 
@@ -77,47 +88,12 @@ interface IndexKeyRow {
 	columnName: string | null;
 }
 
-const QUOTE_END: Record<string, string> = { "'": "'", '"': '"', "`": "`", "[": "]" };
-
 /**
- * The key list of a CREATE INDEX statement, split at its top-level commas. PRAGMA index_xinfo
- * names no expression keys, so their text has to come from the statement itself.
+ * `column` names no table SQLite or D1 keeps for itself (sqlite_sequence, D1's _cf_KV), which
+ * the table list and the foreign keys leave out.
  */
-const indexKeyParts = (sql: string): string[] => {
-	const parts: string[] = [];
-	let depth = 0;
-	let start = -1;
-
-	for (let i = 0; i < sql.length; i++) {
-		const char = sql[i] ?? "";
-		const end = QUOTE_END[char];
-
-		if (end) {
-			i = sql.indexOf(end, i + 1);
-
-			if (i === -1) break;
-		} else if (char === "-" && sql[i + 1] === "-") {
-			i = sql.indexOf("\n", i + 2);
-
-			if (i === -1) break;
-		} else if (char === "/" && sql[i + 1] === "*") {
-			const endComment = sql.indexOf("*/", i + 2);
-
-			if (endComment === -1) break;
-			i = endComment + 1;
-		} else if (char === "(") {
-			if (depth++ === 0) start = i + 1;
-		} else if (char === ")" && --depth === 0) {
-			parts.push(sql.slice(start, i).trim());
-			break;
-		} else if (char === "," && depth === 1) {
-			parts.push(sql.slice(start, i).trim());
-			start = i + 1;
-		}
-	}
-
-	return parts;
-};
+const listedTable = (column: string) =>
+	`${column} NOT LIKE 'sqlite_%' AND ${column} NOT GLOB '_cf_*'`;
 
 const toSqliteValue = (value: unknown): SqlParam => {
 	if (value === null || value === undefined) return null;
@@ -152,22 +128,14 @@ const toRows = <T = Record<string, unknown>>({ columns, rows }: SqlResult): T[] 
 		(row) => Object.fromEntries(columns.map((col, i) => [col, fromSqliteValue(row[i])])) as T,
 	);
 
-const all = async <T = Record<string, unknown>>(
-	client: SqliteClient,
-	sql: string,
-	values: unknown[] = [],
-): Promise<T[]> => toRows<T>(await client.execute(stmt(sql, values)));
-
 export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	// alterColumn reads the column list and then rebuilds the table from it; a column added
 	// between the two would be dropped by the rebuild, so column changes to one database run
 	// one at a time. Keyed by client: tabs can work with two databases at once.
-	private schemaChanges = new WeakMap<SqliteClient, Promise<unknown>>();
+	private schemaChanges = new WeakMap<SqliteClient, ReturnType<typeof serialized>>();
 
 	protected override classifyDriverError(e: Error): DriverErrorClass | undefined {
-		// libSQL / Turso answer a bad or missing authToken with HTTP 401 or 403.
-		if (e instanceof D1TokenRefused || /HTTP status (401|403)\b/.test(e.message))
-			return { status: 503 };
+		if (e instanceof SqliteAuthRefused) return { status: 503 };
 
 		// Matched by message, the part a local file, a libSQL server and D1 share: libSQL prefixes
 		// "SQLITE_CONSTRAINT: " and D1 appends ": SQLITE_CONSTRAINT" to "UNIQUE constraint failed".
@@ -184,33 +152,35 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return undefined;
 	}
 
-	private async serializeSchemaChange<T>(
-		change: (client: SqliteClient) => Promise<T>,
-	): Promise<T> {
-		const client = await connector("sqlite").client();
+	private serializeSchemaChange<T>(change: (client: SqliteClient) => Promise<T>): Promise<T> {
+		return this.connect("", (client) => {
+			let queued = this.schemaChanges.get(client);
 
-		const run = (this.schemaChanges.get(client) ?? Promise.resolve()).then(() =>
-			change(client),
-		);
+			if (!queued) this.schemaChanges.set(client, (queued = serialized()));
 
-		this.schemaChanges.set(
-			client,
-			run.catch(() => {}),
-		);
-
-		return run;
+			return queued(() => change(client));
+		});
 	}
 
 	protected readonly quoteIdentifier = quoteSqliteIdent;
 	protected readonly engine = "sqlite";
 	protected readonly placeholder = () => "?";
+	protected readonly filterDialect = sqliteFilters;
+	protected readonly paging = sqliteKeyset;
+	// Views have none, but requireTable admits only tables, and a WITHOUT ROWID table always has
+	// a primary key.
+	protected override readonly rowIdNames = ["rowid", "_rowid_", "oid"];
 
 	protected async connect<T>(_db: string, work: (client: SqliteClient) => Promise<T>) {
 		return work(await connector("sqlite").client());
 	}
 
-	protected rows<T>(client: SqliteClient, sql: string, values: unknown[] = []) {
-		return all<T>(client, sql, values);
+	protected async rows<T = Record<string, unknown>>(
+		client: SqliteClient,
+		sql: string,
+		values: unknown[] = [],
+	) {
+		return toRows<T>(await client.execute(stmt(sql, values)));
 	}
 
 	protected async execute(client: SqliteClient, sql: string, values: unknown[] = []) {
@@ -221,15 +191,21 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		const statement = super.prepareQuery(query);
 
 		if (isTransactionControl(statement))
-			throw new HTTPException(400, {
-				message:
-					"Transaction statements (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, RELEASE) are not supported in the query runner: each query runs on its own connection, so a transaction cannot span queries.",
-			});
+			throw new HTTPException(400, { message: TRANSACTION_STATEMENT_MESSAGE });
 
 		if (hasMultipleStatements(statement))
 			throw new HTTPException(400, { message: ONE_STATEMENT_MESSAGE });
 
 		return statement;
+	}
+
+	/** Matched by message, which a local file, a libSQL server and D1 share. */
+	protected override queryError(e: Error) {
+		return /syntax error|incomplete input|unrecognized token|no such (table|column|function)|has no column named|ambiguous column name/.test(
+			e.message,
+		)
+			? { status: 400 }
+			: undefined;
 	}
 
 	protected async runStatement(client: SqliteClient, statement: string) {
@@ -245,40 +221,18 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return e instanceof Error && e.message.includes("FOREIGN KEY constraint failed");
 	}
 
-	override getTableData(params: GetTableDataParams) {
-		return this.keysetTableData(params, { filters: sqliteFilters, keyset: sqliteKeyset });
-	}
-
-	/**
-	 * A table without a key pages by rowid, or its other names `_rowid_` and `oid` when a column
-	 * takes the name; with all three taken it pages by OFFSET. Views have none, but requireTable
-	 * admits only tables, and a WITHOUT ROWID table always has a primary key.
-	 */
-	protected override async pageKey(client: SqliteClient, tableName: string) {
-		// PRAGMA table_info returns no rows instead of failing for a dropped table or stale URL.
-		await this.requireTable(client, tableName);
-		const keys = await this.primaryKey(client, tableName);
-
-		if (keys.length) return { keys };
-
-		const columns = (await this.columnNames(client, tableName))?.map((c) => c.toLowerCase());
-		const rowId = ["rowid", "_rowid_", "oid"].find((name) => !columns?.includes(name));
-
-		return { keys, rowId };
-	}
-
 	async getDatabasesList(): Promise<DatabaseInfoSchemaType[]> {
-		const { name, size } = await (await connector("sqlite").client()).info();
+		const { name, size } = await this.connect("", (client) => client.info());
 
 		return [{ name, size, owner: "", encoding: "UTF-8" }];
 	}
 
 	async getCurrentDatabase(): Promise<DatabaseSchemaType> {
-		return { db: (await (await connector("sqlite").client()).info()).name };
+		return { db: (await this.connect("", (client) => client.info())).name };
 	}
 
 	async getDatabaseConnectionInfo(): Promise<ConnectionInfoSchemaType> {
-		const { name, version } = await (await connector("sqlite").client()).info();
+		const { name, version } = await this.connect("", (client) => client.info());
 
 		return {
 			host: null,
@@ -292,13 +246,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	/** SQLite keeps no row estimates, so every table is counted, and one table has none to read. */
-	protected async tableEstimates(client: SqliteClient, _db: string, tableName?: string) {
+	protected async tableEstimates(client: SqliteClient, tableName?: string) {
 		if (tableName !== undefined) return [];
 
-		return all<TableEstimate>(
+		return this.rows<TableEstimate>(
 			client,
 			`SELECT name AS tableName FROM sqlite_master
-				WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf_*'
+				WHERE type='table' AND ${listedTable("name")}
 				ORDER BY name`,
 		);
 	}
@@ -313,28 +267,30 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return counts.map((result) => Number(toRows<{ count: number }>(result)[0]?.count ?? 0));
 	}
 
-	protected columnDefinition(
+	/** A serial type is no SQLite type name; INTEGER gives the column integer affinity. */
+	protected columnType(
 		_client: SqliteClient,
-		_tableName: string,
-		field: FieldDataType,
-		{ inlineKey, inlineUnique }: InlineConstraints,
+		{ columnType }: Pick<FieldDataType, "columnType">,
 	) {
-		// SQLite AUTOINCREMENT requires "INTEGER PRIMARY KEY AUTOINCREMENT"
-		if (inlineKey && field.isIdentity)
+		return isSerialType(columnType) ? "INTEGER" : columnType;
+	}
+
+	/** Only a key can count up, below; another auto-increment column is a plain INTEGER. */
+	protected autoIncrementSql() {
+		return "";
+	}
+
+	protected override columnDefinition(
+		client: SqliteClient,
+		tableName: string,
+		field: FieldDataType,
+		inline: InlineConstraints,
+	) {
+		// AUTOINCREMENT exists only as INTEGER PRIMARY KEY AUTOINCREMENT, the rowid's alias.
+		if (inline.inlineKey && isAutoIncrement(field))
 			return `${quoteSqliteIdent(field.columnName)} INTEGER PRIMARY KEY AUTOINCREMENT`;
 
-		let def = `${quoteSqliteIdent(field.columnName)} ${field.columnType}`;
-
-		if (inlineKey) def += " PRIMARY KEY";
-
-		if (inlineUnique) def += " UNIQUE";
-
-		if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-		if (field.defaultValue?.trim() && !field.isIdentity)
-			def += ` DEFAULT ${field.defaultValue.trim()}`;
-
-		return def;
+		return super.columnDefinition(client, tableName, field, inline);
 	}
 
 	/** SQLite matches table names without case. */
@@ -344,16 +300,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		);
 	}
 
-	async getTableSchema({
-		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string> {
-		const [row] = await all<{ sql: string }>(
-			await connector("sqlite").client(),
-			`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
-			[tableName],
+	async getTableSchema({ tableName, db }: TableParams): Promise<string> {
+		const [row] = await this.connect(db, (client) =>
+			this.rows<{ sql: string }>(
+				client,
+				`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
+				[tableName],
+			),
 		);
 
 		if (!row) throw this.tableMissing(tableName);
@@ -361,94 +314,87 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		return row.sql;
 	}
 
-	async getTableColumns({
-		tableName,
-	}: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]> {
-		const client = await connector("sqlite").client();
+	async getTableColumns({ tableName, db }: TableParams): Promise<ColumnInfoSchemaType[]> {
+		return this.connect(db, async (client) => {
+			const columns = await this.tableInfo(client, tableName);
 
-		await this.requireTable(client, tableName);
+			if (!columns.length) throw this.tableMissing(tableName);
 
-		const columns = await all<TableInfoRow>(
-			client,
-			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-		);
+			const fks = await this.rows<FkRow>(
+				client,
+				`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
+			);
 
-		const fks = await all<FkRow>(
-			client,
-			`PRAGMA foreign_key_list(${quoteSqliteIdent(tableName)})`,
-		);
+			const fkMap = new Map<string, { table: string; column: string | null }>();
 
-		const fkMap = new Map<string, FkRow>();
+			// A key that names no columns references the parent's primary key, column for column.
+			for (const fk of fks)
+				fkMap.set(fk.from, {
+					table: fk.table,
+					column: fk.to ?? (await this.primaryKey(client, fk.table))[fk.seq] ?? null,
+				});
 
-		for (const fk of fks) {
-			fkMap.set(fk.from, fk);
-		}
+			return columns.map((col) => {
+				const fk = fkMap.get(col.name);
+				const dataTypeLabel = standardizeSqliteDataTypeLabel(col.type);
 
-		return columns.map((col) => {
-			const fk = fkMap.get(col.name);
-			const nativeType = col.type.toLowerCase();
-
-			return {
-				columnName: col.name,
-				dataType: mapSqliteToDataType(nativeType),
-				dataTypeLabel: standardizeSqliteDataTypeLabel(nativeType),
-				isNullable: col.notnull === 0 && col.pk === 0,
-				columnDefault: col.dflt_value,
-				isPrimaryKey: col.pk > 0,
-				isForeignKey: fkMap.has(col.name),
-				referencedTable: fk?.table ?? null,
-				referencedColumn: fk?.to ?? null,
-				enumValues: null,
-			};
+				return {
+					columnName: col.name,
+					dataType: DATA_TYPE_OF_LABEL[dataTypeLabel],
+					dataTypeLabel,
+					isNullable: col.notnull === 0 && col.pk === 0,
+					columnDefault: col.dflt_value,
+					isPrimaryKey: col.pk > 0,
+					isForeignKey: fkMap.has(col.name),
+					referencedTable: fk?.table ?? null,
+					referencedColumn: fk?.column ?? null,
+					enumValues: null,
+				};
+			});
 		});
 	}
 
-	override async addColumn(params: AddColumnParamsSchemaType): Promise<void> {
-		const { isPrimaryKey, isIdentity } = params;
-
-		if (isPrimaryKey || isIdentity)
+	override async addColumn(params: AddColumnParams): Promise<void> {
+		if (params.isPrimaryKey || isAutoIncrement(params))
 			throw new HTTPException(400, {
-				message: `SQLite cannot add ${isPrimaryKey ? "a PRIMARY KEY" : "an identity"} column to an existing table. Add the column without it, or recreate the table.`,
+				message: `SQLite cannot add ${params.isPrimaryKey ? "a PRIMARY KEY" : "an auto-increment"} column to an existing table. Add the column without it, or recreate the table.`,
 			});
 
 		return this.serializeSchemaChange(() => super.addColumn(params));
 	}
 
-	override deleteColumn(params: DeleteColumnParamsSchemaType): Promise<void> {
+	override deleteColumn(params: DeleteColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.deleteColumn(params));
 	}
 
-	async alterColumn(params: AlterColumnParamsSchemaType): Promise<void> {
+	async alterColumn(params: AlterColumnParams): Promise<void> {
 		return this.serializeSchemaChange(async (client) => {
 			const { tableName, columnName, columnType, isNullable, defaultValue } = params;
 
-			await this.requireColumn(client, tableName, columnName);
+			const colInfo = await this.tableInfo(client, tableName);
 
-			const colInfo = await all<TableInfoRow>(
-				client,
-				`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-			);
-
+			if (!colInfo.length) throw this.tableMissing(tableName);
 			const target = colInfo.find((c) => c.name === columnName);
+
+			if (!target) throw this.columnMissing(tableName, columnName);
 
 			// SQLite has no ALTER COLUMN, so the table is recreated from its own CREATE TABLE.
 			// Rebuilding it from PRAGMA output instead would drop UNIQUE, CHECK, COLLATE,
 			// AUTOINCREMENT and generated columns, which the PRAGMAs do not report.
 			const tempName = `${tableName}_alter_${Date.now()}`;
 
-			const [table] = await all<{ sql: string }>(
+			const [table] = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='table' AND name=?`,
 				[tableName],
 			);
 
+			const type = this.columnType(client, { columnType });
+
 			const createTemp = recreateTableWithColumn(table?.sql ?? "", tempName, columnName, {
-				type: columnType,
-				notNull: !isNullable && !target?.pk,
-				defaultValue: defaultValue?.trim() || null,
+				type,
+				notNull: !isNullable && !target.pk,
+				defaultValue: this.defaultExpression(client, defaultValue, type),
 			});
 
 			if (!createTemp) {
@@ -470,13 +416,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 					]
 				: [];
 
-			const existingIndexes = await all<{ sql: string }>(
+			const existingIndexes = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL`,
 				[tableName],
 			);
 
-			const existingTriggers = await all<{ sql: string }>(
+			const existingTriggers = await this.rows<{ sql: string }>(
 				client,
 				`SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name=?`,
 				[tableName],
@@ -485,121 +431,106 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			// DROP TABLE runs an implicit DELETE, which fires the foreign key actions of every
 			// table that references this one, including itself: the new table's self-references
 			// point at the old name until the RENAME.
-			const referencedBy = new Set(
-				(await this.referencingKeys(client, tableName)).map((fk) => fk.table),
-			);
+			const referencedBy = [
+				...new Set((await this.referencingKeys(client, tableName)).map((fk) => fk.table)),
+			];
 
-			await client.rebuildTable(
-				[
-					createTemp,
-					`INSERT INTO ${quoteSqliteIdent(tempName)} (${colNames}) SELECT ${colNames} FROM ${quoteSqliteIdent(tableName)}`,
-					...keepSequence,
-					`DROP TABLE ${quoteSqliteIdent(tableName)}`,
-					`ALTER TABLE ${quoteSqliteIdent(tempName)} RENAME TO ${quoteSqliteIdent(tableName)}`,
-					...existingIndexes.map(({ sql }) => sql),
-					...existingTriggers.map(({ sql }) => sql),
-				],
-				[...referencedBy],
-			);
+			if (referencedBy.length && !client.canSuspendForeignKeys)
+				throw new HTTPException(400, {
+					message: `This database always enforces foreign keys, so changing a column of a table that ${referencedBy.map((t) => `"${t}"`).join(", ")} ${referencedBy.length === 1 ? "references" : "reference"} would delete or block their rows`,
+				});
+
+			await client.rebuildTable([
+				createTemp,
+				`INSERT INTO ${quoteSqliteIdent(tempName)} (${colNames}) SELECT ${colNames} FROM ${quoteSqliteIdent(tableName)}`,
+				...keepSequence,
+				`DROP TABLE ${quoteSqliteIdent(tableName)}`,
+				`ALTER TABLE ${quoteSqliteIdent(tempName)} RENAME TO ${quoteSqliteIdent(tableName)}`,
+				...existingIndexes.map(({ sql }) => sql),
+				...existingTriggers.map(({ sql }) => sql),
+			]);
 		});
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the columns it read.
-	override renameColumn(params: RenameColumnParamsSchemaType): Promise<void> {
+	override renameColumn(params: RenameColumnParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.renameColumn(params));
 	}
 
-	/** Overrides the shared insert, which runs in a transaction SQLite does not offer. */
-	override async addRecord({ params: { tableName, data } }: { params: AddRecordSchemaType }) {
-		const client = await connector("sqlite").client();
-		const insert = await this.inserter(client, "", tableName, undefined);
-		const { sql, values } = await insert(data);
-		const insertedCount = await this.execute(client, sql, values);
-
-		if (insertedCount === 0)
-			throw new HTTPException(500, {
-				message: `Failed to insert record into "${tableName}"`,
-			});
-
-		return { insertedCount };
-	}
-
 	async updateRecords({
-		params,
-	}: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
-		const { tableName } = params;
-
-		const keyColumns = this.resolveKeyColumns(params);
-		const groups = this.groupUpdatesByKey(params.updates, keyColumns);
+		tableName,
+		db,
+		primaryKeys: keyColumns,
+		updates,
+	}: UpdateRecordsParams): Promise<{ updatedCount: number }> {
+		const groups = this.groupUpdatesByKey(updates, keyColumns);
 
 		const where = keyColumns.map((column) => `${quoteSqliteIdent(column)} = ?`).join(" AND ");
 
-		const client = await connector("sqlite").client();
-		this.assertWholeKey(await this.primaryKey(client, tableName), keyColumns);
+		return this.connect(db, async (client) => {
+			this.assertWholeKey(await this.primaryKey(client, tableName), keyColumns);
 
-		// A batch is one transaction, and the guard after each UPDATE fails it with an integer
-		// overflow when that UPDATE matched no row, rolling back every earlier UPDATE. RAISE()
-		// would name the row but only works inside a trigger.
-		const statements = groups.flatMap(({ keyValues, rowUpdates }) => [
-			stmt(
-				`UPDATE ${quoteSqliteIdent(tableName)} SET ${rowUpdates.map((u) => `${quoteSqliteIdent(u.columnName)} = ?`).join(", ")} WHERE ${where}`,
-				[...rowUpdates.map((u) => u.value), ...keyValues],
-			),
-			"SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END",
-		]);
-
-		try {
-			const results = await client.batch(statements, "write");
-
-			return {
-				updatedCount: results.reduce(
-					(total, result, i) => (i % 2 === 0 ? total + result.rowsAffected : total),
-					0,
+			// A batch is one transaction, and the guard after each UPDATE fails it with an integer
+			// overflow when that UPDATE matched no row, rolling back every earlier UPDATE. RAISE()
+			// would name the row but only works inside a trigger.
+			const statements = groups.flatMap(({ keyValues, rowUpdates }) => [
+				stmt(
+					`UPDATE ${quoteSqliteIdent(tableName)} SET ${rowUpdates.map((u) => `${quoteSqliteIdent(u.columnName)} = ?`).join(", ")} WHERE ${where}`,
+					[...rowUpdates.map((u) => u.value), ...keyValues],
 				),
-			};
-		} catch (e) {
-			if (!(e instanceof Error && e.message.includes("integer overflow"))) throw e;
+				"SELECT CASE WHEN changes() = 0 THEN abs(-9223372036854775808) END",
+			]);
 
-			const found = await client.batch(
-				groups.map(({ keyValues }) =>
-					stmt(
-						`SELECT 1 FROM ${quoteSqliteIdent(tableName)} WHERE ${where} LIMIT 1`,
-						keyValues,
+			try {
+				const results = await client.batch(statements, "write");
+
+				return {
+					updatedCount: results.reduce(
+						(total, result, i) => (i % 2 === 0 ? total + result.rowsAffected : total),
+						0,
 					),
-				),
-				"read",
-			);
+				};
+			} catch (e) {
+				if (!(e instanceof Error && e.message.includes("integer overflow"))) throw e;
 
-			const missing = groups.find((_, i) => found[i].rows.length === 0);
+				const found = await client.batch(
+					groups.map(({ keyValues }) =>
+						stmt(
+							`SELECT 1 FROM ${quoteSqliteIdent(tableName)} WHERE ${where} LIMIT 1`,
+							keyValues,
+						),
+					),
+					"read",
+				);
 
-			if (!missing) throw e;
-			throw new HTTPException(404, {
-				message: `Record with ${this.describeKey(keyColumns, missing.keyValues)} not found in table "${tableName}"`,
-			});
-		}
+				const missing = groups.find((_, i) => found[i].rows.length === 0);
+
+				if (!missing) throw e;
+				throw this.recordMissing(tableName, keyColumns, missing.keyValues);
+			}
+		});
 	}
 
 	/**
 	 * Deletes the rows and, children first, every row that references them through any chain
-	 * of foreign keys. Each table's rows are selected by a predicate nested on its parent's,
-	 * so the plan is a list of plain DELETEs that run as one write batch (one transaction).
-	 * A foreign key cycle is not followed; rows it still references make the batch fail
-	 * and roll back instead of leaving orphans.
+	 * of foreign keys, in one write batch (one transaction). A foreign key cycle is not
+	 * followed; rows it still references make the batch fail and roll back instead of leaving
+	 * orphans.
 	 */
 	async forceDeleteRecords({
 		tableName,
 		primaryKeys,
+		db,
 	}: DeleteRecordParams): Promise<{ deletedCount: number }> {
-		const pkColumn = primaryKeys[0].columnName;
 		const pkValues = primaryKeys.map((pk) => pk.value);
-		const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 
-		try {
-			const client = await connector("sqlite").client();
-			this.assertDeletableKey(await this.primaryKey(client, tableName));
+		return this.connect(db, async (client) => {
+			const pkColumn = this.deleteKeyColumn(
+				await this.primaryKey(client, tableName),
+				primaryKeys,
+			);
+
+			const rootPredicate = `${quoteSqliteIdent(pkColumn)} IN (${pkValues.map(() => "?").join(", ")})`;
 			const fksByParent = await this.foreignKeysByParent(client);
 			const deletes: SqlStatement[] = [];
 
@@ -618,28 +549,29 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 
 			await plan(tableName, rootPredicate, [tableName]);
 
-			const results = await client.batch(deletes, "write");
+			try {
+				const results = await client.batch(deletes, "write");
 
-			return { deletedCount: results.reduce((sum, r) => sum + r.rowsAffected, 0) };
-		} catch (e) {
-			if (this.isFkViolation(e))
-				throw new HTTPException(409, {
-					message: `Cannot force delete from "${tableName}": rows are still referenced through a foreign key cycle`,
-				});
-			throw e;
-		}
+				return { deletedCount: results.reduce((sum, r) => sum + r.rowsAffected, 0) };
+			} catch (e) {
+				if (this.isFkViolation(e))
+					throw new HTTPException(409, {
+						message: `Cannot force delete from "${tableName}": rows are still referenced through a foreign key cycle`,
+					});
+				throw e;
+			}
+		});
 	}
 
 	/** One write batch, SQLite's only transaction. */
 	override async bulkInsertRecords({
 		tableName,
 		records,
+		db,
 	}: BulkInsertRecordsParams): Promise<BulkInsertResult> {
-		const client = await connector("sqlite").client();
+		await this.connect(db, async (client) => {
+			const insert = await this.inserter(client, tableName);
 
-		const insert = await this.inserter(client, "", tableName, undefined);
-
-		try {
 			const statements = await Promise.all(
 				records.map(async (record) => {
 					const { sql, values } = await insert(record);
@@ -648,35 +580,44 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 				}),
 			);
 
-			await client.batch(statements, "write");
-		} catch (error) {
-			// libSQL names the failing statement of a batch; D1 does not.
-			if (error instanceof Error && "statementIndex" in error) {
-				throw this.recordInsertFailure(error, Number(error.statementIndex));
-			}
+			try {
+				await client.batch(statements, "write");
+			} catch (error) {
+				if (error instanceof Error && "statementIndex" in error) {
+					throw this.recordInsertFailure(error, Number(error.statementIndex));
+				}
 
-			throw error;
-		}
+				throw error;
+			}
+		});
 
 		return bulkInserted(records.length);
 	}
 
-	protected async columnNames(client: SqliteClient, tableName: string) {
-		const rows = await all<{ name: string }>(
+	/**
+	 * The columns of the table `tableName`, as PRAGMA table_info reports them; none when there is
+	 * no such table. The name matches without case, as SQLite matches table names.
+	 */
+	private tableInfo(client: SqliteClient, tableName: string) {
+		return this.rows<TableInfoRow>(
 			client,
-			"SELECT c.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? ORDER BY c.cid",
+			"SELECT c.* FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name = ? COLLATE NOCASE ORDER BY c.cid",
 			[tableName],
 		);
+	}
+
+	protected async columnNames(client: SqliteClient, tableName: string) {
+		const rows = await this.tableInfo(client, tableName);
 
 		return rows.length ? rows.map((row) => row.name) : undefined;
 	}
 
 	// Serialized with column changes: alterColumn rebuilds the table from the indexes it read.
-	override createIndex(params: CreateIndexParamsSchemaType): Promise<void> {
+	override createIndex(params: CreateIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.createIndex(params));
 	}
 
-	override dropIndex(params: DropIndexParamsSchemaType): Promise<void> {
+	override dropIndex(params: DropIndexParams): Promise<void> {
 		return this.serializeSchemaChange(() => super.dropIndex(params));
 	}
 
@@ -693,10 +634,8 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		client: SqliteClient,
 		tableName: string,
 	): Promise<IndexInfoSchemaType[]> {
-		await this.requireTable(client, tableName);
-
 		// A rowid table's INTEGER PRIMARY KEY is the rowid itself, so it has no index to list.
-		const rows = await all<IndexKeyRow>(
+		const rows = await this.rows<IndexKeyRow>(
 			client,
 			`SELECT il.name AS indexName, il."unique" AS isUnique, il.origin, il.partial, m.sql,
 				xi.seqno, xi.cid, xi.name AS columnName
@@ -734,12 +673,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	protected async primaryKey(client: SqliteClient, tableName: string) {
-		const cols = await all<TableInfoRow>(
-			client,
-			`PRAGMA table_info(${quoteSqliteIdent(tableName)})`,
-		);
-
-		return cols
+		return (await this.tableInfo(client, tableName))
 			.filter((c) => c.pk > 0)
 			.sort((a, b) => a.pk - b.pk)
 			.map((c) => c.name);
@@ -753,7 +687,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	private async foreignKeysByParent(
 		client: SqliteClient,
 	): Promise<Map<string, ReferencingKey[]>> {
-		const rows = await all<{
+		const rows = await this.rows<{
 			child: string;
 			id: number;
 			parent: string;
@@ -763,7 +697,7 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 			client,
 			`SELECT m.name AS child, f.id, f."table" AS parent, f."from", f."to"
 			FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
-			WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT GLOB '_cf_*'
+			WHERE m.type = 'table' AND ${listedTable("m.name")}
 			ORDER BY m.name, f.id, f.seq`,
 		);
 

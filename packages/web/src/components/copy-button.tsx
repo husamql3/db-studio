@@ -3,6 +3,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@db-studio/ui/tooltip";
 import { cn } from "@db-studio/ui/utils";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cellText } from "@/utils/cell-codec";
+import { copyText } from "@/utils/copy-text";
 
 const VARIANTS = {
 	cell: cn(
@@ -18,6 +20,23 @@ const VARIANTS = {
 
 const ICON_TRANSITION =
 	"transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)]";
+
+export const useCopy = () => {
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		if (!copied) return;
+		const timeout = window.setTimeout(() => setCopied(false), 1200);
+
+		return () => window.clearTimeout(timeout);
+	}, [copied]);
+
+	const copy = async (text: string) => {
+		if (await copyText(text)) setCopied(true);
+	};
+
+	return { copied, copy };
+};
 
 /**
  * Copies `value`, or what `getValue` returns at click time, and flashes a check mark.
@@ -42,14 +61,7 @@ export const CopyButton = ({
 	tabIndex?: number;
 	className?: string;
 }) => {
-	const [copied, setCopied] = useState(false);
-
-	useEffect(() => {
-		if (!copied) return;
-		const timeout = window.setTimeout(() => setCopied(false), 1200);
-
-		return () => window.clearTimeout(timeout);
-	}, [copied]);
+	const { copied, copy } = useCopy();
 
 	if (!getValue && value === "") return null;
 
@@ -59,16 +71,9 @@ export const CopyButton = ({
 			tabIndex={tabIndex}
 			className={cn(VARIANTS[variant], className)}
 			aria-label={copied ? copiedLabel : label}
-			onClick={async (event) => {
+			onClick={(event) => {
 				event.stopPropagation();
-
-				try {
-					await navigator.clipboard.writeText(getValue ? getValue() : value);
-				} catch {
-					return;
-				}
-
-				setCopied(true);
+				void copy(getValue ? getValue() : value);
 			}}
 		>
 			<span className="relative inline-flex items-center justify-center">
@@ -98,3 +103,6 @@ export const CopyButton = ({
 		</Tooltip>
 	);
 };
+
+/** A DataGrid cell's copy button, for `renderCellAccessory`: copies the text the cell shows. */
+export const copyCellAccessory = (value: unknown) => <CopyButton value={cellText(value)} />;

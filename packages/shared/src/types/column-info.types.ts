@@ -6,15 +6,7 @@ export const dataTypesSchema = z.enum(dataTypes);
 
 export type DataTypes = z.infer<typeof dataTypesSchema>;
 
-export const DataTypes = {
-	text: "text",
-	boolean: "boolean",
-	number: "number",
-	enum: "enum",
-	json: "json",
-	date: "date",
-	array: "array",
-} as const satisfies Record<DataTypes, string>;
+export const DataTypes = dataTypesSchema.enum;
 
 const standardizedDataTypes = [
 	// PostgreSQL numeric types
@@ -92,6 +84,63 @@ export const standardizedDataTypeSchema = z.enum(standardizedDataTypes);
 export const StandardizedDataType = standardizedDataTypeSchema.enum;
 
 export type StandardizedDataType = z.infer<typeof standardizedDataTypeSchema>;
+
+/** The cell variant of a column with each type label. */
+export const DATA_TYPE_OF_LABEL: Record<StandardizedDataType, DataTypes> = {
+	int: "number",
+	bigint: "number",
+	smallint: "number",
+	numeric: "number",
+	float: "number",
+	double: "number",
+	money: "number",
+	tinyint: "number",
+	mediumint: "number",
+	bit: "number",
+	boolean: "boolean",
+	text: "text",
+	varchar: "text",
+	char: "text",
+	tinytext: "text",
+	mediumtext: "text",
+	longtext: "text",
+	json: "json",
+	jsonb: "json",
+	xml: "text",
+	uuid: "text",
+	date: "date",
+	time: "text",
+	timestamp: "date",
+	timestamptz: "date",
+	interval: "text",
+	datetime: "date",
+	year: "text",
+	bytea: "text",
+	inet: "text",
+	cidr: "text",
+	macaddr: "text",
+	macaddr8: "text",
+	point: "text",
+	line: "text",
+	polygon: "text",
+	binary: "text",
+	varbinary: "text",
+	blob: "text",
+	tinyblob: "text",
+	mediumblob: "text",
+	longblob: "text",
+	array: "array",
+	enum: "enum",
+	set: "enum",
+	decimal: "text",
+	objectId: "text",
+	binData: "text",
+	regex: "text",
+	javascript: "text",
+	symbol: "text",
+	minKey: "text",
+	maxKey: "text",
+};
 
 export const columnInfoSchema = z.object({
 	columnName: z.string(),

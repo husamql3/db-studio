@@ -1,7 +1,9 @@
 import type { ColumnInfoSchemaType, SqlInsertDialect } from "@db-studio/shared/types";
-import type { TableRecord } from "@/features/tables/table.type";
+import { toFormValues } from "@/features/records";
+import type { TableRecord } from "@/features/tables/table.types";
+import { cellText } from "@/utils/cell-codec";
 import { quoteIdentifier } from "@/utils/quote-identifier";
-import { isGeneratedColumn, toFormValues } from "./row-details-utils";
+import type { TableRef } from "@/utils/table-id";
 
 // shortcut: arrays are written as JSON text, which PostgreSQL array columns reject; format
 // them per engine if users copy array rows.
@@ -15,7 +17,7 @@ const toSqlLiteral = (value: unknown, dialect: SqlInsertDialect) => {
 	}
 
 	if (typeof value === "number") return String(value);
-	let text = typeof value === "object" ? JSON.stringify(value) : String(value);
+	let text = cellText(value);
 
 	if (dialect.backslashEscapes) text = text.replaceAll("\\", "\\\\");
 
@@ -27,12 +29,7 @@ export const toInsertStatement = ({
 	schemaName,
 	row,
 	dialect,
-}: {
-	tableName: string;
-	schemaName?: string;
-	row: TableRecord;
-	dialect: SqlInsertDialect;
-}) => {
+}: TableRef & { row: TableRecord; dialect: SqlInsertDialect }) => {
 	const table = `${schemaName ? `${quoteIdentifier(schemaName, dialect)}.` : ""}${quoteIdentifier(tableName, dialect)}`;
 	const columns = Object.keys(row);
 	const names = columns.map((name) => quoteIdentifier(name, dialect)).join(", ");
@@ -40,6 +37,23 @@ export const toInsertStatement = ({
 
 	return `INSERT INTO ${table} (${names}) VALUES (${values});`;
 };
+
+// Column defaults that mean the database fills the value itself
+// (serial sequences, identities, auto-increment, generated UUIDs).
+const GENERATED_DEFAULT_PATTERNS = [
+	"nextval(",
+	"next_value",
+	"auto_increment",
+	"autoincrement",
+	"identity",
+	"uuid_generate",
+	"gen_random_uuid",
+	"newid(",
+	"newsequentialid(",
+];
+
+const isGeneratedColumn = ({ columnDefault }: ColumnInfoSchemaType) =>
+	GENERATED_DEFAULT_PATTERNS.some((pattern) => columnDefault?.toLowerCase().includes(pattern));
 
 /**
  * Add-record form values for a copy of the row. Leaves out what the database generates, a

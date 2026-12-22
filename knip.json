@@ -2,9 +2,6 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"ignore": ["t3-*/**"],
 	"ignoreBinaries": ["lipo", "strip"],
-	"ignoreIssues": {
-		"www/src/components/ui/**": ["exports", "types"]
-	},
 	"workspaces": {
 		".": {
 			"ignore": ["tools/oxlint/anti-slop/**"]
@@ -32,7 +29,7 @@
 			"project": ["src/**/*.ts"]
 		},
 		"www": {
-			"project": ["src/**/*.{ts,tsx}"],
+			"project": ["src/**/*.{ts,tsx}", "content/**/*.mdx"],
 			"ignoreDependencies": ["@fontsource-variable/jetbrains-mono", "tailwindcss", "tw-animate-css"]
 		}
 	}

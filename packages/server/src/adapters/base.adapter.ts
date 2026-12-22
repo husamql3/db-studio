@@ -1,38 +1,48 @@
-import type {
-	AddColumnParamsSchemaType,
-	AddRecordSchemaType,
-	AlterColumnParamsSchemaType,
-	BulkInsertRecordsParams,
-	BulkInsertResult,
-	CellValue,
-	ColumnInfoSchemaType,
-	ConnectionInfoSchemaType,
-	CreateIndexParamsSchemaType,
-	CreateTableSchemaType,
-	DatabaseInfoSchemaType,
-	DatabaseSchemaType,
-	DeleteColumnParamsSchemaType,
-	DeleteRecordParams,
-	DeleteRecordResult,
-	DeleteTableParams,
-	DeleteTableResult,
-	DropIndexParamsSchemaType,
-	ExecuteQueryResult,
-	IndexInfoSchemaType,
-	RenameColumnParamsSchemaType,
-	RenameTableParamsSchemaType,
-	RoutineInfoSchemaType,
-	ServerLogsResult,
-	TableDataResultSchemaType,
-	TableInfoSchemaType,
-	UpdateRecordsSchemaType,
+import { COMPOSITE_KEY_DELETE_REASON } from "@db-studio/shared/constants";
+import {
+	DATABASE_ENGINES,
+	type BulkInsertResult,
+	type ColumnInfoSchemaType,
+	type ConnectionInfoSchemaType,
+	type DatabaseInfoSchemaType,
+	type DatabaseSchemaType,
+	type DatabaseTypeSchema,
+	type DeleteRecordResult,
+	type DeleteTableResult,
+	type ExecuteQueryResult,
+	type ForeignKeyDataType,
+	type IndexInfoSchemaType,
+	type RoutineInfoSchemaType,
+	type ServerLogsResult,
+	type TableDataResultSchemaType,
+	type TableInfoSchemaType,
+	type UpdateRecordsSchemaType,
 } from "@db-studio/shared/types";
-import type { GetTableDataParams, IDbAdapter } from "@/adapters/adapter.interface.js";
+import type {
+	AddColumnParams,
+	AddRecordParams,
+	AlterColumnParams,
+	BulkInsertRecordsParams,
+	CreateIndexParams,
+	CreateTableParams,
+	DbParams,
+	DeleteColumnParams,
+	DeleteRecordParams,
+	DeleteTableParams,
+	DropIndexParams,
+	GetTableDataParams,
+	IDbAdapter,
+	QueryParams,
+	RenameColumnParams,
+	RenameTableParams,
+	TableParams,
+	UpdateRecordsParams,
+} from "@/adapters/adapter.interface.js";
 import type { ServerAddress } from "@/connection-url.js";
 import { HTTPException } from "@/http-exception.js";
 
 /**
- * Tables the database estimates at this many rows or more report their estimate instead of an
+ * Tables (collections, key types) the database estimates at this many rows or more report their estimate instead of an
  * exact count, in the table list and as an unfiltered page total: counting reads the whole table.
  */
 export const EXACT_COUNT_LIMIT = 50_000;
@@ -43,13 +53,35 @@ export interface RecordUpdateGroup {
 	rowUpdates: Array<{ columnName: string; value: unknown; useDefault?: boolean }>;
 }
 
-export type NormalizedRow = Record<string, CellValue>;
-
 /** The answer to a driver error: its status, and a message to send instead of the driver's. */
 export interface DriverErrorClass {
 	status: number;
 	message?: string;
 }
+
+/** What one statement of the query runner gave: rows, or how many rows it changed. */
+export type StatementResult =
+	| { columns: string[]; rows: Record<string, unknown>[] }
+	| { affected: number | undefined };
+
+/** The query runner's answer to a query that holds no statement. */
+export const NO_STATEMENT_MESSAGE = "The query has no statement to run.";
+
+/** `work`, with a driver error that `classify` recognises answered by its status and message. */
+export const answering = async <T>(
+	work: () => Promise<T>,
+	classify: (e: Error) => DriverErrorClass | undefined,
+): Promise<T> => {
+	try {
+		return await work();
+	} catch (e) {
+		if (!(e instanceof Error) || e instanceof HTTPException) throw e;
+		const answer = classify(e);
+
+		if (!answer) throw e;
+		throw new HTTPException(answer.status, { message: answer.message ?? e.message, cause: e });
+	}
+};
 
 /** For the engines that report a write refused on a read-only session. */
 export const READ_ONLY_MESSAGE =
@@ -92,6 +124,29 @@ export const probeOnce = <K extends object, V>(probe: (client: K) => Promise<V>)
 	};
 };
 
+/** 400 when a foreign key asks for an action `engine` cannot take, or `engine` has none. */
+export const assertForeignKeys = (
+	engine: DatabaseTypeSchema,
+	foreignKeys: ForeignKeyDataType[] = [],
+): void => {
+	const { label, foreignKeys: actions } = DATABASE_ENGINES[engine];
+
+	for (const fk of foreignKeys) {
+		if (!actions)
+			throw new HTTPException(400, { message: `${label} does not support foreign keys` });
+
+		for (const [clause, action, allowed] of [
+			["ON UPDATE", fk.onUpdate, actions.onUpdate],
+			["ON DELETE", fk.onDelete, actions.onDelete],
+		] as const) {
+			if (!allowed.some((offered) => offered === action))
+				throw new HTTPException(400, {
+					message: `${label} foreign keys do not support ${clause} ${action} (on "${fk.columnName}"). Use ${new Intl.ListFormat("en", { type: "disjunction" }).format(allowed)}.`,
+				});
+		}
+	}
+};
+
 export function notImplemented(method: string): never {
 	throw new HTTPException(501, {
 		message: `${method} is not implemented for this database type`,
@@ -99,18 +154,6 @@ export function notImplemented(method: string): never {
 }
 
 export abstract class BaseAdapter implements IDbAdapter {
-	/**
-	 * Delete requests carry one key column per row, so on a composite key they would match
-	 * every row sharing that column's value. Refuse until the request addresses whole keys.
-	 */
-	protected assertDeletableKey(pkColumns: string[]): void {
-		if (pkColumns.length > 1)
-			throw new HTTPException(400, {
-				message:
-					"Deleting rows from tables with a composite primary key is not supported yet.",
-			});
-	}
-
 	/**
 	 * The status and message the API answers a failure with. Adapters recognise their own
 	 * driver's errors in `classifyDriverError`; this adds what every driver shares.
@@ -133,25 +176,50 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return undefined;
 	}
 
-	/**
-	 * Resolve the key columns a record update must match on. `primaryKeys` carries
-	 * every component of a composite key; `primaryKey` is the single-column form.
-	 */
-	protected resolveKeyColumns(params: UpdateRecordsSchemaType): string[] {
-		return params.primaryKeys?.length ? params.primaryKeys : [params.primaryKey];
+	protected prepareQuery(query: string): string {
+		return query.trim().replace(/[\s;]+$/, "");
 	}
 
 	/**
-	 * An update matched on part of a primary key would write every row sharing those
-	 * values, so the request must name every key column of the table.
+	 * A failure of the query runner's statement that is a mistake in the user's SQL (its syntax,
+	 * a table or column that does not exist), answered 400 instead of its usual status.
 	 */
-	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
-		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
+	protected queryError(_e: Error): DriverErrorClass | undefined {
+		return undefined;
+	}
 
-		if (missing.length > 0)
-			throw new HTTPException(400, {
-				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
-			});
+	protected async runQuery(
+		query: string,
+		run: (statement: string) => Promise<StatementResult>,
+	): Promise<ExecuteQueryResult> {
+		const statement = this.prepareQuery(query);
+
+		if (!statement) throw new HTTPException(400, { message: NO_STATEMENT_MESSAGE });
+
+		const start = performance.now();
+
+		const result = await answering(
+			() => run(statement),
+			(e) => this.queryError(e),
+		);
+
+		const duration = performance.now() - start;
+
+		if ("rows" in result)
+			return {
+				...result,
+				rowCount: result.rows.length,
+				duration,
+				message: result.rows.length === 0 ? "OK" : undefined,
+			};
+
+		return {
+			columns: [],
+			rows: [],
+			rowCount: result.affected ?? 0,
+			duration,
+			message: result.affected === undefined ? "OK" : `OK (${result.affected} rows affected)`,
+		};
 	}
 
 	/**
@@ -190,13 +258,69 @@ export abstract class BaseAdapter implements IDbAdapter {
 		return [...groups.values()];
 	}
 
-	/** Human-readable `col = value` list used in "record not found" errors. */
-	protected describeKey(keyColumns: string[], keyValues: unknown[]): string {
-		return keyColumns.map((column, i) => `${column} = ${keyValues[i]}`).join(", ");
+	protected recordMissing(tableName: string, keyColumns: string[], keyValues: unknown[]) {
+		const key = keyColumns.map((column, i) => `${column} = ${keyValues[i]}`).join(", ");
+
+		return new HTTPException(404, {
+			message: `Record with ${key} not found in table "${tableName}"`,
+		});
+	}
+
+	/**
+	 * An update matched on part of a primary key would write every row sharing those
+	 * values, so the request must name every key column of the table.
+	 */
+	protected assertWholeKey(pkColumns: string[], keyColumns: string[]): void {
+		const missing = pkColumns.filter((column) => !keyColumns.includes(column));
+
+		if (missing.length > 0)
+			throw new HTTPException(400, {
+				message: `Updates must match on every primary key column; missing: ${missing.join(", ")}`,
+			});
+	}
+
+	/**
+	 * The column a delete matches its rows on: the table's key column, or on a keyless table the
+	 * one the request names. A delete carries one column per row, so on a composite key, or on a
+	 * column that is not the key, it would match every row sharing that value; both answer 400.
+	 */
+	protected deleteKeyColumn(
+		keyColumns: string[],
+		primaryKeys: DeleteRecordParams["primaryKeys"],
+	): string {
+		if (keyColumns.length > 1)
+			throw new HTTPException(400, { message: COMPOSITE_KEY_DELETE_REASON });
+
+		const column = keyColumns[0] ?? primaryKeys[0].columnName;
+		const other = primaryKeys.find((pk) => pk.columnName !== column);
+
+		if (other)
+			throw new HTTPException(400, {
+				message: `Deletes must match on the key column "${column}", not "${other.columnName}"`,
+			});
+
+		return column;
 	}
 
 	protected tableMissing(tableName: string) {
 		return new HTTPException(404, { message: `Table "${tableName}" does not exist` });
+	}
+
+	protected tableExists(tableName: string) {
+		return new HTTPException(409, { message: `Table "${tableName}" already exists` });
+	}
+
+	/** 404 when the route addresses the column, 400 when the request body names it. */
+	protected columnMissing(tableName: string, columnName: string, status: 400 | 404 = 404) {
+		return new HTTPException(status, {
+			message: `Column "${columnName}" does not exist in table "${tableName}"`,
+		});
+	}
+
+	protected columnExists(tableName: string, columnName: string) {
+		return new HTTPException(409, {
+			message: `Column "${columnName}" already exists in table "${tableName}"`,
+		});
 	}
 
 	protected assertDifferentTableName(tableName: string, newTableName: string): void {
@@ -209,88 +333,65 @@ export abstract class BaseAdapter implements IDbAdapter {
 
 	abstract getTableData(params: GetTableDataParams): Promise<TableDataResultSchemaType>;
 
-	abstract exportTableData(params: {
-		tableName: string;
-		schemaName?: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<{ cols: string[]; rows: Record<string, unknown>[] }>;
+	abstract exportTableData(
+		params: TableParams,
+	): Promise<{ cols: string[]; rows: Record<string, unknown>[] }>;
 
 	abstract getDatabasesList(): Promise<DatabaseInfoSchemaType[]>;
 	abstract getCurrentDatabase(): Promise<DatabaseSchemaType>;
 	abstract getDatabaseConnectionInfo(server: ServerAddress): Promise<ConnectionInfoSchemaType>;
 	abstract getTablesList(db: DatabaseSchemaType["db"]): Promise<TableInfoSchemaType[]>;
 
-	abstract getTableSchema(params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<string>;
+	abstract getTableSchema(params: TableParams): Promise<string>;
 
-	abstract getTableColumns(params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ColumnInfoSchemaType[]>;
+	abstract getTableColumns(params: TableParams): Promise<ColumnInfoSchemaType[]>;
 
-	abstract addRecord(params: {
-		db: DatabaseSchemaType["db"];
-		params: AddRecordSchemaType;
-	}): Promise<{ insertedCount: number }>;
+	abstract addRecord(params: AddRecordParams): Promise<{ insertedCount: number }>;
 
 	abstract bulkInsertRecords(params: BulkInsertRecordsParams): Promise<BulkInsertResult>;
 
-	abstract executeQuery(params: {
-		query: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<ExecuteQueryResult>;
+	abstract executeQuery(params: QueryParams): Promise<ExecuteQueryResult>;
 
 	// Unreachable defaults: the routes refuse these operations, by the engine's DATABASE_ENGINES
 	// traits, for the engines that do not implement them.
 
-	createTable(_params: {
-		tableData: CreateTableSchemaType;
-		db: DatabaseSchemaType["db"];
-	}): Promise<void> {
+	createTable(_params: CreateTableParams): Promise<void> {
 		return notImplemented("createTable");
 	}
 	deleteTable(_params: DeleteTableParams): Promise<DeleteTableResult> {
 		return notImplemented("deleteTable");
 	}
-	renameTable(_params: RenameTableParamsSchemaType): Promise<void> {
+	renameTable(_params: RenameTableParams): Promise<void> {
 		return notImplemented("renameTable");
 	}
-	addColumn(_params: AddColumnParamsSchemaType): Promise<void> {
+	addColumn(_params: AddColumnParams): Promise<void> {
 		return notImplemented("addColumn");
 	}
-	deleteColumn(_params: DeleteColumnParamsSchemaType): Promise<void> {
+	deleteColumn(_params: DeleteColumnParams): Promise<void> {
 		return notImplemented("deleteColumn");
 	}
-	alterColumn(_params: AlterColumnParamsSchemaType): Promise<void> {
+	alterColumn(_params: AlterColumnParams): Promise<void> {
 		return notImplemented("alterColumn");
 	}
-	renameColumn(_params: RenameColumnParamsSchemaType): Promise<void> {
+	renameColumn(_params: RenameColumnParams): Promise<void> {
 		return notImplemented("renameColumn");
 	}
-	getTableIndexes(_params: {
-		tableName: string;
-		db: DatabaseSchemaType["db"];
-	}): Promise<IndexInfoSchemaType[]> {
+	getTableIndexes(_params: TableParams): Promise<IndexInfoSchemaType[]> {
 		return notImplemented("index operations");
 	}
-	createIndex(_params: CreateIndexParamsSchemaType): Promise<void> {
+	createIndex(_params: CreateIndexParams): Promise<void> {
 		return notImplemented("index operations");
 	}
-	dropIndex(_params: DropIndexParamsSchemaType): Promise<void> {
+	dropIndex(_params: DropIndexParams): Promise<void> {
 		return notImplemented("index operations");
 	}
-	getServerLogs(_params: { db: DatabaseSchemaType["db"] }): Promise<ServerLogsResult> {
+	getServerLogs(_params: DbParams): Promise<ServerLogsResult> {
 		return notImplemented("getServerLogs");
 	}
-	getRoutines(_params: { db: DatabaseSchemaType["db"] }): Promise<RoutineInfoSchemaType[]> {
+	getRoutines(_params: DbParams): Promise<RoutineInfoSchemaType[]> {
 		return notImplemented("getRoutines");
 	}
-	updateRecords(_params: {
-		db: DatabaseSchemaType["db"];
-		params: UpdateRecordsSchemaType;
-	}): Promise<{ updatedCount: number }> {
+	updateRecords(_params: UpdateRecordsParams): Promise<{ updatedCount: number }> {
 		return notImplemented("updateRecords");
 	}
 	deleteRecords(_params: DeleteRecordParams): Promise<DeleteRecordResult> {

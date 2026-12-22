@@ -10,5 +10,4 @@ export type ExecuteQueryResult = {
 	rowCount: number;
 	duration: number;
 	message?: string;
-	error?: string;
 };

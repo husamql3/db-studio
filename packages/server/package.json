@@ -1,7 +1,7 @@
 {
   "name": "db-studio",
   "type": "module",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "description": "Every database. One studio. Browse tables, edit records, design schemas, and run queries across SQL, document, and key-value databases. Free and open source.",
   "keywords": [
     "database client",
@@ -33,6 +33,9 @@
     "url": "https://github.com/husamql3/db-studio/issues"
   },
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
   "bin": {
     "db-studio": "./dist/index.js"
   },
@@ -41,7 +44,7 @@
   ],
   "scripts": {
     "dev": "portless run",
-    "dev:app": "NODE_ENV=development tsx watch src/index.ts",
+    "dev:app": "sh -c 'DB_STUDIO_TELEMETRY=0 ALLOW_LOOPBACK_ORIGINS=1 DB_STUDIO_PROXY_URL=${DB_STUDIO_PROXY_URL:-https://proxy.db-studio.localhost} tsx watch src/index.ts'",
     "build": "tsup --minify",
     "prepack": "cd ../web && bun run build && cd ../server && bun run build",
     "start": "sh -c 'APP_PORT=${PORT:-3333}; portless proxy start >/dev/null && portless alias db-studio \"$APP_PORT\" --force >/dev/null && HOST=127.0.0.1 PORT=\"$APP_PORT\" DB_STUDIO_SERVER_URL=https://db-studio.localhost node dist/index.js'",
@@ -50,14 +53,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "tsx e2e/contract.ts",
-    "e2e:perf": "tsx e2e/perf.ts",
-    "e2e:grid": "tsx e2e/grid.ts",
-    "e2e:grid-clipboard": "tsx e2e/grid-clipboard.ts",
-    "e2e:schema-routing": "tsx e2e/schema-routing.ts",
-    "e2e:visualizer": "tsx e2e/visualizer.ts",
-    "e2e:connect-flow": "tsx e2e/connect-flow.ts",
-    "e2e:read-only": "tsx e2e/read-only.ts",
-    "e2e:row-estimates": "tsx e2e/row-estimates.ts"
+    "e2e:perf": "tsx e2e/perf.ts"
   },
   "portless": {
     "name": "api.db-studio",

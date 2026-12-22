@@ -7,18 +7,21 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@db-studio/ui/dialog";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
+import type { TableRef } from "@/utils/table-id";
 import { useDropIndex } from "../hooks/use-drop-index";
 import { useIndexDropStore } from "../stores/index-drop.store";
 
-export const DropIndexDialog = ({ tableName }: { tableName: string }) => {
+export const DropIndexDialog = ({ tableName, schemaName }: TableRef) => {
 	const { closeOverlay, isOverlayOpen } = useOverlayStore();
 	const { droppingIndex } = useIndexDropStore();
-	const schemaName = useTableSchemaName();
 	const { dropIndex, isDroppingIndex } = useDropIndex({ tableName, schemaName });
 
 	if (!droppingIndex) return null;
+
+	const drop = async (indexName: string) => {
+		if (await dropIndex(indexName)) closeOverlay("indexes.drop-index");
+	};
 
 	return (
 		<Dialog
@@ -48,7 +51,7 @@ export const DropIndexDialog = ({ tableName }: { tableName: string }) => {
 					</Button>
 					<Button
 						variant="destructive"
-						onClick={() => dropIndex(droppingIndex.indexName)}
+						onClick={() => drop(droppingIndex.indexName)}
 						disabled={isDroppingIndex}
 					>
 						{isDroppingIndex ? "Dropping..." : "Drop Index"}

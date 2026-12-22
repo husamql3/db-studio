@@ -12,7 +12,7 @@ describe("visualizer table search shortcut", () => {
 		render(
 			<VisualizerToolbar
 				tables={[]}
-				schemas={[]}
+				schemaFilter={undefined}
 				onPick={() => {}}
 			/>,
 		);

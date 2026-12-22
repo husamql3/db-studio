@@ -9,17 +9,10 @@ DB_IMAGE="${DB_IMAGE:-ghcr.io/tursodatabase/libsql-server:latest}"
 DATABASE_URL="${DATABASE_URL:-libsql://${DB_HOST}:${DB_PORT}?tls=0}"
 HTTP_URL="http://${DB_HOST}:${DB_PORT}"
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/orbstack.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/container.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/database-url.sh"
 
-if docker ps -a --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-  if ! docker ps --format '{{.Names}}' | grep -q "^${DB_CONTAINER}$"; then
-    echo "[init-db-libsql] starting existing container ${DB_CONTAINER}..."
-    docker start "${DB_CONTAINER}" >/dev/null
-  fi
-else
-  echo "[init-db-libsql] creating libsql-server container ${DB_CONTAINER}..."
-  docker run -d --name "${DB_CONTAINER}" -p "${DB_PORT}:8080" "${DB_IMAGE}" >/dev/null
-fi
+ensure_container "${DB_CONTAINER}" -p "${DB_PORT}:8080" "${DB_IMAGE}"
 
 echo "[init-db-libsql] waiting for libsql-server to accept requests..."
 for _ in $(seq 1 60); do
@@ -73,5 +66,7 @@ if echo "${RESPONSE}" | grep -q '"type":"error"'; then
   echo "[init-db-libsql] seeding failed: ${RESPONSE}"
   exit 1
 fi
+
+write_database_url "${DATABASE_URL}"
 
 echo "[init-db-libsql] done. DATABASE_URL=${DATABASE_URL}"

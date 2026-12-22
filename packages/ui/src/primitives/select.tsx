@@ -14,19 +14,6 @@ function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>)
 	);
 }
 
-function _SelectGroup({
-	className,
-	...props
-}: React.ComponentProps<typeof SelectPrimitive.Group>) {
-	return (
-		<SelectPrimitive.Group
-			data-slot="select-group"
-			className={cn("scroll-my-1 p-1", className)}
-			{...props}
-		/>
-	);
-}
-
 function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
 	return (
 		<SelectPrimitive.Value
@@ -104,19 +91,6 @@ function SelectContent({
 	);
 }
 
-function _SelectLabel({
-	className,
-	...props
-}: React.ComponentProps<typeof SelectPrimitive.Label>) {
-	return (
-		<SelectPrimitive.Label
-			data-slot="select-label"
-			className={cn("text-muted-foreground px-2 py-1.5 text-xs", className)}
-			{...props}
-		/>
-	);
-}
-
 function SelectItem({
 	className,
 	children,
@@ -138,19 +112,6 @@ function SelectItem({
 			</span>
 			<SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
 		</SelectPrimitive.Item>
-	);
-}
-
-function _SelectSeparator({
-	className,
-	...props
-}: React.ComponentProps<typeof SelectPrimitive.Separator>) {
-	return (
-		<SelectPrimitive.Separator
-			data-slot="select-separator"
-			className={cn("bg-border/50 -mx-1 my-1 h-px pointer-events-none", className)}
-			{...props}
-		/>
 	);
 }
 
@@ -190,13 +151,4 @@ function SelectScrollDownButton({
 	);
 }
 
-export {
-	_SelectGroup as SelectGroup,
-	_SelectLabel as SelectLabel,
-	_SelectSeparator as SelectSeparator,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-};
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue };

@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "www/**"
+      - "packages/shared/**"
       - ".github/workflows/deploy-www.yml"
   workflow_dispatch:
 

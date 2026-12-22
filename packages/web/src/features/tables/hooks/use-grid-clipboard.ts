@@ -1,16 +1,13 @@
+import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import type { Table } from "@tanstack/react-table";
 import { type ClipboardEvent, useState } from "react";
 import { toast } from "sonner";
-import type { TableRecord } from "@/features/tables/table.type";
-import { formatCellValue } from "@/utils/format-cell-value";
+import type { TableRecord } from "@/features/tables/table.types";
+import { cellText, parseCellText, readCellValue, sameCellValue } from "@/utils/cell-codec";
+import { parseTsv, toTsv } from "@/utils/tsv";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import {
-	coercePastedValue,
-	parseClipboardText,
-	toClipboardText,
-} from "../utils/grid-clipboard";
 
-type PastedChange = { rowData: TableRecord; columnId: string; value: unknown };
+type PastedChange = { rowData: TableRecord; column: ColumnInfoSchemaType; value: unknown };
 
 type PasteProblem = {
 	rowNumber: number;
@@ -33,32 +30,41 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  * stage edits; a paste with values a column cannot take is previewed first.
  */
 export const useGridClipboard = (table: Table<TableRecord>) => {
-	const { getUpdate, setUpdates } = useUpdateCellStore();
+	const { getShownValue, setUpdates } = useUpdateCellStore.getState();
 	const [preview, setPreview] = useState<PastePreview | null>(null);
 	const meta = table.options.meta;
 
 	// Only a focused grid cell copies or pastes; editors and dialogs keep the browser's behaviour.
 	const getBounds = (event: ClipboardEvent<HTMLElement>) => {
+		if (!meta) return null;
+
 		const range =
-			meta?.selection ??
-			(meta?.focusedCell && { anchor: meta.focusedCell, focus: meta.focusedCell });
+			meta.selection ??
+			(meta.focusedCell && { anchor: meta.focusedCell, focus: meta.focusedCell });
 
 		if (
 			!range ||
-			meta?.editingCell ||
+			meta.editingCell ||
 			!(event.target as HTMLElement).closest('[data-slot="grid-cell-wrapper"]')
 		) {
 			return null;
 		}
 
-		const columns = table.getVisibleLeafColumns().filter((column) => column.id !== "select");
-		const index = (columnId: string) => columns.findIndex((column) => column.id === columnId);
+		// The row selector shows no table column.
+		const columns = table
+			.getVisibleLeafColumns()
+			.flatMap((column) => column.columnDef.meta?.column ?? []);
+
+		const index = (columnId: string) =>
+			columns.findIndex((column) => column.columnName === columnId);
+
 		const [a, b] = [index(range.anchor.columnId), index(range.focus.columnId)];
 
 		// The focused column may have been hidden since.
 		if (a < 0 || b < 0) return null;
 
 		return {
+			scope: meta.editScope,
 			columns,
 			rows: table.getRowModel().rows,
 			top: Math.min(range.anchor.rowIndex, range.focus.rowIndex),
@@ -68,24 +74,20 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		};
 	};
 
-	// What the cell shows: its pending edit, or the stored value.
-	const currentValue = (rowData: TableRecord, columnId: string) => {
-		const pending = getUpdate(rowData, columnId, meta?.editScope);
-
-		return pending ? pending.newValue : rowData[columnId];
-	};
-
 	// One paste is one undo step.
-	const stage = (changes: PastedChange[]) =>
+	const stage = (changes: PastedChange[]) => {
+		if (!meta) return;
+
 		setUpdates(
-			changes.map(({ rowData, columnId, value }) => ({
+			changes.map(({ rowData, column, value }) => ({
 				rowData,
-				columnName: columnId,
+				columnName: column.columnName,
 				newValue: value,
-				originalValue: rowData[columnId],
+				originalValue: readCellValue(rowData[column.columnName], column),
 			})),
-			meta?.editScope,
+			meta.editScope,
 		);
+	};
 
 	const onCopy = (event: ClipboardEvent<HTMLElement>) => {
 		const bounds = getBounds(event);
@@ -94,15 +96,15 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		const columns = bounds.columns.slice(bounds.left, bounds.right + 1);
 
 		const lines = [
-			columns.map((column) => column.id),
+			columns.map((column) => column.columnName),
 			...bounds.rows
 				.slice(bounds.top, bounds.bottom + 1)
 				.map((row) =>
-					columns.map((column) => formatCellValue(currentValue(row.original, column.id))),
+					columns.map((column) => cellText(getShownValue(row.original, column, bounds.scope))),
 				),
 		];
 
-		event.clipboardData.setData("text/plain", toClipboardText(lines));
+		event.clipboardData.setData("text/plain", toTsv(lines));
 		event.preventDefault();
 	};
 
@@ -113,24 +115,24 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 		if (!bounds || !text) return;
 		event.preventDefault();
 
-		if (meta?.canMutateRows === false) {
-			toast.error(meta.rowMutationReason ?? "This table can't be edited");
+		if (meta?.editReason) {
+			toast.error(meta.editReason);
 
 			return;
 		}
 
 		const columns = bounds.columns.slice(bounds.left);
-		let cells = parseClipboardText(text);
+		let cells = parseTsv(text);
 
 		// A range copied from this grid starts with its column names.
-		if (cells.length > 1 && cells[0].every((name, i) => name === columns[i]?.id)) {
+		if (cells.length > 1 && cells[0].every((name, i) => name === columns[i]?.columnName)) {
 			cells = cells.slice(1);
 		}
 
 		const next: PastePreview = { changes: [], problems: [], skipped: 0 };
 		cells.forEach((line, r) => {
 			const row = bounds.rows[bounds.top + r];
-			line.forEach((cellText, c) => {
+			line.forEach((text, c) => {
 				const column = columns[c];
 
 				// Paste fills existing rows only; cells past the last row or column are dropped.
@@ -140,22 +142,20 @@ export const useGridClipboard = (table: Table<TableRecord>) => {
 					return;
 				}
 
-				if (formatCellValue(currentValue(row.original, column.id)) === cellText) return;
-				const result = coercePastedValue(cellText, column.columnDef.meta ?? {});
+				const current = getShownValue(row.original, column, bounds.scope);
+
+				if (cellText(current) === text) return;
+				const result = parseCellText(text, column);
 
 				if ("error" in result) {
 					next.problems.push({
 						rowNumber: bounds.top + r + 1,
-						columnId: column.id,
-						text: cellText,
+						columnId: column.columnName,
+						text,
 						error: result.error,
 					});
-				} else {
-					next.changes.push({
-						rowData: row.original,
-						columnId: column.id,
-						value: result.value,
-					});
+				} else if (!sameCellValue(result.value, current)) {
+					next.changes.push({ rowData: row.original, column, value: result.value });
 				}
 			});
 		});

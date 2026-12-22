@@ -1,4 +1,9 @@
-import type { ColumnInfoSchemaType, FilterType } from "@db-studio/shared/types";
+import {
+	FILTER_OPERATORS,
+	type ColumnInfoSchemaType,
+	type FilterOperator,
+	type FilterType,
+} from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Input } from "@db-studio/ui/input";
 import { Kbd } from "@db-studio/ui/kbd";
@@ -16,28 +21,17 @@ import { Filter, X } from "lucide-react";
 import { useState } from "react";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useTableCols } from "@/hooks/use-table-cols";
+import type { TableRef } from "@/utils/table-id";
 
-const OPERATORS = [
-	"=",
-	"!=",
-	">",
-	">=",
-	"<",
-	"<=",
-	"contains",
-	"not contains",
-	"is null",
-	"is not null",
-	"like",
-	"not like",
-	"ilike",
-	"not ilike",
-];
+/** The menu: `is null` and `is not null` replace `is` and `is not`, which saved filters may hold. */
+const OPERATORS: FilterOperator[] = FILTER_OPERATORS.filter(
+	(operator) => operator !== "is" && operator !== "is not",
+);
 
 /** Operators that take no value. */
-const VALUELESS = new Set(["is null", "is not null"]);
+const VALUELESS = new Set<FilterOperator>(["is null", "is not null"]);
 
-const LIKE = new Set(["like", "not like", "ilike", "not ilike"]);
+const LIKE = new Set<FilterOperator>(["like", "not like", "ilike", "not ilike"]);
 
 /**
  * Edits a copy of `filters` and hands the result to `onApply`, so callers keep the state.
@@ -54,12 +48,10 @@ export const FilterPopup = ({
 	onOpenChange,
 	focusColumn,
 	shortcut,
-}: {
-	tableName: string;
-	schemaName: string | undefined;
+}: TableRef & {
 	filters: FilterType[];
 	onApply: (filters: FilterType[]) => void;
-	/** "sheet" labels the trigger and makes the popover modal, for use inside a sheet. */
+	/** "sheet" labels the trigger, for use inside a sheet. */
 	variant?: "toolbar" | "sheet";
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
@@ -105,7 +97,6 @@ export const FilterPopup = ({
 
 	return (
 		<Popover
-			modal={variant === "sheet"}
 			open={isOpen}
 			onOpenChange={setIsOpen}
 		>
@@ -186,7 +177,10 @@ const FilterForm = ({
 		);
 	};
 
-	const handleFilterOperatorChange = (index: number, operator: string) => {
+	const handleFilterOperatorChange = (index: number, value: string) => {
+		const operator = FILTER_OPERATORS.find((op) => op === value);
+
+		if (!operator) return;
 		setLocalFilters(
 			localFilters.map((filter, i) =>
 				i === index
@@ -199,7 +193,7 @@ const FilterForm = ({
 	const applyFilters = () => {
 		onApply(
 			localFilters.filter(
-				(f) => f.columnName && f.operator && (f.value !== "" || VALUELESS.has(f.operator)),
+				(f) => f.columnName && (f.value !== "" || VALUELESS.has(f.operator)),
 			),
 		);
 	};
@@ -294,7 +288,7 @@ const FilterForm = ({
 												: "%pattern%"
 									}
 									aria-label="Filter value"
-									value={filter.value as string}
+									value={filter.value}
 									onChange={(e) => handleFilterValueChange(index, e.target.value)}
 								/>
 							)}

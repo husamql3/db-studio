@@ -1,36 +1,26 @@
-import { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, apiOperationForRequest } from "./client";
+import { requestReporter } from "@/lib/sentry";
+import { fakeServer } from "../../../tests/api";
+import { api, watchRequests } from "./client";
+import { getTables } from "./tables";
 
-const sentry = vi.hoisted(() => ({
-	addBreadcrumb: vi.fn(),
-	captureException: vi.fn(),
-}));
+const sentry = { addBreadcrumb: vi.fn(), captureException: vi.fn() };
 
-vi.mock("@/lib/sentry", () => ({ sentry }));
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
+watchRequests(requestReporter(sentry));
 
 describe("API error reporting", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("does not duplicate server errors in the browser project", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"Request failed",
-				"ERR_BAD_RESPONSE",
-				config as InternalAxiosRequestConfig,
-				undefined,
-				{
-					config: config as InternalAxiosRequestConfig,
-					data: { error: "Database connection failed" },
-					headers: {},
-					status: 503,
-					statusText: "Service Unavailable",
-				},
-			);
+			throw new AxiosError("Request failed", "ERR_BAD_RESPONSE", config, undefined, {
+				config: config,
+				data: { error: "Database connection failed" },
+				headers: {},
+				status: 503,
+				statusText: "Service Unavailable",
+			});
 		};
 
 		await expect(api.get("/pg/tables")).rejects.toMatchObject({
@@ -42,7 +32,7 @@ describe("API error reporting", () => {
 
 	it("records API breadcrumbs without database or table identifiers", async () => {
 		api.defaults.adapter = async (config) => ({
-			config: config as InternalAxiosRequestConfig,
+			config: config,
 			data: {},
 			headers: {},
 			status: 200,
@@ -51,9 +41,6 @@ describe("API error reporting", () => {
 
 		await api.get("/pg/tables/customer_secrets?db=private_database");
 
-		expect(
-			apiOperationForRequest("GET", "/pg/tables/customer_secrets?db=private_database"),
-		).toBe("get_tables");
 		expect(sentry.addBreadcrumb).toHaveBeenCalledWith({
 			category: "db_studio.http",
 			data: { operation: "get_tables", method: "GET", request_id: expect.any(String) },
@@ -65,11 +52,7 @@ describe("API error reporting", () => {
 
 	it("reports a network failure that never reached the server", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"connect ECONNREFUSED private-host",
-				"ERR_NETWORK",
-				config as InternalAxiosRequestConfig,
-			);
+			throw new AxiosError("connect ECONNREFUSED private-host", "ERR_NETWORK", config);
 		};
 
 		await expect(api.get("/pg/tables/customer_secrets?db=private_database")).rejects.toThrow();
@@ -97,22 +80,16 @@ describe("API error reporting", () => {
 
 	it("reads the server's error from a blob response body", async () => {
 		api.defaults.adapter = async (config) => {
-			throw new AxiosError(
-				"Request failed",
-				"ERR_BAD_RESPONSE",
-				config as InternalAxiosRequestConfig,
-				undefined,
-				{
-					config: config as InternalAxiosRequestConfig,
-					data: new Blob(
-						[JSON.stringify({ error: "Table not found", details: 'No table "ghost"' })],
-						{ type: "application/json" },
-					),
-					headers: {},
-					status: 404,
-					statusText: "Not Found",
-				},
-			);
+			throw new AxiosError("Request failed", "ERR_BAD_RESPONSE", config, undefined, {
+				config: config,
+				data: new Blob(
+					[JSON.stringify({ error: "Table not found", details: 'No table "ghost"' })],
+					{ type: "application/json" },
+				),
+				headers: {},
+				status: 404,
+				statusText: "Not Found",
+			});
 		};
 
 		await expect(
@@ -122,5 +99,16 @@ describe("API error reporting", () => {
 			details: 'No table "ghost"',
 			status: 404,
 		});
+	});
+});
+
+describe("Engine requests", () => {
+	it("name the selected database, or an empty one before any is selected", async () => {
+		const sent = fakeServer({ "GET /tables": { data: { data: [] } } });
+
+		await getTables("shop");
+		await getTables(null);
+
+		expect(sent.map((request) => request.params)).toEqual([{ db: "shop" }, { db: "" }]);
 	});
 });

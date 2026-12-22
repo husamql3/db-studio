@@ -2,9 +2,10 @@ import type { ColumnInfoSchemaType } from "@db-studio/shared/types";
 import { cn } from "@db-studio/ui/utils";
 import { Link } from "@tanstack/react-router";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
-import { ArrowUpRight, Diamond, KeyRound, Link2, Table2 } from "lucide-react";
-import type { GraphTable } from "@/features/visualizer/lib/schema-graph";
-import { CONSTANTS } from "@/utils/constants";
+import { ArrowUpRight, Diamond, Table2 } from "lucide-react";
+import { ColumnKeyIcon } from "@/features/schema";
+import { columnHandle, type GraphTable } from "@/features/visualizer/utils/schema-graph";
+import { tableLink } from "@/lib/sections";
 
 export const HEADER_HEIGHT = 36;
 export const ROW_HEIGHT = 28;
@@ -12,6 +13,7 @@ export const ROW_HEIGHT = 28;
 export type VisualizerTableNode = Node<
 	{
 		table: GraphTable;
+		schemaPrefix: string | undefined;
 		active: boolean;
 		dimmed: boolean;
 		/** `<table id>.<column>` of every column on a highlighted edge. */
@@ -22,19 +24,7 @@ export type VisualizerTableNode = Node<
 
 const ColumnIcon = ({ column }: { column: ColumnInfoSchemaType }) => (
 	<span className="flex w-8 shrink-0 items-center gap-1">
-		{column.isPrimaryKey ? (
-			<KeyRound
-				aria-label="Primary key"
-				className="size-3.5 text-amber-500"
-			/>
-		) : column.isForeignKey ? (
-			<Link2
-				aria-label="Foreign key"
-				className="size-3.5 text-sky-500"
-			/>
-		) : (
-			<span className="size-3.5" />
-		)}
+		<ColumnKeyIcon column={column} />
 		<Diamond
 			aria-label={column.isNullable ? "Nullable" : "Required"}
 			className={cn("size-3 text-muted-foreground", !column.isNullable && "fill-current")}
@@ -46,7 +36,7 @@ const ColumnIcon = ({ column }: { column: ColumnInfoSchemaType }) => (
 const rowHandle = "size-1! min-h-0! min-w-0! border-0! bg-transparent!";
 
 export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>) => {
-	const { table, active, dimmed, highlightedColumns } = data;
+	const { table, schemaPrefix, active, dimmed, highlightedColumns } = data;
 
 	return (
 		<div
@@ -64,15 +54,11 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 			>
 				<Table2 className="size-4 shrink-0 text-muted-foreground" />
 				<span className="flex-1 truncate">
-					{table.schemaName && table.schemaName !== CONSTANTS.DEFAULT_SCHEMA && (
-						<span className="text-muted-foreground">{table.schemaName}.</span>
-					)}
+					{schemaPrefix && <span className="text-muted-foreground">{schemaPrefix}</span>}
 					{table.tableName}
 				</span>
 				<Link
-					to="/table/$table"
-					params={{ table: table.tableName }}
-					search={{ [CONSTANTS.TABLE_SCHEMA]: table.schemaName }}
+					{...tableLink(table)}
 					aria-label={`Open ${table.tableName}`}
 					title="Open table"
 					className="nodrag rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
@@ -93,7 +79,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="target"
 						position={Position.Left}
-						id={`${column.columnName}-l`}
+						id={columnHandle(column.columnName, "left")}
 						isConnectable={false}
 						className={rowHandle}
 					/>
@@ -105,7 +91,7 @@ export const VisualizerTableNodeView = ({ data }: NodeProps<VisualizerTableNode>
 					<Handle
 						type="source"
 						position={Position.Right}
-						id={`${column.columnName}-r`}
+						id={columnHandle(column.columnName, "right")}
 						isConnectable={false}
 						className={rowHandle}
 					/>

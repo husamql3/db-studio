@@ -1,37 +1,36 @@
+import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useRunnerRequestStore } from "@/features/query-runner/stores/runner-request.store";
-import { useDatabaseStore } from "@/stores/database.store";
+import { beforeEach, describe, expect, it } from "vitest";
+import { history } from "@/lib/history";
+import { useRunnerRequestStore } from "@/stores/runner-request.store";
+import { connectTo } from "../../../../tests/connection";
 import { MessageResponse } from "./message";
-
-const router = vi.hoisted(() => ({ pathname: "/table", navigate: vi.fn() }));
-
-vi.mock("@tanstack/react-router", () => ({
-	useNavigate: () => router.navigate,
-	useRouterState: ({
-		select,
-	}: {
-		select: (state: { location: { pathname: string } }) => boolean;
-	}) => select({ location: { pathname: router.pathname } }),
-}));
 
 const QUERY = "SELECT * FROM items LIMIT 5;";
 
 const answer = (language: string, code = QUERY) =>
 	`Here you go:\n\n\`\`\`${language}\n${code}\n\`\`\`\n`;
 
+/** The answer inside the app's router, which knows the page it is on. */
+const renderAnswer = (markdown: string) => {
+	const routeTree = createRootRoute({
+		component: () => <MessageResponse>{markdown}</MessageResponse>,
+	});
+
+	render(<RouterProvider router={createRouter({ routeTree, history })} />);
+};
+
 describe("query code block actions", () => {
 	beforeEach(() => {
-		vi.clearAllMocks();
-		router.pathname = "/table";
-		useDatabaseStore.setState({ dbType: "pg" });
+		history.push("/table");
+		connectTo("pg");
 		useRunnerRequestStore.setState({ request: null });
 	});
 
 	it("copies the query and confirms it", async () => {
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+		renderAnswer(answer("sql"));
 
 		await user.click(await screen.findByRole("button", { name: "Copy" }));
 
@@ -41,7 +40,7 @@ describe("query code block actions", () => {
 
 	it("opens the query in the runner page from another page", async () => {
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("sql")}</MessageResponse>);
+		renderAnswer(answer("sql"));
 
 		await user.click(await screen.findByRole("button", { name: "Open in Runner" }));
 
@@ -49,13 +48,13 @@ describe("query code block actions", () => {
 			query: QUERY,
 			run: false,
 		});
-		expect(router.navigate).toHaveBeenCalledWith({ to: "/runner" });
+		expect(window.location.pathname).toBe("/runner");
 	});
 
 	it("runs the query in the runner already open, without navigating", async () => {
-		router.pathname = "/runner/q1";
+		history.push("/runner/q1");
 		const user = userEvent.setup();
-		render(<MessageResponse>{answer("postgresql")}</MessageResponse>);
+		renderAnswer(answer("postgresql"));
 
 		expect(
 			await screen.findByRole("button", { name: "Insert into Runner" }),
@@ -66,11 +65,11 @@ describe("query code block actions", () => {
 			query: QUERY,
 			run: true,
 		});
-		expect(router.navigate).not.toHaveBeenCalled();
+		expect(window.location.pathname).toBe("/runner/q1");
 	});
 
 	it("offers only Copy for a language the connected engine cannot run", async () => {
-		render(<MessageResponse>{answer("json", '{ "a": 1 }')}</MessageResponse>);
+		renderAnswer(answer("json", '{ "a": 1 }'));
 
 		expect(await screen.findByRole("button", { name: "Copy" })).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();

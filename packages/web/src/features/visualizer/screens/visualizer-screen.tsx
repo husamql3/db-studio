@@ -2,8 +2,14 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { VisualizerCanvas } from "@/features/visualizer/components/visualizer-canvas";
 import { useSchemaGraph } from "@/features/visualizer/hooks/use-schema-graph";
 
-export const VisualizerScreen = () => {
-	const { tables, edges, schemas, isLoading, error } = useSchemaGraph();
+export const VisualizerScreen = () => (
+	<main className="flex-1 overflow-hidden">
+		<SchemaGraph />
+	</main>
+);
+
+const SchemaGraph = () => {
+	const { tables, edges, schemaFilter, isLoading, error } = useSchemaGraph();
 
 	if (isLoading) {
 		return (
@@ -34,7 +40,7 @@ export const VisualizerScreen = () => {
 			<VisualizerCanvas
 				tables={tables}
 				edges={edges}
-				schemas={schemas}
+				schemaFilter={schemaFilter}
 			/>
 			{edges.length === 0 && (
 				<p className="pointer-events-none absolute top-11 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">

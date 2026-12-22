@@ -1,10 +1,10 @@
-import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/react-router";
-import { NavRail } from "@/components/components/nav-rail";
+import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
+import { NavRail } from "@/components/nav-rail";
 import { Sidebar } from "@/components/sidebar/sidebar";
 import { SampleDatabaseGuide } from "@/features/connections";
 import { useDatabaseEngine } from "@/hooks/use-database-engine";
 import { useSidebar } from "@/hooks/use-sidebar";
-import { homePath, sectionOf } from "@/lib/sections";
+import { homePath, useSection } from "@/lib/sections";
 
 export const Route = createFileRoute("/_pathlessLayout")({
 	component: RouteComponent,
@@ -12,8 +12,7 @@ export const Route = createFileRoute("/_pathlessLayout")({
 
 function RouteComponent() {
 	const engine = useDatabaseEngine();
-	const { pathname } = useLocation();
-	const section = sectionOf(pathname);
+	const section = useSection();
 
 	const { mode, width } = useSidebar();
 

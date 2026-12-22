@@ -3,34 +3,34 @@ import { onConnectionReset } from "@/stores/connection-reset";
 
 type OverlayId =
 	| "table-builder.create-table"
-	| `table-builder.add-foreign-key-${number}`
+	| "table-builder.add-foreign-key"
 	| "schema.add-column"
 	| "schema.edit-column"
+	| "schema.rename-column"
+	| "schema.drop-column"
 	| "schema.edit-table"
 	| "schema.edit-table-discard-changes"
 	| "indexes.create-index"
 	| "indexes.drop-index"
 	| "records.add-record"
 	| "records.bulk-insert"
-	| "records.bulk-insert-csv"
-	| "records.bulk-insert-excel"
-	| "records.bulk-insert-json"
 	| "records.record-reference"
 	| "tables.filter"
 	| "tables.row-details"
 	| "tables.row-discard-changes"
 	| "tables.row-change-primary-key"
-	| "tables.row-delete-record"
-	// Per-table so only the menu that was opened reacts; the sidebar renders one
-	// of these components per table.
-	| `tables.rename-table.${string}`
-	| `tables.delete-table.${string}`
-	| `tables.force-delete-table.${string}`
+	| "tables.delete-rows"
+	| "tables.force-delete-rows"
+	| "tables.rename-table"
+	| "tables.delete-table"
+	| "tables.force-delete-table"
+	| "tables.fk-preview"
 	| "connections.reset-sample"
-	| "command-palette.root"
+	| "command-palette.dialog"
 	| "redis-browser.create-key"
+	| "redis-browser.delete-key"
 	| "settings.app"
-	| "chat.assistant";
+	| "ai-assistant.chat";
 
 type OverlayState = {
 	openOverlays: OverlayId[];

@@ -3,9 +3,7 @@ import { Switch } from "@db-studio/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import {
 	EDITOR_FONT_SIZES,
-	type EditorFontSize,
 	TAB_SIZES,
-	type TabSize,
 	usePersonalPreferencesStore,
 } from "@/stores/personal-preferences.store";
 
@@ -26,7 +24,9 @@ export const EditorSettingsSection = () => {
 					className="w-full"
 					value={String(editor.tabSize)}
 					onValueChange={(value) => {
-						if (value) setTabSize(Number(value) as TabSize);
+						const size = TAB_SIZES.find((option) => String(option) === value);
+
+						if (size) setTabSize(size);
 					}}
 					aria-label="Tab size"
 				>
@@ -51,7 +51,9 @@ export const EditorSettingsSection = () => {
 					className="w-full"
 					value={String(editor.fontSize)}
 					onValueChange={(value) => {
-						if (value) setEditorFontSize(Number(value) as EditorFontSize);
+						const size = EDITOR_FONT_SIZES.find((option) => String(option) === value);
+
+						if (size) setEditorFontSize(size);
 					}}
 					aria-label="Editor font size"
 				>

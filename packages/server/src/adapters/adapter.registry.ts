@@ -9,6 +9,7 @@ import { PgAdapter } from "@/adapters/pg/pg.adapter.js";
 import { RedisAdapter } from "@/adapters/redis/redis.adapter.js";
 import { SqliteAdapter } from "@/adapters/sqlite/sqlite.adapter.js";
 import { HTTPException } from "@/http-exception.js";
+import { requestConnection } from "@/open-connections.js";
 import type { IDbAdapter } from "./adapter.interface.js";
 import type { IKeyValueAdapter } from "./key-value-adapter.interface.js";
 
@@ -30,6 +31,14 @@ export const ADAPTERS = {
 	oracle: new OracleAdapter(),
 	clickhouse: new ClickhouseAdapter(),
 } satisfies Record<DatabaseTypeSchema, IDbAdapter> & Record<KeyValueEngine, IKeyValueAdapter>;
+
+/** The request's connection and its engine's adapter; 409 without a connection. */
+export const requestAdapter = () => {
+	const connection = requestConnection();
+	const adapter: IDbAdapter = ADAPTERS[connection.dbType];
+
+	return { connection, adapter };
+};
 
 export const isDatabaseType = (type: string): type is DatabaseTypeSchema =>
 	Object.hasOwn(ADAPTERS, type);

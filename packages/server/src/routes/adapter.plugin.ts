@@ -4,10 +4,8 @@ import {
 	type DatabaseTypeSchema,
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
-import type { IDbAdapter } from "@/adapters/adapter.interface.js";
-import { ADAPTERS, isDatabaseType } from "@/adapters/adapter.registry.js";
+import { ADAPTERS, isDatabaseType, requestAdapter } from "@/adapters/adapter.registry.js";
 import { HTTPException } from "@/http-exception.js";
-import { requestConnection } from "@/open-connections.js";
 
 /**
  * Resolves the `/:dbType` path segment to its adapter. Runs before validation, so an
@@ -26,15 +24,13 @@ export const adapterPlugin = new Elysia().derive({ as: "scoped" }, ({ params }) 
 		});
 	}
 
-	const { dbType: connected } = requestConnection();
+	const { connection, adapter } = requestAdapter();
 
-	if (connected !== dbType) {
+	if (connection.dbType !== dbType) {
 		throw new HTTPException(409, {
-			message: `The open connection is ${DATABASE_ENGINES[connected].label}. Reload the page.`,
+			message: `The open connection is ${DATABASE_ENGINES[connection.dbType].label}. Reload the page.`,
 		});
 	}
-
-	const adapter: IDbAdapter = ADAPTERS[dbType];
 
 	return { dbType, adapter };
 });

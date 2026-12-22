@@ -24,12 +24,11 @@ const keyEntries = (entries: ServerLogEntrySchemaType[]) => {
 	});
 };
 
-const matchesSearch = (entry: ServerLogEntrySchemaType, search: string) =>
-	!search ||
+const matchesSearch = (entry: ServerLogEntrySchemaType, needle: string) =>
 	[entry.message, entry.statement, entry.source, entry.code, ...Object.values(entry.detail)]
 		.join(" ")
 		.toLowerCase()
-		.includes(search.toLowerCase());
+		.includes(needle);
 
 const Notice = ({ title, body }: { title: string; body: string }) => (
 	<div className="size-full flex flex-col items-center justify-center gap-2 px-6 text-center">
@@ -56,8 +55,10 @@ export const LogsScreen = () => {
 
 	const entries = serverLogs?.available ? serverLogs.entries : [];
 
+	const needle = search.trim().toLowerCase();
+
 	const visible = keyEntries(entries).filter(
-		({ entry }) => !hiddenLevels.has(entry.level) && matchesSearch(entry, search),
+		({ entry }) => !hiddenLevels.has(entry.level) && matchesSearch(entry, needle),
 	);
 
 	const levelCounts = new Map<ServerLogLevel, number>();
@@ -66,7 +67,6 @@ export const LogsScreen = () => {
 		levelCounts.set(entry.level, (levelCounts.get(entry.level) ?? 0) + 1);
 	}
 
-	// While live, stay on the newest line as entries arrive.
 	const newestKey = visible.at(-1)?.key;
 	useEffect(() => {
 		if (live && newestKey) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
@@ -153,7 +153,7 @@ export const LogsScreen = () => {
 	};
 
 	return (
-		<div className="flex h-full flex-col overflow-hidden">
+		<main className="flex flex-1 flex-col overflow-hidden">
 			<LogsToolbar
 				live={live}
 				onLiveChange={setLive}
@@ -189,6 +189,6 @@ export const LogsScreen = () => {
 					</Button>
 				)}
 			</footer>
-		</div>
+		</main>
 	);
 };

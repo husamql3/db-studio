@@ -1,12 +1,12 @@
 import {
-	addColumnSchema,
+	DATABASE_ENGINES,
+	fieldDataSchema,
 	alterColumnSchema,
 	createIndexSchema,
 	createTableSchema,
 	databaseSchema,
 	deleteColumnParamSchema,
-	deleteColumnQuerySchema,
-	deleteTableQuerySchema,
+	dropQuerySchema,
 	dropIndexParamSchema,
 	exportTableSchema,
 	renameColumnSchema,
@@ -16,6 +16,7 @@ import {
 	tableQuerySchema,
 } from "@db-studio/shared/types";
 import { Elysia } from "elysia";
+import { HTTPException } from "@/http-exception.js";
 import { adapterPlugin, requireCapability } from "@/routes/adapter.plugin.js";
 import { getExportFile } from "@/routes/get-export-file.js";
 import { tablesWithColumns } from "@/routes/tables-with-columns.js";
@@ -75,7 +76,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 
 			return { data: await adapter.deleteTable({ tableName, schemaName, db, cascade }) };
 		},
-		{ query: deleteTableQuerySchema, params: tableNameSchema },
+		{ query: dropQuerySchema, params: tableNameSchema },
 	)
 
 	.patch(
@@ -111,7 +112,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 				data: `Column "${columnName}" deleted successfully from table "${tableName}"`,
 			};
 		},
-		{ query: deleteColumnQuerySchema, params: deleteColumnParamSchema },
+		{ query: dropQuerySchema, params: deleteColumnParamSchema },
 	)
 
 	.post(
@@ -124,7 +125,7 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 				data: `Column "${body.columnName}" added successfully to table "${tableName}"`,
 			};
 		},
-		{ query: tableQuerySchema, params: tableNameSchema, body: addColumnSchema },
+		{ query: tableQuerySchema, params: tableNameSchema, body: fieldDataSchema },
 	)
 
 	.patch(
@@ -187,6 +188,14 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 		"/:tableName/indexes",
 		async ({ adapter, dbType, query: { db, schemaName }, params: { tableName }, body }) => {
 			requireCapability(dbType, "indexes");
+			const { indexes } = DATABASE_ENGINES[dbType];
+
+			if (
+				body.method !== undefined &&
+				!(indexes && indexes.methods.some((offered) => offered === body.method))
+			)
+				throw new HTTPException(400, { message: `Unsupported index method "${body.method}"` });
+
 			await adapter.createIndex({ tableName, schemaName, db, ...body });
 
 			return {
@@ -225,9 +234,9 @@ export const tablesRoutes = new Elysia({ prefix: "/tables" })
 	.get(
 		"/:tableName/data",
 		async ({ adapter, dbType, query, params: { tableName } }) => {
-			if (query.sort?.length) requireCapability(dbType, "sort");
+			if (query.sort.length) requireCapability(dbType, "sort");
 
-			if (query.filters?.length) requireCapability(dbType, "filter");
+			if (query.filters.length) requireCapability(dbType, "filter");
 
 			return { data: await adapter.getTableData({ tableName, ...query }) };
 		},

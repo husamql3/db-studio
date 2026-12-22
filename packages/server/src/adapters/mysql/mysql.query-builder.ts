@@ -1,35 +1,25 @@
-import { DataTypes, StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
+import { StandardizedDataType, type FormColumnType } from "@db-studio/shared/types";
 import type { FilterDialect } from "@/adapters/sql-filters.js";
 import type { KeysetDialect } from "@/adapters/sql-pagination.js";
-import type { InlineConstraints } from "@/adapters/sql.adapter.js";
 
 export const quoteMysqlIdent = (name: string) => `\`${name.replaceAll("`", "``")}\``;
 
 export const mysqlFilters: FilterDialect = { quote: quoteMysqlIdent, ilike: "like" };
 
 /** MySQL has no `NULLS LAST`; it orders by `col IS NULL` first instead. */
-export const mysqlKeyset: KeysetDialect = { quote: quoteMysqlIdent, nulls: "is-null" };
-
-type MysqlColumnDefinitionInput = {
-	columnName: string;
-	columnType: string;
-	defaultValue?: string | null;
-	isPrimaryKey?: boolean;
-	isNullable?: boolean;
-	isUnique?: boolean;
-	isIdentity?: boolean;
-	isArray?: boolean;
-};
+export const mysqlKeyset: KeysetDialect = { nulls: "is-null" };
 
 export function mapColumnTypeToMysql(columnType: string, isArray: boolean): string {
 	if (isArray) return "JSON";
 	const normalized = columnType.toLowerCase().trim();
 
 	const typeMap: Record<string, string> & Record<FormColumnType, string> = {
-		serial: "INT AUTO_INCREMENT",
-		serial4: "INT AUTO_INCREMENT",
-		bigserial: "BIGINT AUTO_INCREMENT",
-		serial8: "BIGINT AUTO_INCREMENT",
+		serial: "INT",
+		serial4: "INT",
+		bigserial: "BIGINT",
+		serial8: "BIGINT",
+		smallserial: "SMALLINT",
+		serial2: "SMALLINT",
 		int: "INT",
 		int4: "INT",
 		integer: "INT",
@@ -114,99 +104,16 @@ export function formatMysqlDefaultValue(
 	return defaultValue.trim();
 }
 
-export function buildMysqlColumnDefinition(
-	field: MysqlColumnDefinitionInput,
-	{ inlineKey, inlineUnique }: InlineConstraints,
-	preserveAutoIncrement = false,
-): string {
-	const mappedType = mapColumnTypeToMysql(field.columnType, field.isArray ?? false);
-	let def = `${quoteMysqlIdent(field.columnName)} ${mappedType}`;
-
-	if (!field.isNullable && !field.isPrimaryKey) def += " NOT NULL";
-
-	if (field.defaultValue && !mappedType.includes("AUTO_INCREMENT")) {
-		const dv = formatMysqlDefaultValue(field.defaultValue, mappedType);
-
-		if (dv !== null) def += ` DEFAULT ${dv}`;
-	}
-
-	if ((field.isIdentity || preserveAutoIncrement) && !mappedType.includes("AUTO_INCREMENT")) {
-		def += " AUTO_INCREMENT";
-	}
-
-	if (inlineUnique) def += " UNIQUE";
-
-	if (inlineKey) def += " PRIMARY KEY";
-
-	return def;
-}
-
 /**
- * Maps MySQL data types to generic DataType enum (used for cell rendering)
- * @param mysqlDataType - The DATA_TYPE field from information_schema.COLUMNS
- * @param columnType - The COLUMN_TYPE field (e.g., "tinyint(1)", "enum('a','b')") for finer mapping
- */
-export function mapMysqlToDataType(mysqlDataType: string, columnType?: string): DataTypes {
-	const normalized = mysqlDataType?.toLowerCase().trim() || "";
-	const fullType = columnType?.toLowerCase().trim() || "";
-
-	// tinyint(1) is MySQL's boolean convention
-	if (normalized === "tinyint" && fullType === "tinyint(1)") {
-		return DataTypes.boolean;
-	}
-
-	if (
-		normalized === "tinyint" ||
-		normalized === "smallint" ||
-		normalized === "mediumint" ||
-		normalized === "int" ||
-		normalized === "integer" ||
-		normalized === "bigint" ||
-		normalized === "decimal" ||
-		normalized === "numeric" ||
-		normalized === "float" ||
-		normalized === "double" ||
-		normalized === "real" ||
-		normalized === "bit"
-	) {
-		return DataTypes.number;
-	}
-
-	if (normalized === "boolean" || normalized === "bool") {
-		return DataTypes.boolean;
-	}
-
-	if (normalized === "date" || normalized === "datetime" || normalized === "timestamp") {
-		return DataTypes.date;
-	}
-
-	if (normalized === "json") {
-		return DataTypes.json;
-	}
-
-	// Enum and set (set behaves like enum for display)
-	if (normalized === "enum" || normalized === "set") {
-		return DataTypes.enum;
-	}
-
-	return DataTypes.text;
-}
-
-/**
- * Maps MySQL data types to standardized display labels
- * @param mysqlDataType - The DATA_TYPE field from information_schema.COLUMNS
- * @param columnType - The COLUMN_TYPE field (e.g., "tinyint(1)") for finer mapping
+ * Takes information_schema's DATA_TYPE and, for finer mapping, its COLUMN_TYPE, e.g.
+ * "tinyint(1)".
  */
 export function standardizeMysqlDataTypeLabel(
 	mysqlDataType: string,
-	columnType?: string,
+	columnType: string,
 ): StandardizedDataType {
-	if (!mysqlDataType) {
-		return StandardizedDataType.text;
-	}
-
 	const normalized = mysqlDataType.toLowerCase().trim();
-	const fullType = columnType?.toLowerCase().trim() || "";
+	const fullType = columnType.toLowerCase().trim();
 
 	// tinyint(1) is MySQL's boolean convention
 	if (normalized === "tinyint" && fullType === "tinyint(1)")

@@ -1,8 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { connectTo } from "../../../../tests/connection";
 import { useLiveModeStore } from "../stores/live-mode.store";
 import { useRowDetailsStore } from "../stores/row-details.store";
 import { useUpdateCellStore } from "../stores/update-cell.store";
@@ -11,11 +12,12 @@ import { LIVE_MAX_CONSECUTIVE_FAILURES, useLiveTable } from "./use-live-table";
 describe("useLiveTable", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		useDatabaseStore.setState({ dbType: "pg", selectedDatabase: "default_db" });
+		useDatabaseStore.setState({ selectedDatabase: "default_db" });
+		connectTo("pg");
 		useLiveModeStore.getState().reset();
 		useUpdateCellStore.getState().clearUpdates();
 		useOverlayStore.getState().closeAllOverlays();
-		useRowDetailsStore.getState().clearRowDetails();
+		useRowDetailsStore.getState().closeRowDetails();
 	});
 
 	afterEach(() => {
@@ -27,9 +29,10 @@ describe("useLiveTable", () => {
 
 		renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -56,7 +59,7 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 				isEditingCell,
@@ -82,9 +85,10 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -94,7 +98,10 @@ describe("useLiveTable", () => {
 		expect(useLiveModeStore.getState().isLive).toBe(true);
 
 		act(() => {
-			useUpdateCellStore.getState().setUpdate({ id: 1 }, "name", "New Name", "Old Name");
+			useUpdateCellStore.getState().setUpdate({ id: 1 }, "name", "New Name", "Old Name", {
+				id: "users",
+				keyColumns: ["id"],
+			});
 		});
 		act(() => {
 			rerender();
@@ -109,9 +116,10 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -134,12 +142,17 @@ describe("useLiveTable", () => {
 		const refetch = vi.fn().mockResolvedValue({ isError: false });
 
 		const { rerender } = renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		act(() => {
 			useLiveModeStore.getState().setLive(true);
-			useOverlayStore.getState().openOverlay("tables.row-details");
+			useRowDetailsStore.getState().request(0);
 			useRowDetailsStore.getState().setDirty(true);
 		});
 		rerender();
@@ -149,17 +162,22 @@ describe("useLiveTable", () => {
 	});
 
 	it("never overlaps slow polls", async () => {
-		let resolvePoll: ((value: unknown) => void) | undefined;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
 		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		act(() => useLiveModeStore.getState().setLive(true));
@@ -178,9 +196,10 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: ["id"],
 				tableDataRows: rows,
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -195,8 +214,8 @@ describe("useLiveTable", () => {
 		rerender();
 
 		expect(useLiveModeStore.getState().isPulsing).toBe(true);
-		expect(useLiveModeStore.getState().highlightedRowIds.has("2")).toBe(true);
-		expect(useLiveModeStore.getState().highlightedCellKeys.has("1:name")).toBe(true);
+		expect(useLiveModeStore.getState().highlightedRowIds.has("[2]")).toBe(true);
+		expect(useLiveModeStore.getState().highlightedCellKeys.has("[1]:name")).toBe(true);
 	});
 
 	it("cleans up Live state on unmount", () => {
@@ -204,9 +223,10 @@ describe("useLiveTable", () => {
 
 		const { unmount } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -224,9 +244,10 @@ describe("useLiveTable", () => {
 
 		renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -265,9 +286,10 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -288,11 +310,11 @@ describe("useLiveTable", () => {
 	});
 
 	it("ignores in-flight poll completion after editing pauses Live mode", async () => {
-		let resolvePoll: ((value: unknown) => void) | null = null;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
-		const refetch = vi.fn().mockImplementation(
+		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
@@ -301,7 +323,7 @@ describe("useLiveTable", () => {
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
 				isEditingCell,
@@ -315,7 +337,7 @@ describe("useLiveTable", () => {
 		await act(async () => {
 			vi.advanceTimersByTime(1000);
 		});
-		expect(refetch).toHaveBeenCalled();
+		expect(refetch).toHaveBeenCalledTimes(1);
 
 		isEditingCell = true;
 		act(() => {
@@ -332,20 +354,21 @@ describe("useLiveTable", () => {
 	});
 
 	it("ignores in-flight poll completion after database switch", async () => {
-		let resolvePoll: ((value: unknown) => void) | null = null;
+		let resolvePoll: ((result: { isError: boolean }) => void) | undefined;
 
-		const refetch = vi.fn().mockImplementation(
+		const refetch = vi.fn(
 			() =>
-				new Promise((resolve) => {
+				new Promise<{ isError: boolean }>((resolve) => {
 					resolvePoll = resolve;
 				}),
 		);
 
 		const { rerender } = renderHook(() =>
 			useLiveTable({
-				tableName: "users",
+				keyColumns: [],
 				tableDataRows: [],
 				refetchTableData: refetch,
+				isEditingCell: false,
 			}),
 		);
 
@@ -356,7 +379,7 @@ describe("useLiveTable", () => {
 		await act(async () => {
 			vi.advanceTimersByTime(1000);
 		});
-		expect(refetch).toHaveBeenCalled();
+		expect(refetch).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			useDatabaseStore.setState({ selectedDatabase: "other_db" });
@@ -372,11 +395,17 @@ describe("useLiveTable", () => {
 
 		expect(useLiveModeStore.getState().status).toBe("idle");
 	});
+
 	it("stops Live mode after 3 consecutive failed polls instead of polling a dead database forever", async () => {
 		const refetch = vi.fn().mockResolvedValue({ isError: true });
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		await act(async () => useLiveModeStore.getState().setLive(true));
@@ -400,7 +429,12 @@ describe("useLiveTable", () => {
 		const refetch = vi.fn().mockRejectedValue(new Error("Network Error"));
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		await act(async () => useLiveModeStore.getState().setLive(true));
@@ -427,7 +461,12 @@ describe("useLiveTable", () => {
 			.mockResolvedValue({ isError: false });
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		await act(async () => useLiveModeStore.getState().setLive(true));
@@ -444,7 +483,12 @@ describe("useLiveTable", () => {
 		const refetch = vi.fn().mockResolvedValue({ isError: true });
 
 		renderHook(() =>
-			useLiveTable({ tableName: "users", tableDataRows: [], refetchTableData: refetch }),
+			useLiveTable({
+				keyColumns: [],
+				tableDataRows: [],
+				refetchTableData: refetch,
+				isEditingCell: false,
+			}),
 		);
 
 		await act(async () => useLiveModeStore.getState().setLive(true));

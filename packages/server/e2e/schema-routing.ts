@@ -12,7 +12,7 @@
  * - both same-named sidebar entries highlight at once.
  *
  *   DATABASE_URL=postgresql://dbstudio:dbstudio@127.0.0.1:5434/dbstudio \
- *     bun run --cwd packages/server e2e:schema-routing [build]
+ *     bunx tsx packages/server/e2e/schema-routing.ts [build]
  *
  * [build] names a snapshot in e2e/artifacts/builds/ and defaults to dist/. Screenshots and a
  * JSON summary go to e2e/artifacts/schema-routing-<build>/.
@@ -95,13 +95,16 @@ const gridState = async (page: Page) => {
 	};
 };
 
+/** The sidebar entries highlighted as open: the open row draws a bar on its left edge. */
 const activeSidebarEntries = (page: Page) =>
 	page.evaluate(() =>
-		[...document.querySelectorAll("li")].flatMap((li) =>
-			li.querySelector(".bg-primary")
+		[...document.querySelectorAll("li")].flatMap((li) => {
+			const row = li.firstElementChild;
+
+			return row && getComputedStyle(row, "::before").content !== "none"
 				? [li.querySelector("a")?.textContent?.trim() ?? ""]
-				: [],
-		),
+				: [];
+		}),
 	);
 
 const summary: Record<string, unknown> = {};
@@ -152,8 +155,10 @@ try {
 	});
 
 	// The Schema and Indexes tabs keep the schema and show the hr table's own columns and index.
-	await page.getByRole("button", { name: "schema", exact: true }).click();
-	await page.getByText("hr_only").first().waitFor();
+	await page.getByRole("link", { name: "Schema", exact: true }).click();
+	// The grid's header also reads "hr_only", so wait for the schema route before reading it.
+	await page.waitForURL(new RegExp(`/schema/${TABLE}`));
+	await page.getByRole("columnheader", { name: "Nullable" }).waitFor();
 	summary.schemaTab = {
 		tableSchema: new URL(page.url()).searchParams.get("tableSchema"),
 		hasHrOnlyColumn: (await page.getByText("hr_only").count()) > 0,
@@ -161,7 +166,7 @@ try {
 	assert.deepEqual(summary.schemaTab, { tableSchema: "hr", hasHrOnlyColumn: true });
 	await shot(page, "3-schema-tab-hr");
 
-	await page.getByRole("button", { name: "indexes", exact: true }).click();
+	await page.getByRole("link", { name: "Indexes", exact: true }).click();
 	await page.getByText("e2e_same_name_hr_origin").waitFor();
 	summary.indexesTab = {
 		tableSchema: new URL(page.url()).searchParams.get("tableSchema"),
@@ -178,7 +183,7 @@ try {
 	});
 	await api("PATCH", "/records", "hr", {
 		tableName: TABLE,
-		primaryKey: "id",
+		primaryKeys: ["id"],
 		updates: [{ rowData: { id: 2 }, columnName: "origin", value: "from-hr-edited" }],
 	});
 	await api("POST", "/records/bulk", "hr", {

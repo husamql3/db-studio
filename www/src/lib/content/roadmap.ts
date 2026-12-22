@@ -1,4 +1,40 @@
-export type RoadmapItemStatus = "completed" | "planned" | "in-progress";
+import { CheckIcon, CircleDashedIcon, CircleDotIcon } from "lucide-react";
+
+/**
+ * How each status shows on /roadmap and in its Markdown version. Static icons: a spinner says
+ * "loading", not "being built".
+ */
+export const ROADMAP_STATUS = {
+	completed: {
+		label: "Completed",
+		icon: CheckIcon,
+		badgeClass: "bg-emerald-400/10 text-emerald-400 border-emerald-400/25",
+		iconClass: "text-emerald-400",
+		textClass: "text-foreground/85",
+		checkbox: "x",
+		note: "",
+	},
+	"in-progress": {
+		label: "In Progress",
+		icon: CircleDotIcon,
+		badgeClass: "bg-brand/15 text-brand-light border-brand-light/25",
+		iconClass: "text-brand-light",
+		textClass: "text-foreground/85",
+		checkbox: " ",
+		note: " _(in progress)_",
+	},
+	planned: {
+		label: "Planned",
+		icon: CircleDashedIcon,
+		badgeClass: "bg-amber-400/10 text-amber-400 border-amber-400/25",
+		iconClass: "text-muted-foreground/60",
+		textClass: "text-muted-foreground",
+		checkbox: " ",
+		note: "",
+	},
+};
+
+export type RoadmapItemStatus = keyof typeof ROADMAP_STATUS;
 
 export type RoadmapItemTask = {
 	title: string;
@@ -7,14 +43,21 @@ export type RoadmapItemTask = {
 
 export type RoadmapItem = {
 	title: string;
-	status: RoadmapItemStatus;
 	items: RoadmapItemTask[];
+};
+
+/** A section is completed or planned when all its tasks are, and in progress otherwise. */
+export const sectionStatus = ({ items }: RoadmapItem): RoadmapItemStatus => {
+	if (items.every(({ status }) => status === "completed")) return "completed";
+
+	if (items.every(({ status }) => status === "planned")) return "planned";
+
+	return "in-progress";
 };
 
 export const roadmapItems: RoadmapItem[] = [
 	{
 		title: "Foundation",
-		status: "completed",
 		items: [
 			{
 				title: "Solid connection to PostgreSQL databases",
@@ -35,7 +78,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Release & Distribution",
-		status: "completed",
 		items: [
 			{
 				title: "Develop CLI tool for running the db-studio app",
@@ -46,7 +88,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Core Views & Tabs",
-		status: "in-progress",
 		items: [
 			{
 				title: "SQL editor with run button and results table",
@@ -114,7 +155,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Data Management Improvements",
-		status: "in-progress",
 		items: [
 			{
 				title: "Import many rows at once using CSV, JSON, or Excel files",
@@ -194,7 +234,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "AI-Powered Features",
-		status: "in-progress",
 		items: [
 			{
 				title: "Turn plain English into accurate SQL using knowledge of your full database",
@@ -237,7 +276,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Multi-Database Support",
-		status: "in-progress",
 		items: [
 			{ title: "Add full support for PostgreSQL databases", status: "completed" },
 			{ title: "Add full support for MySQL databases", status: "completed" },
@@ -286,7 +324,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Platform Availability",
-		status: "in-progress",
 		items: [
 			{
 				title: "Native desktop apps for macOS, Windows, and Linux",
@@ -296,7 +333,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Database Operations",
-		status: "in-progress",
 		items: [
 			{
 				title:
@@ -324,7 +360,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "NoSQL Tools",
-		status: "in-progress",
 		items: [
 			{
 				title:
@@ -344,7 +379,6 @@ export const roadmapItems: RoadmapItem[] = [
 	},
 	{
 		title: "Advanced Tools",
-		status: "in-progress",
 		items: [
 			{
 				title: "Drag-and-drop visual tool to build queries without writing SQL",

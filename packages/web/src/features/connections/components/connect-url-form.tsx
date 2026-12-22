@@ -2,6 +2,7 @@ import {
 	DATABASE_ENGINES,
 	dbTypeFromProtocol,
 	pastedConnectionUrl,
+	pastedUrlDbType,
 } from "@db-studio/shared/types";
 import { Button } from "@db-studio/ui/button";
 import { Checkbox } from "@db-studio/ui/checkbox";
@@ -12,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { cn } from "@db-studio/ui/utils";
 import { useRef, useState } from "react";
 import { useConnect } from "../hooks/use-connections";
-import { FORM_ENGINES } from "../utils/connection-url";
+import { type ConnectionFields, FORM_ENGINES, sslRetryUrl } from "../utils/connection-url";
 import { ConnectFieldsForm } from "./connect-fields-form";
 
 /**
@@ -20,29 +21,35 @@ import { ConnectFieldsForm } from "./connect-fields-form";
  * way the URL is tested first; a failure shows under the form. Read-only opens it in a session
  * that refuses writes, for engines that have one.
  */
-export const ConnectUrlForm = () => {
-	const [mode, setMode] = useState<"url" | "fields">("url");
+export const ConnectUrlForm = ({
+	prefill,
+}: {
+	/** Opens on Fields with this scheme and these fields, the password left to type. */
+	prefill?: { scheme: string; fields: Partial<ConnectionFields> };
+}) => {
+	const [mode, setMode] = useState<"url" | "fields">(prefill ? "fields" : "url");
 	const [url, setUrl] = useState("");
+	const [scheme, setScheme] = useState(prefill?.scheme ?? FORM_ENGINES[0].scheme);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [readOnly, setReadOnly] = useState(false);
-	const { connectUrl, isConnectingUrl, urlError, clearUrlError } = useConnect();
+	/** The URL last tried, which Retry with SSL tries again with SSL on. */
+	const [attempted, setAttempted] = useState("");
 
-	const engine = dbTypeFromProtocol(
-		pastedConnectionUrl(url).split("://")[0]?.toLowerCase() ?? "",
-	);
+	const { connectUrl, cancelConnectUrl, isConnectingUrl, urlError, clearUrlError } =
+		useConnect();
 
-	// Only the URL mode knows its engine before submit; the fields form picks its own.
-	const noReadOnly = mode === "url" && engine && !DATABASE_ENGINES[engine].readOnly;
+	const urlEngine = pastedUrlDbType(url);
+	const engine = mode === "url" ? urlEngine : dbTypeFromProtocol(scheme);
+	const noReadOnly = engine && !DATABASE_ENGINES[engine].readOnly;
 
 	const connect = (target: string) => {
-		const targetEngine = dbTypeFromProtocol(
-			pastedConnectionUrl(target).split("://")[0]?.toLowerCase() ?? "",
-		);
-
-		const canReadOnly = !targetEngine || DATABASE_ENGINES[targetEngine].readOnly;
-
-		connectUrl({ url: target, readOnly: readOnly && canReadOnly });
+		setAttempted(target);
+		void connectUrl({ url: target, readOnly: readOnly && !noReadOnly });
 	};
+
+	const tlsRetryUrl = urlError
+		? sslRetryUrl(pastedConnectionUrl(attempted), urlError)
+		: undefined;
 
 	return (
 		<div className="space-y-2">
@@ -67,7 +74,7 @@ export const ConnectUrlForm = () => {
 					onSubmit={(e) => {
 						e.preventDefault();
 
-						if (url.trim()) connect(url.trim());
+						if (url.trim() && !isConnectingUrl) connect(url.trim());
 					}}
 				>
 					<div className="flex h-8">
@@ -89,51 +96,76 @@ export const ConnectUrlForm = () => {
 								aria-describedby="connect-url-hint"
 								className="h-full rounded-r-none pr-36 font-mono focus-visible:ring-inset"
 							/>
-							{engine && (
+							{urlEngine && (
 								<span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] uppercase text-muted-foreground">
-									{DATABASE_ENGINES[engine].label}
+									{DATABASE_ENGINES[urlEngine].label}
 								</span>
 							)}
 						</div>
-						<Button
-							type="submit"
-							disabled={!url.trim() || isConnectingUrl}
-							className="h-full w-28 rounded-l-none bg-clip-border"
-						>
-							{isConnectingUrl ? (
+						{isConnectingUrl ? (
+							<Button
+								type="button"
+								onClick={cancelConnectUrl}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
 								<Spinner
 									size="size-3.5"
 									color="bg-primary-foreground"
 								/>
-							) : (
-								<>
-									Connect
-									<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
-										↵
-									</Kbd>
-								</>
-							)}
-						</Button>
+								Cancel
+							</Button>
+						) : (
+							<Button
+								type="submit"
+								disabled={!url.trim()}
+								className="h-full w-28 rounded-l-none bg-clip-border"
+							>
+								Connect
+								<Kbd className="border-0 bg-primary-foreground/15 text-primary-foreground">
+									↵
+								</Kbd>
+							</Button>
+						)}
 					</div>
 				</form>
 			</div>
 
 			<div hidden={mode !== "fields"}>
 				<ConnectFieldsForm
+					scheme={scheme}
+					onSchemeChange={setScheme}
 					onConnect={connect}
+					onCancel={cancelConnectUrl}
 					isConnecting={isConnectingUrl}
 					onEdit={clearUrlError}
+					initial={prefill?.fields}
 				/>
 			</div>
 
 			<div className="flex items-start justify-between gap-4">
-				<p
-					id="connect-url-hint"
-					role={urlError ? "alert" : undefined}
-					className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
-				>
-					{urlError ?? "The connection is tested first. Nothing changes if it fails."}
-				</p>
+				<div className="min-w-0 space-y-2">
+					<p
+						id="connect-url-hint"
+						role={urlError ? "alert" : undefined}
+						className={cn("text-xs", urlError ? "text-destructive" : "text-muted-foreground")}
+					>
+						{urlError ?? "The connection is tested first. Nothing changes if it fails."}
+					</p>
+					{tlsRetryUrl && (
+						<Button
+							type="button"
+							variant="outline"
+							size="xs"
+							disabled={isConnectingUrl}
+							onClick={() => {
+								if (mode === "url") setUrl(tlsRetryUrl);
+								connect(tlsRetryUrl);
+							}}
+						>
+							Retry with SSL
+						</Button>
+					)}
+				</div>
 				<label
 					className={cn(
 						"flex shrink-0 items-center gap-1.5 text-xs",
@@ -160,7 +192,7 @@ export const ConnectUrlForm = () => {
 					<span className="mr-1 text-xs text-muted-foreground">Formats</span>
 					{FORM_ENGINES.map((e) => (
 						<Button
-							key={e.id}
+							key={e.scheme}
 							type="button"
 							variant="outline"
 							size="xs"

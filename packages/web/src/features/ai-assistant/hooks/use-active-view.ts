@@ -1,17 +1,16 @@
 import { type ChatActiveViewSchemaType, filterSchema } from "@db-studio/shared/types";
-import { useParams, useSearch } from "@tanstack/react-router";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
+import { useSearch } from "@tanstack/react-router";
+import { useOpenTable } from "@/lib/sections";
 
 /**
  * The table open in the current route, for the assistant's context. Filters contribute their
  * column names only: their values are row data, which the schema setting never shares.
  */
 export const useActiveView = (): ChatActiveViewSchemaType => {
-	const params = useParams({ strict: false });
-	const activeSchema = useTableSchemaName();
+	const openTable = useOpenTable();
 	const search = useSearch({ strict: false });
 
-	if (!("table" in params) || !params.table) return {};
+	if (!openTable?.tableName) return {};
 
 	const filters = filterSchema.array().safeParse("filters" in search && search.filters);
 
@@ -20,8 +19,8 @@ export const useActiveView = (): ChatActiveViewSchemaType => {
 		: [];
 
 	return {
-		activeTable: params.table,
-		...(activeSchema && { activeSchema }),
+		activeTable: openTable.tableName,
+		...(openTable.schemaName && { activeSchema: openTable.schemaName }),
 		...(filterColumns.length > 0 && { activeFilterColumns: filterColumns }),
 	};
 };

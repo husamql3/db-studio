@@ -1,13 +1,12 @@
 import { FilterPopup } from "@/components/filter-popup";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { useTableFilters } from "../../hooks/use-grid-page";
+import type { TableRef } from "@/utils/table-id";
+import { useGridUrl } from "../../hooks/use-grid-url";
 import { openGridFilter, useGridFilterStore } from "../../stores/grid-filter.store";
 
 /** The grid's filter popup; F on a cell and the column menus open it through the store. */
-export const GridFilterPopup = ({ tableName }: { tableName: string }) => {
-	const schemaName = useTableSchemaName();
-	const { filters, applyFilters } = useTableFilters();
+export const GridFilterPopup = ({ tableName, schemaName }: TableRef) => {
+	const { filters, applyFilters } = useGridUrl();
 	const { isOverlayOpen, closeOverlay } = useOverlayStore();
 	const { column } = useGridFilterStore();
 

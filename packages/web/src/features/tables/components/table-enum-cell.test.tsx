@@ -1,36 +1,20 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
-import { TableEnumCell } from "./table-cell-variant";
+import { GridCell } from "../../../../tests/cell";
+import { column } from "../../../../tests/column";
 
-const renderEnumCell = (isNullable: boolean) => {
-	const row = { id: 1, status: "open" };
-
-	const cell = {
-		id: "1_status",
-		getValue: () => row.status,
-		row: { id: "1", original: row },
-		column: {
-			id: "status",
-			columnDef: { meta: { enumValues: ["open", "closed"], isNullable } },
-		},
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: {} } } as Table<TableRecord>;
-
+const renderEnumCell = (isNullable: boolean) =>
 	render(
-		<TableEnumCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
-			columnId="status"
-			isEditing
-			isFocused
-			isSelected={false}
+		<GridCell
+			column={column("status", {
+				dataType: "enum",
+				dataTypeLabel: "enum",
+				enumValues: ["open", "closed"],
+				isNullable,
+			})}
+			row={{ id: 1, status: "open" }}
 		/>,
 	);
-};
 
 describe("TableEnumCell", () => {
 	it("offers no NULL for a NOT NULL column", () => {

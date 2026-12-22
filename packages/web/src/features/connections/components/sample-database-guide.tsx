@@ -2,8 +2,8 @@ import { Button } from "@db-studio/ui/button";
 import { cn } from "@db-studio/ui/utils";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, RotateCcw, X } from "lucide-react";
-import { sendToRunner } from "@/features/query-runner";
 import { useOverlayStore } from "@/stores/overlay.store";
+import { openInRunner } from "@/stores/runner-request.store";
 import { useConnect, useIsSampleConnection } from "../hooks/use-connections";
 import { type SampleGuideStep, useSampleGuideStore } from "../stores/sample-guide.store";
 import { ResetSampleDialog } from "./reset-sample-dialog";
@@ -78,7 +78,7 @@ export const SampleDatabaseGuide = () => {
 					complete("join");
 					// Sent after arriving, or a saved query's runner still mounted takes it.
 					void navigate({ to: "/runner" }).then(() =>
-						sendToRunner(SAMPLE_JOIN_QUERY, { run: true }),
+						openInRunner(SAMPLE_JOIN_QUERY, { run: true }),
 					);
 				}}
 			>

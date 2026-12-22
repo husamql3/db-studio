@@ -1,79 +1,68 @@
-import type { KeyActionSchemaType, KeyDetailsResultSchemaType } from "@db-studio/shared/types";
-import { Alert } from "@db-studio/ui/alert";
 import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@db-studio/ui/alert-dialog";
+	KEY_DETAILS_PAGE_SIZE,
+	type KeyActionSchemaType,
+	type KeyDetailsResultSchemaType,
+	redisKeyParam,
+} from "@db-studio/shared/types";
+import { Alert } from "@db-studio/ui/alert";
 import { Button } from "@db-studio/ui/button";
 import { Spinner } from "@db-studio/ui/spinner";
-import { useNavigate } from "@tanstack/react-router";
 import { DatabaseZap, Plus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { type ApiError, getRedisStringChunk } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { useQueriesStore } from "@/stores/queries.store";
+import { openInRunner } from "@/stores/runner-request.store";
+import { RedisCreateKeySheet } from "../components/redis-create-key-sheet";
+import { RedisDeleteKeyDialog } from "../components/redis-delete-key-dialog";
 import { RedisKeyHeader } from "../components/redis-key-header";
-import { bytesFromBase64Url } from "../components/redis-value";
 import {
 	type RedisAct,
 	RedisValueEditor,
 	type StreamDirection,
 } from "../components/redis-value-editors";
-import { useRedisKey, useRedisKeyMutations } from "../hooks/use-redis-browser";
+import {
+	SELECTED_KEY_PARAM,
+	useRedisKey,
+	useRedisKeyMutations,
+	useRedisStringDownload,
+} from "../hooks/use-redis-browser";
+import { redisReadCommand } from "../utils/redis-key-types";
+import { redisKeyLabel } from "../utils/redis-value-codec";
 
-/** The read command a dev would run for this key, used by "Open in runner". */
-const runnerCommand = (detail: KeyDetailsResultSchemaType): string | null => {
-	if (detail.key.utf8 === undefined) return null;
-	const key = JSON.stringify(detail.key.utf8);
+type CollectionEntry = Extract<
+	KeyDetailsResultSchemaType["value"],
+	{ entries: unknown[] }
+>["entries"][number];
 
-	switch (detail.type) {
-		case "string":
-			return `GET ${key}`;
-		case "hash":
-			return `HGETALL ${key}`;
-		case "list":
-			return `LRANGE ${key} 0 -1`;
-		case "set":
-			return `SMEMBERS ${key}`;
-		case "zset":
-			return `ZRANGE ${key} 0 -1 WITHSCORES`;
-		case "stream":
-			return `XRANGE ${key} - + COUNT 100`;
-		default:
-			return null;
-	}
+/** The first page of a key with the entries of every later page appended. */
+const mergePages = (pages: KeyDetailsResultSchemaType[]): KeyDetailsResultSchemaType => {
+	const [first] = pages;
+
+	if (pages.length === 1 || !("entries" in first.value)) return first;
+
+	return {
+		...first,
+		// SAFETY: every page of a key has the first page's kind, so the entries have its entry type.
+		value: {
+			...first.value,
+			entries: pages.flatMap((page): CollectionEntry[] =>
+				"entries" in page.value ? page.value.entries : [],
+			),
+		} as KeyDetailsResultSchemaType["value"],
+	};
 };
 
-/** Entries fetched so far across pages; null for scalar/unknown values. */
-const countLoaded = (detail: KeyDetailsResultSchemaType): number | null => {
-	switch (detail.value.kind) {
-		case "hash":
-		case "list":
-		case "zset":
-		case "stream":
-			return detail.value.entries.length;
-		case "set":
-			return detail.value.members.length;
-		default:
-			return null;
-	}
-};
+/** The selected key, and the create-key sheet that the sidebar, this screen and the palette open. */
+export const RedisBrowserScreen = () => (
+	<>
+		<RedisKeyScreen />
+		<RedisCreateKeySheet />
+	</>
+);
 
-export const RedisBrowserScreen = () => {
-	const navigate = useNavigate();
-	const { selectedDatabase } = useDatabaseStore();
+const RedisKeyScreen = () => {
 	const { openOverlay } = useOverlayStore();
-	const { addQuery } = useQueriesStore();
-	const [selectedKey, setSelectedKey] = useQueryState("key");
+	const [selectedKey, setSelectedKey] = useQueryState(SELECTED_KEY_PARAM);
 	const [fullKey, setFullKey] = useState<string | null>(null);
 	const [reverseStreamKey, setReverseStreamKey] = useState<string | null>(null);
 
@@ -81,116 +70,49 @@ export const RedisBrowserScreen = () => {
 		reverseStreamKey === selectedKey ? "backward" : "forward";
 
 	const query = useRedisKey(selectedKey, fullKey === selectedKey, streamDirection);
-	const { applyAction, deleteKey, isPending } = useRedisKeyMutations();
+	const { applyAction, isPending } = useRedisKeyMutations();
+	const downloadString = useRedisStringDownload();
 	const pages = query.data?.pages;
 	const detail = pages?.[0];
-	const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-	const [conflictOperation, setConflictOperation] = useState<
-		KeyActionSchemaType["operation"] | null
-	>(null);
+	// A conflict belongs to the key it happened on: Overwrite must never write to another key.
+	const [conflict, setConflict] = useState<{
+		key: string;
+		operation: KeyActionSchemaType["operation"];
+	} | null>(null);
 
-	const label = detail?.key.utf8 ?? (detail ? `binary:${detail.key.base64}` : "");
-	const command = detail ? runnerCommand(detail) : null;
+	const conflictOperation = conflict?.key === selectedKey ? conflict.operation : null;
 
-	const mergedDetail = useMemo(() => {
-		if (!detail || !pages || pages.length === 1) return detail;
-		const next = structuredClone(detail);
+	const command = detail ? redisReadCommand(detail) : null;
+	const mergedDetail = useMemo(() => pages && mergePages(pages), [pages]);
 
-		for (const page of pages.slice(1)) {
-			if (next.value.kind === "hash" && page.value.kind === "hash")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "list" && page.value.kind === "list")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "set" && page.value.kind === "set")
-				next.value.members.push(...page.value.members);
-
-			if (next.value.kind === "zset" && page.value.kind === "zset")
-				next.value.entries.push(...page.value.entries);
-
-			if (next.value.kind === "stream" && page.value.kind === "stream")
-				next.value.entries.push(...page.value.entries);
-		}
-
-		return next;
-	}, [detail, pages]);
-
-	const loadedCount = mergedDetail ? countLoaded(mergedDetail) : null;
+	const loadedCount =
+		mergedDetail && "entries" in mergedDetail.value ? mergedDetail.value.entries.length : null;
 
 	const act: RedisAct = async (operation, force = false) => {
 		if (!selectedKey || !detail) return false;
 
-		try {
-			const result = await applyAction(selectedKey, {
-				expectedRevision: detail.revision,
-				force,
-				operation,
-			});
+		const result = await applyAction(selectedKey, {
+			expectedRevision: detail.revision,
+			force,
+			operation,
+		});
 
-			setConflictOperation(null);
-
-			if (result.deleted) setSelectedKey(null);
-			else if ((result.key.base64 || "-") !== selectedKey)
-				setSelectedKey(result.key.base64 || "-");
-
-			return true;
-		} catch (error) {
-			// toast.promise in the mutation hook already surfaced the failure.
-			// SAFETY: `applyAction` is an API request, and every failed request rejects with ApiError.
-			if ((error as ApiError).status === 409) setConflictOperation(operation);
+		if (result === "conflict") {
+			setConflict({ key: selectedKey, operation });
 
 			return false;
 		}
-	};
 
-	const openInRunner = () => {
-		if (!command) return;
-		const queryId = addQuery(command, { name: `redis: ${label.slice(0, 40)}` });
-		navigate({ to: "/runner/$queryId", params: { queryId } });
-	};
+		if (!result) return false;
 
-	const downloadOriginalString = async () => {
-		if (!selectedKey || !detail || detail.type !== "string") return;
-		const chunks: Uint8Array[] = [];
-		let offset = 0;
-		let hasMore = true;
+		setConflict(null);
 
-		while (hasMore) {
-			const response = await getRedisStringChunk({
-				db: selectedDatabase ?? "",
-				key: selectedKey,
-				offset,
-				expectedRevision: detail.revision,
-			});
+		if (result.deleted) setSelectedKey(null);
+		else if (redisKeyParam(result.key.base64) !== selectedKey)
+			setSelectedKey(redisKeyParam(result.key.base64));
 
-			const page = response.data.data;
-			chunks.push(bytesFromBase64Url(page.chunk.base64));
-			hasMore = page.hasMore;
-
-			if (page.hasMore && (page.nextOffset === null || page.nextOffset <= offset)) {
-				throw new Error("Redis download made no forward progress");
-			}
-
-			offset = page.nextOffset ?? offset;
-		}
-
-		const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
-		const bytes = new Uint8Array(size);
-		let position = 0;
-
-		for (const chunk of chunks) {
-			bytes.set(chunk, position);
-			position += chunk.length;
-		}
-
-		const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer]));
-		const anchor = document.createElement("a");
-		anchor.href = url;
-		anchor.download = `${detail.key.utf8?.replaceAll(/[^\w.-]+/g, "_") || "redis-value"}.bin`;
-		anchor.click();
-		URL.revokeObjectURL(url);
+		return true;
 	};
 
 	if (!selectedKey)
@@ -246,10 +168,11 @@ export const RedisBrowserScreen = () => {
 			? Math.max(0, mergedDetail.length - loadedCount)
 			: null;
 
+	const label = redisKeyLabel(detail.key);
+
 	return (
 		<main className="flex min-h-0 flex-1 flex-col bg-background font-mono">
 			<RedisKeyHeader
-				key={detail.key.base64}
 				detail={detail}
 				label={label}
 				loadedCount={loadedCount}
@@ -259,42 +182,15 @@ export const RedisBrowserScreen = () => {
 				command={command}
 				act={act}
 				onRefresh={() => query.refetch()}
-				onOpenRunner={openInRunner}
-				onDelete={() => setConfirmingDelete(true)}
+				onOpenRunner={() => command && openInRunner(command)}
+				onDelete={() => openOverlay("redis-browser.delete-key")}
 			/>
-			<AlertDialog
-				open={confirmingDelete}
-				onOpenChange={setConfirmingDelete}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete key</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to delete{" "}
-							<code className="break-all text-foreground">{label || "(empty key)"}</code>? This
-							action cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={async () => {
-								setConfirmingDelete(false);
-
-								try {
-									await deleteKey(selectedKey, detail.revision);
-									setSelectedKey(null);
-								} catch {
-									// toast.promise in the mutation hook already surfaced the failure.
-								}
-							}}
-						>
-							Delete
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<RedisDeleteKeyDialog
+				keyParam={selectedKey}
+				revision={detail.revision}
+				label={label}
+				onDeleted={() => void setSelectedKey(null)}
+			/>
 			{conflictOperation && (
 				<div className="grid gap-2 border-b border-border p-2 sm:grid-cols-[1fr_auto] sm:items-center">
 					<Alert
@@ -307,7 +203,7 @@ export const RedisBrowserScreen = () => {
 						<Button
 							variant="outline"
 							onClick={() => {
-								setConflictOperation(null);
+								setConflict(null);
 								query.refetch();
 							}}
 						>
@@ -330,13 +226,7 @@ export const RedisBrowserScreen = () => {
 						act={act}
 						pending={isPending}
 						onLoadFull={() => setFullKey(selectedKey)}
-						onDownload={() => {
-							toast.promise(downloadOriginalString(), {
-								loading: "Downloading original Redis bytes…",
-								success: "Redis value downloaded",
-								error: (error: Error) => error.message || "Download failed",
-							});
-						}}
+						onDownload={() => downloadString(selectedKey, detail)}
 						streamDirection={streamDirection}
 						onStreamDirectionChange={(direction) =>
 							setReverseStreamKey(direction === "backward" ? selectedKey : null)
@@ -352,8 +242,8 @@ export const RedisBrowserScreen = () => {
 							{query.isFetchingNextPage
 								? "Loading…"
 								: detail.type === "stream" && streamDirection === "backward"
-									? "Load 100 older entries"
-									: `Load next 100${remaining !== null ? ` (${remaining.toLocaleString()} remaining)` : ""}`}
+									? `Load ${KEY_DETAILS_PAGE_SIZE} older entries`
+									: `Load next ${KEY_DETAILS_PAGE_SIZE}${remaining !== null ? ` (${remaining.toLocaleString()} remaining)` : ""}`}
 						</Button>
 					)}
 				</section>

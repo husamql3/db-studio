@@ -3,12 +3,13 @@ import { Spinner } from "@db-studio/ui/spinner";
 import { Link } from "@tanstack/react-router";
 import { Plus, RefreshCw, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
-import { CONSTANTS } from "@/utils/constants";
+import { tableLink } from "@/lib/sections";
+import type { TableRef } from "@/utils/table-id";
 
 /** The loading, error and toolbar frame shared by a table's schema and indexes screens. */
 export const TableSubScreen = ({
 	tableName,
+	schemaName,
 	subject,
 	isLoading,
 	error,
@@ -16,8 +17,7 @@ export const TableSubScreen = ({
 	isRefetching,
 	action,
 	children,
-}: {
-	tableName: string;
+}: TableRef & {
 	/** Names what the screen lists, as in "Failed to load schema". */
 	subject: string;
 	isLoading: boolean;
@@ -28,27 +28,29 @@ export const TableSubScreen = ({
 	action?: { label: string; onClick: () => void; disabledReason?: string };
 	children: ReactNode;
 }) => {
-	const schemaName = useTableSchemaName();
-
 	if (isLoading) {
 		return (
-			<div className="size-full flex items-center justify-center">
-				<Spinner size="size-7" />
-			</div>
+			<main className="flex-1 flex flex-col overflow-hidden">
+				<div className="size-full flex items-center justify-center">
+					<Spinner size="size-7" />
+				</div>
+			</main>
 		);
 	}
 
 	if (error) {
 		return (
-			<div className="size-full flex flex-col items-center justify-center gap-2">
-				<div className="text-sm font-medium">Failed to load {subject}</div>
-				<div className="text-sm text-muted-foreground">{error.message}</div>
-			</div>
+			<main className="flex-1 flex flex-col overflow-hidden">
+				<div className="size-full flex flex-col items-center justify-center gap-2">
+					<div className="text-sm font-medium">Failed to load {subject}</div>
+					<div className="text-sm text-muted-foreground">{error.message}</div>
+				</div>
+			</main>
 		);
 	}
 
 	return (
-		<div className="flex-1 flex flex-col overflow-hidden">
+		<main className="flex-1 flex flex-col overflow-hidden">
 			<header className="max-h-8 overflow-hidden border-b border-border w-full flex items-center bg-background text-foreground sticky top-0 left-0 right-0 z-0">
 				<Button
 					size="icon-segment"
@@ -69,9 +71,7 @@ export const TableSubScreen = ({
 					className="border-l border-r-0 border-border text-muted-foreground hover:text-foreground"
 				>
 					<Link
-						to="/table/$table"
-						params={{ table: tableName }}
-						search={{ [CONSTANTS.TABLE_SCHEMA]: schemaName }}
+						{...tableLink({ tableName, schemaName })}
 						aria-label={`View data for ${tableName}`}
 					>
 						<Table2 />
@@ -95,6 +95,12 @@ export const TableSubScreen = ({
 				)}
 			</header>
 			{children}
-		</div>
+		</main>
 	);
 };
+
+export const NoTableSelected = ({ subject }: { subject: string }) => (
+	<main className="flex-1 flex items-center justify-center">
+		Select a table to view its {subject}
+	</main>
+);

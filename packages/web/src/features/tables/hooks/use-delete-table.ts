@@ -9,25 +9,18 @@ import {
 import { forgetTable } from "@/shared/query/invalidate-table";
 import { tableKeys } from "@/shared/query/keys";
 import { useDatabaseStore } from "@/stores/database.store";
+import type { TableRef } from "@/utils/table-id";
 
 export const useDeleteTable = () => {
 	const queryClient = useQueryClient();
 	const { selectedDatabase } = useDatabaseStore();
 
-	const {
-		mutateAsync: deleteTableAsync,
-		isPending: isDeletingTable,
-		reset: resetDeleteResult,
-	} = useMutation({
+	const { mutateAsync: deleteTableAsync, isPending: isDeletingTable } = useMutation({
 		mutationFn: async ({
 			tableName,
 			schemaName,
-			cascade = false,
-		}: {
-			tableName: string;
-			schemaName: string | undefined;
-			cascade?: boolean;
-		}): Promise<DeleteTableResult> => {
+			cascade,
+		}: TableRef & { cascade: boolean }): Promise<DeleteTableResult> => {
 			const response = await deleteTableRequest({
 				tableName,
 				schemaName,
@@ -44,42 +37,36 @@ export const useDeleteTable = () => {
 		},
 	});
 
-	const deleteTable = async (
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<DeleteTableResult> => {
-		const promise = deleteTableAsync({ tableName, schemaName, cascade: false });
-		toast.promise(promise, {
-			loading: "Deleting table...",
-			success: (result) =>
-				result.fkViolation
-					? `Table "${tableName}" has related records`
-					: `Deleted table "${tableName}" with ${result.deletedCount} rows`,
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
-		});
+	const deleteTable = (table: TableRef) =>
+		toast
+			.promise(deleteTableAsync({ ...table, cascade: false }), {
+				loading: "Deleting table...",
+				success: (result) =>
+					result.fkViolation
+						? `Table "${table.tableName}" has related records`
+						: `Deleted table "${table.tableName}" with ${result.deletedCount} rows`,
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
+			})
+			.unwrap()
+			.catch(() => undefined);
 
-		return promise;
-	};
-
-	const forceDeleteTable = async (
-		tableName: string,
-		schemaName: string | undefined,
-	): Promise<DeleteTableResult> => {
-		const promise = deleteTableAsync({ tableName, schemaName, cascade: true });
-		toast.promise(promise, {
-			loading: "Deleting table...",
-			success: (result) =>
-				`Force deleted table "${tableName}" with ${result.deletedCount} rows`,
-			error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
-		});
-
-		return promise;
-	};
+	const forceDeleteTable = (table: TableRef) =>
+		toast
+			.promise(deleteTableAsync({ ...table, cascade: true }), {
+				loading: "Deleting table...",
+				success: (result) =>
+					`Force deleted table "${table.tableName}" with ${result.deletedCount} rows`,
+				error: (error: ApiError) => apiErrorMessage(error, "Failed to delete table"),
+			})
+			.unwrap()
+			.then(
+				() => true,
+				() => false,
+			);
 
 	return {
 		deleteTable,
 		forceDeleteTable,
 		isDeletingTable,
-		resetDeleteResult,
 	};
 };

@@ -1,36 +1,10 @@
+const SITE_URL = "https://dbstudio.sh";
+const GITHUB_LINK = "https://github.com/husamql3/db-studio";
+
+/** The public addresses the CLI and the web app link to; the website builds its other URLs from these. */
 export const META = {
-	AUTHOR: "Hüsam 🥑 <husam@ql3.dev>",
-	AUTHOR_NAME: "Hüsam",
-	AUTHOR_AVATAR: "/avocado.png",
-	AUTHOR_USERNAME: "husamql3",
-	AUTHOR_GITHUB_LINK: "https://github.com/husamql3",
-	SITE_DESCRIPTION:
-		"Every database. One studio. Browse tables, edit records, and run queries in a free, open-source database GUI.",
-	SITE_KEYWORDS: [
-		"database studio",
-		"database client",
-		"database gui",
-		"database browser",
-		"sql editor",
-		"postgresql client",
-		"mysql client",
-		"table editor",
-		"ai sql",
-		"er diagram",
-	],
-	SITE_TITLE: "db-studio",
-	SITE_NAME: "dbstudio.sh",
-	SITE_URL: "https://dbstudio.sh",
-	SITE_X_LINK: "https://x.com/dbstudio_sh",
-	SITE_GITHUB_LINK: "https://github.com/husamql3/db-studio",
-	SITE_NPM_LINK: "https://www.npmjs.com/package/db-studio",
-	SITE_GITHUB_NEW_ISSUE_LINK: "https://github.com/husamql3/db-studio/issues/new/choose",
-	SITE_DOCS_LINK: "https://dbstudio.sh/docs",
-	SITE_CHANGELOG_LINK: "https://dbstudio.sh/changelog",
-	SITE_ROADMAP_LINK: "https://dbstudio.sh/roadmap",
-	SITE_IMAGE: "https://dbstudio.sh/og-image.png",
-	SITE_IMAGE_WIDTH: "1200",
-	SITE_IMAGE_HEIGHT: "630",
-	SITE_IMAGE_ALT: "db-studio | Every database. One studio",
-	SITE_COLOR: "#1447e6",
+	SITE_URL,
+	SITE_DOCS_LINK: `${SITE_URL}/docs`,
+	SITE_GITHUB_LINK: GITHUB_LINK,
+	SITE_GITHUB_NEW_ISSUE_LINK: `${GITHUB_LINK}/issues/new/choose`,
 };

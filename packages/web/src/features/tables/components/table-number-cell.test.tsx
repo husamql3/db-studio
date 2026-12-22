@@ -1,34 +1,24 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import type { TableRecord } from "@/features/tables/table.types";
+import { editScope, FocusedGridCell, GridCell } from "../../../../tests/cell";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableNumberCell } from "./table-cell-variant";
 
-const cellFor = (row: TableRecord, isNullable: boolean) =>
-	({
-		id: "1_qty",
-		getValue: () => row.qty,
-		row: { id: "1", original: row },
-		column: { id: "qty", columnDef: { meta: { isNullable } } },
-	}) as Cell<TableRecord, unknown>;
-
-const table = { options: { meta: {} } } as Table<TableRecord>;
+const qty = (isNullable = true) =>
+	column("qty", { dataType: "number", dataTypeLabel: "int", isNullable });
 
 const numberCell = (row: TableRecord, isEditing = false, isNullable = true) => (
-	<TableNumberCell
-		cell={cellFor(row, isNullable)}
-		table={table}
-		rowIndex={0}
-		columnId="qty"
+	<GridCell
+		column={qty(isNullable)}
+		row={row}
 		isEditing={isEditing}
-		isFocused={false}
-		isSelected={false}
 	/>
 );
 
 const staged = (row: TableRecord) =>
-	useUpdateCellStore.getState().getUpdate(row, "qty")?.newValue;
+	useUpdateCellStore.getState().getUpdate(row, "qty", editScope)?.newValue;
 
 describe("TableNumberCell", () => {
 	beforeEach(() => {
@@ -40,7 +30,7 @@ describe("TableNumberCell", () => {
 
 		rerender(numberCell({ id: 1, qty: 42 }));
 
-		expect(screen.getByRole("button")).toHaveTextContent("42");
+		expect(screen.getByRole("button", { name: "42" })).toBeInTheDocument();
 	});
 
 	it("keeps an unsaved edit when the row is refetched", () => {
@@ -52,7 +42,21 @@ describe("TableNumberCell", () => {
 
 		fireEvent.blur(screen.getByRole("spinbutton"));
 		rerender(numberCell({ id: 1, qty: 42 }));
-		expect(screen.getByRole("button")).toHaveTextContent("15");
+		expect(screen.getByRole("button", { name: "15" })).toBeInTheDocument();
+	});
+
+	it("replaces the number with a digit typed on the focused cell", async () => {
+		const row = { id: 1, qty: 8 };
+		render(
+			<FocusedGridCell
+				column={qty()}
+				row={row}
+			/>,
+		);
+
+		await userEvent.keyboard("42{Enter}");
+
+		expect(staged(row)).toBe(42);
 	});
 
 	it("stages the typed digits of a big integer exactly", () => {
@@ -85,6 +89,6 @@ describe("TableNumberCell", () => {
 		fireEvent.change(input, { target: { value: "" } });
 		fireEvent.keyDown(input, { key: "Enter" });
 
-		expect(useUpdateCellStore.getState().getUpdate(row, "qty")).toBeNull();
+		expect(useUpdateCellStore.getState().getUpdate(row, "qty", editScope)).toBeNull();
 	});
 });

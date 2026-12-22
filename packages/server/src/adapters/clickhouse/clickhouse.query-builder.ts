@@ -1,6 +1,5 @@
 import {
-	DataTypes,
-	isSerialType,
+	isAutoIncrement,
 	StandardizedDataType,
 	type FormColumnType,
 } from "@db-studio/shared/types";
@@ -23,7 +22,11 @@ export const clickhouseFilters: FilterDialect = {
 	likeEscape: "backslash",
 };
 
+/** `{p0:String}`, `{p1:String}`, …: ClickHouse binds each by name from {@link clickhouseParams}. */
 export const clickhousePlaceholder = (position: number) => `{p${position - 1}:String}`;
+
+export const clickhouseParams = (values: unknown[]) =>
+	Object.fromEntries(values.map((value, i) => [`p${i}`, value]));
 
 /** Postgres types (from the web form) to ClickHouse. Unknown names pass through as native ClickHouse types. */
 function mapColumnTypeToClickhouse(
@@ -122,7 +125,7 @@ export function buildClickhouseColumnDefinition(
 ): string {
 	const name = q(field.columnName);
 
-	if (field.isIdentity || isSerialType(field.columnType)) {
+	if (isAutoIncrement(field)) {
 		return `${name} UInt64 DEFAULT generateSnowflakeID()`;
 	}
 
@@ -154,27 +157,6 @@ export function unwrapClickhouseType(clickhouseType: string): string {
 		if (!match?.[1]) return type;
 		type = match[1].trim();
 	}
-}
-
-/**
- * Maps ClickHouse column types (as reported by `system.columns.type`) to generic DataTypes.
- */
-export function mapClickhouseToDataType(clickhouseType: string): DataTypes {
-	const type = unwrapClickhouseType(clickhouseType);
-
-	if (type.startsWith("Array(")) return DataTypes.array;
-
-	if (type.startsWith("Enum8(") || type.startsWith("Enum16(")) return DataTypes.enum;
-
-	if (type === "Bool") return DataTypes.boolean;
-
-	if (/^(Date|Date32|DateTime|DateTime64)\b/.test(type)) return DataTypes.date;
-
-	if (/^(U?Int\d+|Float\d+|BFloat16|Decimal\d*)\b/.test(type)) return DataTypes.number;
-
-	if (/^(JSON|Object|Map|Tuple|Variant|Dynamic|Nested)\b/.test(type)) return DataTypes.json;
-
-	return DataTypes.text;
 }
 
 export function standardizeClickhouseDataTypeLabel(

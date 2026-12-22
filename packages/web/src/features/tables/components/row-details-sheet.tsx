@@ -16,33 +16,37 @@ import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useHotkeys } from "react-hotkeys-hook";
 import { CopyButton } from "@/components/copy-button";
+import { DiscardChangesDialog } from "@/components/discard-changes-dialog";
 import { SheetSidebar } from "@/components/sheet-sidebar";
-import { AddRecordField, RecordFormProvider } from "@/features/records";
-import type { TableRecord } from "@/features/tables/table.type";
+import {
+	AddRecordField,
+	RecordFormProvider,
+	type RecordFormValues,
+	readFormValues,
+} from "@/features/records";
+import type { TableRecord } from "@/features/tables/table.types";
 import { useTableCols } from "@/hooks/use-table-cols";
-import { useTableSchemaName } from "@/hooks/use-table-schema-name";
 import { useOverlayStore } from "@/stores/overlay.store";
-import { formatCellValue } from "@/utils/format-cell-value";
-import { useDeleteCells } from "../hooks/use-delete-cell";
+import { cellMarker, cellText, readCellValue } from "@/utils/cell-codec";
+import type { TableRef } from "@/utils/table-id";
 import { useRowDetailsForm } from "../hooks/use-row-details-form";
-import { useRowMutation } from "../hooks/use-row-mutation";
-import { useUpdateRecord } from "../hooks/use-update-record";
+import { useTableCapabilities } from "../hooks/use-table-capabilities";
+import { useUpdateRecords } from "../hooks/use-update-records";
 import { useRowDetailsStore } from "../stores/row-details.store";
-import { buildRowUpdates, isGeneratedColumn } from "../utils/row-details-utils";
-
-type PendingAction = null | "close" | "delete" | number;
 
 const RowDetailsField = ({
 	column,
-	displayValue,
+	value,
 	readOnly,
 }: {
 	column: ColumnInfoSchemaType;
-	displayValue: string;
+	/** The stored value as the grid reads it, shown when the field cannot be edited. */
+	value: unknown;
 	readOnly: boolean;
 }) => {
-	const { watch, formState } = useFormContext<Record<string, string>>();
+	const { watch, formState } = useFormContext<RecordFormValues>();
 	const liveValue = watch(column.columnName) ?? "";
+	const marker = cellMarker(value);
 	const dirty = Boolean(formState.dirtyFields[column.columnName]);
 
 	return (
@@ -73,7 +77,11 @@ const RowDetailsField = ({
 							aria-label={column.columnName}
 							className="break-all rounded-md border border-input bg-muted/40 px-3 py-2 text-sm"
 						>
-							{displayValue || <span className="text-muted-foreground">NULL</span>}
+							{marker ? (
+								<span className="text-muted-foreground">{marker}</span>
+							) : (
+								cellText(value)
+							)}
 						</div>
 					) : (
 						<AddRecordField
@@ -83,7 +91,7 @@ const RowDetailsField = ({
 					)}
 				</div>
 				<CopyButton
-					value={readOnly ? displayValue : formatCellValue(liveValue)}
+					value={readOnly ? cellText(value) : liveValue}
 					label="Copy value"
 					variant="outline"
 				/>
@@ -94,152 +102,90 @@ const RowDetailsField = ({
 
 export const RowDetailsSheet = ({
 	tableName,
+	schemaName,
 	rows,
-}: {
-	tableName: string;
-	rows: TableRecord[];
-}) => {
+}: TableRef & { rows: TableRecord[] }) => {
 	const { openOverlay, closeOverlay, isOverlayOpen } = useOverlayStore();
-	const { rowIndex, selectRowDetails, clearRowDetails } = useRowDetailsStore();
-	const schemaName = useTableSchemaName();
+
+	const { rowIndex, request, discardChanges, keepEditing, closeRowDetails } =
+		useRowDetailsStore();
+
 	const { tableCols, isLoadingTableCols } = useTableCols({ tableName, schemaName });
-	const { canMutateRows, rowMutationReason } = useRowMutation();
-	const { updateRecord, isUpdatingRecord } = useUpdateRecord({ tableName, schemaName });
-	const { deleteCells, isDeletingCells } = useDeleteCells({ tableName, schemaName });
+	const { editReason, deleteReason } = useTableCapabilities(tableCols);
+	const { saveRecords, isSaving } = useUpdateRecords({ tableName, schemaName });
 
-	// Confirmation dialogs go through the overlay registry; the local state below
-	// is the payload each one acts on, never its open flag.
-	const [pendingAction, setPendingAction] = useState<PendingAction>(null);
-	const [pendingSave, setPendingSave] = useState<Record<string, string> | null>(null);
+	// The values a save waiting for the primary key confirmation writes.
+	const [pendingSave, setPendingSave] = useState<Record<string, unknown> | null>(null);
 
-	const openDiscardConfirm = (action: PendingAction) => {
-		setPendingAction(action);
-		openOverlay("tables.row-discard-changes");
-	};
-
-	const closeDiscardConfirm = () => {
-		setPendingAction(null);
-		closeOverlay("tables.row-discard-changes");
-	};
-
-	const open = isOverlayOpen("tables.row-details") && rowIndex !== null;
+	const open = isOverlayOpen("tables.row-details");
 	const row = rowIndex === null ? undefined : rows[rowIndex];
-	const isBusy = isUpdatingRecord || isDeletingCells;
 
-	const { methods, isDirty, pkDirty, primaryKeyColumn, identityColumnNames } =
-		useRowDetailsForm({ tableName, tableCols, row, rowIndex });
+	const { methods, isDirty, keyDirty } = useRowDetailsForm({
+		tableCols,
+		row,
+		rowIndex,
+	});
 
-	const { formState, reset, handleSubmit } = methods;
+	const { formState, reset, handleSubmit, getValues, setError } = methods;
 
 	// The selected index can fall off the page after the data changes.
 	useEffect(() => {
-		if (open && rowIndex !== null && !rows[rowIndex]) {
-			if (isDirty) {
-				openDiscardConfirm("close");
-			} else {
-				clearRowDetails();
-				closeOverlay("tables.row-details");
-			}
-		}
-	}, [open, rowIndex, rows, isDirty, clearRowDetails, closeOverlay]);
-
-	const closeSheet = () => {
-		clearRowDetails();
-		closeOverlay("tables.row-change-primary-key");
-		closeOverlay("tables.row-delete-record");
-		closeOverlay("tables.row-discard-changes");
-		closeOverlay("tables.row-details");
-	};
+		if (rowIndex !== null && !rows[rowIndex]) request("close");
+	}, [rowIndex, rows, request]);
 
 	const requestClose = () => {
-		if (isBusy) return;
-
-		if (isDirty) {
-			openDiscardConfirm("close");
-		} else {
-			closeSheet();
-		}
+		if (!isSaving) request("close");
 	};
 
 	const requestNavigate = (index: number) => {
-		if (isBusy || index === rowIndex || index < 0 || index >= rows.length) return;
-
-		if (isDirty) {
-			openDiscardConfirm(index);
-		} else {
-			selectRowDetails(index);
-		}
+		if (!isSaving && index >= 0 && index < rows.length) request(index);
 	};
 
 	const requestDelete = () => {
-		if (isBusy || !canMutateRows) return;
-
-		if (isDirty) {
-			openDiscardConfirm("delete");
-		} else {
-			openOverlay("tables.row-delete-record");
-		}
+		if (row && !isSaving && !deleteReason) request({ delete: row });
 	};
 
-	const confirmDiscard = () => {
-		const action = pendingAction;
-		closeDiscardConfirm();
+	const doSave = async (values: Record<string, unknown>) => {
+		if (!row) return;
 
-		if (action === "close") {
-			closeSheet();
-		} else if (action === "delete") {
-			openOverlay("tables.row-delete-record");
-		} else if (typeof action === "number") {
-			selectRowDetails(action);
-		}
-	};
-
-	const doSave = async (data: Record<string, string>) => {
-		if (!row || !tableCols || !canMutateRows) return;
-		const updates = buildRowUpdates(formState.dirtyFields, data, tableCols);
-
-		if (updates.length === 0) return;
-
-		try {
-			await updateRecord({
+		const saved = await saveRecords(
+			Object.entries(values).map(([columnName, newValue]) => ({
 				rowData: row,
-				updates,
-				primaryKey: identityColumnNames[0],
-				primaryKeys: identityColumnNames,
-			});
-			reset(data);
-			closeSheet();
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
+				columnName,
+				newValue,
+			})),
+		);
+
+		if (saved) {
+			reset(getValues());
+			closeRowDetails();
 		}
 	};
 
-	const onSubmit = (data: Record<string, string>) => {
-		if (!canMutateRows) return;
+	const onSubmit = (data: RecordFormValues) => {
+		if (editReason || !tableCols) return;
 
-		if (pkDirty) {
-			setPendingSave(data);
+		const read = readFormValues(
+			data,
+			tableCols.filter((col) => formState.dirtyFields[col.columnName]),
+		);
+
+		if ("errors" in read) {
+			for (const [name, message] of Object.entries(read.errors)) setError(name, { message });
+
+			return;
+		}
+
+		if (Object.keys(read.values).length === 0) return;
+
+		if (keyDirty) {
+			setPendingSave(read.values);
 			openOverlay("tables.row-change-primary-key");
 
 			return;
 		}
 
-		void doSave(data);
-	};
-
-	const confirmDelete = async () => {
-		if (!row || !canMutateRows) return;
-		closeOverlay("tables.row-delete-record");
-
-		try {
-			const result = await deleteCells([row]);
-
-			if (result.deletedCount > 0) {
-				closeSheet();
-			}
-		} catch {
-			// The mutation hook already reported the failure through toast.promise.
-		}
+		void doSave(read.values);
 	};
 
 	const canPrev = rowIndex !== null && rowIndex > 0;
@@ -254,8 +200,8 @@ export const RowDetailsSheet = ({
 			event.preventDefault();
 			requestNavigate(event.key === "ArrowUp" ? rowIndex - 1 : rowIndex + 1);
 		},
-		{ enabled: open && !isBusy },
-		[open, isBusy, rowIndex, rows.length, isDirty],
+		{ enabled: open && !isSaving },
+		[open, isSaving, rowIndex, rows.length],
 	);
 
 	return (
@@ -274,7 +220,7 @@ export const RowDetailsSheet = ({
 							variant="ghost"
 							size="icon-sm"
 							aria-label="Previous row"
-							disabled={!canPrev || isBusy}
+							disabled={!canPrev || isSaving}
 							onClick={() => rowIndex !== null && requestNavigate(rowIndex - 1)}
 						>
 							<ChevronUp className="size-4" />
@@ -284,7 +230,7 @@ export const RowDetailsSheet = ({
 							variant="ghost"
 							size="icon-sm"
 							aria-label="Next row"
-							disabled={!canNext || isBusy}
+							disabled={!canNext || isSaving}
 							onClick={() => rowIndex !== null && requestNavigate(rowIndex + 1)}
 						>
 							<ChevronDown className="size-4" />
@@ -316,19 +262,19 @@ export const RowDetailsSheet = ({
 							className="flex flex-col h-full"
 						>
 							<div className="space-y-6">
-								{rowMutationReason && (
+								{editReason && (
 									<Alert
 										variant="info"
 										title="Row editing unavailable"
-										message={rowMutationReason}
+										message={editReason}
 									/>
 								)}
 								{tableCols.map((col) => (
 									<RowDetailsField
 										key={col.columnName}
 										column={col}
-										displayValue={formatCellValue(row[col.columnName])}
-										readOnly={!canMutateRows || isGeneratedColumn(col)}
+										value={readCellValue(row[col.columnName], col)}
+										readOnly={Boolean(editReason)}
 									/>
 								))}
 							</div>
@@ -338,13 +284,8 @@ export const RowDetailsSheet = ({
 									type="button"
 									variant="destructive"
 									size="lg"
-									disabled={isBusy || !canMutateRows || !primaryKeyColumn}
-									title={
-										rowMutationReason ??
-										(primaryKeyColumn
-											? undefined
-											: "Records in tables without a primary key can't be deleted")
-									}
+									disabled={isSaving || Boolean(deleteReason)}
+									title={deleteReason}
 									onClick={requestDelete}
 								>
 									<Trash2 className="size-4" />
@@ -356,7 +297,7 @@ export const RowDetailsSheet = ({
 										type="button"
 										variant="outline"
 										size="lg"
-										disabled={isBusy}
+										disabled={isSaving}
 										onClick={requestClose}
 									>
 										Close
@@ -364,15 +305,8 @@ export const RowDetailsSheet = ({
 									<Button
 										type="submit"
 										size="lg"
-										disabled={
-											isBusy || !canMutateRows || !isDirty || identityColumnNames.length === 0
-										}
-										title={
-											rowMutationReason ??
-											(identityColumnNames.length > 0
-												? undefined
-												: "Saving needs a primary key or an id column to address the record")
-										}
+										disabled={isSaving || Boolean(editReason) || !isDirty}
+										title={editReason}
 									>
 										Save changes
 									</Button>
@@ -397,25 +331,12 @@ export const RowDetailsSheet = ({
 				)}
 			</SheetSidebar>
 
-			<AlertDialog
+			<DiscardChangesDialog
 				open={isOverlayOpen("tables.row-discard-changes")}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) closeDiscardConfirm();
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-						<AlertDialogDescription>
-							This record has unsaved changes. Discard them and continue?
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Keep editing</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDiscard}>Discard changes</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+				description="This record has unsaved changes. Discard them and continue?"
+				onDiscard={discardChanges}
+				onKeepEditing={keepEditing}
+			/>
 
 			<AlertDialog
 				open={isOverlayOpen("tables.row-change-primary-key")}
@@ -447,34 +368,6 @@ export const RowDetailsSheet = ({
 							}}
 						>
 							Change primary key
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
-
-			<AlertDialog
-				open={isOverlayOpen("tables.row-delete-record")}
-				onOpenChange={(isOpen) => {
-					if (!isOpen) closeOverlay("tables.row-delete-record");
-				}}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Delete record</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to delete this record from "{tableName}"? This action
-							cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant="destructive"
-							onClick={() => {
-								void confirmDelete();
-							}}
-						>
-							Delete
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

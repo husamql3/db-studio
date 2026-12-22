@@ -10,10 +10,12 @@ import type {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rootApi } from "@/shared/api";
 import { useOverlayStore } from "@/stores/overlay.store";
 import { fakeServer } from "../../../../tests/api";
+import { useConnections } from "../hooks/use-connections";
 import { ResetSampleDialog } from "./reset-sample-dialog";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -36,7 +38,12 @@ const sample: ConnectionSummarySchemaType = {
 const state: ConnectionsStateSchemaType = {
 	connections: [sample],
 	active: { id: sample.id, dbType: "sqlite", connectionId: "tab-1", readOnly: false },
+	startupFailure: null,
 };
+
+/** The list the dialog sits in, which reads the saved connections. */
+const ConnectionList = ({ children }: { children: ReactNode }) =>
+	useConnections().isLoading ? null : children;
 
 const renderInRow = (resetStatus: number) => {
 	const sent = fakeServer(
@@ -60,7 +67,9 @@ const renderInRow = (resetStatus: number) => {
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: stands in for the saved-connection row */}
 			{/* biome-ignore lint/a11y/useKeyWithClickEvents: only clicks are under test */}
 			<div onClick={rowClick}>
-				<ResetSampleDialog />
+				<ConnectionList>
+					<ResetSampleDialog />
+				</ConnectionList>
 			</div>
 		</QueryClientProvider>,
 	);

@@ -1,28 +1,20 @@
 import { ToggleGroup, ToggleGroupItem } from "@db-studio/ui/toggle-group";
 import { useState } from "react";
-import { useIsKeyValue } from "@/hooks/use-is-key-value";
-import { useQueriesStore } from "@/stores/queries.store";
+import { SavedQueriesSidebar, useQueriesStore } from "@/features/saved-queries";
+import { useDatabaseEngine } from "@/hooks/use-database-engine";
+import { isKeyValue } from "@/lib/sections";
 import { SidebarContentSchemaTree } from "./sidebar-content-schema-tree";
-import { SidebarListQueries } from "./sidebar-list-queries";
-import { SidebarSearchQueriesList } from "./sidebar-search-queries-list";
 
 type View = "queries" | "tables";
 
 export const SidebarContentQueriesList = () => {
-	const isKeyValue = useIsKeyValue();
+	const engine = useDatabaseEngine();
 	const { queries } = useQueriesStore();
 	// Nothing saved yet: the tables are what there is to look at.
 	const [view, setView] = useState<View>(queries.length > 0 ? "queries" : "tables");
 
 	// Key-value engines have no tables or columns to browse.
-	if (isKeyValue) {
-		return (
-			<>
-				<SidebarSearchQueriesList />
-				<SidebarListQueries />
-			</>
-		);
-	}
+	if (engine && isKeyValue(engine)) return <SavedQueriesSidebar />;
 
 	return (
 		<>
@@ -51,14 +43,7 @@ export const SidebarContentQueriesList = () => {
 					</ToggleGroupItem>
 				</ToggleGroup>
 			</div>
-			{view === "tables" ? (
-				<SidebarContentSchemaTree />
-			) : (
-				<>
-					<SidebarSearchQueriesList />
-					<SidebarListQueries />
-				</>
-			)}
+			{view === "tables" ? <SidebarContentSchemaTree /> : <SavedQueriesSidebar />}
 		</>
 	);
 };

@@ -3,26 +3,21 @@ import type {
 	ConnectionsStateSchemaType,
 } from "@db-studio/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	RouterProvider,
+} from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
-import { getConnectionId, rootApi } from "@/shared/api";
+import { getActiveConnection, rootApi } from "@/shared/api";
 import { connectionKeys } from "@/shared/query/keys";
 import { fakeServer } from "../../../../tests/api";
 import { ConnectScreen } from "./connect-screen";
-
-const navigate = vi.hoisted(() => vi.fn());
-
-vi.mock("@tanstack/react-router", () => ({
-	Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
-	useNavigate: () => navigate,
-}));
-
-vi.mock("@/lib/logger", () => ({
-	logger: { request: vi.fn(), response: vi.fn(), error: vi.fn() },
-}));
 
 const sample: ConnectionSummarySchemaType = {
 	id: "saved-sample",
@@ -38,7 +33,8 @@ const sample: ConnectionSummarySchemaType = {
 const renderScreen = (connections: ConnectionSummarySchemaType[]) => {
 	const opened: ConnectionsStateSchemaType = {
 		connections: [sample],
-		active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
+		active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample", readOnly: false },
+		startupFailure: null,
 	};
 
 	const sent = fakeServer(
@@ -53,13 +49,36 @@ const renderScreen = (connections: ConnectionSummarySchemaType[]) => {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
-	render(
-		<QueryClientProvider client={queryClient}>
-			<ConnectScreen />
-		</QueryClientProvider>,
-	);
+	renderAtConnect(queryClient);
 
 	return sent;
+};
+
+/** The Connect page, opened for `openId` when given, beside a home page it navigates to. */
+const renderAtConnect = (queryClient: QueryClient, openId?: string) => {
+	const rootRoute = createRootRoute();
+
+	const router = createRouter({
+		routeTree: rootRoute.addChildren([
+			createRoute({
+				getParentRoute: () => rootRoute,
+				path: "/connect",
+				component: () => <ConnectScreen openId={openId} />,
+			}),
+			createRoute({
+				getParentRoute: () => rootRoute,
+				path: "/",
+				component: () => <p>Home page</p>,
+			}),
+		]),
+		history: createMemoryHistory({ initialEntries: ["/connect"] }),
+	});
+
+	render(
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
+		</QueryClientProvider>,
+	);
 };
 
 describe("ConnectScreen sample database", () => {
@@ -68,11 +87,11 @@ describe("ConnectScreen sample database", () => {
 
 		await userEvent.click(await screen.findByRole("button", { name: "Try sample database" }));
 
-		await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/", search: {} }));
+		expect(await screen.findByText("Home page")).toBeInTheDocument();
 		expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
 			"/connections/sample",
 		]);
-		expect(getConnectionId()).toBe("tab-sample");
+		expect(getActiveConnection()?.connectionId).toBe("tab-sample");
 	});
 
 	it("still offers it beside saved connections", async () => {
@@ -92,6 +111,7 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 		id: "saved-app-a",
 		name: "dev.sqlite",
 		maskedUrl: "sqlite:///work/app-a/dev.sqlite",
+		isSample: false,
 	};
 
 	// A new tab first hears of the connection another tab opened last.
@@ -99,7 +119,13 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 		data: {
 			data: {
 				connections: [sample, appA],
-				active: { id: sample.id, dbType: "sqlite", connectionId: "tab-sample" },
+				active: {
+					id: sample.id,
+					dbType: "sqlite",
+					connectionId: "tab-sample",
+					readOnly: false,
+				},
+				startupFailure: null,
 			},
 		},
 	};
@@ -115,7 +141,13 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 					data: {
 						data: {
 							connections: [sample, appA],
-							active: { id: appA.id, dbType: "sqlite", connectionId: "tab-app-a" },
+							active: {
+								id: appA.id,
+								dbType: "sqlite",
+								connectionId: "tab-app-a",
+								readOnly: false,
+							},
+							startupFailure: null,
 						},
 					},
 				},
@@ -127,11 +159,7 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 		});
 
-		render(
-			<QueryClientProvider client={queryClient}>
-				<ConnectScreen openId={openId} />
-			</QueryClientProvider>,
-		);
+		renderAtConnect(queryClient, openId);
 
 		return { sent, queryClient };
 	};
@@ -139,8 +167,8 @@ describe("ConnectScreen opened for a saved connection (/connect?open=<id>)", () 
 	it("connects this tab to that saved connection once, without a click", async () => {
 		const { sent } = renderOpening(appA.id);
 
-		await waitFor(() => expect(getConnectionId()).toBe("tab-app-a"));
-		expect(navigate).toHaveBeenCalledWith({ to: "/", search: {} });
+		expect(await screen.findByText("Home page")).toBeInTheDocument();
+		expect(getActiveConnection()?.connectionId).toBe("tab-app-a");
 		expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
 			"/connections/saved-app-a/connect",
 		]);

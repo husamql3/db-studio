@@ -3,9 +3,11 @@ import { autoUpdater } from "electron-updater";
 import type { Logger } from "./log";
 
 /**
- * GitHub Releases auto-update, Windows only for now. Squirrel.Mac refuses to install updates
- * into an unsigned app, so on macOS the updater would download a release and then fail to
- * apply it. Enable darwin together with code signing.
+ * GitHub Releases auto-update on Windows and Linux. On Linux electron-updater picks its updater
+ * from the `package-type` file electron-builder writes: the AppImage replaces itself, and the
+ * `.deb` downloads the new `.deb` and installs it with dpkg. macOS stays off: Squirrel.Mac
+ * refuses to install updates into an unsigned app, so the updater would download a release and
+ * then fail to apply it. Enable darwin together with code signing.
  */
 export const setupAutoUpdater = (log: Logger): void => {
 	if (!app.isPackaged || process.platform === "darwin") return;

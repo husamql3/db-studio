@@ -7,15 +7,16 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendToRunner } from "@/features/query-runner";
-import { getConnectionId, rootApi } from "@/shared/api";
+import { getActiveConnection, rootApi } from "@/shared/api";
+import { openInRunner } from "@/stores/runner-request.store";
 import { fakeServer } from "../../../../tests/api";
+import { connectTo } from "../../../../tests/connection";
 import { useSampleGuideStore } from "../stores/sample-guide.store";
 import { SampleDatabaseGuide } from "./sample-database-guide";
 
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock("@/features/query-runner", () => ({ sendToRunner: vi.fn() }));
+vi.mock("@/stores/runner-request.store", () => ({ openInRunner: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
@@ -62,9 +63,12 @@ const stateOn = (
 ): ConnectionsStateSchemaType => ({
 	connections: [sample, production],
 	active: { id: active.id, dbType: active.dbType, connectionId, readOnly: false },
+	startupFailure: null,
 });
 
 const renderGuide = (active: ConnectionSummarySchemaType) => {
+	connectTo(active.dbType, false, active.id);
+
 	const sent = fakeServer(
 		{
 			"GET /connections": { data: { data: stateOn(active) } },
@@ -94,7 +98,7 @@ describe("SampleDatabaseGuide", () => {
 	beforeEach(() => {
 		navigate.mockClear();
 		useSampleGuideStore.setState({ dismissed: false, done: [] });
-		vi.mocked(sendToRunner).mockClear();
+		vi.mocked(openInRunner).mockClear();
 	});
 
 	it("shows on the sample connection, recognized after a rename", async () => {
@@ -124,11 +128,11 @@ describe("SampleDatabaseGuide", () => {
 		await userEvent.click(await screen.findByRole("button", { name: /Run a sample JOIN/ }));
 
 		expect(navigate).toHaveBeenCalledWith({ to: "/runner" });
-		expect(sendToRunner).not.toHaveBeenCalled();
+		expect(openInRunner).not.toHaveBeenCalled();
 
 		resolveNavigation();
 		await waitFor(() =>
-			expect(sendToRunner).toHaveBeenCalledWith(
+			expect(openInRunner).toHaveBeenCalledWith(
 				expect.stringMatching(/FROM customers c\s+JOIN orders o ON o\.customer_id = c\.id/),
 				{ run: true },
 			),
@@ -162,6 +166,6 @@ describe("SampleDatabaseGuide", () => {
 		expect(sent.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
 			"/connections/sample/reset",
 		]);
-		expect(getConnectionId()).toBe("tab-reset");
+		expect(getActiveConnection()?.connectionId).toBe("tab-reset");
 	});
 });

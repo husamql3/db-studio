@@ -1,18 +1,28 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { log } from "@clack/prompts";
+import { log, outro } from "@clack/prompts";
 import { DEFAULTS } from "@db-studio/shared/constants";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { main } from "@/index.js";
+import type { ServerOptions } from "@/app.js";
+import { main } from "@/cmd/main.js";
+import { getConnectionsState } from "@/connection.js";
 import { closeAllConnections, listOpenConnections } from "@/open-connections.js";
 
-// The real CLI runs against a real .env file; only the terminal output and the HTTP listener
-// are replaced, so the test sees where the server would listen.
-const { listen, cli } = vi.hoisted(() => ({
-	listen: vi.fn(),
-	cli: { program: undefined as unknown },
-}));
+// The real CLI runs against a real .env file; only the terminal output and the HTTP server are
+// replaced, so the test sees what the server is built with and where it would listen.
+const { listen, createServer, cli } = vi.hoisted(() => {
+	// Answers like @elysiajs/node: the callback gets the server, whose srvx `raw` is ready.
+	const listen = vi.fn((_options: unknown, onListen: (server: unknown) => void) =>
+		onListen({ raw: { ready: () => Promise.resolve({}) } }),
+	);
+
+	return {
+		listen,
+		createServer: vi.fn((_options: ServerOptions) => ({ app: { listen } })),
+		cli: { program: undefined as unknown },
+	};
+});
 
 // commander keeps parsed options on its module-level program, so each run gets a fresh one.
 vi.mock("commander", async (importOriginal) => {
@@ -33,7 +43,7 @@ vi.mock("@clack/prompts", () => ({
 	spinner: () => ({ start: vi.fn(), stop: vi.fn() }),
 }));
 
-vi.mock("@/app.js", () => ({ createServer: () => ({ app: { listen } }) }));
+vi.mock("@/app.js", () => ({ createServer }));
 
 const initialEnv = { ...process.env };
 const initialArgv = process.argv;
@@ -53,9 +63,15 @@ const run = async (env: string, cliArgs: string[] = []) => {
 describe("main configuration resolution", () => {
 	beforeEach(() => {
 		listen.mockClear();
+		createServer.mockClear();
 		vi.mocked(log.warn).mockClear();
+		vi.mocked(log.success).mockClear();
 		dir = mkdtempSync(join(tmpdir(), "db-studio-main-"));
-		process.env = { ...initialEnv, DB_STUDIO_CONFIG_DIR: join(dir, "config") };
+		process.env = {
+			...initialEnv,
+			DB_STUDIO_CONFIG_DIR: join(dir, "config"),
+			DB_STUDIO_TELEMETRY: "0",
+		};
 		delete process.env.PORT;
 		delete process.env.HOST;
 		delete process.env.DATABASE_URL;
@@ -86,6 +102,17 @@ describe("main configuration resolution", () => {
 		expect(await run("PORT=8080\nHOST=127.0.0.2\n")).toMatchObject({
 			port: 7000,
 			hostname: "127.0.0.3",
+		});
+	});
+
+	// The CLI loaded .env after the server modules were imported, so a setting read at import
+	// time ignored the value .env gave it.
+	it("builds the server with the proxy URL and hosts .env sets", async () => {
+		await run("DB_STUDIO_PROXY_URL=http://127.0.0.1:4998/\nALLOWED_HOSTS=a.lan, B.lan\n");
+
+		expect(createServer.mock.calls.at(-1)?.[0]).toMatchObject({
+			proxyUrl: "http://127.0.0.1:4998",
+			allowedHosts: ["a.lan", "b.lan"],
 		});
 	});
 
@@ -125,6 +152,65 @@ describe("main configuration resolution", () => {
 		const warning = String(vi.mocked(log.warn).mock.calls.at(-1)?.[0]);
 		expect(warning).toContain("Choose or fix a connection in the browser");
 		expect(warning).not.toContain("secret");
+	});
+
+	// The desktop app passes --no-database-url: a URL exported in the user's shell made its server
+	// exit when unreachable, so the app showed a fatal error instead of the Connect page.
+	it("opens no database from the environment or .env with --no-database-url", async () => {
+		process.env.DATABASE_URL = STALE_URL;
+
+		expect(await run(`DATABASE_URL=${STALE_URL}\n`, ["--no-database-url"])).toMatchObject({
+			port: DEFAULTS.PORT,
+		});
+		expect(log.success).not.toHaveBeenCalledWith(expect.stringContaining("Using"));
+		expect(log.warn).not.toHaveBeenCalled();
+	});
+
+	// --status said "using DATABASE_URL" for a URL that came from --database-url.
+	it("--status names where the database URL came from", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Error("exited");
+		});
+
+		try {
+			await expect(run("", ["--status", "--database-url", STALE_URL])).rejects.toThrow(
+				"exited",
+			);
+		} finally {
+			exit.mockRestore();
+		}
+
+		expect(vi.mocked(outro)).toHaveBeenCalledWith(expect.stringContaining("--database-url"));
+		expect(outro).toHaveBeenCalledWith(expect.stringMatching(/not tested/i));
+	});
+
+	// A nonempty value got a green check even when startup would refuse its syntax.
+	it("explains a missing protocol without printing the malformed credentials", async () => {
+		const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+			throw new Error("reported success");
+		});
+
+		try {
+			const attempt = run("DATABASE_URL=ada:secret@localhost/shop", ["--status"]);
+			await expect(attempt).rejects.toThrow(/postgres:\/\/.*Fields/);
+			await expect(attempt).rejects.not.toThrow("secret");
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
+	// The CLI said "Choose or fix a connection in the browser", yet the Connect page showed no
+	// error and no way to try the .env URL again once its database was up.
+	it("keeps an unreachable .env DATABASE_URL for the Connect page, masked", async () => {
+		await run(`DATABASE_URL=${STALE_URL}\n`);
+
+		const { startupFailure } = await getConnectionsState();
+		expect(startupFailure).toMatchObject({
+			source: `DATABASE_URL in ${join(dir, ".env")}`,
+			maskedUrl: "postgres://user:••••@127.0.0.1:1/dead",
+			message: expect.stringContaining("Could not connect"),
+		});
+		expect(JSON.stringify(startupFailure)).not.toContain("secret");
 	});
 
 	// The shell's DATABASE_URL lost to the one in .env, so `DATABASE_URL=… npx db-studio` in a

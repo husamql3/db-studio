@@ -4,13 +4,13 @@ import { resolveTheme, systemPrefersDark, type Theme } from "@/lib/theme";
 
 export const TAB_SIZES = [2, 4, 8] as const;
 
-export type TabSize = (typeof TAB_SIZES)[number];
+type TabSize = (typeof TAB_SIZES)[number];
 
 export const SIDEBAR_DEFAULT_WIDTH = 300;
 
 export const EDITOR_FONT_SIZES = [12, 14, 16, 18] as const;
 
-export type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
+type EditorFontSize = (typeof EDITOR_FONT_SIZES)[number];
 
 /** `peek` overlays the content and hides again when the pointer leaves it. */
 export type SidebarMode = "hidden" | "peek" | "pinned";
@@ -32,6 +32,8 @@ type PersonalPreferencesState = {
 	toggleTheme: () => void;
 	setSidebarWidth: (width: number) => void;
 	setSidebarMode: (mode: SidebarMode) => void;
+	/** Unpinning keeps the sidebar over the content until the pointer leaves it. */
+	toggleSidebarPin: () => void;
 	setNarrowSidebarOpen: (open: boolean) => void;
 	setTabSize: (tabSize: TabSize) => void;
 	setEditorFontSize: (fontSize: EditorFontSize) => void;
@@ -68,6 +70,8 @@ export const usePersonalPreferencesStore = create<PersonalPreferencesState>()(
 				set((state) => ({
 					sidebar: { ...state.sidebar, mode },
 				})),
+			toggleSidebarPin: () =>
+				get().setSidebarMode(get().sidebar.mode === "pinned" ? "peek" : "pinned"),
 			setNarrowSidebarOpen: (open) => set({ narrowSidebarOpen: open }),
 			setTabSize: (tabSize) =>
 				set((state) => ({

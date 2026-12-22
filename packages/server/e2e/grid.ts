@@ -16,7 +16,7 @@
  * - a page that was already loaded opens at the previous page's scroll position.
  *
  *   DATABASE_URL=postgresql://dbstudio:dbstudio@127.0.0.1:5434/dbstudio_perf \
- *     bun run --cwd packages/server e2e:grid [build]
+ *     bunx tsx packages/server/e2e/grid.ts [build]
  *
  * [build] names a snapshot in e2e/artifacts/builds/ and defaults to dist/. The database is the
  * one e2e/perf-seed.sql creates; nothing is written to it. Screenshots and a JSON summary go to

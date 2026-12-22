@@ -8,14 +8,13 @@
  * - a table with a single-column key no longer updates
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { IDbAdapter } from "@/adapters/adapter.interface.js";
+import type { IDbAdapter, UpdateRecordsParams } from "@/adapters/adapter.interface.js";
 import { DuckDbAdapter } from "@/adapters/duckdb/duckdb.adapter.js";
 import { SqliteAdapter } from "@/adapters/sqlite/sqlite.adapter.js";
 import { openEngine } from "../engine.js";
 
 const compositeParams = {
 	tableName: "members",
-	primaryKey: "tenant_id",
 	primaryKeys: ["tenant_id", "user_id"],
 	updates: [
 		{
@@ -35,8 +34,8 @@ for (const engine of engines) {
 	describe(`${engine.name} composite primary key updates`, () => {
 		let opened: Awaited<ReturnType<typeof openEngine>>;
 
-		const update = (params: unknown) =>
-			engine.adapter.updateRecords({ db: engine.db, params } as never);
+		const update = (params: Omit<UpdateRecordsParams, "db">) =>
+			engine.adapter.updateRecords({ db: engine.db, ...params });
 
 		beforeAll(async () => {
 			opened = await openEngine(engine.engine);
@@ -106,7 +105,7 @@ for (const engine of engines) {
 			await expect(
 				update({
 					tableName: "users",
-					primaryKey: "id",
+					primaryKeys: ["id"],
 					updates: [{ columnName: "name", value: "Grace", rowData: { id: 1 } }],
 				}),
 			).resolves.toEqual({ updatedCount: 1 });

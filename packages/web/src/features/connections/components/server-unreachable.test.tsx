@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { rootApi } from "@/shared/api";
 import { SERVER_RECONNECT_INTERVAL_MS, useConnections } from "../hooks/use-connections";
 import { ServerUnreachable } from "./server-unreachable";
@@ -29,8 +30,8 @@ const APP_QUERY_DEFAULTS = { retry: 0, refetchOnMount: false, refetchOnWindowFoc
 
 /** The root route's choice: the unreachable screen while the server cannot be reached. */
 const Gate = () => {
-	const { active, isLoading, isServerUnreachable, isReconnecting, reconnect } =
-		useConnections();
+	const { isLoading, isServerUnreachable, isReconnecting, reconnect } = useConnections();
+	const active = useActiveConnection();
 
 	if (isServerUnreachable) {
 		return (

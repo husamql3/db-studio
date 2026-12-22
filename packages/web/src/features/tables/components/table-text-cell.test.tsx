@@ -1,35 +1,19 @@
-import type { Cell, Table } from "@tanstack/react-table";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { TableRecord } from "@/features/tables/table.type";
+import { editScope, FocusedGridCell, GridCell } from "../../../../tests/cell";
+import { column } from "../../../../tests/column";
 import { useUpdateCellStore } from "../stores/update-cell.store";
-import { TableTextCell } from "./table-cell-variant";
 
-const row = { id: 1, name: "Ada" };
+const row = { id: 1, name: "Ada", tags: ["a"] };
 
-const renderTextCell = () => {
-	const cell = {
-		id: "1_name",
-		getValue: () => row.name,
-		row: { id: "1", original: row },
-		column: { id: "name", columnDef: { meta: {} } },
-	} as Cell<TableRecord, unknown>;
-
-	const table = { options: { meta: {} } } as Table<TableRecord>;
-
+const renderTextCell = (col = column("name")) =>
 	render(
-		<TableTextCell
-			cell={cell}
-			table={table}
-			rowIndex={0}
-			columnId="name"
-			isEditing
-			isFocused
-			isSelected={false}
+		<GridCell
+			column={col}
+			row={row}
 		/>,
 	);
-};
 
 describe("TableTextCell", () => {
 	beforeEach(() => {
@@ -43,8 +27,54 @@ describe("TableTextCell", () => {
 		await userEvent.keyboard("{Escape}");
 
 		const store = useUpdateCellStore.getState();
-		expect(store.getUpdate(row, "name")).toBeNull();
+		expect(store.getUpdate(row, "name", editScope)).toBeNull();
 		expect(store.undo("global")).toBe(0);
-		expect(useUpdateCellStore.getState().getUpdate(row, "name")).toBeNull();
+		expect(useUpdateCellStore.getState().getUpdate(row, "name", editScope)).toBeNull();
+	});
+
+	it("stages an edited array column as an array, as the database takes it", async () => {
+		renderTextCell(column("tags", { dataType: "array", dataTypeLabel: "array" }));
+
+		const input = await screen.findByRole("textbox");
+		await userEvent.clear(input);
+		await userEvent.type(input, '[["a", "b"]{Enter}');
+
+		expect(useUpdateCellStore.getState().getUpdate(row, "tags", editScope)?.newValue).toEqual([
+			"a",
+			"b",
+		]);
+	});
+
+	it("replaces the text with what is typed on the focused cell", async () => {
+		const customer = { id: 1, name: "Amara Okafor" };
+		render(
+			<FocusedGridCell
+				column={column("name")}
+				row={customer}
+			/>,
+		);
+
+		await userEvent.keyboard("Ada{Enter}");
+
+		expect(
+			useUpdateCellStore.getState().getUpdate(customer, "name", editScope)?.newValue,
+		).toBe("Ada");
+	});
+
+	it("edits the existing text when Enter opens the editor", async () => {
+		const customer = { id: 1, name: "Amara Okafor" };
+		render(
+			<FocusedGridCell
+				column={column("name")}
+				row={customer}
+			/>,
+		);
+
+		await userEvent.keyboard("{Enter}");
+		await userEvent.keyboard(" Jr{Enter}");
+
+		expect(
+			useUpdateCellStore.getState().getUpdate(customer, "name", editScope)?.newValue,
+		).toBe("Amara Okafor Jr");
 	});
 });

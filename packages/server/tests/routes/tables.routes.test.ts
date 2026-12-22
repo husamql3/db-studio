@@ -60,6 +60,30 @@ describe("Tables Routes", () => {
 		});
 	});
 
+	describe("POST /:dbType/tables/:tableName/indexes", () => {
+		const indexNames = async () => {
+			const res = await sqlite.request("/sqlite/tables/users/indexes?db=main");
+
+			return ((await res.json()).data as { indexName: string }[]).map((i) => i.indexName);
+		};
+
+		it("refuses an index method the engine does not offer, and creates no index", async () => {
+			const res = await sqlite.request("/sqlite/tables/users/indexes?db=main", {
+				method: "POST",
+				body: {
+					indexName: "users_name_gin",
+					columns: ["name"],
+					isUnique: false,
+					method: "gin",
+				},
+			});
+
+			expect(res.status).toBe(400);
+			expect((await res.json()).error).toBe('Unsupported index method "gin"');
+			expect(await indexNames()).not.toContain("users_name_gin");
+		});
+	});
+
 	describe("GET /:dbType/tables/:tableName/data", () => {
 		it.each([
 			[
@@ -70,6 +94,17 @@ describe("Tables Routes", () => {
 				"a filter that is not a filter object",
 				`filters=${encodeURIComponent(JSON.stringify([{ columnName: "id", operator: "=" }]))}`,
 			],
+			// MongoDB skipped a filter without a column and answered an unfiltered page.
+			[
+				"a filter without a column",
+				`filters=${encodeURIComponent(JSON.stringify([{ columnName: "", operator: "=", value: "Ada" }]))}`,
+			],
+			[
+				"a sort without a column",
+				`sort=${encodeURIComponent(JSON.stringify([{ columnName: "", direction: "asc" }]))}`,
+			],
+			// Filters that were not JSON answered an unfiltered page, as if the filter had matched every row.
+			["filters that are not JSON", "filters=invalid-json"],
 			["an invalid direction", "direction=invalid"],
 			["an invalid order", "order=invalid"],
 			["a limit that is not a number", "limit=abc"],
@@ -78,10 +113,6 @@ describe("Tables Routes", () => {
 			const res = await sqlite.request(`/sqlite/tables/users/data?db=main&${query}`);
 
 			expect(res.status).toBe(400);
-		});
-
-		it("reads filters that are not JSON as no filters", async () => {
-			expect(await names("filters=invalid-json")).toEqual(["Linus", "Ada"]);
 		});
 
 		it("reads a sort that is not JSON as one column sorted ascending", async () => {

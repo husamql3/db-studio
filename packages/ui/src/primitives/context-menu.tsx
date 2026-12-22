@@ -1,5 +1,4 @@
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
-import { Check, ChevronRight } from "lucide-react";
 import type * as React from "react";
 import { cn } from "../utils";
 
@@ -20,48 +19,6 @@ function ContextMenuTrigger({
 		<ContextMenuPrimitive.Trigger
 			data-slot="context-menu-trigger"
 			className={cn("select-none", className)}
-			{...props}
-		/>
-	);
-}
-
-function _ContextMenuGroup({
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Group>) {
-	return (
-		<ContextMenuPrimitive.Group
-			data-slot="context-menu-group"
-			{...props}
-		/>
-	);
-}
-
-function _ContextMenuPortal({
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Portal>) {
-	return (
-		<ContextMenuPrimitive.Portal
-			data-slot="context-menu-portal"
-			{...props}
-		/>
-	);
-}
-
-function _ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>) {
-	return (
-		<ContextMenuPrimitive.Sub
-			data-slot="context-menu-sub"
-			{...props}
-		/>
-	);
-}
-
-function _ContextMenuRadioGroup({
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>) {
-	return (
-		<ContextMenuPrimitive.RadioGroup
-			data-slot="context-menu-radio-group"
 			{...props}
 		/>
 	);
@@ -110,113 +67,6 @@ function ContextMenuItem({
 	);
 }
 
-function _ContextMenuSubTrigger({
-	className,
-	inset,
-	children,
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & {
-	inset?: boolean;
-}) {
-	return (
-		<ContextMenuPrimitive.SubTrigger
-			data-slot="context-menu-sub-trigger"
-			data-inset={inset}
-			className={cn(
-				"focus:bg-accent focus:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground min-h-7 gap-2 rounded-sm px-2 py-1 text-xs [&_svg:not([class*='size-'])]:size-3.5 flex cursor-default items-center outline-hidden select-none data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-				className,
-			)}
-			{...props}
-		>
-			{children}
-			<ChevronRight className="ml-auto" />
-		</ContextMenuPrimitive.SubTrigger>
-	);
-}
-
-function _ContextMenuSubContent({
-	className,
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
-	return (
-		<ContextMenuPrimitive.SubContent
-			data-slot="context-menu-sub-content"
-			className={cn(
-				"data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-150 data-closed:duration-100 ease-out z-50 origin-(--radix-context-menu-content-transform-origin) overflow-hidden",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function _ContextMenuCheckboxItem({
-	className,
-	children,
-	checked,
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
-	return (
-		<ContextMenuPrimitive.CheckboxItem
-			data-slot="context-menu-checkbox-item"
-			className={cn(
-				"focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground min-h-7 gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs [&_svg:not([class*='size-'])]:size-3.5 relative flex cursor-default items-center outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-				className,
-			)}
-			checked={checked}
-			{...props}
-		>
-			<span className="pointer-events-none absolute right-2 flex items-center justify-center pointer-events-none">
-				<ContextMenuPrimitive.ItemIndicator>
-					<Check />
-				</ContextMenuPrimitive.ItemIndicator>
-			</span>
-			{children}
-		</ContextMenuPrimitive.CheckboxItem>
-	);
-}
-
-function _ContextMenuRadioItem({
-	className,
-	children,
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
-	return (
-		<ContextMenuPrimitive.RadioItem
-			data-slot="context-menu-radio-item"
-			className={cn(
-				"focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground min-h-7 gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs [&_svg:not([class*='size-'])]:size-3.5 relative flex cursor-default items-center outline-hidden select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-				className,
-			)}
-			{...props}
-		>
-			<span className="pointer-events-none absolute right-2 flex items-center justify-center pointer-events-none">
-				<ContextMenuPrimitive.ItemIndicator>
-					<Check />
-				</ContextMenuPrimitive.ItemIndicator>
-			</span>
-			{children}
-		</ContextMenuPrimitive.RadioItem>
-	);
-}
-
-function _ContextMenuLabel({
-	className,
-	inset,
-	...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Label> & {
-	inset?: boolean;
-}) {
-	return (
-		<ContextMenuPrimitive.Label
-			data-slot="context-menu-label"
-			data-inset={inset}
-			className={cn("text-muted-foreground px-2 py-1.5 text-xs data-[inset]:pl-8", className)}
-			{...props}
-		/>
-	);
-}
-
 function ContextMenuSeparator({
 	className,
 	...props
@@ -230,30 +80,7 @@ function ContextMenuSeparator({
 	);
 }
 
-function _ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-	return (
-		<span
-			data-slot="context-menu-shortcut"
-			className={cn(
-				"text-muted-foreground group-focus/context-menu-item:text-accent-foreground ml-auto text-[0.625rem] tracking-widest",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
 export {
-	_ContextMenuCheckboxItem as ContextMenuCheckboxItem,
-	_ContextMenuGroup as ContextMenuGroup,
-	_ContextMenuLabel as ContextMenuLabel,
-	_ContextMenuPortal as ContextMenuPortal,
-	_ContextMenuRadioGroup as ContextMenuRadioGroup,
-	_ContextMenuRadioItem as ContextMenuRadioItem,
-	_ContextMenuShortcut as ContextMenuShortcut,
-	_ContextMenuSub as ContextMenuSub,
-	_ContextMenuSubContent as ContextMenuSubContent,
-	_ContextMenuSubTrigger as ContextMenuSubTrigger,
 	ContextMenu,
 	ContextMenuContent,
 	ContextMenuItem,

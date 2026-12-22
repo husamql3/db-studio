@@ -1,25 +1,24 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
+import { DEFAULTS } from "@db-studio/shared/constants";
 import { app } from "electron";
 import type { Logger } from "./log";
 import { allocatePort, preferredPort } from "./port";
-import { serverEnv } from "./server-env";
 
 const READY_TIMEOUT_MS = 20_000;
 const READY_POLL_MS = 250;
 const TAIL_LINES = 10;
 
 /**
- * Starts the server CLI without a database URL; its /connect page takes it from there. Resolves
- * once `GET /` answers. Rejects with the last output lines when the child exits or never answers.
+ * Starts the server CLI without a database URL, so neither a URL exported in the user's shell nor
+ * a .env file decides what the app opens; its /connect page takes it from there. Resolves once
+ * the API answers. Rejects with the last output lines when the child exits or never answers.
  */
 export const startServer = async (
 	log: Logger,
 ): Promise<{ url: string; child: ChildProcess; output: string[] }> => {
 	const dev = !app.isPackaged;
 
-	// Dev: cwd must be packages/server, where development mode looks for ../web/dist.
-	// Packaged: resources/server, so loadEnv() finds no project .env or .env.local walking up from the cwd.
 	const serverDir = dev
 		? path.resolve(__dirname, "../../server")
 		: path.join(process.resourcesPath, "server");
@@ -27,15 +26,36 @@ export const startServer = async (
 	const entry = path.join(serverDir, dev ? "dist/index.js" : "index.js");
 	// Dev runs the workspace node_modules, built for the system Node ABI. Packaged runs Electron
 	// as Node against the staged install.
-	const command = dev ? (process.env.DB_STUDIO_DESKTOP_NODE ?? "node") : process.execPath;
+	const command = dev ? "node" : process.execPath;
 	const port = await allocatePort(preferredPort(process.env));
 	const url = `http://127.0.0.1:${port}`;
 
-	const child = spawn(command, [entry], {
-		cwd: serverDir,
+	const args = [
+		entry,
+		"--port",
+		String(port),
+		"--host",
+		"127.0.0.1",
+		"--no-env",
+		"--no-database-url",
+	];
+
+	const child = spawn(command, args, {
 		stdio: ["ignore", "pipe", "pipe"],
 		windowsHide: true,
-		env: serverEnv(process.env, { port, dev }),
+		env: {
+			...process.env,
+			ELECTRON_RUN_AS_NODE: "1",
+			// The log file wants plain text; picocolors (the CLI's colors) lets NO_COLOR win over
+			// an inherited FORCE_COLOR.
+			NO_COLOR: "1",
+			// As packages/server's dev:app runs the server.
+			...(dev && {
+				DB_STUDIO_TELEMETRY: "0",
+				DB_STUDIO_PROXY_URL:
+					process.env.DB_STUDIO_PROXY_URL ?? "https://proxy.db-studio.localhost",
+			}),
+		},
 	});
 
 	// Registered at spawn so a quit during startup cannot orphan the child.
@@ -66,14 +86,17 @@ export const startServer = async (
 		const deadline = Date.now() + READY_TIMEOUT_MS;
 
 		for (;;) {
-			const ready = fetch(`${url}/`, { signal: AbortSignal.timeout(2_000) }).then(
+			const ready = fetch(`${url}${DEFAULTS.API_PREFIX}/connections`, {
+				signal: AbortSignal.timeout(2_000),
+			}).then(
 				(response) => response.ok,
 				() => false,
 			);
 
 			if (await Promise.race([ready, exited])) return { url, child, output };
 
-			if (Date.now() > deadline) throw new Error("The server did not answer within 20 s.");
+			if (Date.now() > deadline)
+				throw new Error(`The server did not answer within ${READY_TIMEOUT_MS / 1000} s.`);
 			await Promise.race([new Promise((r) => setTimeout(r, READY_POLL_MS)), exited]);
 		}
 	} catch (error) {

@@ -2,7 +2,7 @@ import { FieldError } from "@db-studio/ui/field";
 import { Input } from "@db-studio/ui/input";
 import { Label } from "@db-studio/ui/label";
 import { useFormContext } from "react-hook-form";
-import type { AddTableFormData } from "@/features/table-builder/types";
+import type { AddTableFormData } from "@/features/table-builder/utils/create-table-form";
 
 export const TableNameField = () => {
 	const {
@@ -17,7 +17,7 @@ export const TableNameField = () => {
 				<Input
 					id="tableName"
 					{...register("tableName")}
-					className={errors.tableName ? "border-destructive ring-destructive ring-1" : ""}
+					aria-invalid={Boolean(errors.tableName) || undefined}
 				/>
 				{errors.tableName && <FieldError errors={[errors.tableName]} />}
 			</div>

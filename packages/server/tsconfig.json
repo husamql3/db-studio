@@ -13,19 +13,14 @@
 		],
 		"outDir": "./dist",
 		"rootDir": "..",
-		"ignoreDeprecations": "6.0",
 		"paths": {
 			"@/*": [
 				"./src/*"
-			],
-			"@db-studio/shared/*": [
-				"../shared/src/*"
 			]
 		}
 	},
 	"exclude": [
 		"node_modules",
-		"dist",
-		"./src/tests/**"
+		"dist"
 	]
 }

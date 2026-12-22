@@ -15,23 +15,24 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
-import { CommandPalette } from "@/components/components/command-palette";
+import { CommandPalette } from "@/components/command-palette/command-palette";
 import {
 	ServerUnreachable,
 	useConnectionChangeWatcher,
 	useConnections,
 } from "@/features/connections";
+import { EditTableSheet } from "@/features/schema";
 import { SettingsOverlay } from "@/features/settings";
 import { TableBuilderOverlay } from "@/features/table-builder";
+import { TableActionDialogs } from "@/features/tables";
+import { useActiveConnection } from "@/hooks/use-database-engine";
 import { useInitializeDatabase } from "@/hooks/use-databases-list";
-import { useTheme } from "@/hooks/use-theme";
-import { initPosthog, posthogAnalytics } from "@/lib/posthog";
-import { sectionOf } from "@/lib/sections";
-import { initSentry } from "@/lib/sentry";
-import type { ApiError } from "@/shared/api";
-import { useDatabaseStore } from "@/stores/database.store";
+import { useApplyTheme, useTheme } from "@/hooks/use-theme";
+import { posthogAnalytics } from "@/lib/posthog";
+import { sectionOf, useOpenTable } from "@/lib/sections";
+import { initTelemetry } from "@/lib/telemetry";
 
 const connectDevtoolsServerBus =
 	import.meta.env.DEV && import.meta.env.VITE_TANSTACK_SERVER_BUS === "true";
@@ -47,20 +48,16 @@ const FullPageSpinner = () => (
 
 /** The app for an open connection. Remounted on every switch, so it initializes afresh. */
 const ConnectedApp = () => {
-	const { dbType } = useDatabaseStore();
-	// Fetches the databases list and the current database, then selects one.
 	const { isInitialized, error, retry } = useInitializeDatabase();
 
 	useEffect(() => {
-		if (error && dbType) {
-			// SAFETY: both queries are API requests, and every failed request rejects with ApiError.
-			const { status } = error as ApiError;
+		if (error) {
+			const { status } = error;
 			posthogAnalytics.capture("connection_error", {
-				db_type: dbType,
 				status_bucket: status ? (status >= 500 ? "5xx" : "4xx") : "network",
 			});
 		}
-	}, [error, dbType]);
+	}, [error]);
 
 	if (!isInitialized && !error) return <FullPageSpinner />;
 
@@ -95,31 +92,11 @@ const ConnectedApp = () => {
 
 export const Route = createRootRoute({
 	component: function RootRouteComponent() {
+		useApplyTheme();
 		const { resolvedTheme } = useTheme();
-
-		// A layout effect, so the first frame already has the stored theme.
-		useLayoutEffect(() => {
-			const root = document.documentElement;
-			// Without this, every color transition fires at once and the theme change smears.
-			const freeze = document.createElement("style");
-			freeze.textContent = "*,*::before,*::after{transition:none!important}";
-			document.head.appendChild(freeze);
-			root.classList.toggle("dark", resolvedTheme === "dark");
-			root.classList.toggle("light", resolvedTheme === "light");
-			// Force a style flush so the new colors apply while transitions are off.
-			void getComputedStyle(root).color;
-			const frame = requestAnimationFrame(() => freeze.remove());
-
-			return () => {
-				cancelAnimationFrame(frame);
-				freeze.remove();
-			};
-		}, [resolvedTheme]);
 		const pathname = useLocation({ select: (location) => location.pathname });
-
-		const { active, isLoading, isServerUnreachable, isReconnecting, reconnect } =
-			useConnections();
-
+		const active = useActiveConnection();
+		const { isLoading, isServerUnreachable, isReconnecting, reconnect } = useConnections();
 		useConnectionChangeWatcher();
 
 		// From the rendered matches, not the URL: while the Connect page's code loads, the URL is
@@ -130,11 +107,8 @@ export const Route = createRootRoute({
 
 		useEffect(() => {
 			const noticeKey = "db-studio-telemetry-notice-shown";
-			void initPosthog().then((telemetry) => {
-				if (!telemetry?.enabled) return;
-				void initSentry();
-
-				if (!localStorage.getItem(noticeKey)) {
+			void initTelemetry().then((telemetry) => {
+				if (telemetry?.enabled && !localStorage.getItem(noticeKey)) {
 					localStorage.setItem(noticeKey, "1");
 					toast.info("Anonymous usage and reliability data helps improve DB Studio.", {
 						description: "Queries, schemas, names, and values are never collected.",
@@ -144,16 +118,15 @@ export const Route = createRootRoute({
 			});
 		}, []);
 
-		useEffect(() => {
-			const page =
-				pathname === "/connect"
-					? "connect"
-					: pathname === "/"
-						? "home"
-						: (sectionOf(pathname)?.id ?? "home");
+		const tableName = useOpenTable()?.tableName;
 
-			posthogAnalytics.capture("page_viewed", { page });
-		}, [pathname]);
+		useEffect(() => {
+			const page = pathname === "/connect" ? "connect" : sectionOf(pathname)?.id;
+
+			if (page) posthogAnalytics.capture("page_viewed", { page });
+
+			if (page === "table" && tableName) posthogAnalytics.capture("table_viewed");
+		}, [pathname, tableName]);
 
 		// Pieces that query the open database stay out of the Connect page.
 		const isInApp = Boolean(active) && !isConnectPage;
@@ -175,44 +148,46 @@ export const Route = createRootRoute({
 
 		return (
 			<TooltipProvider>
-				<NuqsAdapter
-					fullPageNavigationOnShallowFalseUpdates
-					defaultOptions={{ shallow: true, clearOnDefault: true }}
-				>
+				<NuqsAdapter>
 					{content}
-					{/* Inside the adapter: it reads the open table's schema from the URL. */}
-					{isInApp && <CommandPalette />}
+					<Toaster
+						position="top-right"
+						theme={resolvedTheme}
+					/>
+					{isInApp && (
+						<>
+							<CommandPalette />
+							<TableBuilderOverlay />
+							<EditTableSheet />
+							<TableActionDialogs />
+						</>
+					)}
+					<SettingsOverlay />
+					<TanStackDevtools
+						config={{
+							position: "bottom-right",
+						}}
+						plugins={[
+							{
+								name: "Tanstack Router",
+								render: <TanStackRouterDevtoolsPanel />,
+							},
+							{
+								name: "React Query",
+								render: (
+									<ReactQueryDevtools
+										initialIsOpen={false}
+										buttonPosition="bottom-left"
+									/>
+								),
+							},
+							aiDevtoolsPlugin(),
+						]}
+						eventBusConfig={{
+							connectToServerBus: connectDevtoolsServerBus,
+						}}
+					/>
 				</NuqsAdapter>
-				<Toaster
-					position="top-right"
-					theme={resolvedTheme}
-				/>
-				{isInApp && <TableBuilderOverlay />}
-				<SettingsOverlay />
-				<TanStackDevtools
-					config={{
-						position: "bottom-right",
-					}}
-					plugins={[
-						{
-							name: "Tanstack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						{
-							name: "React Query",
-							render: (
-								<ReactQueryDevtools
-									initialIsOpen={false}
-									buttonPosition="bottom-left"
-								/>
-							),
-						},
-						aiDevtoolsPlugin(),
-					]}
-					eventBusConfig={{
-						connectToServerBus: connectDevtoolsServerBus,
-					}}
-				/>
 			</TooltipProvider>
 		);
 	},
