@@ -1,6 +1,7 @@
-// Builds `server-stage/server/`: the server CLI with its JS dependencies bundled into index.js,
-// plus the per-platform native packages that bundle loads at runtime. electron-builder packages
-// it into `resources/server` (see `extraResources` in electron-builder.yml). The extra nesting
+// Builds `server-stage/<arch>/server/`: the server CLI with its JS dependencies bundled into
+// index.js, plus the per-platform native packages that bundle loads at runtime. electron-builder
+// packages it into `resources/server` (see `extraResources` in electron-builder.yml). One stage
+// per arch lets one electron-builder run package arm64 and x64 together. The extra nesting
 // matters: electron-builder silently drops a top-level `node_modules` from any copied folder,
 // but keeps nested ones. The native deps (@libsql/*,
 // @duckdb/node-bindings-*) are per-platform optional packages with N-API prebuilds, so no
@@ -25,10 +26,10 @@ import { build } from "esbuild";
 
 const desktopDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const serverDir = path.resolve(desktopDir, "../server");
-const stageRoot = path.join(desktopDir, "server-stage");
-const stageDir = path.join(stageRoot, "server");
 const archFlag = process.argv.indexOf("--arch");
 const arch = archFlag === -1 ? process.arch : process.argv[archFlag + 1];
+const stageRoot = path.join(desktopDir, "server-stage", arch);
+const stageDir = path.join(stageRoot, "server");
 
 const serverDist = path.join(serverDir, "dist");
 
