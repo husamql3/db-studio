@@ -18,9 +18,9 @@ files:
   - "!node_modules/**"
 
 # The server child (built CLI + its production node_modules) lives outside the asar so
-# native addons load from a real path. `server-stage/server` lands in `resources/server`.
+# native addons load from a real path. `server-stage/<arch>/server` lands in `resources/server`.
 extraResources:
-  - from: server-stage
+  - from: server-stage/${arch}
     to: .
 
 asar: true
@@ -40,17 +40,13 @@ publish:
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.png
-  # v1 ships unsigned. Set CSC_LINK / APPLE_* secrets and remove `identity: null` to sign.
-  # Signing also unlocks auto-update (src/updater.ts, latest-mac.yml in release-desktop.yml).
-  identity: null
-  hardenedRuntime: false
-  gatekeeperAssess: false
+  # Signed with the Developer ID certificate in CSC_LINK and notarized when APPLE_API_KEY,
+  # APPLE_API_KEY_ID and APPLE_API_ISSUER are set (release-desktop.yml). electron-builder's
+  # defaults supply the hardened runtime and Electron's entitlements (JIT, library validation
+  # off for the server's native addons). The zip is what auto-update downloads.
   target:
     - target: dmg
     - target: zip
-
-dmg:
-  sign: false
 
 win:
   icon: build/icon.png
