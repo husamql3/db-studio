@@ -47,8 +47,10 @@ export const ReviewBtn = (table: TableRef) => {
 	const updates = getUpdates(editScope.id);
 
 	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
+		const onKeyDown = (event: Event) => {
 			if (
+				// Browser autofill sends a keydown that is a plain Event, with no key.
+				!(event instanceof KeyboardEvent) ||
 				event.key.toLowerCase() !== "z" ||
 				!(event.metaKey || event.ctrlKey) ||
 				event.shiftKey ||

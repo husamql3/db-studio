@@ -6,7 +6,8 @@
  *   resize handles, hover-only copy buttons and row-details buttons fill the Tab order;
  * - focusing the grid on open steals the caret from a search box that already has it;
  * - arrowing past the rendered rows unmounts the focused cell and drops focus to the body;
- * - `/` on the auto-focused cell starts editing it instead of reaching the table search.
+ * - `/` on the auto-focused cell starts editing it instead of reaching the table search;
+ * - browser autofill's keydown, a plain Event with no `key`, throws (DB-STUDIO-WEB-H).
  */
 import { TooltipProvider } from "@db-studio/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -188,6 +189,17 @@ describe("grid keyboard entry", () => {
 
 		await user.keyboard("{ArrowDown}");
 		expect(focusedCell()).toEqual({ row: "0", text: "1" });
+	});
+
+	it("ignores the keydown browser autofill sends, which has no key", async () => {
+		render(<Grid tableDataRows={rows.slice(0, 3)} />, { wrapper });
+		const uncaught = vi.fn((event: ErrorEvent) => event.preventDefault());
+		window.addEventListener("error", uncaught);
+
+		document.dispatchEvent(new Event("keydown"));
+
+		window.removeEventListener("error", uncaught);
+		expect(uncaught).not.toHaveBeenCalled();
 	});
 });
 
