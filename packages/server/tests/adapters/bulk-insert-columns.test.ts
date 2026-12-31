@@ -6,6 +6,8 @@
  * - a record missing a column binds `undefined` instead of NULL and the driver refuses it
  * - a column a record leaves out gets NULL instead of its DEFAULT
  * - a record a constraint refuses loses its position in the message, or its 409 turns into 500
+ * - on SQLite, records the table cannot take (a column it lacks or generates, a view, a dropped
+ *   table) answer 500 (DB-STUDIO-SERVER-1X)
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { IDbAdapter } from "@/adapters/adapter.interface.js";
@@ -68,3 +70,28 @@ for (const engine of engines) {
 		});
 	});
 }
+
+describe("SqliteAdapter bulk insert the table cannot take", () => {
+	let opened: Awaited<ReturnType<typeof openEngine>>;
+
+	beforeAll(async () => {
+		opened = await openEngine("sqlite");
+		await opened.exec(
+			"CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT, loud TEXT AS (upper(name)))",
+			"CREATE VIEW names AS SELECT name FROM people",
+		);
+	});
+
+	afterAll(() => opened.close());
+
+	it.each([
+		["people", { nme: "Ada" }, 400, "no column named nme"],
+		["people", { name: "Ada", loud: "ADA" }, 400, "generated column"],
+		["names", { name: "Ada" }, 400, "because it is a view"],
+		["gone", { name: "Ada" }, 404, "no such table: gone"],
+	])("into %s of %o answers %i", async (tableName, record, status, message) => {
+		await expect(
+			new SqliteAdapter().bulkInsertRecords({ db: "main", tableName, records: [record] }),
+		).rejects.toMatchObject({ status, message: expect.stringContaining(message) });
+	});
+});

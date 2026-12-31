@@ -2,9 +2,9 @@ name: Release desktop
 
 # Builds the Electron app for macOS, Windows and Linux. Every run keeps the installers as
 # workflow artifacts; with a version (from release.yml or by hand) they are also attached to the
-# GitHub release `v<version>`, together with the electron-updater manifests for Windows
-# (latest.yml) and Linux (latest-linux.yml). latest-mac.yml is not published: macOS auto-update
-# stays off until builds are signed, and the arm64 and x64 jobs would each write their own copy.
+# GitHub release `v<version>`, together with the electron-updater manifests (latest.yml,
+# latest-mac.yml, latest-linux.yml). macOS builds are signed and notarized: one job packages
+# arm64 and x64 together, so latest-mac.yml lists both.
 
 on:
   workflow_call:
@@ -30,29 +30,23 @@ jobs:
   build:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    # The macOS job packages and notarizes two apps.
+    timeout-minutes: 60
     env:
       VERSION: ${{ inputs.version }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - label: macOS arm64
+          - label: macOS
             runner: macos-latest
-            platform: --mac
-            arch: arm64
-          - label: macOS x64
-            runner: macos-latest
-            platform: --mac
-            arch: x64
+            package: --mac --arch arm64 --arch x64
           - label: Windows x64
             runner: windows-latest
-            platform: --win
-            arch: x64
+            package: --win --arch x64
           - label: Linux x64
             runner: ubuntu-latest
-            platform: --linux
-            arch: x64
+            package: --linux --arch x64
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -91,13 +85,40 @@ jobs:
             exit 1
           fi
 
+      # Signing secrets only reach the macOS step: on Windows electron-builder would also try the
+      # Apple certificate, since CSC_LINK is its fallback there.
       - name: Package
-        run: bun run --cwd packages/desktop package -- ${{ matrix.platform }} --arch ${{ matrix.arch }}
+        if: runner.os != 'macOS'
+        run: bun run --cwd packages/desktop package -- ${{ matrix.package }}
+
+      - name: Package, sign and notarize
+        if: runner.os == 'macOS'
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          export APPLE_API_KEY="$RUNNER_TEMP/apple-api-key.p8"
+          (umask 077 && echo "$APPLE_API_KEY_BASE64" | base64 --decode > "$APPLE_API_KEY")
+          bun run --cwd packages/desktop package -- ${{ matrix.package }}
+          rm -f "$APPLE_API_KEY"
+
+      # Fails the release if an app is unsigned, not notarized, or missing its stapled ticket.
+      - name: Verify signature and notarization
+        if: runner.os == 'macOS'
+        run: |
+          for app in packages/desktop/release/mac*/db-studio.app; do
+            codesign --verify --deep --strict "$app"
+            spctl --assess --type execute --verbose "$app"
+            xcrun stapler validate "$app"
+          done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: db-studio-desktop-${{ runner.os }}-${{ matrix.arch }}
+          name: db-studio-desktop-${{ runner.os }}
           path: |
             packages/desktop/release/*.dmg
             packages/desktop/release/*.zip
@@ -116,7 +137,7 @@ jobs:
           shopt -s nullglob
           cd packages/desktop/release
           files=(*.dmg *.zip *.exe *.AppImage *.deb *.blockmap)
-          for manifest in latest.yml latest-linux.yml; do
+          for manifest in latest.yml latest-mac.yml latest-linux.yml; do
             if [ -f "$manifest" ]; then files+=("$manifest"); fi
           done
           gh release upload "v$VERSION" "${files[@]}" --clobber

@@ -609,8 +609,37 @@ export abstract class SqlAdapter<Conn> extends BaseAdapter {
 		schemaName?: string,
 	): Promise<TableEstimate[]>;
 
+	/** Whether `e` says one table cannot be read; the table list then shows its estimate. */
+	protected isUncountable(_e: unknown): boolean {
+		return false;
+	}
+
 	/** Exact row counts of `tables`, in order; undefined for a table that cannot be counted. */
 	protected async exactCounts(
+		conn: Conn,
+		tables: TableEstimate[],
+	): Promise<Array<number | undefined>> {
+		const unlessUncountable = (e: unknown) => {
+			if (!this.isUncountable(e)) throw e;
+
+			return undefined;
+		};
+
+		const together = await this.countTogether(conn, tables).catch(unlessUncountable);
+
+		if (together) return together;
+
+		// The error does not say which table, so each is counted on its own.
+		const counts: Array<number | undefined> = [];
+
+		for (const table of tables) {
+			counts.push((await this.countTogether(conn, [table]).catch(unlessUncountable))?.[0]);
+		}
+
+		return counts;
+	}
+
+	private async countTogether(
 		conn: Conn,
 		tables: TableEstimate[],
 	): Promise<Array<number | undefined>> {

@@ -9,14 +9,36 @@
  * - Reset keeps the user's edits, or serves them from the old file's WAL
  * - Reset leaves the tab on a closed connection, or the old connection keeps answering
  * - a renamed sample is no longer recognized as the sample
+ * - on Windows, creating or resetting the sample answers 500 EBUSY: libSQL holds a file open after
+ *   close() until it is garbage collected, and Windows refuses to rename or remove an open file
+ *   (DB-STUDIO-SERVER-1S)
+ * - Reset leaves the tables, views and triggers the user added
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@libsql/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createServer } from "@/app.js";
 import { closeAllConnections } from "@/open-connections.js";
+
+// Windows' answer for a file a handle still holds; other platforms allow both calls.
+let refusesOpenFiles = false;
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+	const fs = await importOriginal<typeof import("node:fs/promises")>();
+
+	const unlessHeld =
+		<A extends [unknown, ...unknown[]], R>(call: (...args: A) => Promise<R>) =>
+		async (...args: A) => {
+			if (refusesOpenFiles && String(args[0]).includes("sample.sqlite"))
+				throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+
+			return call(...args);
+		};
+
+	return { ...fs, rename: unlessHeld(fs.rename), rm: unlessHeld(fs.rm) };
+});
 
 let dir: string;
 let file: string;
@@ -28,6 +50,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	refusesOpenFiles = false;
 	await closeAllConnections();
 	delete process.env.DB_STUDIO_CONFIG_DIR;
 	await rm(dir, { recursive: true, force: true });
@@ -168,6 +191,43 @@ it("resets the sample to its seeded rows and opens it on a new connection", asyn
 	expect(
 		(await request("GET", "/sqlite/tables?db=main", { connectionId: before })).status,
 	).toBe(409);
+});
+
+it("creates and resets the sample where an open file cannot be renamed or removed", async () => {
+	refusesOpenFiles = true;
+	const opened = await openSample();
+
+	expect(opened.status).toBe(200);
+	const before = opened.body.data.active.connectionId;
+	const seeded = await customerNames(before);
+	await run(before, "DELETE FROM customers WHERE id IN (1, 2, 3)");
+
+	const reset = await request("POST", "/connections/sample/reset", { connectionId: before });
+
+	expect(reset.status).toBe(200);
+	expect(await customerNames(reset.body.data.active.connectionId)).toEqual(seeded);
+});
+
+it("resets away the tables, views and triggers the user added", async () => {
+	const opened = await openSample();
+	const { connectionId } = opened.body.data.active;
+	const schema = () => query("SELECT type, name FROM sqlite_master ORDER BY type, name");
+	const seeded = await schema();
+
+	for (const sql of [
+		"CREATE TABLE mine (id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES orders (id))",
+		"INSERT INTO mine VALUES (1, 1)",
+		"CREATE VIEW vips AS SELECT * FROM customers WHERE is_vip",
+		"CREATE TRIGGER touch AFTER INSERT ON orders BEGIN DELETE FROM mine; END",
+		"DROP TABLE order_items",
+	])
+		expect((await run(connectionId, sql)).status).toBe(200);
+
+	expect((await request("POST", "/connections/sample/reset", { connectionId })).status).toBe(
+		200,
+	);
+	expect(await schema()).toEqual(seeded);
+	expect(await query("PRAGMA foreign_key_check")).toEqual([]);
 });
 
 it("still recognizes a renamed sample, and marks other connections as not the sample", async () => {

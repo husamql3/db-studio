@@ -56,7 +56,10 @@ export const TableContainer = ({
 	// An arrow key with focus on the page, e.g. after the focused cell scrolled away, returns to
 	// the grid's focused cell, or its first cell.
 	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
+		const onKeyDown = (event: Event) => {
+			// Browser autofill sends a keydown that is a plain Event, with no key.
+			if (!(event instanceof KeyboardEvent)) return;
+
 			if (!event.key.startsWith("Arrow") || event.defaultPrevented) return;
 			const active = document.activeElement;
 

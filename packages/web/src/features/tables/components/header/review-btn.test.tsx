@@ -3,12 +3,13 @@
  * - a staged DEFAULT shows its internal marker object instead of the DEFAULT label the grid
  *   cell shows;
  * - while a save is in flight, Clear, Revert or ⌘Z drop drafts the save is writing, so the grid
- *   shows the stored value until the save lands, and an undo restores nothing.
+ *   shows the stored value until the save lands, and an undo restores nothing;
+ * - browser autofill's keydown, a plain Event with no `key`, throws (DB-STUDIO-WEB-J).
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDatabaseStore } from "@/stores/database.store";
 import { CELL_DEFAULT } from "@/utils/cell-codec";
 import { fakeServer } from "../../../../../tests/api";
@@ -94,5 +95,16 @@ describe("ReviewBtn", () => {
 				screen.queryByRole("button", { name: "Review unsaved changes" }),
 			).not.toBeInTheDocument(),
 		);
+	});
+
+	it("ignores the keydown browser autofill sends, which has no key", () => {
+		renderHeader();
+		const uncaught = vi.fn((event: ErrorEvent) => event.preventDefault());
+		window.addEventListener("error", uncaught);
+
+		window.dispatchEvent(new Event("keydown"));
+
+		window.removeEventListener("error", uncaught);
+		expect(uncaught).not.toHaveBeenCalled();
 	});
 });

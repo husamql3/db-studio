@@ -119,6 +119,8 @@ export const initSentry = async ({ installationId }: TelemetryConfig): Promise<v
 		dsn,
 		environment: import.meta.env.MODE,
 		release: sentryRelease(import.meta.env.VITE_APP_VERSION),
+		// Browser extensions and userscripts throw on this page too; only the app's own scripts report.
+		allowUrls: [`${window.location.origin}/assets/`],
 		integrations: [sentry.browserTracingIntegration()],
 		tracesSampleRate: 0.1,
 		sendDefaultPii: false,

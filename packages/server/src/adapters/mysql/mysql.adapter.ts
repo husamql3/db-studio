@@ -95,7 +95,26 @@ const STATUS_BY_ERRNO = new Map([
  * the local (2002) or remote (2003) server.
  */
 const MYSQL_UNREACHABLE_ERRNOS = new Set([1045, 2002, 2003]);
-const MYSQL_UNREACHABLE_CODES = new Set(["ER_ACCESS_DENIED_ERROR", "ER_BAD_HOST_ERROR"]);
+
+const MYSQL_UNREACHABLE_CODES = new Set([
+	"ER_ACCESS_DENIED_ERROR",
+	"ER_BAD_HOST_ERROR",
+	"PROTOCOL_CONNECTION_LOST",
+]);
+
+/**
+ * One table cannot be read: its file (29, 1017) or tablespace (1812) is gone, its storage engine
+ * fails (1030), it is crashed (1194, 1195), or the user may not SELECT from it (1142).
+ */
+const MYSQL_UNREADABLE_TABLE = new Set([
+	29,
+	1017,
+	1030,
+	1194,
+	1195,
+	1812,
+	MYSQL_TABLE_ACCESS_DENIED,
+]);
 
 const MYSQL_LOG_LEVELS: Record<string, ServerLogLevel> = {
 	System: "info",
@@ -572,6 +591,10 @@ export class MySqlAdapter extends SqlAdapter<Connection> {
 			tableName: row.tableName,
 			estimate: Number(row.estimate ?? 0),
 		}));
+	}
+
+	protected override isUncountable(e: unknown) {
+		return MYSQL_UNREADABLE_TABLE.has((e as { errno?: number }).errno ?? 0);
 	}
 
 	protected async primaryKey(conn: Connection, tableName: string): Promise<string[]> {

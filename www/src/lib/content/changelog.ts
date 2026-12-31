@@ -25,6 +25,39 @@ export const CHANGELOG_GROUPS = [
 /** Newest first; the first entry is the version the release workflow publishes (see changelog.test.ts). */
 export const changelog: ChangelogItem[] = [
 	{
+		version: "2.6.0",
+		date: "2026-12-31",
+		title: "Signed macOS app and steadier connections",
+		features: [
+			{
+				text: "The macOS app is signed and notarized, and updates itself",
+				usernames: ["husamql3"],
+			},
+		],
+		bugsFixed: [
+			{
+				text: "The sample database opens and resets on Windows",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "One unreadable MySQL table no longer hides the whole table list",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "SQLite queries and imports with a mistake explain what to fix",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "A MySQL or SQL Server connection that drops is reported as unreachable",
+				usernames: ["husamql3"],
+			},
+			{
+				text: "Browser autofill no longer causes errors in the table grid",
+				usernames: ["husamql3"],
+			},
+		],
+	},
+	{
 		version: "2.5.0",
 		date: "2026-12-20",
 		title: "Easier connections and a sample database",

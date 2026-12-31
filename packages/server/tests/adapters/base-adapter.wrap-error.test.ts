@@ -21,6 +21,25 @@ describe("BaseAdapter.classifyError()", () => {
 		expect(new MsSqlAdapter().classifyError(error).status).toBe(503);
 	});
 
+	// DB-STUDIO-SERVER-1K, -1M: a server that closed the connection answered 500.
+	it("maps a connection the MySQL server closed to 503", () => {
+		const error = Object.assign(
+			new Error("Connection lost: The server closed the connection."),
+			{ code: "PROTOCOL_CONNECTION_LOST", fatal: true },
+		);
+
+		expect(new MySqlAdapter().classifyError(error).status).toBe(503);
+	});
+
+	// DB-STUDIO-SERVER-7: the pool's checkout timeout is an Error with no name or code of its own;
+	// its message is the last connect failure's, where there was one.
+	it.each([
+		"operation timed out for an unknown reason",
+		"Failed to connect to db.example.com:1433 in 10000ms",
+	])("maps a SQL Server pool timeout to 503: %s", (message) => {
+		expect(new MsSqlAdapter().classifyError(new Error(message)).status).toBe(503);
+	});
+
 	it("maps MongoDB network errors to 503", () => {
 		const error = Object.assign(new Error("server selection failed"), {
 			name: "MongoServerSelectionError",
