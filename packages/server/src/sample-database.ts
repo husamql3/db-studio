@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { access, mkdir, rename, rm } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { quoteSqliteIdent } from "@/adapters/sqlite/sqlite.query-builder.js";
 import { stateDir } from "@/config.js";
 import { connect, queued } from "@/connection.js";
 import { isSampleDatabaseUrl, sampleDatabaseFile } from "@/connections-store.js";
@@ -101,21 +102,31 @@ const SEED = [
 		(22, 14, 3, 1, 399.99), (23, 14, 4, 1, 249.0), (24, 14, 7, 1, 39.0)`,
 ];
 
+/**
+ * Writes the sample over whatever `file` holds, in one transaction. The file is never renamed or
+ * removed: libSQL holds it open after `close()` until the client is garbage collected, and Windows
+ * refuses both for an open file.
+ */
 const seed = async (file: string) => {
 	await mkdir(stateDir(), { recursive: true, mode: 0o700 });
-	// Seeded beside the target and renamed over it, so a failed seed never leaves half a database.
-	const temp = `${file}.${randomUUID()}.tmp`;
 	const { createClient } = await loadDriver("sqlite");
-	const client = createClient({ url: `file:${temp}` });
+	const client = createClient({ url: pathToFileURL(file).href });
 
 	try {
-		await client.batch(SEED, "write");
+		// Virtual tables (rootpage 0) go first and take their shadow tables with them.
+		const { rows } = await client.execute(
+			"SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*' ORDER BY rootpage",
+		);
+
+		// Foreign keys are off inside migrate(), so tables drop in any order.
+		await client.migrate([
+			...rows.map(
+				({ type, name }) => `DROP ${type} IF EXISTS ${quoteSqliteIdent(String(name))}`,
+			),
+			...SEED,
+		]);
+	} finally {
 		client.close();
-		await rename(temp, file);
-	} catch (error) {
-		client.close();
-		await rm(temp, { force: true });
-		throw error;
 	}
 };
 
@@ -128,37 +139,36 @@ let seeding: Promise<void> | undefined;
 export const sampleDatabaseUrl = async (): Promise<string> => {
 	const file = sampleDatabaseFile();
 
-	await access(file).catch(async () => {
-		// Two clicks at once seed once.
-		seeding ??= seed(file).finally(() => {
-			seeding = undefined;
-		});
-		await seeding;
+	const seedOnce = async () => {
+		// A failed seed rolls back to an empty file.
+		const { size } = await stat(file).catch(() => ({ size: 0 }));
+
+		if (size === 0) await seed(file);
+	};
+
+	// Two clicks at once seed once.
+	seeding ??= seedOnce().finally(() => {
+		seeding = undefined;
 	});
+	await seeding;
 
 	return `sqlite://${file}`;
 };
 
 /**
  * Seeds the sample again over the user's edits, then opens it; resolves to its connection id.
- * Every tab with the sample open is closed first, so no SQLite handle (or WAL) outlives the old
- * file; those tabs are told the connection closed.
+ * Every tab with the sample open is closed first; those tabs are told the connection closed.
  */
 export const resetSampleDatabase = async (): Promise<string> => {
 	const file = sampleDatabaseFile();
-	const url = `sqlite://${file}`;
 
 	await queued(async () => {
 		for (const [id, open] of listOpenConnections()) {
 			if (isSampleDatabaseUrl(open.url)) await closeConnection(id);
 		}
 
-		// The WAL of the old file would be replayed into the new one.
-		await Promise.all(
-			["-wal", "-shm", "-journal"].map((suffix) => rm(`${file}${suffix}`, { force: true })),
-		);
 		await seed(file);
 	});
 
-	return connect(url, { name: SAMPLE_DATABASE_NAME });
+	return connect(`sqlite://${file}`, { name: SAMPLE_DATABASE_NAME });
 };

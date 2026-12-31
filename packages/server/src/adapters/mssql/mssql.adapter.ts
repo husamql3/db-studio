@@ -56,6 +56,12 @@ const MSSQL_NO_EXECUTE_PERMISSION = 27219;
 const isSelectDenied = (e: unknown) =>
 	[229, 230].includes((e as { number?: number }).number ?? 0);
 
+/**
+ * The pool gave up waiting for a connection. Its error has no name or code of its own; its message
+ * is the last connect failure's, where there was one.
+ */
+const POOL_TIMEOUT = /^(operation timed out for an unknown reason$|Failed to connect to )/;
+
 /** Azure SQL Database has no sp_readerrorlog. */
 const MSSQL_NO_SUCH_PROCEDURE = 2812;
 
@@ -138,7 +144,11 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 		if (e.name === "RequestError" && number === MSSQL_NO_SUCH_TABLE) return { status: 404 };
 
 		// A login failure, connect timeout or socket error.
-		if (e.name === "ConnectionError" || e.message.includes("Login failed"))
+		if (
+			e.name === "ConnectionError" ||
+			e.message.includes("Login failed") ||
+			POOL_TIMEOUT.test(e.message)
+		)
 			return { status: 503 };
 
 		if (e.name === "RequestError" && MSSQL_CONSTRAINT_VIOLATIONS.has(number))
@@ -302,27 +312,8 @@ export class MsSqlAdapter extends SqlAdapter<MssqlConn> {
 	}
 
 	/** A login may see tables it cannot read; those keep their estimate. */
-	protected override async exactCounts(conn: MssqlConn, tables: TableEstimate[]) {
-		try {
-			return await super.exactCounts(conn, tables);
-		} catch (e) {
-			if (!isSelectDenied(e)) throw e;
-		}
-
-		const counts: Array<number | undefined> = [];
-
-		// super's exact count: this class's rowCount would answer a refusal with the estimate.
-		for (const table of tables) {
-			counts.push(
-				await super.rowCount(conn, table.tableName).catch((e: unknown) => {
-					if (!isSelectDenied(e)) throw e;
-
-					return undefined;
-				}),
-			);
-		}
-
-		return counts;
+	protected override isUncountable(e: unknown) {
+		return isSelectDenied(e);
 	}
 
 	protected columnType(

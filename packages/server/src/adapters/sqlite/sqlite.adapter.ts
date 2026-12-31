@@ -23,7 +23,7 @@ import type {
 	TableParams,
 	UpdateRecordsParams,
 } from "@/adapters/adapter.interface.js";
-import type { DriverErrorClass } from "@/adapters/base.adapter.js";
+import { type DriverErrorClass, NO_STATEMENT_MESSAGE } from "@/adapters/base.adapter.js";
 import { bulkInserted } from "@/adapters/bulk-insert.js";
 import {
 	type InlineConstraints,
@@ -149,6 +149,13 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 		// default to add; a key, UNIQUE or indexed column, or one a view or trigger uses, to drop.
 		if (/Cannot add a |cannot drop |after drop column/.test(e.message)) return { status: 400 };
 
+		// Dropped, renamed, or a stale URL after switching databases.
+		if (e.message.includes("no such table")) return { status: 404 };
+
+		// A record naming a column the table lacks or generates, or a write to a view.
+		if (/has no column named|generated column|because it is a view/.test(e.message))
+			return { status: 400 };
+
 		return undefined;
 	}
 
@@ -200,10 +207,21 @@ export class SqliteAdapter extends SqlAdapter<SqliteClient> {
 	}
 
 	/** Matched by message, which a local file, a libSQL server and D1 share. */
+	/**
+	 * SQLITE_ERROR is a mistake SQLite found in the statement; a failure outside it (a locked, full
+	 * or unreadable file) has a code of its own. D1 names the code at the end of its message.
+	 */
 	protected override queryError(e: Error) {
-		return /syntax error|incomplete input|unrecognized token|no such (table|column|function)|has no column named|ambiguous column name/.test(
-			e.message,
-		)
+		// SAFETY: the field is optional; libSQL sets it on every error SQLite raises.
+		const { code } = e as { code?: string };
+
+		// What SQLite answers a query of only a comment.
+		if (code === "SQLITE_UNKNOWN_0") return { status: 400, message: NO_STATEMENT_MESSAGE };
+
+		return code === "SQLITE_ERROR" ||
+			/: SQLITE_ERROR\b|syntax error|incomplete input|unrecognized token|no such (table|column|function)|has no column named|ambiguous column name/.test(
+				e.message,
+			)
 			? { status: 400 }
 			: undefined;
 	}

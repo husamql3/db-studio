@@ -5,6 +5,8 @@
  * - an engine answers 500, or 404 for a missing table, for a mistake in the user's SQL
  * - the 400 swallows a permission refusal, which must still answer 403
  * - a failure that is not the user's SQL (e.g. a cancelled statement) turns into a 400
+ * - on SQLite, only some mistakes answer 400, and a query of only a comment answers 500
+ *   "not an error" (DB-STUDIO-SERVER-1R, -1E)
  * - on ClickHouse, a write to a read-only server or a value the column cannot hold answers 500
  */
 import { parseError } from "@clickhouse/client";
@@ -12,7 +14,7 @@ import mssql from "mssql";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ADAPTERS } from "@/adapters/adapter.registry.js";
-import { READ_ONLY_MESSAGE } from "@/adapters/base.adapter.js";
+import { NO_STATEMENT_MESSAGE, READ_ONLY_MESSAGE } from "@/adapters/base.adapter.js";
 import { loadDriver } from "@/drivers.js";
 import { closeConnection, createConnection, registerConnection } from "@/open-connections.js";
 import { openEngine } from "../engine.js";
@@ -141,6 +143,32 @@ describe("query runner with a mistake in the user's SQL", () => {
 			expect([typo.status, missing.status]).toEqual([400, 400]);
 			expect(typo.message).toContain('near "SELEC": syntax error');
 			expect(missing.message).toContain("no such table: missing");
+		} finally {
+			await sqlite.close();
+		}
+	});
+
+	it("SQLite answers 400 for every mistake it finds in the statement", async () => {
+		const sqlite = await openEngine("sqlite");
+		await sqlite.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
+
+		try {
+			for (const [query, message] of [
+				["SELECT count(1, 2, 3)", "wrong number of arguments"],
+				[
+					"SELECT id FROM users UNION SELECT id, name FROM users",
+					"same number of result columns",
+				],
+				["INSERT INTO users VALUES (1)", "2 columns but 1 values"],
+				["SELECT * FROM users ORDER BY 9", "out of range"],
+				["CREATE TABLE users (id)", "already exists"],
+				["-- nothing here", NO_STATEMENT_MESSAGE],
+			] as const) {
+				const error = await answer("sqlite", query);
+
+				expect([query, error.status]).toEqual([query, 400]);
+				expect(error.message).toContain(message);
+			}
 		} finally {
 			await sqlite.close();
 		}
